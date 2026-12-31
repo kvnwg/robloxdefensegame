@@ -12,6 +12,11 @@
 --   The two last cards of the shelf turn it over. ROLLED (8): what was rolled and is placed as it is: rings, bells, arches, fences, barracks.
 --   One in your hand is BuildController's (Begin with this screen as opts.Screen): its rules, its ghost, this screen's hands. Nothing
 --   in your hand: a click on one of your own that stands (a turret too): MOVE, TO BAG; X: back into the bag.
+--   Special rooms (Util.RoomRules: Kitchen, Forge ...) lie there too, but are parts of the castle: in your hand they click on like any other, lines of
+--   cubes run to what they will work with (CastleLinks). No room for one more: pointed at a plain part of yours of the same shape, they move
+--   in there. TAKE DOWN brings one back into the bag.
+--   LOOK: a strip of the styles you have (four are everybody's, every structure you ever rolled is one more) and the two roofs. New parts
+--   wear the last one picked. Looks never change strength.
 --   SAVED (9): three saved castles. An empty card saves what stands, a full one takes the whole castle in your hand: green goes up now, white
 --   when the castle has grown, red can't. R turns it by a quarter, a click (BUILD IT, the tick) puts it up part by part, asked twice when something
 --   has to come down for it; SAVE (X) writes over it. A run with nothing built yet opens with the last one in your hand.
@@ -23,7 +28,7 @@
 --
 -- PUBLIC: On() -> is this how one builds now?   IsOpen(), Open(shape?), Close(), Toggle()   and what the keys do (also for the tests):
 --   Hold(shape or nil), Turn(by?), Floor(by), Press(), Release(), Place(), Undo(back), Take(), Act(name), Aim(viewport point or nil),
---   Side("Parts", "Rolled" or "Saved"), Item(key), View(above?), Slot(i), PutUp(), Save()
+--   Side("Parts", "Rolled" or "Saved"), Item(key), Room(bag entry): a special room into your hand, opens the screen; Wear({ Style, Roof }), View(above?), Slot(i), PutUp(), Save()
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -46,6 +51,10 @@ local Preview = require(Util:WaitForChild("CastlePreview"))
 local Plan = require(Util:WaitForChild("CastlePlan"))
 local ItemStat = require(Util:WaitForChild("ItemStat"))
 local Tough = require(Util:WaitForChild("CastleTough"))
+local Rooms = require(Util:WaitForChild("RoomRules"))
+local RoomModels = require(Util:WaitForChild("RoomModels"))
+local Style = require(Util:WaitForChild("CastleStyle"))
+local ROOMS = require(Shared.Data:WaitForChild("CastleRooms"))
 local SideRules = require(Util:WaitForChild("SideRules"))
 local View = require(Util:WaitForChild("CastleView"))
 local UIKit = require(script.Parent.UIKit)
@@ -56,6 +65,7 @@ local Fade = require(script.Parent.CastleFade)
 local Camera = require(script.Parent.CastleCamera)
 local Picture = require(script.Parent.CastlePicture)
 local Hands = require(script.Parent.CastleHands)
+local Links = require(script.Parent.CastleLinks)
 
 local WORK, SAY, HANDLE = BUILD.Work, BUILD.Say, BUILD.Handle
 local LEVEL = Grid.LevelStuds
@@ -226,7 +236,7 @@ end
 
 -- see-through: what is being moved, where it stands; what is over the floor one builds on; what the camera has flown into. And what hangs on it
 local function fade()
-	local with, floor = S.Carry and S.Carry.With or S.Saved and S.Saved.With, S.Floor
+	local with, floor = S.Carry and S.Carry.With or S.Into and { [S.Into] = true } or S.Saved and S.Saved.With, S.Floor
 	local parts, want = Mirror.State().Plan.Parts, {}
 	S.Near = nil
 	if Camera.On() then
@@ -256,6 +266,46 @@ local function nothing() -- no ghost
 	Ghost.Parts(nil)
 	Ghost.Ways(nil)
 	Ghost.Pegs(nil)
+	Links.Hide("Castle")
+	if S.Into then
+		S.Into = nil
+		fade()
+	end
+end
+
+-- a special room in your hand (or on the one that is chosen): where its cook, its bellows ... go there, and what lies on the cook's plates
+local function loose(ix, part, cuts, turrets)
+	local kind = Rooms.KindOf(part)
+	if not kind then return nil end
+	local item, load, snacks = Rooms.Read(part.Room), {}, {}
+	local cells = Body.Cells(part)
+	for _, t in ipairs(turrets) do
+		if t.On == part.Id then
+			local at, half = cells:PointToObjectSpace(t.At), t.Model.PrimaryPart.Size / 2
+			table.insert(load, { at.X - half.X, at.Y - half.Y, at.Z - half.Z, at.X + half.X, at.Y + half.Y, at.Z + half.Z })
+		end
+	end
+	local spots, corner = RoomModels.Dress(kind, Rooms.Outer(ix, part), Rooms.Serves(item), cuts, cuts and cuts.Doors or {}, load)
+	for i, id in ipairs(ROOMS.Rooms[kind].Goes == "Eats" and Rooms.Work(ix, turrets)[part.Id] or {}) do
+		for _, t in ipairs(turrets) do if t.Id == id then snacks[i] = ROOMS.Snacks[t.Item] or "Bun" end end
+	end
+	return { Spots = spots, Corner = corner, Serves = Rooms.Serves(item), Snacks = snacks }
+end
+
+-- what it would work with where it hangs now: lines of cubes; and the rooms among it dressed for that place
+local function linked(R)
+	if not Rooms.On() then return end
+	local parts, any = {}, false
+	for id in pairs(R.Ok and R.Parts or {}) do parts[id], any = true, true end
+	if not any then return Links.Hide("Castle") end
+	local moved = {}
+	for id, p in pairs(R.Parts) do
+		local was = Mirror.State().Plan.Parts[id]
+		if was then moved[id] = Body.Cells(p) * Body.Cells(was):Inverse() end
+	end
+	R.Turrets = Links.Turrets(moved)
+	for _, d in ipairs(R.Draw) do if d.Ok then d.Loose = loose(R.Plan, R.Parts[d.Part.Id], d.Cuts, R.Turrets) end end
+	Links.Parts("Castle", R.Plan, parts, moved)
 end
 
 local function placeKey(p) return ("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn) end
@@ -277,9 +327,12 @@ local function evaluate(force)
 	local carry = S.Carry
 	local skip = carry and carry.With
 	-- (a phone: where it was tapped or pulled to; it stays there while the camera goes round)
-	local pos = S.World
-	if S.Aim or not pos then pos = S.First and Vector3.zero or pointed(skip) end
-	if UIS.PreferredInput == Enum.PreferredInput.Touch then S.World, S.Aim = pos, nil end
+	local pos, on = S.World, S.WorldOn
+	if S.Aim or not pos then
+		pos, on = pointed(skip)
+		if S.First then pos, on = Vector3.zero, nil end
+	end
+	if UIS.PreferredInput == Enum.PreferredInput.Touch then S.World, S.WorldOn, S.Aim = pos, on, nil end
 	if not pos then
 		if not S.R then return end
 		return nothing()
@@ -314,25 +367,46 @@ local function evaluate(force)
 		list = {}
 		for i, p in ipairs(row) do list[i] = { To = { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn, Style = look.Style, Roof = look.Roof } } end
 	end
+	local room = S.Room
+	if room then list[1].To.Style, list[1].To.Room = room.Item.Id, room.Text end
 	local keys = {}
 	for i, p in ipairs(row) do keys[i] = placeKey(p) end
-	local key = table.concat(keys, ";") .. "@" .. version
+	local key = table.concat(keys, ";") .. "@" .. version .. (room and "@" .. tostring(on) or "")
 	if key == S.Key then return end
 	S.Key, S.Still, S.Info = key, os.clock(), nil
 
 	opts.Some = #row > 1 and not carry
 	local R = Preview.Try(st, list, opts)
+	local into = nil
+	local plain = room and not R.Ok and on and st.Plan.Parts[on]
+	if plain and plain.Shape == room.Shape and not plain.Room and Mirror.Mine(on) then -- (no room for one more: this one becomes it)
+		local to = table.clone(plain)
+		to.Room = room.Text
+		local two = Preview.Try(st, { { Id = on, To = to } }, { Owner = opts.Owner, Share = opts.Share })
+		if two.Ok then
+			R, into, list, row = two, on, { { Id = on, To = to } }, { to }
+			keys[1] = placeKey(to)
+		end
+	end
+	if into ~= S.Into then
+		S.Into = into
+		fade()
+	end
 	local ok = {}
 	if R.Ok then for id, p in pairs(R.Parts) do ok[placeKey(p)] = id end end
 	local draw, send = {}, {}
 	for i, p in ipairs(row) do
 		local id = ok[keys[i]]
-		draw[i] = { Part = setmetatable({ Id = id }, { __index = R.Ok and id and R.Parts[id] or p }), Ok = id ~= nil }
+		-- (where it can't go it still looks like itself)
+		local from = carry and st.Plan.Parts[list[i].Id] or list[i].To
+		local part = R.Ok and id and setmetatable({ Id = id }, { __index = R.Parts[id] }) or setmetatable({ Style = from.Style, Roof = from.Roof, Room = from.Room }, { __index = p })
+		draw[i] = { Part = part, Ok = id ~= nil }
 		if id then table.insert(send, list[i]) end
 	end
 	R.Row, R.Draw, R.Send = row, draw, send
 	R.Touch = row[1].Touches and row[1].Touches > 0
 	S.R = R
+	linked(R)
 	Ghost.Parts(draw)
 	Ghost.Ways(nil)
 	Ghost.Pegs(nil)
@@ -358,7 +432,10 @@ local function rest()
 		if not (S and S.Key == key and S.R == R) then return end
 		info.Before = before
 		R.Info, S.Info = info, info
-		for _, d in ipairs(R.Draw) do d.Cuts = d.Part.Id and info.Ways.Cuts[d.Part.Id] or nil end
+		for _, d in ipairs(R.Draw) do
+			d.Cuts = d.Part.Id and info.Ways.Cuts[d.Part.Id] or nil
+			if d.Ok and R.Turrets then d.Loose = loose(R.Plan, R.Parts[d.Part.Id], d.Cuts, R.Turrets) end
+		end
 		Ghost.Parts(R.Draw)
 		Ghost.Ways(info)
 		if #R.Row == 1 then
@@ -381,7 +458,7 @@ local function thud(part, i)
 	end
 end
 
-local function wire(p) return { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn, Style = p.Style, Roof = p.Roof } end
+local function wire(p) return { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn, Style = p.Style, Roof = p.Roof, Uid = p.Room and S.Room and S.Room.Entry.Uid or nil } end
 
 local function nope(why)
 	ui.Nope()
@@ -405,6 +482,9 @@ local function onward(part)
 	S.World, S.Aim = Vector3.new(at.X, at.Y - size.Y / 2, at.Z) + dir * long(dir), nil
 end
 
+local fill, putAway -- (what was rolled: below)
+local gone = {} -- [Uid] = until when: asked for, still in the bag here
+
 function Controller.Place()
 	if not S then return end
 	if S.Rolled then return task.spawn(Build.Confirm) end
@@ -415,7 +495,8 @@ function Controller.Place()
 	if not R.Ok or #R.Send == 0 then return nope() end
 	local carry = S.Carry
 	local drop = {}
-	for _, d in ipairs(R.Draw) do if d.Ok then table.insert(drop, { Part = d.Part, Cuts = d.Cuts }) end end
+	for _, d in ipairs(R.Draw) do if d.Ok then table.insert(drop, { Part = d.Part, Cuts = d.Cuts, Loose = d.Loose }) end end
+	local room, into = S.Room, S.Into
 	local changes, parts = {}, {}
 	for i, e in ipairs(R.Send) do
 		changes[i] = { Id = e.Id, To = e.To }
@@ -432,8 +513,13 @@ function Controller.Place()
 		return m
 	end })
 	local x, y, z = Grid.Centre(drop[1].Part)
-	ask(carry and "Group" or "Row", { List = parts }, function(ok, message)
+	if room then gone[room.Entry.Uid] = os.clock() + WORK.Wait end
+	ask(into and "Room" or carry and "Group" or "Row", into and { Id = into, Uid = room.Entry.Uid } or { List = parts }, function(ok, message)
 		Mirror.Settle(token, ok)
+		if room and not ok then
+			gone[room.Entry.Uid] = nil
+			fill()
+		end
 		if not ok then
 			landing.Refuse()
 			sfx("Error", { Volume = 0.5 })
@@ -441,7 +527,11 @@ function Controller.Place()
 		end
 	end)
 	nothing()
-	if ui.IsTouch() and not carry then onward(drop[#drop].Part) end
+	if room then
+		putAway()
+		fill()
+	end
+	if ui.IsTouch() and not carry and not room then onward(drop[#drop].Part) end
 	S.LastRow = nil
 	S.Quiet = { os.clock() + WORK.Quiet, screenPoint() }
 	if carry then ui.Hold(nil) end
@@ -452,20 +542,28 @@ end
 local bag = 0 -- how much is in it
 local function slots() return (player:GetAttribute("StructureLimit") or 3) - (player:GetAttribute("StructuresPlaced") or 0) end
 
-local function fill() -- the other side of the shelf: what is in the bag
+function fill() -- the other side of the shelf: what is in the bag
 	if not S then return end
 	local list = {}
-	for i, g in ipairs(Build.Groups(function(item) return item.Category == "Structure" and not Tough.Replaced(item) end)) do
+	for i, g in ipairs(Build.Groups(function(item) return item.Category == "Structure" and not Tough.Replaced(item) end, function(e) return not (gone[e.Uid] and os.clock() < gone[e.Uid]) end)) do
 		local stat, unit = ItemStat.Of(g.Item, g.Entry.Mutation, g.Entry.Trait)
-		list[i] = { Key = g.Key, Item = g.Item, Mutation = g.Entry.Mutation, Count = g.Count, Stat = stat, Unit = unit, Entry = g.Entry }
+		local label, role = Rooms.Label(g.Item)
+		list[i] = { Key = g.Key, Item = g.Item, Mutation = g.Entry.Mutation, Count = g.Count, Entry = g.Entry, Room = label,
+			Line = label and string.upper(label .. " \u{2022} " .. role) or unit .. " " .. stat }
 	end
 	S.Things = list
 	ui.Items(list)
+	if S.Room then
+		local there = false
+		for _, e in ipairs(list) do there = there or e.Entry.Uid == S.Room.Entry.Uid end
+		if not there then putAway() end -- (sold, or gone out of a full bag)
+	end
 end
 
 -- what BuildController shows of the one in your hand (it asks this of BuildUI otherwise)
 local hands = {}
 local function heldKey()
+	if S and S.Room then return S.Room.Key end
 	local e, moving = Build.Held()
 	return e and not moving and tostring(e.ItemId) .. "|" .. tostring(e.Mutation or "") or nil
 end
@@ -515,7 +613,13 @@ local function chooseThing(m) -- nil: none
 	ui.Thing(item and { Item = item, Mutation = mutation ~= "" and mutation or nil } or nil)
 end
 
-local function putAway()
+function putAway()
+	if S.Room then
+		S.Room, S.Shape = nil, nil
+		S.Rolled, S.Hand, S.Seen, S.LastRow = true, true, nil, nil
+		nothing()
+		ui.HoldItem(nil)
+	end
 	Build.Stop(true)
 	S.Down = nil
 	if S.Thing then chooseThing(nil) end
@@ -530,8 +634,10 @@ local function toBag(m)
 	chooseThing(nil)
 end
 
+local sideNow
+
 function Controller.Item(key) -- into your hand, or away again
-	if not (S and S.Rolled) then return end
+	if not S or sideNow() ~= "Rolled" then return end
 	local same = heldKey() == key
 	putAway()
 	if same then return end
@@ -542,9 +648,23 @@ function Controller.Item(key) -- into your hand, or away again
 				local vp = workspace.CurrentCamera.ViewportSize
 				S.Aim = Vector2.new(vp.X / 2, vp.Y * 0.42)
 			end
-			Build.Begin(e.Entry, { Screen = hands })
+			local kind, R = Rooms.Of(e.Item)
+			if not kind then return Build.Begin(e.Entry, { Screen = hands }) end
+			S.Room = { Key = key, Entry = e.Entry, Item = e.Item, Kind = kind, Shape = R.Shape, Text = Rooms.Write(e.Entry) }
+			S.Rolled, S.Shape, S.Hand, S.Down, S.Spot = nil, R.Shape, false, nil, nil
+			S.From, S.Cache, S.Pull, S.Seen, S.LastRow, S.Quiet = nil, nil, nil, nil, nil, nil
+			if ui.IsTouch() then S.TickSig = nil end
+			return ui.HoldItem(key)
 		end
 	end
+end
+
+function Controller.Room(entry) -- out of the bag's panel: into your hand, with the screen
+	if not S then Controller.Open() end
+	if not S then return end
+	Controller.Side("Rolled")
+	local key = tostring(entry.ItemId) .. "|" .. tostring(entry.Mutation or "")
+	if heldKey() ~= key then Controller.Item(key) end
 end
 
 local function rolledStep()
@@ -782,7 +902,7 @@ end
 
 ---------------------------------------------------------------- THE SIDES OF THE SHELF
 
-local function sideNow() return S.Rolled and "Rolled" or S.Saved and "Saved" or "Parts" end
+function sideNow() return (S.Rolled or S.Room) and "Rolled" or S.Saved and "Saved" or "Parts" end
 
 -- the shelf turns over: the castle's parts (with this shape in your hand), what was rolled, the saved castles
 function Controller.Side(to, shape)
@@ -812,7 +932,9 @@ end
 ---------------------------------------------------------------- A PART THAT STANDS
 
 local function choose(id) -- nil: none
-	S.Sel, S.Sure, S.Doors = id, nil, nil
+	S.Sel, S.Sure, S.Doors, S.Looks = id, nil, nil, nil
+	ui.Looks(nil)
+	if not (S.Shape or S.Carry) then Links.Hide("Castle") end
 	Ghost.Marks(nil)
 	Ghost.Down(nil)
 	ui.Marks(nil)
@@ -921,8 +1043,17 @@ function Controller.Act(name)
 	if not mayTouch(id) then return end
 	if name == "Move" then
 		pick(id)
+	elseif name == "Look" then
+		S.Looks = not S.Looks
+		if S.Looks and S.Doors then return Controller.Act("Doors") end
+		S.Asked = false
+		if not S.Looks then ui.Looks(nil) end
 	elseif name == "Doors" then
 		S.Doors = not S.Doors
+		if S.Doors then
+			S.Looks = nil
+			ui.Looks(nil)
+		end
 		S.Asked = false
 		if not S.Doors then
 			Ghost.Marks(nil)
@@ -950,6 +1081,27 @@ function Controller.Act(name)
 			if not ok then nope(message) end
 		end)
 	end
+end
+
+-- a look for the part that is chosen, and for what you build from now on
+local function owned()
+	local d = require(script.Parent.ProfileController).Get()
+	return Style.Owned(type(d.Index) == "table" and d.Index.Items or nil)
+end
+function Controller.Wear(to) -- { Style? , Roof? }
+	local id = S and S.Sel
+	local p = id and Mirror.State().Plan.Parts[id]
+	if not p or not mayTouch(id) then return end
+	look = { Style = to.Style or look.Style, Roof = to.Roof or look.Roof }
+	local new = table.clone(p)
+	new.Style, new.Roof = to.Style or p.Style, to.Roof or p.Roof
+	if new.Style == p.Style and new.Roof == p.Roof then return end
+	sfx("AssembleLock", { Volume = 0.45, Speed = 1.25 })
+	local token = Mirror.Expect({ { Id = id, To = new } })
+	ask("Look", { Id = id, Style = new.Style, Roof = new.Roof }, function(ok, message)
+		Mirror.Settle(token, ok)
+		if not ok then nope(message) end
+	end)
 end
 
 function Controller.Take()
@@ -981,7 +1133,7 @@ end
 function Controller.Hold(shape)
 	if not S then return end
 	if shape and sideNow() ~= "Parts" then return Controller.Side("Parts", shape) end
-	if S.Rolled then return putAway() end
+	if S.Rolled or S.Room then return putAway() end
 	if S.Saved then return holdSlot(nil) end
 	if S.Carry then
 		S.Carry = nil
@@ -1023,7 +1175,8 @@ function Controller.Turn(by)
 		S.Carry.Shape, S.Turn = Join.Turned(S.Carry.Shape, S.Turn, by)
 	elseif S.Shape then
 		S.Shape, S.Turn = Join.Turned(S.Shape, S.Turn, by)
-		lastShape, lastTurn = S.Shape, S.Turn
+		lastTurn = S.Turn
+		if not S.Room then lastShape = S.Shape end
 	else
 		return
 	end
@@ -1153,7 +1306,7 @@ local function chosen() -- the buttons of the part that is chosen
 	local st = Mirror.State()
 	if S.Sel and not st.Plan.Parts[S.Sel] then choose(nil) end
 	local id = S.Sel
-	local key = id and ("%d:%d:%s:%s"):format(id, Mirror.Version(), tostring(S.Doors), tostring(S.Sure ~= nil))
+	local key = id and ("%d:%d:%s:%s:%s"):format(id, Mirror.Version(), tostring(S.Doors), tostring(S.Sure ~= nil), tostring(S.Looks))
 	if key == S.Asked then return end
 	S.Asked = key
 	if not id then
@@ -1162,7 +1315,14 @@ local function chosen() -- the buttons of the part that is chosen
 		return
 	end
 	S.Shown = true
-	ui.Act({ Count = 1 + #Graph.With(st.Plan, id), Shape = st.Plan.Parts[id].Shape, Sure = S.Sure ~= nil, Doors = S.Doors, Fight = st.Fight })
+	local p = st.Plan.Parts[id]
+	local room, mutation = nil, nil
+	if p.Room then room, mutation = Rooms.Read(p.Room) end
+	ui.Act({ Count = 1 + #Graph.With(st.Plan, id), Shape = p.Shape, Sure = S.Sure ~= nil, Doors = S.Doors, Looks = S.Looks, Fight = st.Fight,
+		Item = room, Mutation = mutation, Room = room and Rooms.Label(room) })
+	Links.Parts("Castle", st.Plan, { [id] = true })
+	if S.Looks and st.Fight then S.Looks = nil end
+	ui.Looks(S.Looks and { Shape = p.Shape, Style = p.Style, Roof = p.Roof, Styles = owned() } or nil)
 	if S.Doors then
 		job("Doors", function()
 			if not Mirror.Ways(pause) then
@@ -1273,16 +1433,17 @@ local function step(dt)
 	R = S.R
 	local after = R and R.Ok and not S.Carry and st.Size - R.Used or nil
 	local left, total = st.Size - used, st.Size
-	if S.Rolled then
+	local rolled = sideNow() == "Rolled"
+	if rolled then
 		left, total = slots(), player:GetAttribute("StructureLimit") or 3
-		after = S.Spot and S.Spot[1] and heldKey() and left - 1 or nil
+		after = (S.Room and R and R.Ok or S.Spot and S.Spot[1] and heldKey()) and left - 1 or nil
 	end
 	local L = S.Saved and S.Saved.Look
 	if L and S.Saved.State ~= "Stop" then after = left + #L.Down - L.Now end
-	local sig = left .. "/" .. total .. "/" .. tostring(after) .. tostring(S.Rolled)
+	local sig = left .. "/" .. total .. "/" .. tostring(after) .. tostring(rolled)
 	if sig ~= S.SizeSig then
 		S.SizeSig = sig
-		ui.Size(left, after, total, S.Rolled and SAY.SlotsLeft or SAY.PartsLeft)
+		ui.Size(left, after, total, rolled and SAY.SlotsLeft or SAY.PartsLeft)
 	end
 	local a, b = player:GetAttribute("CastleUndo") or 0, player:GetAttribute("CastleRedo") or 0
 	local past = a .. "/" .. b .. tostring(st.Fight)
@@ -1365,7 +1526,7 @@ for i, id in ipairs(BUILD.Shelf.Order) do
 	table.insert(KEYS, { "Shape" .. i, { DIGITS[i] }, function()
 		sfx("UIClick") -- (buttons click by themselves)
 		if S.Saved then return i <= SLOTS and Controller.Slot(i) end
-		if not S.Rolled then return Controller.Pick(id) end
+		if sideNow() == "Parts" then return Controller.Pick(id) end
 		local key = ui.At(i)
 		if key == "Page" then ui.Page() elseif key then Controller.Item(key) end
 	end })
@@ -1393,7 +1554,7 @@ function Controller.Step(by) -- gamepad: the next card, over all sides of the sh
 	for i = 1, SLOTS do if designs and designs[i] then table.insert(list, { "Saved", i }) end end
 	if #list == n then table.insert(list, { "Saved" }) end
 	local side, at = sideNow(), nil
-	local held = S.Rolled and heldKey() or S.Saved and S.Saved.Slot or side == "Parts" and (S.Shape == "SlantWall" and "Wall" or S.Shape) or nil
+	local held = side == "Rolled" and heldKey() or S.Saved and S.Saved.Slot or side == "Parts" and (S.Shape == "SlantWall" and "Wall" or S.Shape) or nil
 	for i, e in ipairs(list) do
 		if e[1] == side then
 			if e[2] == held then at = i break end
@@ -1552,7 +1713,8 @@ end
 
 function Controller.Close()
 	if not S then return end
-	if S.Rolled then putAway() end
+	if S.Rolled or S.Room then putAway() end
+	Links.Hide("Castle")
 	Fade.Set(nil)
 	leave(not canBuild())
 	closed = os.clock()
@@ -1585,7 +1747,7 @@ function Controller:Start()
 	ui = require(script.Parent.CastleBuildUI).Create({
 		Shape = Controller.Pick, Turn = Controller.Turn, Undo = function() Controller.Undo(true) end, Redo = function() Controller.Undo(false) end,
 		Done = Controller.Close, Floor = Controller.Floor, Place = Controller.Place, Act = Controller.Act, Grip = onGrip, Mark = Controller.Mark,
-		View = function() Controller.View() end, Over = over, Slot = Controller.Slot, Save = function() Controller.Save() end, Item = Controller.Item, Page = function() ui.Page() end,
+		View = function() Controller.View() end, Over = over, Slot = Controller.Slot, Save = function() Controller.Save() end, Item = Controller.Item, Wear = Controller.Wear, Look = not GameConfig.Castle.Plain or nil, Page = function() ui.Page() end,
 		Sell = function()
 			Controller.Close()
 			require(script.Parent.InventoryController).Toggle("Structure")

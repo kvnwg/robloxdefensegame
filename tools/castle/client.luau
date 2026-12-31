@@ -2,13 +2,14 @@
 -- client.luau: the castle's build screen outside Studio: the real CastleBuildController, CastleBuildUI, CastleGhost, CastleMirror and UIKit in
 -- the pretend client of tools/turrets/world.luau, asking the real CastleService of fake_server.luau over a line with Lag. From the repo root.
 --   local C = require("./client")
---   C.Open({ Size = Vector2, Touch = true, Above = true })     once, first (Above: the screen opens with its camera, as in the game; else C.Look is the camera)
+--   C.Open({ Size = Vector2, Touch = true, Above = true, Combos = true, Drawn = true })     once, first (Above: the screen opens with its camera, as in the
+--       game; else C.Look is the camera; Combos: the switch GameConfig.Combos, so special rooms; Drawn: Castle.Plain off, so there are looks)
 --   C.Step(seconds?)            time goes on, 60 times a second
 --   C.Look(from, at, fov?)      the camera (Vector3)          C.Point(v3) / C.PointAt(x, y)     the mouse (or the finger's tap) goes there
 --   C.Down(), C.Up(), C.Click()      the left button           C.Right()     a short right click          C.Key("R"), C.Hold(name, down)
 --   C.Told = { { At, Text } }     what went to the server through Remotes.CastleHand
 --   C.Press(guiObject)          a button on the screen        C.Find(name, under?)     one by its name, visible
---   C.Give(kind, tier, o) -> Uid     something rolled in the bag (o: Mutation, Trait, Roll = true: it counts for the toughness)     C.Bag() sends it
+--   C.Give(kind, tier, o) -> Uid     something rolled in the bag (o: Mutation, Trait, Roll = true: it counts for the toughness, Id = that very one)     C.Bag() sends it
 --   C.Walk = Vector3            what the keys that walk say (as the camera looks: 0, 0, -1 = on)     C.Body = where one stands     C.Moved = what the character was told last
 --   C.Touch(name, x, y) ...     see below                     C.Shot() -> what screen.js draws: { gui, boxes, frames, cam, ... }
 --   C.Rifts({ Vector3 })     the sides the monsters come from; the pins on them are the real SideMarkerController's
@@ -78,7 +79,10 @@ function C.Open(o)
 	D.ViewportFrame, D.ImageButton = setmetatable({ ImageTransparency = 0 }, { __index = D.Frame }), D.ImageLabel
 	D.Highlight = { Enabled = true, FillTransparency = 0.5, OutlineTransparency = 0 }
 	D.BoxHandleAdornment = { Size = Vector3.one, CFrame = CFrame.new(), Transparency = 0, Visible = true }
-	W.Shared("Data", "GameConfig").Castle.On = true
+	local config = W.Shared("Data", "GameConfig")
+	config.Castle.On = true
+	config.Combos, S.Config.Combos = o.Combos == true, o.Combos == true
+	if o.Drawn then config.Castle.Plain = false end
 	local uis = W.UIS
 	uis.At = o.Size and o.Size / 2 or Vector2.new(640, 360)
 	function uis:GetMouseLocation() return self.At end
@@ -95,6 +99,8 @@ function C.Open(o)
 		BindActionAtPriority = function(_, name, fn, _, prio, ...) C.Binds[name] = { Fn = fn, Keys = { ... }, P = prio } end,
 		UnbindAction = function(_, name) C.Binds[name] = nil end,
 	}
+	function M:GetGuiObjectsAtPosition() return {} end
+	SERVICES.TweenService.GetValue = function(_, a) return a end
 	SERVICES.CollectionService = { GetTagged = function() return {} end, HasTag = function() return false end }
 	local players = SERVICES.Players
 	players.GetPlayerByUserId = function(_, id) for _, p in ipairs(S.Players) do if p.UserId == id then return p end end return nil end
@@ -127,6 +133,7 @@ function C.Open(o)
 		local d = Vector3.new((x / vp.X * 2 - 1) * t * vp.X / vp.Y, (1 - y / vp.Y * 2) * t, -1)
 		return { Origin = self.CFrame.Position, Direction = self.CFrame:VectorToWorldSpace(d).Unit }
 	end
+	function M:ScreenPointToRay(x, y) return self:ViewportPointToRay(x, y) end
 	function M:WorldToViewportPoint(v)
 		local vp, t = self.ViewportSize, math.tan(math.rad(self.FieldOfView / 2))
 		local l = self.CFrame:PointToObjectSpace(v)
@@ -190,6 +197,7 @@ function C.Open(o)
 		elseif action == "Take" then return CS:Take(me, d.Id)
 		elseif action == "Way" then return CS:Way(me, d.Key, d.Shut)
 		elseif action == "Look" then return CS:Look(me, d.Id, d)
+		elseif action == "Room" then return CS:Room(me, d.Id, d.Uid)
 		elseif action == "Undo" then return CS:Undo(me, true)
 		elseif action == "Redo" then return CS:Undo(me, false)
 		elseif action == "Save" then return CS:SaveDesign(me, d.Slot)
@@ -198,7 +206,7 @@ function C.Open(o)
 		error("no " .. action)
 	end
 	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleHands", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleHands", "CastleLinks", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
 		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
 	local function stub(name, t)
 		local m = W.New("ModuleScript")
@@ -207,6 +215,8 @@ function C.Open(o)
 	end
 	stub("NotifyController", { Toast = function() end })
 	stub("InventoryController", { Toggle = function(kind) C.Panel = kind end })
+	stub("EnemyHitReactController", { Release = function() end })
+	stub("ProfileController", { Get = function() return S.saves[C.Me.UserId] or {} end })
 	stub("BuildUI", { Create = function()
 		return setmetatable({ TrayVisible = function() return false end }, { __index = function(_, k) return function() C.BarUsed = C.BarUsed or k ~= "HideTray" and k or nil end end })
 	end })
@@ -258,14 +268,14 @@ function C.Open(o)
 	function C.Give(kind, tier, o)
 		o = o or {}
 		for _, it in ipairs(Catalog.All) do
-			if it.Kind == kind and it.Rarity == tier and it.Category == "Structure" then
+			if o.Id and it.Id == o.Id or not o.Id and it.Kind == kind and it.Rarity == tier and it.Category == "Structure" then
 				local e = S.fakes.RunPlayerService:AddItem(C.Me, { ItemId = it.Id, SellValue = 1, Mutation = o.Mutation, Trait = o.Trait })
 				if o.Roll then S.CS:Rolled(it, e) end
 				C.Bag()
 				return e.Uid, it
 			end
 		end
-		error("no " .. tier .. " " .. kind)
+		error("no " .. (o.Id or tier .. " " .. kind))
 	end
 	function C.Rifts(list)
 		local f = W.Workspace:FindFirstChild("SpawnRifts")
@@ -318,6 +328,7 @@ local PLAIN = S.Config and S.require(S.shared.Data.CastleParts).Build.Plain
 function C.Sync()
 	local seen = {}
 	local ws = W.Workspace
+	for _, o in pairs(S.PS:GetAll()) do if o.Host and o.Model then o.Model:SetAttribute("ManHost", o.Host.Id) end end -- (ManningService does that)
 	for _, name in ipairs({ "Placed", "CastleRuins" }) do
 		local from = name == "Placed" and S.placed or C.Ruins()
 		local to = ws:FindFirstChild(name)

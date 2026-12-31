@@ -90,7 +90,10 @@ return {
 		Rise = 2.5,              -- how much the line bows up, plus Bow of its length
 		Bow = 0.12,
 		Most = 6, MostCubes = 90, MostCubesTouch = 50, -- lines, cubes at once
-		Glow = 0.55,             -- how see-through the glow round both ends is
+		Near = 0.16, Seconds = 0.22, -- a cube grows and shrinks over this share of the way; seconds until a new line has come out of its giver
+		Fill = 0.72,             -- how see-through the glow over both ends is (the line round them isn't)
+		Up = 1.6,                -- studs over the roof and over the turret where it begins and ends
+		Ground = 0.62, Thick = 0.35, -- where a Water Spout wets the ground: how see-through, studs thick
 	},
 	-- What the cook throws whom (Util.RoomModels Snack); anybody else gets a bun
 	Snacks = {
