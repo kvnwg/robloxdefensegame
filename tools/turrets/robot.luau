@@ -594,6 +594,81 @@ function Brains.WantedPoster(W, obj, how, rng)
 	end
 end
 
+-- rubs the lamp and takes the wish that gets the most; an average hand is slower and picks what comes to mind now and then
+function Brains.GenieLamp(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local side, turnAt, choice, tapAt, upAt = 1, 0, nil, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if not t.OutAt then
+			choice = nil
+			if now >= turnAt then side, turnAt = -side, now + (perfect and 0.13 or 0.17 + 0.14 * rng:NextNumber()) end
+			return { X = side * 0.7, Y = 0, Down = false }
+		end
+		if not choice then
+			local best = -1
+			for i, w in ipairs(P.Wishes) do
+				if i ~= t.Slept then
+					local points = {}
+					for _, m in ipairs(t:Seen(w.Reach)) do table.insert(points, m.Position) end
+					local _, n = M.Spots(points, w.Radius, w.Count)
+					if not perfect and rng:NextNumber() < 0.35 then n = rng:NextNumber() * 6 end
+					if n > best then best, choice = n, i end
+				end
+			end
+			tapAt = now + (perfect and 0.2 or 0.45 + 0.6 * rng:NextNumber())
+		end
+		if now >= tapAt then upAt, tapAt = now + 0.08, now + 0.6 end
+		return { X = (choice - 2) * 0.8, Y = 0, Down = now < upAt }
+	end
+end
+
+-- floods the thick of them, slides to where the next hop gets the most and hops as soon as it can; an average hand is slower and wide of it
+function Brains.GiantBathtub(W, obj, how, rng)
+	local M, V = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local ActPath = W.req("ReplicatedStorage/Shared/Util/ActPath")
+	local perfect = how == "Perfect"
+	local yaw, look, upAt, tapAt, x, wave = nil, 0, 0, 0, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, w = t.A.Pilot, t.Flood
+		if not w then
+			if now >= look then
+				look = now + (perfect and 0.1 or 0.4)
+				local bx, bz = thick(t:Seen(), 10)
+				if bx then yaw = M.Yaw(W.V3(bx - t.Foot.X, 0, bz - t.Foot.Z)) + (perfect and 0 or 0.25 * (rng:NextNumber() - 0.5)) end
+			end
+			if not yaw then return nil end
+			if wave then wave, tapAt = nil, (t.Ready or now) + (perfect and 0.02 or 0.1 + 0.6 * rng:NextNumber()) end
+			if now >= tapAt then upAt, tapAt = now + 0.08, now + 0.4 end
+			return { X = yaw, Y = 0, Down = now < upAt }
+		end
+		if wave ~= w then wave, x, look, tapAt = w, 0, 0, w.From + (perfect and 0.02 or 0.2 + 0.3 * rng:NextNumber()) end
+		if now >= look then
+			look = now + (perfect and 0.08 or 0.35)
+			local k = math.clamp(((w.Hop or now + P.Air) - w.From) / w.Time, 0, 1)
+			local s, wide = V.Wave(t.A, w.Far, k)
+			local at = ActPath.At(w.Way, s) + w.Dir * P.Ahead
+			local side, best = W.V3(-w.Dir.Z, 0, w.Dir.X), -1
+			for i = -4, 4 do
+				local n = #t:Near(at + side * V.Crest(i / 4, wide) + W.V3(0, 1, 0), P.Radius) - math.abs(i / 4 - w.X) * 0.3
+				if n > best then best, x = n, i / 4 end
+			end
+			if not perfect then x = math.clamp(x + 0.9 * (rng:NextNumber() - 0.5), -1, 1) end
+		end
+		if not w.Hop and now >= tapAt and now >= (w.Dry or 0) then
+			upAt, tapAt = now + 0.07, now + P.Air + (perfect and 0.05 or 0.12 + 0.35 * rng:NextNumber())
+		end
+		local a = math.asin(x * math.sin(math.rad(P.Steer)))
+		local side = W.V3(-w.Dir.Z, 0, w.Dir.X)
+		return { X = M.Yaw(w.Dir * math.cos(a) + side * math.sin(a)), Y = 0, Down = now < upAt }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

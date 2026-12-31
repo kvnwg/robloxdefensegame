@@ -33,6 +33,67 @@ function PilotMoves.Since(x: number, was: number): number
 	return d > PilotMoves.Lap - 1 and 0 or d -- (a hair back: rounding)
 end
 
+-- Rubbing: x goes to and fro; true each time the hand has turned round and come `least` back. s = { } keeps where it was.
+function PilotMoves.Stroke(s, x: number, least: number): boolean
+	if not s.Low then s.Low, s.High, s.Dir = x, x, 0 end
+	if s.Dir ~= 1 and x - s.Low >= least then
+		s.Dir, s.Low, s.High = 1, x, x
+		return true
+	elseif s.Dir ~= -1 and s.High - x >= least then
+		s.Dir, s.Low, s.High = -1, x, x
+		return true
+	end
+	s.Low, s.High = math.min(s.Low, x), math.max(s.High, x)
+	return false
+end
+
+-- Where `count` rounds of radius r catch the most: the thickest spot, then the thickest of those that are left, and so on. points = a list of
+-- { X, Z }. Returns the spots { { X, Z, N } } and how many they catch in all.
+function PilotMoves.Spots(points, r: number, count: number): ({ any }, number)
+	local spots, sum, caught = {}, 0, table.create(#points, false)
+	local r2 = r * r
+	for _ = 1, count do
+		local best, bx, bz = 0, 0, 0
+		for i = 1, #points, math.max(1, #points // 40) do
+			if not caught[i] then
+				local a, n, x, z = points[i], 0, 0, 0
+				for j, b in ipairs(points) do
+					if not caught[j] and (b.X - a.X) ^ 2 + (b.Z - a.Z) ^ 2 <= r2 then n, x, z = n + 1, x + b.X, z + b.Z end
+				end
+				if n > best then best, bx, bz = n, x / n, z / n end
+			end
+		end
+		if best == 0 then break end
+		local n = 0
+		for j, b in ipairs(points) do
+			if not caught[j] and (b.X - bx) ^ 2 + (b.Z - bz) ^ 2 <= r2 then caught[j], n = true, n + 1 end
+		end
+		if n == 0 then break end -- (a ring of them with nobody in its middle)
+		sum += n
+		table.insert(spots, { X = bx, Z = bz, N = n })
+	end
+	return spots, sum
+end
+
+-- A wave on its way (Giant Bathtub; A = its Act): after the share k of its time it is how many of its `far` studs out, and how wide. It slows down
+-- evenly, to half its speed over A.Long studs.
+function PilotMoves.Wave(A, far: number, k: number): (number, number)
+	local slow = 0.5 * far / A.Long
+	local s = far * k * (1 - slow * k / 2) / (1 - slow / 2)
+	return s, A.Wide[1] + (A.Wide[2] - A.Wide[1]) * s / A.Long
+end
+-- How far to its right somebody rides on it whose place is x (-1: the left end, 1: the right one)
+function PilotMoves.Crest(x: number, wide: number): number
+	return x * (wide / 2 - 2.5)
+end
+
+-- Where you look (a flat direction) moves you along it: x goes to where P.Steer degrees off its way dir are its ends, at most P.Slide a second.
+function PilotMoves.Slide(x: number, look: Vector3, dir: Vector3, P, dt: number): number
+	local off = look.X * -dir.Z + look.Z * dir.X
+	local to = math.clamp(off / math.sin(math.rad(P.Steer)), -1, 1)
+	return x + math.clamp(to - x, -P.Slide * dt, P.Slide * dt)
+end
+
 -- where each note of a tune { pitch, length } begins, and where the last one ends
 function PilotMoves.Beats(tune): { number }
 	local at, list = 0, {}

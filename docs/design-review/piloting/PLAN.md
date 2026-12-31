@@ -98,6 +98,7 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | | Feeling | Pointer | Button | Good | Funny | By itself |
 |---|---|---|---|---|---|---|
 | Wanted Poster | Where's Wally with a gun: the quick draw | looks over the sheriff's shoulder into the crowd | a tap: a shot | somebody in the crowd has put on a black hat and a mask: shoot that one first, the sooner the better: both guns go off, with all your other shots put aside. QUICK DRAW!, three in a row SHERIFF! | too late: it shoots his hat off, he stands there bald: TOO SLOW! | - (its hat jumps after 1.3 s, a red ring after 2.7) |
+| Genie Lamp | rubbing up a giant, then: be careful what you wish for | left, right, left, right rubs the lamp; then left, middle, right are three wishes | a tap: that one | every stroke he shoots further out of the lamp; light falls from the wish you point at onto whom it would get, gold when none gets more. GRANTED!, three in a row MASTER! | the one you had last sleeps, in a nightcap: SHHH! ASLEEP; a poor choice: IF YOU SAY SO... | nobody chooses for 3 s: HE PICKED ONE! |
 
 ## Tests and pictures
 - `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.

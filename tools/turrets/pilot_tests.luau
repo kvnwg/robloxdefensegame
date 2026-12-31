@@ -197,8 +197,9 @@ for _, id in ipairs(WAYS) do
 	local before = acts
 	steps(W, 4, keep)
 	ok(acts > before, "(this test would see its own act: %d)", acts)
-	acts = 0
 	local hands = Robot.Hands(W, W.Player, Robot.Brain(W, t, "Perfect", 3), 0.06)
+	steps(W, 0.15, function(dt) hands(W.Clock(), dt) end) -- (until its first move has got to the server)
+	acts = 0
 	local most, least = 0, 9
 	steps(W, 20, function(dt) -- (monsters come in no fixed order here: it isn't the same game twice)
 		hands(W.Clock(), dt)
@@ -1107,6 +1108,167 @@ if table.find(WAYS, "WantedPoster") then
 	steps(W, 0.3)
 	ok(act.Mask == nil, "nobody on it: no mask")
 	clean(W, "wanted")
+end
+
+if table.find(WAYS, "GenieLamp") then
+	print("three wishes")
+	local W = world("GenieLamp")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- the sums: a hand that trembles is no stroke, one that goes to and fro is
+	local hand, n = {}, 0
+	for i = 0, 50 do if M.Stroke(hand, 0.1 * (i % 2), 0.45) then n += 1 end end
+	ok(n == 0, "a tremble isn't rubbing (%d)", n)
+	hand, n = {}, 0
+	for i = 0, 60 do if M.Stroke(hand, math.sin(i * math.pi / 6) * 0.6, 0.45) then n += 1 end end
+	ok(n >= 9 and n <= 11, "five times to and fro is ten strokes (%d)", n)
+	local function at(x, z) return { X = x, Z = z } end
+	local list, sum = M.Spots({ at(0, 0), at(1, 0), at(0, 1), at(20, 0), at(21, 0), at(50, 0) }, 3, 2)
+	ok(#list == 2 and list[1].N == 3 and list[2].N == 2 and sum == 5, "two rounds: the thickest spot, then the next (%d)", sum)
+	ok(#M.Spots({}, 3, 2) == 0 and #M.Spots({ at(0, 0) }, 3, 5) == 1, "nobody, one")
+	local mobs = crowd(W, 14, 1e12, V3(0, 0, -30))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function count(name) local c = 0 for _, e in ipairs(got) do if e[1] == name then c += 1 end end return c end
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end end
+	local no = 0
+	local function lever(x) no += 1 send(W, "ManPilot", W.Player, no, x, 0) end
+	local function wish(x)
+		no += 1 send(W, "ManButton", W.Player, true, no, x, 0)
+		no += 1 send(W, "ManButton", W.Player, false, no, x, 0, 0.02)
+		steps(W, DT)
+	end
+	local function rub(strokes)
+		for i = 1, strokes do
+			lever(i % 2 == 0 and 0.7 or -0.7)
+			steps(W, 0.13)
+		end
+	end
+	lever(0)
+	steps(W, 0.1)
+	wish(0)
+	ok(count("Granted") == 0 and act.Obj.Model:GetAttribute("Act_Rub") == 0, "not rubbed: no wish")
+	rub(P.Rubs + 1)
+	ok(act.OutAt ~= nil and act.Obj.Model:GetAttribute("Act_Rub") == 1, "rubbed: he is out")
+	wish(-0.8)
+	ok(count("Granted") == 1 and last("Granted")[2] == 1 and count("Fist") == 1, "left: the fist")
+	ok(act.OutAt == nil and last("Offer")[2] == 1, "he is back in his lamp, the fist sleeps")
+	steps(W, 1)
+	ok(last("Hit") and last("Hit")[4] >= 5, "it hits the thick of them (%d)", last("Hit") and last("Hit")[4] or -1)
+	rub(P.Rubs + 2)
+	wish(-0.8)
+	ok(count("Granted") == 1, "the one you had last sleeps")
+	wish(0)
+	ok(count("Granted") == 2 and last("Granted")[2] == 2, "the middle one: anvils")
+	steps(W, 1.2)
+	ok(count("Anvil") >= 2 and count("Anvil") == count("Clang"), "every anvil lands (%d, %d)", count("Anvil"), count("Clang"))
+	rub(P.Rubs + 2)
+	wish(0.8)
+	ok(last("Granted")[2] == 3 and last("Trio") and #last("Trio")[2] >= 1, "right: golden ones, %d", last("Trio") and #last("Trio")[2] or 0)
+	ok(#act:Helpers() == 0, "nobody of the act's own runs about meanwhile")
+	local skill = W.Pilots:Of(W.Player).Skill
+	ok(skill > 0.2, "good wishes count (%.2f)", skill)
+	-- never making up your mind
+	rub(P.Rubs + 2)
+	local was = count("Granted")
+	for i = 1, 40 do lever(0.1 * (i % 2)) steps(W, 0.1) end
+	ok(count("Granted") == was + 1 and last("Granted")[4] == true, "after %.1f s he picks one himself", P.Patience)
+	-- a cheat: a press a frame without rubbing
+	table.clear(got)
+	lever(0)
+	steps(W, P.Least + 0.1)
+	for i = 1, 60 do if i % 3 == 0 then wish(i % 2 == 0 and 0.1 or 0) else steps(W, DT) end end
+	ok(count("Granted") == 0, "no rubbing, no wishes (%d)", count("Granted"))
+	-- and one who rubs 30 times a second (the lever thrown from end to end with every press) gets one every P.Least seconds at most
+	table.clear(got)
+	for i = 1, 60 do if i % 2 == 0 then wish(i % 4 == 0 and 1 or -1) else steps(W, DT) end end
+	ok(count("Granted") <= 1 + math.ceil(2 / P.Least), "no more than one in %.2f s (%d in 2 s)", P.Least, count("Granted"))
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Obj.Model:GetAttribute("Act_Rub") == nil, "nobody on it: he is as he was")
+	steps(W, 3)
+	clean(W, "genie")
+end
+
+if table.find(WAYS, "GiantBathtub") then
+	print("riding the wave")
+	local W = world("GiantBathtub")
+	local t, P, A = W.T, W.T.Item.Act.Pilot, W.T.Item.Act
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- the sums
+	local s1, w1 = M.Wave(A, A.Long, 1)
+	local s0, w0 = M.Wave(A, A.Long, 0)
+	ok(near(s0, 0, 1e-6) and near(s1, A.Long, 1e-6) and near(w0, A.Wide[1], 1e-6) and near(w1, A.Wide[2], 1e-6), "the wave starts at the tub and ends where it should (%.1f to %.1f)", s0, s1)
+	local x, frames = 0, 0
+	while x < 0.999 and frames < 200 do x, frames = M.Slide(x, V3(1, 0, 0), V3(0, 0, -1), P, DT), frames + 1 end
+	ok(near(frames * DT, 1 / P.Slide, 0.05), "from the middle to the right end it slides %.2f s", frames * DT)
+	ok(M.Slide(0, V3(0, 0, -1), V3(0, 0, -1), P, DT) == 0, "straight ahead is the middle")
+
+	crowd(W, 26, 1e12, V3(0, 0, -30))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function count(name) local c = 0 for _, e in ipairs(got) do if e[1] == name then c += 1 end end return c end
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end end
+	local no, wag = 0, 0
+	local function look(yaw) no += 1 wag = 0.02 - wag send(W, "ManPilot", W.Player, no, yaw + wag, 0) end
+	local function press()
+		no += 1 send(W, "ManButton", W.Player, true, no, wag, 0)
+		no += 1 send(W, "ManButton", W.Player, false, no, wag, 0, 0.02)
+		steps(W, DT)
+	end
+	local function till(s, fn) -- (the hand is never quite still)
+		for i = 1, math.ceil(s / 0.2) do look(0) steps(W, 0.2) if fn and fn() then return end end
+	end
+	look(0)
+	steps(W, 0.1)
+	if act.Flood then till(6, function() return act.Flood == nil end) end -- (it had tipped over by itself)
+	till(1.5)
+	table.clear(got)
+	press()
+	ok(count("Tip") == 1 and last("Tip")[5] == true and act.Flood and act.Flood.Pilot ~= nil, "a press tips it over, and they ride it")
+	press()
+	ok(count("Hop") == 0, "no hopping before the water is down")
+	steps(W, act.Flood.From - W.Clock() + 0.3)
+	press()
+	ok(count("Hop") == 1, "on the wave a press is a hop")
+	press()
+	ok(count("Hop") == 1, "not in the air")
+	steps(W, P.Air + 0.1)
+	ok(count("Stomp") == 1, "and it comes down")
+	local keep = act.Flood.Keep
+	ok(last("Stomp")[3] == 0 and act.Flood.Dry ~= nil or last("Stomp")[3] > 0 and keep < act.Flood.Shot.Total * P.HopShare, "on nobody it lies there a moment and keeps its money, on somebody it is spent (%d hit)", last("Stomp")[3])
+	till(4, function() return act.Flood == nil end)
+	steps(W, P.Dive.Seconds + 0.2)
+	ok(count("Quack") == 1 and count("Squash") == 1 and last("Squash")[3] > 0, "at the end a dive into the thick of them (%d hit)", last("Squash") and last("Squash")[3] or -1)
+	ok(W.Pilots:Of(W.Player).Skill > 0, "that counts")
+	-- a press while the duck is still coming home isn't lost
+	table.clear(got)
+	press()
+	till(1)
+	ok(count("Tip") == 1, "a moment too early: it tips as soon as the duck is back")
+	-- getting off in the middle: the wave rolls on
+	steps(W, act.Flood.From - W.Clock() + 0.4)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.1)
+	ok(act.Flood and act.Flood.Pilot == nil and act.Obj.Model:GetAttribute("Act_Slide") == nil, "off: it rolls on without them")
+	steps(W, 4)
+	ok(count("Squash") == 1 and (act.Obj.Model:GetAttribute("PilotSkill") or 0) == 0, "to the end, and nobody's score")
+	-- getting on while one is rolling: straight onto it
+	crowd(W, 14, 1e12, V3(0, 0, -30))
+	for i = 1, 240 do if act.Flood and W.Clock() > act.Flood.From then break end steps(W, DT) end
+	ok(act.Flood ~= nil and not act.Flood.Ride, "its own wave")
+	mount(W, t)
+	no = 0
+	till(0.4) -- (the turret looks now and then who is on it)
+	ok(count("Board") == 1 and act.Flood and act.Flood.Pilot ~= nil, "getting on puts you on the duck")
+	steps(W, 4)
+	W.Man:Dismount(W.Player)
+	steps(W, 2)
+	clean(W, "bathtub")
 end
 
 if table.find(WAYS, "Mousetrap") then
