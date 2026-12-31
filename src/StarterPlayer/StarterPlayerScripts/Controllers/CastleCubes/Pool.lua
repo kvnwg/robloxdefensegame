@@ -2,9 +2,10 @@
 -- written only when it changes, and everything that moves in a frame goes in one BulkMoveTo.
 --   Pool.Take(sx, sy, sz, color, neon, shadow) -> o   o.P is the Part (parked until Pool.Place)
 --   Pool.Paint(o, color) / Pool.Resize(o, sx, sy, sz) / Pool.Shade(o, castsShadow) / Pool.Place(o, cframe)
---   Pool.Give(o)          back to the pool; it can be taken again after the next Flush
+--     (placed twice in a frame, the last one counts; Resize -> true when it wasn't that size)
+--   Pool.Give(o)          back to the pool; it can be taken again at once
 --   Pool.Flush()          once a frame, after everything else
---   Pool.Trim(keep, most)   destroys the free ones above `keep`, at most `most`
+--   Pool.Trim(keep, most)   destroys the free ones above `keep`, at most `most`; right after a Flush
 --   Pool.Wrap(part) -> o  a part of someone else's (a merged look): Place it, and Park it instead of giving it back
 local Pool = {}
 
@@ -12,8 +13,9 @@ local Data = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local PLAIN, GLOW = (Enum.Material :: any)[Data.Material.Default], (Enum.Material :: any)[Data.Material.Window]
 
 local AWAY = CFrame.new(0, 12000, 0) -- parked parts: far above anything drawn
-local free, cooling = {}, {}
+local free = {}
 local moveParts, moveTo, moves = {}, {}, 0
+local frame = 0
 local folder
 Pool.Made, Pool.Used, Pool.Plain, Pool.Glow = 0, 0, PLAIN, GLOW
 
@@ -65,15 +67,20 @@ function Pool.Paint(o, color: Color3)
 	end
 end
 
-function Pool.Resize(o, sx: number, sy: number, sz: number)
-	if o.X ~= sx or o.Y ~= sy or o.Z ~= sz then
-		o.X, o.Y, o.Z = sx, sy, sz
-		o.P.Size = Vector3.new(sx, sy, sz)
-	end
+function Pool.Resize(o, sx: number, sy: number, sz: number): boolean
+	if o.X == sx and o.Y == sy and o.Z == sz then return false end
+	o.X, o.Y, o.Z = sx, sy, sz
+	o.P.Size = Vector3.new(sx, sy, sz)
+	return true
 end
 
 function Pool.Place(o, cf: CFrame)
+	if o.Frame == frame then -- (a part may be in one BulkMoveTo only once)
+		moveTo[o.Slot] = cf
+		return
+	end
 	moves += 1
+	o.Frame, o.Slot = frame, moves
 	moveParts[moves], moveTo[moves] = o.P, cf
 end
 
@@ -88,7 +95,7 @@ function Pool.Give(o)
 	Pool.Place(o, AWAY)
 	Pool.Used -= 1
 	o.Flash = nil
-	cooling[#cooling + 1] = o -- (not free yet: a part may be in one BulkMoveTo only once)
+	free[#free + 1] = o
 end
 
 function Pool.Flush(): number
@@ -99,15 +106,12 @@ function Pool.Flush(): number
 		table.clear(moveTo)
 		moves = 0
 	end
-	if #cooling > 0 then
-		table.move(cooling, 1, #cooling, #free + 1, free)
-		table.clear(cooling)
-	end
+	frame += 1
 	return n
 end
 
 function Pool.Free(): number
-	return #free + #cooling
+	return #free
 end
 
 function Pool.Trim(keep: number, most: number?)

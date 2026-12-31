@@ -610,7 +610,7 @@ local DEBUG = {
 	-- front of the admin, "Merged" = merged looks on / off, "Clear"
 	CubeTest = function(what, player)
 		local CastleTest = require(script.Parent.CastleTest)
-		local fn = ({ Ring = CastleTest.Ring, One = CastleTest.One, Merged = CastleTest.Merged, Clear = CastleTest.Clear })[what]
+		local fn = ({ Ring = CastleTest.Ring, One = CastleTest.One, Rooms = CastleTest.Rooms, Merged = CastleTest.Merged, Clear = CastleTest.Clear })[what]
 		if not fn then return false end
 		return fn(player)
 	end,

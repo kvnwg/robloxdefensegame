@@ -484,21 +484,26 @@ with the same name: `Shared.Turrets.<Id>` (data), `Shared.TurretModels.<Id>` (lo
 - For the switch: old entries of the rarest-pull leaderboard number items by their place in `ItemCatalog.All`; the balance model's `HitStopBoss` doesn't
   know that bosses stop less.
 
-### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` part B)
-A test only: ADMIN > TOOLS "Cube test". Walls and rooms made of 2-stud cubes that crumble where they are hit and build back up.
-- `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleParts`: the maths with no
-  Instances: `Cubes` (a look), `Boxes` (few blocks for the same look), `Core` (dark filling behind the joints), `Order` (what goes
-  first: near the hit, top before bottom, nothing left floating, the last row and what carries something go last), `Count` (cubes
-  for a health), `Rise` (the way back, from the ground up).
-- A part is a Model tagged `CastlePart` with a solid box and attributes (`Shape Style Seed Roof Health MaxHealth LastHit Carry`). The server
-  only sets those; `Controllers.CastleCubesController` draws it on each client: whole = one merged mesh
-  (`CastleCubes.Bake`, `GeometryService:UnionAsync` on the client, never seen in Studio yet) or 20 to 120 blocks while that isn't
-  ready; hit = single cubes from a pool (`Pool`, one BulkMoveTo a frame), falling and flying cubes by simple sums (`Movers`), dust and
-  sounds (`Fx`), numbers for the test (`Meter`). It stops when nothing changes.
+### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` parts B and C)
+A test only: ADMIN > TOOLS "Cube test". Walls and hollow rooms made of 0.75-stud cubes (about 1,200 a wall, 1,600 to 2,100 a room; the first version
+had 152 and 326) that crumble where they are hit and build back up. Pictures: `castle/cubes-fine.jpg`.
+- `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleMasonry`: the stones, beams,
+  windows, trims and insides of each style (Timber, Stone, Sandstone, Marble). `Util.CastleParts`: the maths with no Instances: a look's cubes
+  and stones, its sections, what goes first (near the hit, top before bottom, nothing left floating, the last row and what carries
+  something go last), cubes for a health, the way back from the ground up.
+- A part is a Model tagged `CastlePart` with solid boxes (a room's door is open) and attributes (`Shape Style Seed Roof Theme Tier Health MaxHealth
+  LastHit Carry`). The server only sets those; `Controllers.CastleCubesController` draws it on each client, section by section (`CastleCubes.Draw`):
+  whole = meshes baked in Studio (`tools/castle/bake_looks.luau` -> `ReplicatedStorage.CastleLooks`; 2 or 3 parts), else merged on the client
+  (`CastleCubes.Bake`), else rough boxes; a section that is hit = single cubes from a pool (`Pool`), falling and flying cubes by simple sums
+  (`Movers`), dust and sounds (`Fx`), numbers for the test (`Meter`). It stops when nothing changes. Body and roof are each always
+  all fine or all rough.
+- `CastleCubes.Decor`: puts furniture in rooms near the player from `Util.CastleFurniture` (BUILD part D); without that module rooms are empty.
 - `Services.CastleTest`: the test itself (RunManager DEBUG `CubeTest`).
-- Tests: `tools/castle/cube_tests.luau` (61,155 checks), `tools/castle/controller_sim.luau` (about 13,000); pictures with `render.js`.
-- For step 1: rooms you can walk in, blocking monsters, joining; the window where a wall joins a room; a part that moves is
-  redrawn from scratch (too dear for slow sinking in Swamp mud).
+- **After any change to `Data.CastleParts`, `Util.CastleMasonry` or `Util.CastleParts` bake again** (looks carry a print of the maths they came from).
+- Tests: `tools/castle/cube_tests.luau` (166,000 checks), `controller_sim.luau` (29,000); pictures with `export.luau` and `render.js`.
+- To watch in Studio: triangles (pointed roofs 12,000 to 14,300 by estimate), the size of the place file, the worst script time while five
+  parts break (4 to 10 ms in Lune), and a whole castle falling at once (about 9,000 rough boxes for a few seconds).
+- For step 1: blocking monsters, joining rooms; a part that moves is redrawn from scratch (too dear for slow sinking in Swamp mud).
 
 ## Progress
 

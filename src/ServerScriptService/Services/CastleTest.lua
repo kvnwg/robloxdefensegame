@@ -1,18 +1,22 @@
--- CastleTest: the cube test of the castle rework (step 0; docs/design-review/castle/BUILD.md part B). ADMIN > TOOLS
+-- CastleTest: the cube test of the castle rework (docs/design-review/castle/BUILD.md parts B to D). ADMIN > TOOLS
 -- "Cube test" only (RunManager DEBUG CubeTest); the running game never calls it. It puts up castle parts made of cubes
 -- and lets some of them lose their health, hold at 1%, go, and come back, so the look and the frame time can be judged.
 -- The server only sets attributes; Controllers.CastleCubesController draws. Numbers: Data.CastleParts.Test.
 --   CastleTest.Ring(player)   60 parts: a square of walls and towers round the plaza, 5 of them breaking
 --   CastleTest.One(player)    a wall and a room with a room on top, in front of the player, both breaking (to film)
---   CastleTest.Merged()       the merged looks on or off, for comparing (workspace attribute CubeBake)
+--   CastleTest.Rooms(player)  four rooms side by side, one per style, that stay whole: to walk in and look round
+--   CastleTest.Merged()       how whole parts are drawn, for comparing: baked meshes, merged on this machine, plain boxes
+--                             (workspace attribute CubeBake, see Controllers.CastleCubes.Bake)
 --   CastleTest.Clear()        everything away; also when a run starts or ends
 -- While it runs, workspace attribute CubeTest = the phase; clients print their numbers once a second meanwhile.
+-- A room is hollow: its floor, ceiling and walls are solid boxes of their own, the door is open.
 -- Monsters ignore the parts in this step (they don't block, and paths go through them).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("CastleParts"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local T, CUBE = Data.Test, Data.Cube
 
 local CastleTest = {}
@@ -32,6 +36,39 @@ local function sizeOf(shape: string): Vector3
 	return Vector3.new(c[1], c[2], c[3]) * CUBE
 end
 
+-- the solid boxes of a part: { middle, size } in studs in its space
+local function solids(shape: string)
+	local S = Data.Shapes[shape]
+	local size = sizeOf(shape)
+	if not S.Hollow then return { { Vector3.zero, size } } end
+	local h, wall, slab, door = size / 2, S.Thick * CUBE, CUBE, S.Door
+	local list = {}
+	local function add(x0, y0, z0, x1, y1, z1)
+		local a, b = Vector3.new(x0, y0, z0), Vector3.new(x1, y1, z1)
+		table.insert(list, { (a + b) / 2, b - a })
+	end
+	local low, high = -h.Y + slab, h.Y - slab
+	add(-h.X, -h.Y, -h.Z, h.X, low, h.Z) -- the floor
+	add(-h.X, high, -h.Z, h.X, h.Y, h.Z) -- the ceiling
+	add(-h.X, low, -h.Z, -h.X + wall, high, h.Z)
+	add(h.X - wall, low, -h.Z, h.X, high, h.Z)
+	add(-h.X + wall, low, h.Z - wall, h.X - wall, high, h.Z)
+	local w, top = door.Width * CUBE / 2, -h.Y + (door.To + 1) * CUBE -- the front, with the doorway
+	add(-h.X + wall, low, -h.Z, -w, high, -h.Z + wall)
+	add(w, low, -h.Z, h.X - wall, high, -h.Z + wall)
+	add(-w, top, -h.Z, w, high, -h.Z + wall)
+	return list
+end
+
+-- what a room is furnished as: not the same as the one under it (nil while there is no furniture: Util.CastleFurniture)
+local lastTheme = nil
+local function themeOf(seed: number): string?
+	local module = Shared:WaitForChild("Util"):FindFirstChild("CastleFurniture")
+	local ok, theme = pcall(function() return module and (require(module) :: any).Theme(seed, { lastTheme }) end)
+	lastTheme = ok and theme or nil
+	return lastTheme
+end
+
 -- one part: `foot` = the middle of its underside, front = -Z
 local function part(shape: string, style: string, seed: number, roof: string, foot: CFrame, carries: boolean?)
 	local size = sizeOf(shape)
@@ -43,16 +80,27 @@ local function part(shape: string, style: string, seed: number, roof: string, fo
 	box.Size = size
 	box.CFrame = foot * CFrame.new(0, size.Y / 2, 0)
 	box.Transparency = 1
-	box.Anchored, box.CanCollide, box.CanTouch, box.CanQuery, box.CastShadow = true, true, false, false, false
+	box.Anchored, box.CanCollide, box.CanTouch, box.CanQuery, box.CastShadow = true, false, false, false, false
 	box.Parent = model
-	local through = Instance.new("PathfindingModifier")
-	through.PassThrough = true
-	through.Parent = box
 	model.PrimaryPart = box
+	for _, b in ipairs(solids(shape)) do
+		local p = Instance.new("Part")
+		p.Name = "Solid"
+		p.Size, p.CFrame, p.Transparency = b[2], box.CFrame * CFrame.new(b[1]), 1
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, true, false, false, false
+		local through = Instance.new("PathfindingModifier")
+		through.PassThrough = true
+		through.Parent = p
+		p.Parent = model
+	end
 	model:SetAttribute("Shape", shape)
 	model:SetAttribute("Style", style)
 	model:SetAttribute("Seed", seed)
 	model:SetAttribute("Roof", roof)
+	if Data.Shapes[shape].Hollow then
+		model:SetAttribute("Theme", themeOf(seed))
+		model:SetAttribute("Tier", T.Tiers[(seed - 1) % #T.Tiers + 1])
+	end
 	model:SetAttribute("MaxHealth", MAX_HEALTH)
 	model:SetAttribute("Health", MAX_HEALTH)
 	if carries then -- a room of the same size stands on it
@@ -66,7 +114,7 @@ end
 
 ---------------------------------------------------------------- hits and phases
 local function someoneInside(box: BasePart): boolean
-	local half = box.Size / 2 + Vector3.new(1.5, 2.5, 1.5)
+	local half = box.Size / 2 + Vector3.new(1, 2.4, 1) -- (a character standing on it isn't inside)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 		if root then
@@ -78,20 +126,25 @@ local function someoneInside(box: BasePart): boolean
 end
 
 local function setHealth(model, share: number)
-	local box = model.PrimaryPart
 	model:SetAttribute("Health", MAX_HEALTH * share)
-	if share <= 0 then
-		box.CanCollide = false
-	elseif not box.CanCollide then
-		task.spawn(function() -- solid again once nobody stands in it
-			while model.Parent and (model:GetAttribute("Health") or 0) > 0 do
-				if not someoneInside(box) then
-					box.CanCollide = true
-					return
-				end
-				task.wait(0.25)
+	for _, p in ipairs(model:GetChildren()) do
+		if p.Name == "Solid" then
+			if share <= 0 then
+				p.CanCollide = false
+			elseif not p.CanCollide and not p:GetAttribute("Waits") then
+				p:SetAttribute("Waits", true)
+				task.spawn(function() -- solid again once nobody stands in it
+					while p.Parent and (model:GetAttribute("Health") or 0) > 0 do
+						if not someoneInside(p) then
+							p.CanCollide = true
+							break
+						end
+						task.wait(0.25)
+					end
+					p:SetAttribute("Waits", nil)
+				end)
 			end
-		end)
+		end
 	end
 end
 
@@ -226,20 +279,26 @@ function CastleTest.Ring(player: Player?): (any, string?)
 	return "Cube test: the ring stands in " .. T.Empty .. " s; numbers in the Output"
 end
 
-function CastleTest.One(player: Player?): (any, string?)
+-- a place on the ground in front of the player, its front looking at them
+local function before(player: Player?, away: number): CFrame?
 	local character = player and player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root then return false, "Your character isn't there" end
-	local mine = start()
+	if not root then return nil end
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = look.Magnitude > 0.01 and look.Unit or Vector3.zAxis
-	local at = root.Position + look * T.OneAway
+	local at = root.Position + look * away
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character :: any }
 	local ground = workspace:Raycast(at + Vector3.new(0, 30, 0), Vector3.new(0, -200, 0), params)
 	at = Vector3.new(at.X, ground and ground.Position.Y or root.Position.Y - 3, at.Z)
-	local foot = CFrame.lookAt(at, at - look) -- its front looks at the player
+	return CFrame.lookAt(at, at - look)
+end
+
+function CastleTest.One(player: Player?): (any, string?)
+	local foot = before(player, T.OneAway)
+	if not foot then return false, "Your character isn't there" end
+	local mine = start()
 	local w = sizeOf("Room").X
 	local wall = part("Wall", "Stone", 1, "Battlements", foot * CFrame.new(w / 2, 0, 0))
 	local room = part("Room", "Stone", 2, "Flat", foot * CFrame.new(-w / 2, 0, 0), true)
@@ -248,11 +307,24 @@ function CastleTest.One(player: Player?): (any, string?)
 	return "Cube test: a wall and two rooms in front of you"
 end
 
+function CastleTest.Rooms(player: Player?): (any, string?)
+	local foot = before(player, T.OneAway)
+	if not foot then return false, "Your character isn't there" end
+	start()
+	local w = sizeOf("Room").X
+	for k, style in ipairs(T.Styles) do
+		part("Room", style, k, k % 2 == 1 and "Battlements" or "Pointed", foot * CFrame.new((k - (#T.Styles + 1) / 2) * w, 0, 0))
+	end
+	phase("rooms to walk in")
+	return "Cube test: four rooms in front of you; they stay until \"Cube test: clear\""
+end
+
 function CastleTest.Merged(): string
 	local now = workspace:GetAttribute("CubeBake")
-	if now == nil then now = Data.Bake.Enabled end
-	workspace:SetAttribute("CubeBake", not now)
-	return "Merged looks " .. (now and "off: whole parts are drawn in blocks" or "on")
+	local after = now == nil and "Merge" or now == "Merge" and "Boxes" or nil
+	workspace:SetAttribute("CubeBake", after)
+	return "Whole parts are now " .. (after == "Merge" and "merged on this machine" or after == "Boxes" and "plain boxes"
+		or "the baked meshes (merged on this machine where there are none)")
 end
 
 function CastleTest.Clear(): string

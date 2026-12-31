@@ -102,7 +102,8 @@ return {
 		-- and build back up, with the frame time in the Output once a second while it runs
 		{ Title = "Cube test", List = {
 			{ "Cube test: 60 parts", "CubeTest", "Ring" }, { "Cube test: one wall", "CubeTest", "One" },
-			{ "Cube test: merged looks on / off", "CubeTest", "Merged" }, { "Cube test: clear", "CubeTest", "Clear" },
+			{ "Cube test: rooms to walk in", "CubeTest", "Rooms" }, { "Cube test: baked / merged / boxes", "CubeTest", "Merged" },
+			{ "Cube test: clear", "CubeTest", "Clear" },
 		} },
 		{ Title = "Hit stop", List = {
 			{ "Hit stop log", "WatchHitReact", "3" }, { "Hit stop poke", "WatchHitReact", "3 poke" },
