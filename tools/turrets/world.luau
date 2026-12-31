@@ -14,7 +14,7 @@ local L = require("../gadgets/loader")
 local Stub = require("./stub")
 local CFrame, Vector3, Color3, Enum = roblox.CFrame, roblox.Vector3, roblox.Color3, roblox.Enum
 
-local W = { Now = 1000, Made = 0, Sounds = {}, Shakes = {}, Puffs = {}, Warns = {}, Bulk = 0, Moved = 0, FloorY = 0 }
+local W = { Now = 1000, Made = 0, Sounds = {}, Shakes = {}, Puffs = {}, Warns = {}, Bulk = 0, Moved = 0, FloorY = 0, Boxes = {} }
 
 ---------------------------------------------------------------- signals and Instances
 local function Signal()
@@ -34,7 +34,8 @@ W.Signal = Signal
 
 local ISA = {
 	Part = { "BasePart" }, WedgePart = { "BasePart" }, UnionOperation = { "BasePart" }, PointLight = { "Light" }, SpotLight = { "Light" },
-	Model = { "PVInstance" }, Motor6D = { "JointInstance" },
+	Model = { "PVInstance" }, Motor6D = { "JointInstance" }, Frame = { "GuiObject" }, TextLabel = { "GuiObject" }, ImageLabel = { "GuiObject" },
+	TextButton = { "GuiObject", "GuiButton" }, UIListLayout = { "UIGridStyleLayout" },
 }
 local PART = { Size = Vector3.new(4, 1, 2), CFrame = CFrame.new(), Transparency = 0, LocalTransparencyModifier = 0, Color = Color3.new(0.6, 0.6, 0.6),
 	Material = Enum.Material.Plastic, Shape = Enum.PartType.Block, Reflectance = 0 }
@@ -43,7 +44,11 @@ local DEFAULT = {
 	Attachment = { CFrame = CFrame.new() }, Motor6D = { C0 = CFrame.new(), C1 = CFrame.new(), Transform = CFrame.new() },
 	Beam = { Enabled = true, Width0 = 1, Width1 = 1 }, ParticleEmitter = { Enabled = true },
 }
+local EVENTS = {}
+for _, k in ipairs({ "AttributeChanged", "ChildAdded", "ChildRemoved", "OnClientEvent", "AncestryChanged", "MouseButton1Down", "Activated", "MouseEnter", "MouseLeave",
+	"InputBegan" }) do EVENTS[k] = true end
 local M = {} -- methods
+local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = true }
 local Mock = {}
 local raw = setmetatable({}, { __mode = "k" }) -- instance -> its table
 
@@ -53,7 +58,7 @@ Mock.__index = function(self, k)
 	local v = d.Props[k]
 	if v ~= nil then return v end
 	if k == "Position" and d.Props.CFrame then return d.Props.CFrame.Position end
-	if k == "AttributeChanged" or k == "ChildAdded" or k == "ChildRemoved" or k == "OnClientEvent" or k == "AncestryChanged" then
+	if EVENTS[k] then
 		d.Signals[k] = d.Signals[k] or Signal()
 		return d.Signals[k]
 	end
@@ -76,11 +81,15 @@ Mock.__newindex = function(self, k, v)
 		if v and raw[v].Signals.ChildAdded then raw[v].Signals.ChildAdded:Fire(self) end
 		return
 	end
-	if k == "Position" then
+	if k == "Position" and not GUI[d.Class] then
 		d.Props.CFrame = CFrame.new(v) * (self.CFrame or CFrame.new()).Rotation
 		return
 	end
 	d.Props[k] = v
+	if next(d.Signals) then
+		local s = d.Signals["A_P_" .. k]
+		if s then s:Fire() end
+	end
 end
 Mock.__tostring = function(self) return raw[self].Props.Name end
 
@@ -158,10 +167,28 @@ function M:BulkMoveTo(parts, cfs)
 	W.Moved += #parts
 	for i, p in ipairs(parts) do raw[p].Props.CFrame = cfs[i] end
 end
+-- (the floor, and W.Boxes: { x0, x1, y0, y1, z0, z1 } each)
 function M:Raycast(from, dir)
 	local y = W.FloorAt and W.FloorAt(from) or W.FloorY
-	return from.Y + dir.Y < y and from.Y >= y and { Position = Vector3.new(from.X, y, from.Z) } or nil
+	local first = from.Y + dir.Y < y and from.Y >= y and (from.Y - y) / -dir.Y or nil
+	for _, b in ipairs(W.Boxes) do
+		local a, z = 0, first or 1
+		for i, e in ipairs({ { from.X, dir.X }, { from.Y, dir.Y }, { from.Z, dir.Z } }) do
+			local lo, hi = b[i * 2 - 1], b[i * 2]
+			if math.abs(e[2]) < 1e-9 then
+				if e[1] < lo or e[1] > hi then z = -1 end
+			else
+				local p, q = (lo - e[1]) / e[2], (hi - e[1]) / e[2]
+				a, z = math.max(a, math.min(p, q)), math.min(z, math.max(p, q))
+			end
+		end
+		if a > 0 and a <= z then first = a end -- (from inside one: nothing, as in Roblox)
+	end
+	if not first then return nil end
+	local floor = from.Y + dir.Y * first <= y + 1e-6
+	return { Position = floor and Vector3.new(from.X + dir.X * first, y, from.Z + dir.Z * first) or from + dir * first, Distance = dir.Magnitude * first }
 end
+function M:FireServer(...) if W.OnServer then W.OnServer(self.Name, ...) end end
 W.New = new
 
 -- an Instance built with the real builders (Lune's), as a pretend one
@@ -229,7 +256,9 @@ env.warn = function(...)
 end
 env.os = setmetatable({ clock = function() return W.Now end }, { __index = os })
 env.task = { spawn = function(f, ...) coroutine.wrap(f)(...) end, defer = function(f, ...) coroutine.wrap(f)(...) end,
-	wait = function() if coroutine.isyieldable() then coroutine.yield() end end, delay = function() end }
+	wait = function() if coroutine.isyieldable() then coroutine.yield() end end,
+	delay = function(s, f, ...) table.insert(W.Later, { At = W.Now + (s or 0), Fn = f, Args = table.pack(...) }) end }
+W.Later = {}
 
 local ROOT = "src/StarterPlayer/StarterPlayerScripts/Controllers"
 local STUBS = {
@@ -285,6 +314,17 @@ function W.AddShow(id, source)
 	m.Name, m.Parent = id, controllers:WaitForChild("TurretShows")
 	raw[m].Path, raw[m].Source = id, source
 end
+-- the real script instead of a pretend one, or one that isn't loaded here (cockpit.luau). Before W.Start.
+function W.Real(name)
+	local old = controllers:FindFirstChild(name)
+	if old then old:Destroy() end
+	local m = new("ModuleScript")
+	m.Name, m.Parent = name, controllers
+	raw[m].Path = ROOT .. "/" .. name .. ".lua"
+	raw[m].Source = fs.readFile(raw[m].Path)
+end
+W.Controllers = controllers
+W.Inside = { ISA = ISA, DEFAULT = DEFAULT, M = M, raw = raw, SERVICES = SERVICES, env = env, Beat = beat, RS = RS, Remotes = remotes }
 W.Shared = function(folder, name) return C.requireInst(C.shared[folder][name]) end
 
 ---------------------------------------------------------------- turrets and monsters
@@ -396,6 +436,14 @@ function W.Step(dt)
 	W.Now += dt
 	Kit.Frame() -- (MonsterFxController does this in the game)
 	beat:Fire(dt)
+	for i = #W.Later, 1, -1 do
+		local e = W.Later[i]
+		if e.At <= W.Now then
+			table.remove(W.Later, i)
+			e.Fn(table.unpack(e.Args, 1, e.Args.n))
+		end
+	end
+	if W.Bound then W.Bound(dt) end -- (BindToRenderStep: cockpit.luau)
 	render:Fire(dt)
 	Kit.Step(W.Now, dt)
 	for _, m in ipairs(ws.Enemies:GetChildren()) do solve(m) end

@@ -23,7 +23,7 @@ scene.add(new THREE.HemisphereLight(0xcfe4ff, 0xa3a97a, 1.75));
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.7); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
 scene.add(sun, sun.target);
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
-renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.append(renderer.domElement);
 const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
 
@@ -149,15 +149,19 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
 } else if (VIEW === 'film') {
   // film.luau's frames: every moving part's place at every frame, and the scene it asks for
   const f = data.film, S = f.scene;
-  if (S.wall) castle(...S.wall); if (S.hero) hero(...S.hero);
+  let wallIs = null; if (S.wall) { castle(...S.wall); wallIs = scene.children.at(-1); } if (S.hero) hero(...S.hero);
   const meshes = f.parts.map(p => addPart(scene, p)), I = new THREE.Matrix4(), fx = new THREE.Group(); scene.add(fx);
   const soft = (c, t, o = {}) => new THREE.MeshBasicMaterial({ color: '#' + c, transparent: true, opacity: 1 - t, depthWrite: false, side: THREE.DoubleSide, ...o });
+  if (f.frames[0].gui) await import('./hud.js');
+  const fly = c => { cam.matrixAutoUpdate = false; cam.matrix.copy(M4(c.cf)); cam.matrix.decompose(cam.position, cam.quaternion, cam.scale); cam.updateMatrixWorld(true); cam.fov = c.fov; cam.updateProjectionMatrix(); };
   step = i => {
-    const fr = f.frames[i]; meshes.forEach(m => { m.visible = false; }); fx.clear();
+    const fr = f.frames[i]; if (fr.cam) fly(fr.cam); if (fr.gui) window.hud(fr.gui, f.touch);
+    if (wallIs && fr.cam) Object.assign(wallIs.material, { transparent: fr.see > 0, opacity: 1 - fr.see, depthWrite: !(fr.see > 0) }); // (ManningController: the building under you turns see-through)
+    meshes.forEach(m => { m.visible = false; }); fx.clear();
     for (const [x, y, z, r, ri, c, t] of Object.values(fr.rings)) { const m = new THREE.Mesh(new THREE.RingGeometry(ri, r, 56), soft(c, t)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); fx.add(m); }
     for (const [x, y, z, r, c, t] of Object.values(fr.puffs)) { const m = new THREE.Mesh(ball, soft(c, Math.min(t + .25, 1))); m.scale.setScalar(r); m.position.set(x, y, z); fx.add(m); }
     for (const [a, b, w0, w1, c, t0, t1] of Object.values(fr.beams)) { // a flat band turned to the camera, wide at its far end
-      const A = new THREE.Vector3(...a), Z = new THREE.Vector3(...b), side = Z.clone().sub(A).cross(new THREE.Vector3(...S.cam).sub(A)).normalize(), q = [], col = [], C = new THREE.Color('#' + c);
+      const A = new THREE.Vector3(...a), Z = new THREE.Vector3(...b), side = Z.clone().sub(A).cross(cam.position.clone().sub(A)).normalize(), q = [], col = [], C = new THREE.Color('#' + c);
       for (const [p, w, t] of [[A, w0, t0], [Z, w1, t1]]) for (const s of [-1, 1]) { const v = p.clone().addScaledVector(side, s * w / 2); q.push(v.x, v.y, v.z); col.push(C.r, C.g, C.b, 1 - t); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals();
       fx.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
@@ -168,7 +172,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
       if (c !== p.c || Math.abs(t - p.t) > .01) m.material = material({ ...p, c, t: Math.round(t * 20) / 20 });
     }
   };
-  look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));
+  if (!f.frames[0].cam) look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));
 }
 
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));

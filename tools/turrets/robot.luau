@@ -174,6 +174,7 @@ function Robot.On(W, obj, how, o)
 		Pilots:Init()
 	end
 	local m = { Player = obj.Owner, Obj = obj, Firing = false, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, nil end }
+	obj.Owner:SetAttribute("ManningRange", W.Turret:RangeOf(obj)) -- (as ManningService does)
 	Pilots:Begin(m)
 	assert(m.Pilot, obj.Item.Id .. " can't be piloted")
 	W.Turret:SetManned(obj, m)

@@ -7,6 +7,8 @@
 -- "Real:<Id>" needs no scene: the turret's own act fights a small horde (replay.luau). For every new turret.
 -- "Real:<Id>:<wall height>:<view>": 0 = on the ground, 9 if left out; view "close" looks at the crowd in front of the wall, "top"
 -- at the turret itself, "phone" is a player 45 studs off with a phone's view.
+-- PILOT=Average (or Idle, Perfect) before it: a robot pilots it its own way (docs/design-review/piloting/PLAN.md) and the pictures are the pilot's
+-- own screen (cockpit.luau; PHONE=1: on a phone). PILOT=Average SEEN=1: what somebody else sees of that.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -200,7 +202,13 @@ local stands = process.env.CAM and process.env.CAM:split(",")
 if stands then S.cam = { tonumber(stands[1]), tonumber(stands[2]), tonumber(stands[3]) } end
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
-local onStep
+local onStep, pilot
+local how, seen, phone = process.env.PILOT, process.env.SEEN ~= nil, process.env.PHONE ~= nil
+local Cockpit = how and require("./cockpit")
+if how and not seen then
+	Cockpit.Open(W, { Size = phone and roblox.Vector2.new(844, 390) or roblox.Vector2.new(1280, 720), Touch = phone })
+end
+if how then S.hero = nil end
 if real then
 	-- RUN="26": the player runs about so many studs in front of the wall
 	-- AWAY="1-2.5,4-5.5": in these seconds the camera looks the other way (Garden Gnomes), and the server is told so
@@ -213,8 +221,29 @@ if real then
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
-		Next = tonumber(process.env.NEXT) })
+		Next = tonumber(process.env.NEXT), Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
+	local body, seat = {}, how and R.Item.Act.Pilot.Seat
+	if how then -- the pilot, on their place
+		for _, e in ipairs({ { 0, 1, 0, 1.9, 2, 1, "22304f" }, { 0, 3, 0, 2, 2, 1, "ff8a2b" }, { -1.5, 3, 0, 1, 2, 1, "f2c095" }, { 1.5, 3, 0, 1, 2, 1, "f2c095" },
+			{ 0, 4.6, 0, 1.2, 1.2, 1.2, "f2c095" }, { 0, 5.3, 0, 1.3, 0.4, 1.3, "5a3018" } }) do
+			local p = W.New("Part")
+			p.Size, p.Color, p.Material, p.Parent = V(e[4], e[5], e[6]), roblox.Color3.fromHex(e[7]), roblox.Enum.Material.SmoothPlastic, W.Workspace.Map
+			table.insert(body, { p, CF(e[1], e[2], e[3]) })
+		end
+	end
+	local calm = tonumber(process.env.CALM) or 1.5 -- (seconds before the pilot gets on)
 	onStep = function(t, dt)
+		if how then
+			if not seen and not pilot and t >= calm then pilot = Cockpit.On(W, R, how, { Touch = phone, Seed = tonumber(process.env.SEED) }) end
+			if pilot then pilot.Step(dt) end
+			local hb = R.Model.PrimaryPart
+			local head = R.Model:FindFirstChild("Head")
+			local look = head and head.PrimaryPart and head.PrimaryPart.CFrame.LookVector or hb.CFrame.LookVector
+			local k = R.Item.ModelScale or 1
+			local foot = hb.CFrame.Position - V(0, hb.Size.Y / 2, 0)
+			local at = roblox.CFrame.lookAt(foot, foot + V(look.X, 0, look.Z)) * CF(seat.X * k, seat.Y * k, seat.Z * k)
+			for _, e in ipairs(body) do e[1].CFrame = at * e[2] end
+		end
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
 			R.Said = R.Got[process.env.SAY]
 			local what = {} -- (its numbers and words)
@@ -274,7 +303,12 @@ local function shot()
 			end
 		end
 	end
-	table.insert(frames, { parts = list, rings = rings, beams = beams, puffs = puffs })
+	local frame = { parts = list, rings = rings, beams = beams, puffs = puffs }
+	if how and not seen then
+		frame.see = pilot and W.Shared("Data", "Manning").SeeThrough.Alpha or 0
+		frame.cam, frame.gui = { cf = comps(W.Camera.CFrame), fov = W.Camera.FieldOfView }, Cockpit.Gui(W)
+	end
+	table.insert(frames, frame)
 end
 
 local start, n = W.Now, 1
@@ -286,7 +320,7 @@ while n <= #at do
 		n += 1
 	end
 end
-fs.writeFile(out, serde.encode("json", { turrets = {}, film = { scene = S, parts = parts, frames = frames } }))
+fs.writeFile(out, serde.encode("json", { turrets = {}, film = { scene = S, parts = parts, frames = frames, touch = phone } }))
 local loud = {}
 for _, s in ipairs(W.Sounds) do loud[s.Name] = (loud[s.Name] or 0) + 1 end
 print(name, #frames .. " pictures", #parts .. " parts", #W.Warns .. " warnings", "sounds " .. serde.encode("json", loud))

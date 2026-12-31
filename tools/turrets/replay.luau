@@ -9,10 +9,13 @@
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
 --     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
 --     With = { { Id, x, y, z, yaw }, ... } (more turrets of the player), Speed = the monsters', Lane = how wide they come,
---     Next = 4 (so often, in seconds, the next wave starts) })
+--     Next = 4 (so often, in seconds, the next wave starts),
+--     Pilot = true (the player is on it, Services.PilotService listens: cockpit.luau) or "Average" (a robot on the server's side pilots it: what
+--       somebody else sees), Lag = 0.05 (seconds a message is on its way, here and there) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
+local Robot = require("./robot")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3.new, roblox.CFrame.new
 
@@ -55,7 +58,7 @@ return function(W, id, o)
 		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = real(it.Act), ModelScale = it.ModelScale, Rarity = it.Rarity })) })
 	end
 
-	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj), S = S, Others = others }
+	local R = { Obj = obj, Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj), S = S, Others = others }
 	function R.Look(cf)
 		local p, d = cf.Position, cf.LookVector
 		S.LookRaw(s3(p.X, p.Y, p.Z), s3(d.X, d.Y, d.Z), 50)
@@ -71,6 +74,14 @@ return function(W, id, o)
 		for i, x in ipairs(v) do list[i] = conv(x) end
 		return list
 	end
+	local lag, wire = o.Lag or 0, {}
+	W.Boxes = wall and { { tower[1], tower[2], 0, tower[3], tower[4], tower[4] + tower[5] } } or {}
+	if o.Pilot then
+		R.Robot = Robot.On(S, obj, o.Pilot == true and "Idle" or o.Pilot, { Lag = lag, Seed = o.Seed })
+		-- (Services.ManningService says it to him)
+		W.Player:SetAttribute("ManningRange", S.Turret:RangeOf(obj))
+		W.OnServer = function(name, ...) table.insert(wire, { W.Now + lag, name, table.pack(...) }) end
+	end
 	local batches = {}
 	S.rbx.OnSend = function(remote, at, list)
 		if remote ~= "TurretShow" then return end
@@ -81,7 +92,7 @@ return function(W, id, o)
 			R.Got[msg[2]] = (R.Got[msg[2]] or 0) + 1
 			R.Last = msg
 		end
-		table.insert(batches, { at, out })
+		table.insert(batches, { at, out, W.Now + lag })
 	end
 	local function sync(from, to, names)
 		for k, v in pairs(from:GetAttributes()) do
@@ -91,7 +102,7 @@ return function(W, id, o)
 			if (names and names[k] or string.sub(k, 1, 4) == "Act_" or string.sub(k, 1, 4) == "Copy") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
 		end
 	end
-	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true }
+	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, ManSeat = true }
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
 		TinyUntil = true, TinyTo = true }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
@@ -115,7 +126,8 @@ return function(W, id, o)
 		rawset(S.Root, "Position", s3(p.X, 3, p.Z))
 	end
 	function R.Stop()
-		S.rbx.OnSend = nil
+		S.rbx.OnSend, W.OnServer = nil, nil
+		if R.Robot then R.Robot.Off() end
 		model:Destroy()
 		for _, e in ipairs(others) do e[2]:Destroy() end
 		for _, e in ipairs(mobs) do e.M:Destroy() end
@@ -140,6 +152,12 @@ return function(W, id, o)
 			mine[st.Model] = m
 			table.insert(mobs, { S = st, M = m, High = 2.4 * size })
 		end
+		while wire[1] and wire[1][1] <= W.Now do
+			local e = table.remove(wire, 1)
+			local remote = S.Remotes:FindFirstChild(e[2])
+			if remote then remote.OnServerEvent:Fire(S.Player, table.unpack(e[3], 1, e[3].n)) end
+		end
+		if R.Robot then R.Robot.Step(dt) end
 		S.Step(dt)
 		for i = #mobs, 1, -1 do
 			local e = mobs[i]
@@ -166,7 +184,9 @@ return function(W, id, o)
 		if forced then obj.Model:SetAttribute("Act_" .. forced, value) end
 		sync(obj.Model, model, TURRET)
 		for _, e in ipairs(others) do sync(e[1].Model, e[2], TURRET) end
-		for _, b in ipairs(batches) do W.Remote.OnClientEvent:Fire(b[1], b[2]) end
-		table.clear(batches)
+		while batches[1] and batches[1][3] <= W.Now do
+			local b = table.remove(batches, 1)
+			W.Remote.OnClientEvent:Fire(b[1], b[2])
+		end
 	end, R
 end
