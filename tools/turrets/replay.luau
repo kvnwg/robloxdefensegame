@@ -4,7 +4,8 @@
 -- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
 --     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed, Wave,
---     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile) })
+--     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile),
+--     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -68,13 +69,32 @@ return function(W, id, o)
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
 
 	local mobs, made, start, dead = {}, 0, W.Now, {}
+	local body = {} -- the running player: { part, where on them }
+	if o.Run then
+		for _, e in ipairs({ { 0, 1, 0, 1.9, 2, 1, "22304f" }, { 0, 3, 0, 2, 2, 1, "ff8a2b" }, { -1.5, 3, 0, 1, 2, 1, "f2c095" }, { 1.5, 3, 0, 1, 2, 1, "f2c095" },
+			{ 0, 4.6, 0, 1.2, 1.2, 1.2, "f2c095" }, { 0, 5.3, 0, 1.3, 0.4, 1.3, "5a3018" } }) do
+			local p = W.New("Part")
+			p.Size, p.Color, p.Material, p.Parent = V3(e[4], e[5], e[6]), roblox.Color3.fromHex(e[7]), roblox.Enum.Material.SmoothPlastic, W.Workspace.Map
+			table.insert(body, { p, CF(e[1], e[2], e[3]) })
+		end
+	end
+	local function run(t)
+		local function at(u) return V3(11 * math.sin(u * 1.3), 0, -o.Run + 8 * math.sin(u * 2.1)) end
+		local p, q = at(t), at(t + 0.05)
+		local cf = CF(p, V3(q.X, 0, q.Z)) * CF(0, 0.3 * math.abs(math.sin(t * 9)), 0)
+		for _, e in ipairs(body) do e[1].CFrame = cf * e[2] end
+		rawset(S.Root, "CFrame", S.rbx.CFrame.new(s3(p.X, 3, p.Z)))
+		rawset(S.Root, "Position", s3(p.X, 3, p.Z))
+	end
 	function R.Stop()
 		S.rbx.OnSend = nil
 		model:Destroy()
 		for _, e in ipairs(mobs) do e.M:Destroy() end
 		for _, e in ipairs(dead) do e.M:Destroy() end
+		for _, e in ipairs(body) do e[1]:Destroy() end
 	end
 	return function(dt)
+		if o.Run then run(W.Now - start) end
 		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
 			made += 1
 			local big = made % 9 == 5

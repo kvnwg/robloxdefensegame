@@ -130,6 +130,24 @@ function M:PivotTo(cf)
 	local rel = cf * self:GetPivot():Inverse()
 	for _, p in ipairs(self:GetDescendants()) do if p:IsA("BasePart") then p.CFrame = rel * p.CFrame end end
 end
+-- (as Roblox: parts, joints and where they are, about the pivot; W.Monster's welds too)
+function M:GetScale() return raw[self].Scale or 1 end
+function M:ScaleTo(k)
+	local d = raw[self]
+	local f = k / (d.Scale or 1)
+	d.Scale = k
+	local mid = self:GetPivot()
+	local function by(cf) return cf.Rotation + cf.Position * f end
+	for _, p in ipairs(self:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Size *= f
+			p.CFrame = mid * by(mid:ToObjectSpace(p.CFrame))
+		elseif p:IsA("Motor6D") then
+			p.C0, p.C1 = by(p.C0), by(p.C1)
+		end
+	end
+	for _, w in ipairs(d.Welds or {}) do w.Off = by(w.Off) end
+end
 function M:Emit(n) -- a ParticleEmitter: kept as a puff for the pictures
 	table.insert(W.Puffs, { At = W.Now, Pos = self.Parent.CFrame.Position, N = n, Size = self.Size.Keypoints[1].Value, To = self.Size.Keypoints[#self.Size.Keypoints].Value,
 		Life = self.Lifetime.Max, Color = self.Color.Keypoints[1].Value, Spark = self.LightEmission > 0.5 })
@@ -325,6 +343,7 @@ function W.Monster(pos, facing, o)
 		j:SetAttribute("Anim", anim)
 		j:SetAttribute("Amp", amp)
 		for k, v in pairs(attrs or {}) do j:SetAttribute(k, v) end
+		j.Part0, j.Part1 = p0, p1
 		j.Parent = p1
 		table.insert(joints, { J = j, P0 = p0, P1 = p1 })
 	end
@@ -365,6 +384,7 @@ function W.Start(o)
 	W.Pools = W.Require("TurretFx.Pools")
 	W.Actors = W.Require("TurretFx.Actors")
 	W.Held = W.Require("TurretFx.Held")
+	W.Tiny = W.Require("TurretFx.Tiny")
 	if not (o and o.NoMonsters) then
 		local a = W.Require("EnemyAnimController")
 		a.Start(a)

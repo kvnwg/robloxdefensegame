@@ -302,6 +302,7 @@ local function setup(model)
 	watch(r, "Frozen", "Frozen") -- a CATACLYSM's time stop (EnemyService:Freeze)
 	watch(r, "LeapAt", "Leap") -- in the air on a leap (monster powers)
 	watch(r, "Burrowed", "Burrowed") -- underground (monster powers): nothing to draw
+	watch(r, "TinyNow", "Tiny") -- shrunk by a turret (TurretFx.Tiny): how small it is on this client, or nil
 	rigs[model] = r
 end
 
@@ -337,10 +338,10 @@ end
 -- Hop squash & stretch: resize the Body (pivot stays on its bottom).
 local function squash(r, sy)
 	local sx = 1 / math.sqrt(sy)
-	local base = r.BodySize
+	local base = r.BodySize * (r.Tiny or 1)
 	r.Body.Size = Vector3.new(base.X * sx, base.Y * sy, base.Z * sx)
 	local j = r.BodyJoint
-	j.M.C1 = j.C1 + Vector3.new(0, base.Y * (1 - sy) / 2, 0)
+	j.M.C1 = (r.Tiny and j.C1.Rotation + j.C1.Position * r.Tiny or j.C1) + Vector3.new(0, base.Y * (1 - sy) / 2, 0)
 end
 
 local function reset(r)
@@ -594,7 +595,7 @@ local function animate(r, t, pos, now, full)
 	-- server (stalled), is held in a CATACLYSM's time stop or is in the air on a leap
 	if not (stopped or stalled or r.Frozen or r.Leap) then
 		-- MonsterGait.Step: at most StepCap of a cycle an update, the legs take bigger steps instead (Boost)
-		local adv = speed * dtv / r.StrideLen
+		local adv = speed * dtv / (r.StrideLen * (r.Tiny or 1)) -- (tiny legs, quick little steps)
 		local cap = r.StepCap
 		local boost = 1
 		if adv > cap then

@@ -31,7 +31,8 @@
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
 --   s:Dust(at, n, colour, size), s:Spark(at, n, colour, size)    soft puffs, bright sparks
 --   s:Ring(at, radius, seconds, colour, width)   a ring running out over the ground
---   s:Spot(name, at, radius, colour, transparency)   a round of light on the ground that stays until s:Spot(name)
+--   s:Spot(name, at, radius, colour, transparency, hole)   a round of light on the ground that stays until s:Spot(name); hole = the
+--                     radius of the hole in its middle (a ring)
 --   s:Beam(name, from, to, width0, width1, colour, transparency)   the same for a beam of light; s:Beam(name) ends it
 --   s:Sound(name, at, { Volume, Speed }), s:Shake(strength 0-1, seconds, at), s:Screen() -> may it draw over the screen
 local Players = game:GetService("Players")
@@ -256,7 +257,7 @@ function Stage:Ring(at: Vector3, radius: number, seconds: number, colour: Color3
 	end
 end
 
-function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?, transparency: number?)
+function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?, transparency: number?, hole: number?)
 	local a = self.Spots[name]
 	if not at then
 		if a then Kit.FreeRing(a) end
@@ -270,7 +271,7 @@ function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?
 		self.Spots[name] = a
 	end
 	a.CFrame = Kit.Flat(at, at.Y + 0.14)
-	a.Radius = radius
+	a.Radius, a.InnerRadius = radius, hole or 0
 	a.Color3 = colour
 	a.Transparency = transparency or 0.5
 	a.Visible = true

@@ -7,13 +7,14 @@
 --   A show may draw it meanwhile (Held.Carry, s:Carry): hanging on a hook, flying through the air, half in a mouth. It is the
 --   monster itself, bent there from its Root, which the server leaves where it was until it comes back.
 --   ShrugAt: it shook a hold off (a short shake), so it doesn't look like a bug.
--- Also small flames on burning monsters and drips on soaked ones. EnemyAnimController asks Of / Body / Joint for every
+-- Also small flames on burning monsters, drips on soaked ones, and shrunk ones (TurretFx.Tiny). EnemyAnimController asks Of / Body / Joint for every
 -- monster it poses; monsters nothing holds cost one table look-up there.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Show = require(RS.Shared.Data.TurretShow)
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
+local Tiny = require(script.Parent.Tiny)
 
 local CFG, ATTR = Show.Held, Show.Attr
 local ANG, CF = CFrame.Angles, CFrame.new
@@ -243,6 +244,7 @@ local function record(model)
 	slots += 1
 	local size = tonumber(model:GetAttribute("Scale")) or 1
 	local high = tonumber(model:GetAttribute("RootHeight")) or 1.5 * size -- the Root over the ground
+	local tiny = tonumber(model:GetAttribute("TinyNow")) or 1 -- (shrunk: its joints hang lower)
 	local feet, hang, body = high, CFrame.identity, nil
 	local arms, legs = 0, 0
 	for _, d in ipairs(model:GetDescendants()) do
@@ -252,6 +254,7 @@ local function record(model)
 			if string.find(d.Name, "Shoulder") then arms += 1 elseif anim == "Swing" then legs += 1 end
 		end
 	end
+	size, high = size * tiny, high * tiny
 	if model:GetAttribute("Rig") == "Fly" then feet, high = size, size end -- (it only sags a little: it stays in the air)
 	return { Model = model, Off = {}, Hang = hang, Body = body, Size = size, Style = slots % 4 + 1, Turn = slots % 2 == 0 and 0.5 or -0.5, Feet = feet,
 		Mid = math.max(high - feet, 0), Long = tonumber(model:GetAttribute("Radius")) or size, Quad = arms == 0 and legs >= 4 }
@@ -372,6 +375,7 @@ function Held.Step(dt: number)
 			end
 		end
 	end
+	Tiny.Step(workspace:GetServerTimeNow())
 	markAcc += dt
 	if markAcc >= 1 / CFG.MarkHz then
 		markAcc = 0
@@ -390,14 +394,17 @@ function Held.Watch(model)
 	for _, name in ipairs({ ATTR.Burn, ATTR.Soak }) do
 		table.insert(list, model:GetAttributeChangedSignal(name):Connect(function() readMarks(model) end))
 	end
+	table.insert(list, model:GetAttributeChangedSignal(ATTR.Tiny):Connect(function() Tiny.Read(model) end))
 	Held.Read(model)
 	readMarks(model)
+	Tiny.Read(model)
 end
 
 function Held.Unwatch(model)
 	for _, c in ipairs(watching[model] or {}) do c:Disconnect() end
 	watching[model] = nil
 	marked[model] = nil
+	Tiny.Drop(model)
 	drop(model)
 end
 

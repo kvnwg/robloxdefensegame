@@ -288,6 +288,32 @@ do
 	run(0.1)
 	check("one that died in there stays hidden", not shown(m) and W.Held.Of(m) == nil)
 
+	-- shrunk (TurretFx.Tiny): small, its feet on the ground, and as big as before when the time is up
+	for _, size in ipairs({ 1, 3 }) do
+		local t = W.Monster(V(0, 0, -10), 0, { Size = size })
+		run(0.2)
+		local leg, head = t:FindFirstChild("Leg"), t:FindFirstChild("Head")
+		local function sole() return leg.CFrame.Position.Y - leg.Size.Y / 2 end
+		local tall, low = head.CFrame.Position.Y, sole()
+		t:SetAttribute("TinyTo", 0.36)
+		t:SetAttribute("TinyUntil", W.Now + 1.5)
+		run(1)
+		check("tiny: " .. size .. " is small", math.abs(head.CFrame.Position.Y / tall - 0.36) < 0.05, head.CFrame.Position.Y / tall)
+		check("tiny: its feet are on the ground", math.abs(sole() - low) < 0.15 * size, sole())
+		check("tiny: its walk knows", t:GetAttribute("TinyNow") and math.abs(t:GetAttribute("TinyNow") - 0.36) < 0.01, t:GetAttribute("TinyNow"))
+		hold(t, "Slip", 0.4)
+		run(0.3)
+		check("tiny: held while it is small, near the ground", head.CFrame.Position.Y < 0.6 * tall and head.CFrame.Position.Y > -0.1, head.CFrame.Position.Y)
+		run(1)
+		check("tiny: big again", math.abs(head.CFrame.Position.Y / tall - 1) < 0.06 and t:GetAttribute("TinyNow") == nil and next(W.Tiny.List) == nil, head.CFrame.Position.Y / tall)
+		t:SetAttribute("TinyUntil", W.Now + 9)
+		run(0.6)
+		t:SetAttribute("TinyUntil", nil)
+		run(0.6)
+		check("tiny: the server ends it", math.abs(head.CFrame.Position.Y / tall - 1) < 0.06, head.CFrame.Position.Y / tall)
+		t:Destroy()
+	end
+
 	local s = W.Monster(V(0, 0, -10))
 	run(0.2)
 	local body, x, most = s:FindFirstChild("Body"), nil, 0

@@ -188,6 +188,7 @@ W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.
 W.Camera.FieldOfView = S.fov
 local onStep
 if real then
+	-- RUN="26": the player runs about so many studs in front of the wall
 	-- AWAY="1-2.5,4-5.5": in these seconds the camera looks the other way (Garden Gnomes), and the server is told so
 	local away = {}
 	for a, b in (process.env.AWAY or ""):gmatch("([%d.]+)%-([%d.]+)") do table.insert(away, { tonumber(a), tonumber(b) }) end
@@ -195,8 +196,12 @@ if real then
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
-		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE })
+		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN) })
 	onStep = function(t, dt)
+		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
+			R.Said = R.Got[process.env.SAY]
+			print(string.format("%s at %.2f", process.env.SAY, t))
+		end
 		if #away > 0 then
 			local off = false
 			for _, a in ipairs(away) do off = off or t >= a[1] and t < a[2] end
