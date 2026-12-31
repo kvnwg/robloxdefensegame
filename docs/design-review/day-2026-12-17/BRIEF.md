@@ -884,6 +884,8 @@ part. If your start message names other commits (`a3e9ae0`, `28051cf`, `98322db`
 5. Start the game: it loads with no error and no "infinite yield", a wave runs, the old turrets shoot. Only then go through the parts' checks,
    21 to 25. If it doesn't load, say so and fix that first.
 6. **`GameConfig.NewTurrets` stays false**: the old turrets keep rolling; new ones only come from ADMIN > ITEMS.
+7. **Leave Part 23 (the cube test) for later** (added 2026-12-31): the user asked for bigger rooms, so those scripts are changing. Its scripts may be synced
+   with the rest, but don't bake the looks and don't run its checks yet; it comes back as Part 26 with its own commit.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
