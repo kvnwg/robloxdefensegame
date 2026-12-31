@@ -37,7 +37,7 @@ the map, and it changes how you play or build.
 16. **Copycat.** A painter with an easel. It becomes the turret standing next to it, and paints another one when you move it.
 17. **Grave Digger.** Every tenth monster killed near it gets up again and fights for you until the wave ends.
 18. **Wanted Poster.** Picks one monster a wave. It pays 10 times the gold, and it knows, so it runs.
-19. **Hungry Chest.** Looks like treasure. Monsters can't resist. It eats them and spits out gold and bones.
+19. **Hungry Chest.** Looks like treasure. Monsters can't resist. It chomps them; the dead leave gold and bones, the others are spat out chewed.
 20. **Weather Jar.** You pick the weather for each wave: rain soaks them, snow slows, wind pushes, thunder does what thunder does.
 21. **Jack-in-the-Box.** Winds up while nobody comes near. The longer the music plays, the further they run when it pops.
 22. **Shrink Lamp.** Makes monsters tiny. Then you run over them.
@@ -74,3 +74,5 @@ cows. 49. **Star Bear**: a constellation that comes down. 50. **The Cursor**: a 
 **Dropped:** a slot machine. Roblox's Community Standards say "we prohibit both simulated and actual gambling activities on the
 platform" (https://about.roblox.com/community-standards, read 2026-12-31). The wave GAMBLE chip (D37) is a 50/50 bet too and is
 called GAMBLE: ask the user about a safer version before publishing.
+
+What every idea is worth (rarity, DPS, no instant kills): `TURRET-BUILD.md`, "The list", "Rarity" and "Damage".
