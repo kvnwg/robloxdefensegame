@@ -45,6 +45,7 @@ the map, and it changes how you play or build.
 24. **Hornet Hive.** Real hornets. They sting, come home, and the swarm grows with every kill until the wave ends.
 
 ## Thirty more (25 to 54)
+Twelve of them drawn: `turret-ideas-3.jpg`, `turret-ideas-4.jpg`.
 25. **Log Roller** (the user's own idea). 26. **Rock Goat**: a goat that headbutts boulders off your wall. 27. **Boxing Glove**: a giant glove
 on a spring. 28. **Wobbly Tube Man**: slaps everything, on purpose or not. 29. **Giant Toaster**: burning toast. 30. **Giant Mousetrap**.
 31. **Popcorn Pot**: throws kernels, then the whole lane pops. 32. **Banana Monkey**. 33. **Giant Yo-Yo**: runs down your wall and back up.
