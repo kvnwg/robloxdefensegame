@@ -347,6 +347,7 @@ Grit, with the same limit as ever.
 **What one sees.** Before placing: the lines, the water's reach on the ground. On the building: a plate on the sill for each it feeds, embers in the stones
 and beside the turret, a pinwheel. While it happens: the cook swings and throws, the bellows go down and sparks fly, the sails speed up
 half a second before the gust, the lions fill their cheeks. Over the heads: a popped corn as big as a head, a flame that leans over to the next one.
+Inside each has furniture of its own: a kitchen, a forge, the mill's workshop, the spout's bath.
 
 **Looks.** Every part of the castle can wear any look one has: four for everybody, and one more for each of the 55 ever rolled. The LOOK button shows
 them, the rarest first, with the roof beside it. A look never changes strength. The next new part wears the look picked last. Until the 55 are
