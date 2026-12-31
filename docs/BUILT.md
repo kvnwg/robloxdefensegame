@@ -466,6 +466,12 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, the first 19 seen from the wall (2026-12-31, in `src/`, not in Studio yet; D40)
+The player stands behind the turrets, so every new one is also looked at from there (`CAM="20,24,34" tools/turrets/pictures.sh fight <Id>`); before and after:
+`castle/turrets/from-the-wall.jpg`. Eight had a blank or odd back; the shows of Spring Glove, Tube Man, Snowball Roller and Giant Yo-Yo went through the wall at close
+monsters and now go over its edge; flicker (two faces in one plane) fixed in the models and in `TurretKit:Lump`. Known: the show doesn't know how wide a building is, so from
+the middle of a roof wider than about 13 studs the Tube Man's arm can still touch the edge.
+
 ### New turrets, group 2a (2026-12-31, in `src/`, not in Studio yet; D40)
 JunkCannon, HotPotato, HumanCannonball (Epic), GiantCat, BabyVolcano (World 5), HungryChest, PinballCannon, PartyCake (Legendary); pictures and critique:
 `castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`, `NOTE.md`. Bench: 0.94 to 1.18 of their DPS on hordes, 0.62 to 0.76 against a lone boss.

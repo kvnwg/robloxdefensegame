@@ -872,11 +872,11 @@ frames) and a NOTE.md with the old and new numbers in `docs/design-review/monste
 
 ## Parts 22 to 27: one sync for all of them (rewritten 2026-12-31; this replaces every older note on which commit to take)
 Part 21 is done. The parts below are all in `src/` and need each other's newest scripts, so put them into Studio **together, in one go**, not part
-by part. If your start message says "Parts 21 to 24", "21 to 25" or names other commits (`a3e9ae0`, `28051cf`, `98322db`, `15cd0a8`), this section goes before it.
+by part. If your start message says "Parts 21 to 24", "21 to 25" or names other commits (`a3e9ae0`, `28051cf`, `98322db`, `15cd0a8`, `e4a07d7`), this section goes before it.
 1. **First bring Studio's own changes home:** export and run `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes
    into `src/` and gets committed. Nothing of yours may be overwritten.
-2. **Take `src/` as it is at commit `e4a07d7`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ e4a07d7 -- src` is the full
-   list: every changed script and every new one. If you already took `15cd0a8`, take the rest: `git diff --name-status 15cd0a8 e4a07d7 -- src`. Take nothing
+2. **Take `src/` as it is at commit `7e1fa6d`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ 7e1fa6d -- src` is the full
+   list: every changed script and every new one. If you already took `15cd0a8`, take the rest: `git diff --name-status 15cd0a8 7e1fa6d -- src`. Take nothing
    the cloud session pushed later, unless a part here names it.
 3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Shared.Furniture`, `Services.Acts`, `Controllers.CastleCubes`,
    `Controllers.TurretFx`, `Controllers.TurretShows`. The remotes `TurretShow`, `LookAt` and `ManRide` are made by the server.
@@ -977,6 +977,9 @@ Same FIXES lines as Part 24.
   `group-2a-2.jpg`, `group-2a-3.jpg`.
 - **Group 2b:** Dice Thrower, Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Grave Digger (Mythic), Ghost Train, Snow Globe (Divine). Look: `group-2b.jpg`,
   `group-2b-2.jpg`.
+
+The first nineteen (Parts 24 and 25) were changed after their pictures: their backs are finished and four shows go over the wall's edge now; look: `from-the-wall.jpg`. In
+Studio look at every new turret from the wall behind it too, and for faces that flicker.
 
 They are synced above; only from ADMIN > ITEMS. **Check:** TESTING "New turrets: group 2a" and "group 2b", desktop and phone, filmed like the others, at least two critique
 rounds in our light. Take the most care with what only Studio can show: being shot out of the Human Cannonball (camera, landing, phone, gamepad, a second player
