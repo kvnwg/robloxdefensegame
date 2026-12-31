@@ -307,7 +307,7 @@ local function touchingStructure(state, solids)
 	for _, b in ipairs(solids) do
 		local dx, dz = g.X - b.X, g.Z - b.Z
 		local reach = b.Reach + r
-		if dx * dx + dz * dz <= reach * reach then
+		if not b.Castle and dx * dx + dz * dz <= reach * reach then -- (it walks along a castle's walls: CastleHunt)
 			if b.Round then return true end -- a spiked ring: a disc
 			local lp = b.CF:PointToObjectSpace(Vector3.new(g.X, b.CF.Y, g.Z))
 			local ox, oz = math.max(0, math.abs(lp.X) - b.HX), math.max(0, math.abs(lp.Z) - b.HZ)

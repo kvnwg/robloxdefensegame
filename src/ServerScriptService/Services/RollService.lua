@@ -413,6 +413,7 @@ local function stash(player, item)
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 		SellValue = sellValue(item, mutation),
 	})
+	if GameConfig.Castle.On and item.Category == "Structure" then require(script.Parent.CastleService):Rolled(item, entry) end
 	local discarded = RollService:DiscardOverflow(player, entry)
 	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
