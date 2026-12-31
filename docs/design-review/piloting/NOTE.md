@@ -262,6 +262,9 @@ is thrown too, but there you catch the beat of his bounces; here you decide how 
 - **Round 3:** a somersault that was over just as you landed was a TRIPLE! on your screen and a belly flop to the server, 50 thousandths of a second
   away. The server lets a click be a little late, and your own body lies as you saw it. Films with average hands and one with a somersault too
   many (BELLY FLOP!, in brown, the monsters go on as if nothing had happened).
+- **Round 4:** the phone check found you off the screen for a tenth of the time: a click a moment before the barrel was ready was nothing on your screen, but the
+  server, a little ahead, fired you, and the camera stayed behind. Such a click is kept now (`Pilot.Early`, 0.3 s), and a flight the server
+  began first is yours like any other. Now never off the screen, never under a button.
 - Open: right where you land you are hidden among the monsters for a third of a second. The rope shows where. While you keep going hardly anything can
   hurt you, only the turret itself; if that is too safe, `Pilot.Load` (the time in the barrel between two shots) is the number for it.
 
