@@ -13,7 +13,7 @@ return function(k)
 	k:Trim(0.36, 3.7, 3.7)
 	-- his books: covers with the pages showing on three sides
 	k:Box(nil, "Book", 0.15, 0.99, 0.45, 2.9, 0.54, 2.3, Color3.fromHex("3f6fd0"))
-	k:Box(nil, "Pages", 0.24, 0.99, 0.42, 2.86, 0.32, 2.36, PAPER)
+	k:Box(nil, "Pages", 0.24, 0.99, 0.38, 2.86, 0.32, 2.36, PAPER)
 	k:Box(nil, "Book", 0.1, 1.5, 0.5, 2.5, 0.48, 2, Color3.fromHex("e2503f"), { ry = 13 })
 	k:Box(nil, "Pages", 0.16, 1.5, 0.45, 2.48, 0.28, 2.04, PAPER, { ry = 13 })
 	-- his ruler: how tall are you now?

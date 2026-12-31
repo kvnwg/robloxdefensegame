@@ -14,10 +14,10 @@ return function(k)
 
 	-- the poster, nailed up a little askew
 	local X, Z = -0.15, 1.3
-	k:Mirror(function(s) k:Box(nil, "Post", s * 1.6, 3.2, 1.5, 0.36, 5.2, 0.36, C.DarkWood) end)
+	k:Mirror(function(s) k:Box(nil, "Post", s * 0.1, 3.35, 1.62 + s * 0.12, 0.42, 6.1, 0.3, C.Wood, { rz = s * 29 }) end) -- (two crossed beams behind it)
 	k:Tilt(X, 4.3, Z, 0, 0, 3)
 	k:Box(nil, "Frame", X, 4.35, Z, 3.5, 4.5, 0.24, GOLD)
-	k:Box(nil, "Paper", X, 4.35, Z - 0.1, 3.14, 4.14, 0.14, PAPER)
+	k:Box(nil, "Paper", X, 4.35, Z - 0.01, 3.14, 4.14, 0.32, PAPER) -- (through the frame: from behind it is paper too)
 	-- WANTED: one dark bar, the paper shows between the letters and through them
 	local y, z = 5.9, Z - 0.19
 	k:Box(nil, "Letters", X, y, z, 2.84, 0.74, 0.06, INK)
