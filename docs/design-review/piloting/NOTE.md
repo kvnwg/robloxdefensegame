@@ -86,6 +86,11 @@ Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey
 - Round 1: a brown lump on his belly under the monsters. You couldn't find him. -> He stands on half a banana as his board, a yellow wake behind him, half as big again
   as at home.
 - Round 2: he grew, but his face and arms didn't, so he had none. -> They grow with him, sunglasses first, and the camera comes closer while he is out.
+- Round 3: on a phone he slid out of the picture 6% of the time, when the next banana lay far from him. -> The lens opens as he nears the edge (1.4% over a minute).
+
+**Phones: nothing you have to watch under the tiles or the round buttons**
+- Measured, not only looked at: `cockpit_tests.luau` plays every way with a thumb and asks in every frame whether a ring it draws or the thing you play with lies under
+  the four menu tiles, the way's round button or GET OFF, or off the screen (at most 5% of the time). Over 40 s each the first nine have 0% under them.
 
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.

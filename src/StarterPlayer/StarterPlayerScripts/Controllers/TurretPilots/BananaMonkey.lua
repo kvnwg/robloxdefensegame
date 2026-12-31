@@ -128,8 +128,15 @@ function Way.Step(k, dt)
 	end
 	local far = 1 + (k.Spot - cf.Position).Magnitude / 40
 	s:Spot("Aim", k.Spot, 2.1, WHITE, 0.05, 2.1 - 0.4 * far)
-	-- closer while he is out there
-	k.Near = (k.Near or 0) + ((S and 1 or 0) - (k.Near or 0)) * math.min(4 * dt, 1)
+	-- closer while he is out there, but so that he stays in the picture
+	local near = 0
+	if S then
+		local g = s.Groups.Monkey
+		local to = cf:PointToObjectSpace(g.To and g.To.Position or S.To)
+		local off = math.deg(math.atan2(math.abs(to.Y), math.max(-to.Z, 0.1))) + CAM.Edge
+		near = math.clamp((CAM.Fov - 2 * off) / CAM.Closer, 0, 1)
+	end
+	k.Near = (k.Near or 0) + (near - (k.Near or 0)) * math.min((near < (k.Near or 0) and 9 or 4) * dt, 1)
 	return cf, CAM.Fov - CAM.Closer * k.Near, k.Foot + Vector3.new(0, 4.5 * k.Scale, 0)
 end
 

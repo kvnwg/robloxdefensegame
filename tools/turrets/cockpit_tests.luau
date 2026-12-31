@@ -61,6 +61,36 @@ local function quiet(what, R)
 	ok(#p == 0, "%s, the server: %s", what, table.concat(p, " | "))
 end
 
+-- A phone (844 x 390): where a point of the world is on it, and what lies there for the thumbs: the four menu tiles, the way's round button and GET OFF
+-- (as hud.js draws them, measured in Studio). What you have to look at mustn't be under them.
+local PHONE, TILES = { X = 844, Y = 390 }, { 66, 74, 168, 176 }
+local ROUND = { { 60, 328, 42 }, { 784, 334, 37 } }
+local function onPhone(p)
+	local cam = W.Camera
+	local at = cam.CFrame:PointToObjectSpace(p)
+	if at.Z > -0.1 then return nil end
+	local f = PHONE.Y / 2 / math.tan(math.rad(cam.FieldOfView) / 2) / -at.Z
+	return PHONE.X / 2 + at.X * f, PHONE.Y / 2 - at.Y * f
+end
+local function covered(p)
+	local x, y = onPhone(p)
+	if not x or x < 0 or y < 0 or x > PHONE.X or y > PHONE.Y then return "off the screen" end
+	if x > TILES[1] and x < TILES[3] and y > TILES[2] and y < TILES[4] then return "under the tiles" end
+	for _, r in ipairs(ROUND) do if (x - r[1]) ^ 2 + (y - r[2]) ^ 2 < r[3] ^ 2 then return "under a round button" end end
+	return nil
+end
+-- what that is, besides every ring its way draws on the ground
+local UP = Vector3.new(0, 1, 0)
+local LOOK = {
+	SnowballRoller = function(k) return k.Ball and k.Now > k.Ball.From + 0.4 and Vector3.new(k.Ball.X, k.Ball.Y + 2, k.Ball.Z) end,
+	GiantToaster = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	TubeMan = function(k) return k.S:Point(nil, 0, 6, 0) end,
+	RockGoat = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
+	BananaMonkey = function(k) local g = k.S.Groups.Monkey return k.S.Surf and g.To and g.To.Position end,
+}
+
 ---------------------------------------------------------------- on and off
 for _, id in ipairs(WAYS) do
 	print(id)
@@ -191,7 +221,7 @@ for _, id in ipairs(WAYS) do
 		local R, run = start(id)
 		run(1)
 		local P = Cockpit.On(W, R, how, { Touch = touch })
-		local words, worst, buried = #P.Words, 0, 0
+		local words, worst, buried, frames, hidden = #P.Words, 0, 0, 0, {}
 		best[how] = 0
 		run(12, function()
 			P.Step(DT)
@@ -201,11 +231,23 @@ for _, id in ipairs(WAYS) do
 			local mine, its = k.Ball, R.Act.Steered
 			if mine and its and mine.No == its.No and W.Now > its.From + 0.4 then worst = math.max(worst, math.sqrt((mine.X - its.X) ^ 2 + (mine.Z - its.Z) ^ 2)) end
 			if W.Camera.CFrame.Position.Y < 0.5 then buried += 1 end
+			if touch and k.Playing then
+				frames += 1
+				local list = {}
+				for name, ring in pairs(k.S.Spots) do list[name] = ring.CFrame.Position end
+				list["what it plays with"] = LOOK[id] and LOOK[id](k) or nil
+				for name, p in pairs(list) do
+					local where = covered(p)
+					if where then hidden[name .. " " .. where] = (hidden[name .. " " .. where] or 0) + 1 end
+				end
+			end
 		end)
 		local most = 0
 		for _, m in ipairs(P.Buffs) do most = math.max(most, m) end
 		ok(most <= 2.25 + 1e-6, "%s: never over 2.25x (%.3f)", how, most)
 		ok(worst < 4, "%s: the ball is where the server has it (%.1f studs)", how, worst)
+		ok(not touch or frames > 300, "%d frames of it on a phone", frames)
+		for what, n in pairs(hidden) do ok(n / frames < 0.05, "on a phone: %s %.0f%% of the time", what, 100 * n / frames) end
 		ok(buried == 0, "%s: the camera stays above ground", how)
 		if how == "Idle" then ok(most <= 1.5 + 1e-6 and #P.Words == words, "hands in the lap: 1.5x and no word") else ok(#P.Words > words, "%s: it says how it went", how) end
 		P.Off()
