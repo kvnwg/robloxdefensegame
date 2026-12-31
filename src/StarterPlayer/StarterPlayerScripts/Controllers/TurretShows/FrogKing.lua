@@ -121,7 +121,7 @@ function Show.On.Burp(s, n)
 		s:Sound("FrogBurp")
 		s:Burst(mouth(s), BONE, 3 + 2 * n, { Speed = 12, Size = 0.4 })
 		s:Dust(mouth(s), 3, Color3.fromHex("b9d98a"), 1.4)
-		s:Play("Hop", 0.5, function(k) s.Hop = sin(k * math.pi) end, function() s.Hop = 0 end)
+		s:Play("Hop", 0.5, function(k) s.Leap = sin(k * math.pi) end, function() s.Leap = 0 end)
 		s:Later(0.35, function() s.Wide = 0 end)
 	end)
 end
@@ -202,7 +202,7 @@ function Show.On.Leap(s, to, crouch, air, lie, back)
 		spread(s, 0)
 		s.Away, s.Squat, s.Swell = false, 0, 1
 		s:Dust(s:Point(nil, 0, 1, -1), 4, WATER[1], 1.2)
-		s:Play("Hop", 0.35, function(k) s.Hop = sin(k * math.pi) * 0.7 end, function() s.Hop = 0 end)
+		s:Play("Hop", 0.35, function(k) s.Leap = sin(k * math.pi) * 0.7 end, function() s.Leap = 0 end)
 	end)
 end
 
@@ -212,7 +212,7 @@ function Show.On.Flop(s, at, wide)
 	s:Ring(at, wide, 0.4, DUST, 1.8)
 	s:Ring(at, wide * 0.6, 0.3, WATER[1], 1)
 	s:Sound("FrogFlop", at)
-	s:Play("Hop", 0.7, function(k) s.Hop = 1.8 * sin(k * math.pi) end, function() s.Hop = 0 end)
+	s:Play("Hop", 0.7, function(k) s.Leap = 1.8 * sin(k * math.pi) end, function() s.Leap = 0 end)
 end
 
 function Show.Step(s, dt, now)
@@ -224,7 +224,7 @@ function Show.Step(s, dt, now)
 	g.Skull.CF = ANG(rad(34) * s.Open, 0, rad(3) * sin(now * 22) * (munch > 0 and 1 or 0))
 	-- how fat he is; a gulp runs down him
 	s.Fat += ((s.State.Fat or 0) - s.Fat) * math.min(dt * 7, 1)
-	local gulp, squat, hop = s.Gulp or 0, s.Squat or 0, s.Hop or 0
+	local gulp, squat, hop = s.Gulp or 0, s.Squat or 0, s.Leap or 0
 	local fat = 0.92 + 0.4 * s.Fat + 0.012 * sin(now * 2.6)
 	g.Belly.Size = fat + 0.1 * gulp - 0.06 * squat
 	g.Top.CF = CF(0, (1.95 * (fat - 1) + 0.18 * gulp - 0.5 * squat) * s.Scale, (-0.35 * (fat - 1)) * s.Scale) * ANG(rad(-5) * gulp, rad(5) * sin(now * 0.8), 0)

@@ -23,6 +23,8 @@ local FOOT = 2         -- half the foot
 local OUT = 0.3        -- studs the trim may stand out of it
 local LOW = 0.6        -- what is lower than this belongs to the foot
 local SAME = 0.3       -- the most two turrets may share (parts of the same size and colour)
+local CALLS = {}
+for name in fs.readFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretFx/Stage.lua"):gmatch("\nfunction Stage:(%w+)") do CALLS[name] = true end
 local SHOWS = "src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/"
 local ACTS = "src/ServerScriptService/Services/Acts/"
 
@@ -157,10 +159,12 @@ for _, id in ipairs(ids) do
 		end
 		for _, pat in ipairs({ "Groups%.(%u%w*)", "%f[%w]g%.(%u%w*)", 'Point%("(%u%w*)"', 'Put%("(%u%w*)"' }) do
 			for name in src:gmatch(pat) do
-				if name == "CF" or name == "Size" or name == "Parts" then continue end -- (g is one group there, not all of them)
+				if name == "CF" or name == "Size" or name == "Long" or name == "Parts" or name == "World" then continue end -- (g is one group there, not all of them)
 				check(id .. " show", groups[name] or own[name], "no group " .. name .. " in the model")
 			end
 		end
+		-- (a value of its own with the name of one of the Stage's calls: s.Hop = 1 and s:Hop() are one and the same)
+		for name in src:gmatch("%f[%w]s%.(%u%w*)") do check(id .. " show", not CALLS[name], "s." .. name .. " is a call of the Stage: take another name") end
 		for name in src:gmatch('Sound%("(%w+)"') do
 			check(id .. " show", Audio.Sfx[name] ~= nil, "no sound " .. name .. " in Data.Audio")
 		end

@@ -191,6 +191,47 @@ Audio.Sfx = {
 	DiscoKick    = { Id = id(1837830640), Volume = 0.35, Speed = 1.9, Gap = 0.2 },                    -- BOOM-Mid Boom 04 (APM), fast: the bass drum
 	DiscoDrop    = { Id = id(9119872797), Volume = 0.75, Speed = 0.9, Gap = 0.5, Layer = "DiscoChime" }, -- Synth Whomps 8 (PSE): the beat drops
 	DiscoChime   = { Id = id(9116394545), Volume = 3, Speed = 1.2, Gap = 0.5 },                       -- Magic Glows chiming hits (PSE): the glitter over it
+	TubeFlop     = { Id = id(137081214744553), Volume = 0.2, Speed = 1.35, Pitch = 0.12, Gap = 0.1 },  -- whoosh, higher: an arm flops over
+	TubeSlap     = { Id = id(9119912427), Volume = 0.42, Speed = 1.5, Pitch = 0.12, Gap = 0.08 },      -- Table Impact Drop (PSE), high: it slaps down
+	GloveWind    = { Id = id(9125819208), Volume = 0.2, Speed = 1.6, Pitch = 0.06, Gap = 0.1 },        -- Robot Impact Metal Clangs (PSE), high: a spring is squeezed
+	GlovePow     = { Id = id(9113225986), Volume = 0.42, Speed = 0.9, Pitch = 0.08, Gap = 0.08 },      -- Axe Impact Thuddy Hits (PSE): the glove hits
+	GloveBell    = { Id = id(3299794881), Volume = 0.5, Speed = 1.25, Pitch = 0.02, Gap = 0.3 },       -- Slot Machine Stop ding, higher: ding! goes the ring
+	GloveCrash   = { Id = id(9119912427), Volume = 0.4, Speed = 0.8, Pitch = 0.1, Gap = 0.1 },         -- Table Impact Drop (PSE), low: a monster lands on its friends
+	ToastLever   = { Id = id(9120098454), Volume = 0.55, Speed = 0.8, Pitch = 0.05, Gap = 0.1 },       -- Toggle Switch Metal (PSE), low: the lever goes down
+	ToastPop     = { Id = id(9125819208), Volume = 0.42, Speed = 1.45, Pitch = 0.05, Gap = 0.1, Layer = "ToastDing" }, -- Robot Impact Metal Clangs (PSE), higher: the toaster pops
+	ToastDing    = { Id = id(3299794881), Volume = 0.35, Speed = 1.6, Pitch = 0.02, Gap = 0.1 },       -- Slot Machine Stop ding, high: done!
+	ToastLand    = { Id = id(12222065), Volume = 0.16, Speed = 1.5, Pitch = 0.1, Gap = 0.08 },         -- Launching rocket, fast: burning toast hits the ground and hisses on
+	ToastCrumble = { Id = id(9125640290), Volume = 0.4, Speed = 1.15, Pitch = 0.1, Gap = 0.08 },       -- Magic Poofs (PSE): a slice falls to crumbs
+	TrapLever    = { Id = id(9125626478), Volume = 0.4, Speed = 1.3, Pitch = 0.06, Gap = 0.1 },        -- Lever Mechanism clunk (PSE), higher: the mouse yanks its lever
+	TrapLand     = { Id = id(9119912427), Volume = 0.42, Speed = 0.95, Pitch = 0.08, Gap = 0.1 },      -- Table Impact Drop (PSE): the trap lands on its back
+	TrapSnap     = { Id = id(9114026047), Volume = 4.5, Speed = 1.35, Pitch = 0.06, Gap = 0.08 },      -- Date Stamp Big Office Impact (PSE), faster: SNAP
+	TrapCrank    = { Id = id(9116785204), Volume = 0.42, Speed = 1.1, Pitch = 0.05, Gap = 0.1 },       -- Metal Ratchet Small Ratchet Clicks (PSE): it winds itself up
+	LogKick      = { Id = id(9113225986), Volume = 0.32, Speed = 1, Pitch = 0.08, Gap = 0.08 },        -- Axe Impact on wood (PSE): the beaver's tail hits the log
+	LogThud      = { Id = id(9119912427), Volume = 0.62, Speed = 0.6, Pitch = 0.08, Gap = 0.08 },      -- Table Impact Drop (PSE), low: a log hits the ground
+	LogRoll      = { Id = id(9125869504), Volume = 0.45, Speed = 0.8, Pitch = 0.08, Gap = 0.15 },      -- Rock Cracks Debris (PSE), low: it rumbles on
+	LogBonk      = { Id = id(9119912427), Volume = 0.4, Speed = 1.7, Pitch = 0.14, Gap = 0.05 },       -- Table Impact Drop (PSE), high: bonk, a head
+	LogBreak     = { Id = id(9113225986), Volume = 0.5, Speed = 0.65, Pitch = 0.08, Gap = 0.08, Layer = "LogBonk" }, -- Axe Impact on wood (PSE), low: it splits into firewood
+	CornToss     = { Id = id(9125640290), Volume = 0.4, Speed = 1.35, Pitch = 0.08, Gap = 0.1 },       -- Magic Poofs (PSE), higher: the pot spits a handful
+	CornPop      = { Id = id(72264591133889), Volume = 0.5, Speed = 1.25, Pitch = 0.22, Gap = 0.03, Pool = 5 }, -- ui-pop-sound, every pitch: pop, pop, pop-pop
+	MonkeyThrow  = { Id = id(137081214744553), Volume = 0.24, Speed = 1.3, Pitch = 0.1, Gap = 0.08 },  -- whoosh, higher: a banana flies
+	MonkeyMunch  = { Id = id(96692894596329), Volume = 0.5, Speed = 1.5, Pitch = 0.12, Gap = 0.05 },   -- Snow Footstep 1, high: munch, munch
+	BananaSplat  = { Id = id(9125640290), Volume = 0.45, Speed = 0.8, Pitch = 0.1, Gap = 0.08 },       -- Magic Poofs (PSE), low: splat
+	BananaSlip   = { Id = id(137081214744553), Volume = 0.45, Speed = 1.9, Pitch = 0.08, Gap = 0.08 }, -- whoosh, very high: a foot shoots away
+	BananaCrash  = { Id = id(9119912427), Volume = 0.45, Speed = 0.9, Pitch = 0.1, Gap = 0.08 },       -- Table Impact Drop (PSE): they go down in a heap
+	YoYoDrop     = { Id = id(137081214744553), Volume = 0.32, Speed = 0.75, Pitch = 0.06, Gap = 0.1 }, -- whoosh, lower: down it goes
+	YoYoSpin     = { Id = id(9118920576), Volume = 0.34, Speed = 1.4, Pitch = 0.05, Gap = 0.15 },      -- Servo Motor 13 (PSE), higher: it spins on the spot
+	YoYoHit      = { Id = id(9113225986), Volume = 0.26, Speed = 1.25, Pitch = 0.1, Gap = 0.06 },      -- Axe Impact on wood (PSE), higher: it rolls over somebody
+	YoYoCatch    = { Id = id(9119912427), Volume = 0.35, Speed = 1.6, Pitch = 0.06, Gap = 0.1 },       -- Table Impact Drop (PSE), high: slap, back in the hand
+	JackNote     = { Id = id(81200237742121), Volume = 0.42, Gap = 0.03, Pool = 4 },                    -- VC spin chime 1: a note of the tune (the show sets its pitch)
+	JackShut     = { Id = id(9119912427), Volume = 0.4, Speed = 1.35, Pitch = 0.05, Gap = 0.2 },       -- Table Impact Drop (PSE), higher: the lid shuts over him
+	JackPop      = { Id = id(9125819208), Volume = 0.5, Speed = 1.15, Pitch = 0.05, Gap = 0.2, Layer = "JackBoing" }, -- Robot Impact Metal Clangs (PSE): the lid flies open
+	JackBoing    = { Id = id(137081214744553), Volume = 0.55, Speed = 0.8, Gap = 0.2 },                -- whoosh, low: out he comes
+	JackYell     = { Id = id(9113980319), Volume = 1.3, Speed = 1.9, Pitch = 0.08, Gap = 0.3 },        -- Giant Crab Monster Roar Growl 1 (PSE), fast: BWAAH
+	JackHome     = { Id = id(9119912427), Volume = 0.35, Speed = 1.1, Pitch = 0.05, Gap = 0.2 },       -- Table Impact Drop (PSE): back on his box
+	PaintSpit    = { Id = id(72264591133889), Volume = 0.32, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },   -- ui-pop-sound, lower: ptoo
+	PaintSplat   = { Id = id(9125640290), Volume = 0.26, Speed = 1.05, Pitch = 0.12, Gap = 0.08 },     -- Magic Poofs (PSE): splat
+	PaintPop     = { Id = id(72264591133889), Volume = 0.75, Speed = 0.6, Pitch = 0.05, Gap = 0.1, Layer = "PaintBurst" }, -- ui-pop-sound, low: POP
+	PaintBurst   = { Id = id(9125640290), Volume = 0.55, Speed = 0.7, Pitch = 0.08, Gap = 0.1 },       -- Magic Poofs (PSE), low: paint everywhere
 
 	-- group 1a (2026-12-31): Chicken Coop, The Fisherman, Hornet Hive, Garden Gnomes, Frog King, Monster Flinger. Need a listen too
 	HenAngry     = { Id = id(9113980319), Volume = 0.55, Speed = 3.6, Pitch = 0.14, Gap = 0.3 },     -- Giant Crab Monster Roar Growl 1 (PSE), as fast as it goes: a squawk

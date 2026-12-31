@@ -59,3 +59,41 @@ that run, one thing on a line, a swarm, things that never seem to move, a tongue
 ## Still to look at in Studio
 The monsters hit don't fall over like skittles (they only flash and stop, D22); a real horde may hide the hens more than ours; how the gnomes feel
 in a real camera; every sound.
+
+# Ten more: four Commons, four Uncommons, two Rares (2026-12-31)
+`group-1b.jpg` (real sizes, the phone, the Commons' fights) and `group-1b-2.jpg` (the Uncommons' and Rares' fights): Tube Man, Spring Glove,
+Giant Toaster, Mousetrap, Log Roller, Popcorn Pot, Banana Monkey, Giant Yo-Yo, Jack-in-the-Box and Paint Popper, from the game's own
+scripts outside Studio. **Not seen in Studio yet**, and not heard: the sounds are picked by name from the ones the game has.
+
+## Can you tell them apart, and is the rarity clear?
+- On the phone, 45 studs away, each has its own outline: waving arms, a glove on a spring, an angry box, a trap with a mouse, a beaver on
+  logs, a pot with a heap on top, a palm, an open hand, a jester, a curled tail with two big eyes. The mousetrap is the weakest: the
+  mouse is small there and you read the red cross first.
+- Commons do one small thing at a time with a puff. Uncommons put a handful of things in the lane. The two Rares each have one moment you
+  notice from the next lane: Jack on his long neck, the paint bursting. Standing still, an Uncommon and a Rare are close: a tenth
+  in size and the colour of the band.
+
+## What the rounds changed
+- **Tube Man.** 1: stood like a doll, and only his hand reached the lane: bent like a noodle, and the last 8 studs of the arm lie flat.
+  2: the elbow cut through the wall's edge and the streamers stretched: it arcs over, the hand is a piece of its own. 3: beside the others he
+  was the tallest of all ten, a Common: shorter body and arms.
+- **Spring Glove.** 1: lying down it looked like a red television, the spring like a bent wire: it stands knuckles up with a thumb, more
+  coils. 2: a shine and a fold made a face by accident: laces. 3: kept.
+- **Giant Toaster.** 1: small beside the others, flames lost against the crust: 12% bigger, brighter and bigger flames. 2 (close): kept.
+- **Mousetrap.** 1: the mouse looked bored, the shut bar vanished on the wood: mean brows, a red bar. 2 (close): kept.
+- **Log Roller.** 1: the helmet looked like a straw hat, the nose hid the eyes: a hard hat with a peak, bigger eyes. 2 (from 24 studs): the log
+  fell through the wall's edge: it goes out over the edge, then falls faster and faster. 3 (close): kept.
+- **Popcorn Pot.** 1: the popcorn looked like crumpled paper: stepped lumps with butter on top. 2 (close): kept.
+- **Banana Monkey.** 1: too many parts, leaves inside the wall behind it: fewer, the crown forward. 2: the peel hovered over the ground and the
+  bits flew as high as the turret: a flat peel, low bits. 3: kept.
+- **Giant Yo-Yo.** 1: a white cross like first aid, a hand like a box: an eight-pointed star, fanned fingers. 2 (from 24 studs): kept. 3: beside the
+  others on the phone the hand looked like antlers: an open cartoon glove with seams.
+- **Jack-in-the-Box.** 1: the rings on his neck flickered into each other: two widths. 2: he dived face down on a pole like a hammer: a bent
+  neck, upright, face to the front, confetti low. 3: kept.
+- **Paint Popper.** 1: the paint sat inside the monsters' heads: on top of the head, and it moves with it. 2: it looked like a cap: long drips
+  on every side. 3: kept.
+
+## Known
+- The slip on the peel and the glove's throw move the real monster; what it does with its body meanwhile (falling over, legs up) is the
+  engine's pose, seen here on stand-in goblins only.
+- Jack hangs low over the crowd: from the side the front monsters cover his chin.

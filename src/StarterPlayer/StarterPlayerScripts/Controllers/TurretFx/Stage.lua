@@ -8,13 +8,20 @@
 --   s.Groups.<Name>.CF   how a group of the model is posed, from its place at rest (about its pivot; lengths in studs of the
 --                placed turret: multiply yours by s.Scale). The Head turns to the aim by itself; CF comes on top of that
 --   s.Groups.<Name>.Size how big it is drawn (1 = as built; 0 hides it: a boulder that was just thrown)
+--   s.Groups.<Name>.Long how long it is drawn along its own Y (1 = as built, nil = as Size says): arms, springs, strings that
+--                stretch. Size then only says how thick it is
+--   s:Reach(group, from, to, length)   lays a group from one point of the world to another: its Y runs along, and it is
+--                stretched to fit (length = its own, as in the model)
 --   s:Put(group, cf)      the group is there in the world from now on (a ball that flies off its arm); s:Put(group) = back in place
+--   s:Home(group)         where it would be now had nobody Put it (its shoulder), a CFrame
 --   s:Play(name, seconds, fn(k, s), done)   fn every frame with k from 0 to 1, then done(s). A new one with that name replaces it
 --   s:Later(seconds, fn(s))
+--   s:Colour(name, colour)      every part of the model with that Name gets the colour (as its mutation tints it): a chameleon
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
---                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:End(throw), s:Stick(throw, prop, off, size) = one more prop on it
+--                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:Hop(throw, high, seconds), s:End(throw),
+--                s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
 --                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
 --   s:Rope(name, points, w0, w1, colour)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick; s:Rope(name) = gone
@@ -30,6 +37,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local Rules = require(RS.Shared.Data.TurretActRules)
+local ItemModels = require(RS.Shared.Util.ItemModels)
 local Pools = require(script.Parent.Pools)
 local Actors = require(script.Parent.Actors)
 local Held = require(script.Parent.Held)
@@ -52,7 +60,7 @@ local function groupsOf(model, hitbox)
 				local pivot = hitbox:FindFirstChild("Pivot_" .. ch.Name)
 				if pivot then
 					local rest = hitbox.CFrame * pivot.CFrame
-					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, Parts = {}, Off = {}, World = rest }
+					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, DrawnLong = 1, Parts = {}, Off = {}, World = rest }
 					g.Rel = (outer and outer.Rest or hitbox.CFrame):ToObjectSpace(rest)
 					if (ch.Name == "Head" and not outer) or (ch.Name == "Barrel" and outer and outer.Name == "Head") then g.Pivot = ch.PrimaryPart end
 					table.insert(list, g)
@@ -121,6 +129,30 @@ function Stage:Put(group: string, cf: CFrame?)
 	self.Groups[group].To = cf
 end
 
+function Stage:Reach(group: string, from: Vector3, to: Vector3, length: number)
+	local g, d = self.Groups[group], to - from
+	if d.Magnitude < 0.01 then d = Vector3.yAxis * 0.01 end
+	local far = d.Magnitude
+	local side = d:Cross(math.abs(d.Y) > 0.98 * far and Vector3.zAxis or Vector3.yAxis).Unit
+	g.To = CFrame.fromMatrix(from, side, d / far)
+	g.Long = far / (length * self.Scale)
+end
+
+function Stage:Home(group: string): CFrame
+	local g = self.Groups[group]
+	return (g.Outer and g.Outer.World or self.Hitbox.CFrame) * g.Rel
+end
+
+function Stage:Colour(name: string, colour: Color3)
+	local mutation = self.Model:GetAttribute("Mutation")
+	for _, d in ipairs(self.Model:GetDescendants()) do
+		if d.Name == name and d:IsA("BasePart") then
+			d.Color = colour
+			ItemModels.TintPart(d, mutation)
+		end
+	end
+end
+
 function Stage:Point(group: string?, x: number, y: number, z: number): Vector3
 	local hb = self.Hitbox
 	local rest = hb.CFrame * CFrame.new(x * self.Scale, y * self.Scale - hb.Size.Y / 2, z * self.Scale)
@@ -159,6 +191,7 @@ function Stage:Room(n: number, life: number): number
 end
 
 function Stage:Throw(prop: string, points, times, arcs, o)
+	if self.Gone then return nil end -- (sold with a banana in the air: it splats, but leaves no peel)
 	o = o or {}
 	o.At = o.At or self.At
 	o.Mutation = self.Model:GetAttribute("Mutation")
@@ -169,6 +202,10 @@ end
 
 function Stage:Grow(throw, studs: number)
 	if throw then Pools.Grow(throw, studs) end
+end
+
+function Stage:Hop(throw, high: number, seconds: number)
+	if throw and not throw.Done then Pools.Hop(throw, high, seconds) end
 end
 
 function Stage:End(throw)
@@ -353,25 +390,33 @@ function Stage:Pose(parts, cframes)
 		end
 		g.World = world
 		local f, was = g.Size, g.Drawn
-		-- (part sizes are written in steps of 6%)
+		local l, lWas = g.Long or f, g.DrawnLong
+		-- (part sizes are written in steps of 6%, lengths of 3%)
 		local resize = f ~= was and (f <= 0.02 or f == 1 or was <= 0.02 or math.abs(f - was) > 0.06 * was)
+			or l ~= lWas and (l == 1 or math.abs(l - lWas) > (g.Long and 0.03 or 0.06) * lWas)
 		if world ~= g.Last or resize then
 			g.Last = world
 			if resize then
 				if not g.Built then
-					g.Built = {}
-					for i, p in ipairs(g.Parts) do g.Built[i] = p.Size end
+					g.Built, g.Along = {}, {}
+					for i, p in ipairs(g.Parts) do
+						g.Built[i] = p.Size
+						local y = g.Off[i]:VectorToObjectSpace(Vector3.yAxis)
+						g.Along[i] = Vector3.new(math.abs(y.X), math.abs(y.Y), math.abs(y.Z)) -- (which of its sides is the group's Y)
+					end
 				end
 				if f > 0.02 then
-					for i, p in ipairs(g.Parts) do p.Size = g.Built[i] * f end
+					for i, p in ipairs(g.Parts) do p.Size = g.Built[i] * (Vector3.one * f + g.Along[i] * (l - f)) end
 				end
-				g.Drawn = f
+				g.Drawn, g.DrawnLong = f, l
 			end
-			local drawn = g.Drawn
+			local drawn, long = g.Drawn, g.DrawnLong
 			for i, p in ipairs(g.Parts) do
 				local off = g.Off[i]
+				local at = off.Position
 				table.insert(parts, p)
-				table.insert(cframes, drawn <= 0.02 and Kit.FAR or drawn == 1 and world * off or world * CFrame.new(off.Position * drawn) * off.Rotation)
+				table.insert(cframes, drawn <= 0.02 and Kit.FAR or drawn == 1 and long == 1 and world * off
+					or world * CFrame.new(at.X * drawn, at.Y * long, at.Z * drawn) * off.Rotation)
 			end
 		end
 	end
@@ -398,7 +443,8 @@ function Stage:Dark()
 	for name in pairs(table.clone(self.Beams)) do self:Beam(name) end
 end
 
--- The turret went (moved, sold, destroyed). Things already in the air finish by themselves.
+-- The turret went (moved, sold, destroyed). Things already in the air finish by themselves and start nothing new; what lies
+-- around for seconds is the show's own to end, in its Cleanup(s).
 function Stage:Clear()
 	self.Gone = true
 	if self.Show.Cleanup then self.Show.Cleanup(self) end

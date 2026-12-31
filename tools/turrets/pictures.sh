@@ -2,6 +2,7 @@
 # pictures.sh: looks at new turrets outside Studio (TURRET-BUILD.md, "Looking at it"). From anywhere:
 #   tools/turrets/pictures.sh look <Id> ...               close by, beside a player, on a phone, on a wall -> <Id>.jpg
 #   tools/turrets/pictures.sh fight <Id> [seconds ...]    its real act and show against a small horde   -> <Id>_fight.jpg
+#   tools/turrets/pictures.sh fight <Id>:24:close [...]   from a wall 24 studs high (0: the ground), nearer (or top, phone)
 #       LOOK="x,y,z,fov" before it: where the camera looks and how wide (default 0,5,-14,44; the wall is 36 wide, 9 high, at Z 0 to 6)
 #       HEALTH=0.2 before it: how much health the horde has, in seconds of the turret's DPS each (default 1.5)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
@@ -34,11 +35,11 @@ look)
 		join "$OUT/$id.jpg" 2 "${p}1.jpg" "${p}2.jpg" "${p}3.jpg" "${p}4.jpg"
 	done ;;
 fight)
-	id=$1; shift
+	real=$1; id=${1//:/_}; shift
 	[ $# = 0 ] && set -- 2 3 4 5 6 7
-	$LUNE run tools/turrets/film.luau "$OUT/work/$id.json" "Real:$id" "$@"
+	$LUNE run tools/turrets/film.luau "$OUT/work/$id.json" "Real:$real" "$@"
 	node tools/turrets/preview_shot.js "$OUT/work/$id.json" "film||$OUT/work/${id}_f%.jpg|900|600|0:$(($# - 1)):1" > /dev/null
 	frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_f$(printf %04d $i).jpg"); done
 	join "$OUT/${id}_fight.jpg" 3 "${frames[@]}" ;;
-*) sed -n 2,12p "$0" ;;
+*) sed -n 2,13p "$0" ;;
 esac

@@ -1,7 +1,8 @@
 --!nocheck
 -- show_tests.luau: runs the client side of the new turrets in the pretend client of world.luau: the real TurretShowController,
 -- TurretFx, the shows and the real EnemyAnimController. Run from the repo root:
---   lune run tools/turrets/show_tests.luau
+--   lune run tools/turrets/show_tests.luau        all of it (2 minutes), or in 4 parts at the same time (each half a minute):
+--   for i in 1 2 3 4; do lune run tools/turrets/show_tests.luau $i/4 & done; wait
 --   A. messages: unknown turrets and names are skipped, one bad message doesn't stop the rest
 --   B. the first three shows with their act's messages: no warning, everything comes down again, no Instance made once warm
 --   C. one BulkMoveTo a frame for all turrets; far ones less often, ones out of view not at all
@@ -20,6 +21,8 @@ local Rarities = W.Shared("Data", "Rarities")
 local Cfg = W.Shared("Data", "TurretShow")
 local Rules = W.Shared("Data", "TurretActRules")
 
+local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
+PART, PARTS = tonumber(PART), tonumber(PARTS)
 local pass, fail = 0, 0
 local function check(name, cond, detail)
 	if cond then pass += 1 return end
@@ -324,6 +327,28 @@ for _, id in ipairs({ "RockGoat", "SnowballRoller", "DiscoBall" }) do
 	check(id .. ": its lights are out", lit == 0, lit)
 end
 
+-- sold with something in the air (0.2 s) or lying around (1.4 s): a second later all of it is gone
+for id, send in pairs({
+	BananaMonkey = function(m) W.Send(m, "Toss", 1, 0.12, 0.6, V(0, 0, -18), false) end,
+	PopcornPot = function(m) W.Send(m, "Toss", 1, 0.6, { V(0, 0, -18), V(3, 0, -19), V(-3, 0, -17) }) end,
+	PaintPopper = function(m, monster) W.Send(m, "Spit", 1, monster, 0.3, V(0, 1, -18)) W.Send(m, "Splat", 1, monster) end,
+}) do
+	for _, after in ipairs({ 0.2, 1.4 }) do
+		local monster, m = W.Monster(V(0, 0, -18)), W.Place(id, CF(0, 0, 0))
+		run(0.1)
+		send(m, monster)
+		run(after)
+		local out = W.Pools.Counts()
+		check(id .. " has something out", out > 0, out)
+		m:Destroy()
+		run(1.2)
+		local throws, cubes = W.Pools.Counts()
+		check(string.format("%s sold after %.1f s: nothing stays behind", id, after), throws == 0 and cubes == 0 and #W.Warns == 0, throws .. ", " .. cubes .. " " .. warned())
+		monster:Destroy()
+		run(0.2)
+	end
+end
+
 ---------------------------------------------------------------- G
 do
 	local fs = require("@lune/fs")
@@ -358,7 +383,10 @@ do
 		end,
 	}
 	W.Camera.CFrame = CF(26, 22, -48) * roblox.CFrame.Angles(0, math.pi - 0.5, 0) * roblox.CFrame.Angles(math.rad(-22), 0, 0)
-	for _, f in ipairs(fs.readDir("src/ServerScriptService/Services/Acts")) do
+	local acts = fs.readDir("src/ServerScriptService/Services/Acts")
+	table.sort(acts)
+	for n, f in ipairs(acts) do
+		if n % PARTS ~= PART % PARTS then continue end -- (each part takes its share of the turrets)
 		local id = f:match("^(%w+)%.lua$")
 		local show = fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/" .. id .. ".lua") and W.Require("TurretShows." .. id)
 		if not show then print("(" .. id .. " has an act and no show yet)") continue end
@@ -398,14 +426,14 @@ do
 	local here = CF(33, 19, -44) * roblox.CFrame.Angles(0, math.pi - 0.75, 0) * roblox.CFrame.Angles(math.rad(-20), 0, 0)
 	W.Camera.CFrame = here
 	local step, R = Replay(W, "GardenGnomes", { Height = 9, Mobs = 40, Health = 6 })
-	local function inView(at)
-		local cam = W.Camera.CFrame
+	local function inView(at, cam)
 		local d = at - cam.Position
 		return d.Magnitude < 200 and d.Unit:Dot(cam.LookVector) > math.cos(math.rad(45))
 	end
 	local was, moved, caught, t0 = {}, 0, 0, W.Now
 	run(16, function()
 		local t = W.Now - t0
+		local before = W.Camera.CFrame
 		W.Camera.CFrame = t % 4 > 2.4 and here * roblox.CFrame.Angles(0, math.pi, 0) or here
 		R.Look(W.Camera.CFrame)
 		step(1 / 60)
@@ -414,7 +442,7 @@ do
 				local at, old = d.CFrame.Position, was[d]
 				if old and (at - old).Magnitude > 0.01 then
 					moved += 1
-					if inView(at) or inView(old) then caught += 1 end
+					if inView(at, before) or inView(old, before) then caught += 1 end -- (it moved in the frame before: that one's camera)
 				end
 				was[d] = at
 			end

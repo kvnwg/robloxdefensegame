@@ -5,6 +5,8 @@
 -- A scene below stands in for the server's act: it sends the messages, moves the goblins and writes their HoldKind.
 --   lune run tools/turrets/film.luau out.json Real:RockGoat [second second ...]
 -- "Real:<Id>" needs no scene: the turret's own act fights a small horde (replay.luau). For every new turret.
+-- "Real:<Id>:<wall height>:<view>": 0 = on the ground, 9 if left out; view "close" looks at the crowd in front of the wall, "top"
+-- at the turret itself, "phone" is a player 45 studs off with a phone's view.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -162,15 +164,23 @@ SCENES.Held = {
 
 ---------------------------------------------------------------- the camera takes it down
 local out, name = process.args[1], process.args[2]
-local real = name:match("^Real:(%w+)$")
-local scene = SCENES[name] or real and { At = { 2, 3, 4, 5, 6, 7 }, Real = real,
-	Scene = { wall = { -18, 18, 9, 0, 6 }, cam = { 33, 19, -44 }, at = { 0, 5, -14 }, fov = 44, hero = { -11, 9, 3, 0.3 }, light = { 0, 4, -14, 46 } } }
+local real, high, view = name:match("^Real:(%w+):?(%d*):?(%w*)$")
+high = tonumber(high) or 9
+local wall = high > 0 and { -18, 18, high, 0, 6 } or nil
+local VIEWS = {
+	close = { cam = { 19, 12, -37 }, at = { -1, 2.5, -10 }, fov = 46 },
+	top = { cam = { 9, high + 6, -14 }, at = { 0, high + 2.5, 2 }, fov = 46, hero = { -7, high, 3, 0.3 } },
+	phone = { cam = { 12, 7, -43 }, at = { 0, high * 0.55 + 1, 0 }, fov = 62 },
+}
+local scene = SCENES[name] or real and { At = { 2, 3, 4, 5, 6, 7 }, Real = real, Scene = VIEWS[view]
+	or { cam = { 33 + high * 0.4, 13 + high * 0.7, -40 - high * 0.45 }, at = { 0, 1 + high * 0.45, -14 }, fov = 44, hero = { -11, high, 3, 0.3 } } }
 	or error("no scene " .. tostring(name))
 local at = {}
 for i = 3, #process.args do table.insert(at, tonumber(process.args[i])) end
 if #at == 0 then at = scene.At end
 
 local S = scene.Scene
+if real then S.wall, S.light = wall, { 0, 4, -14, 46 } end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
 if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
@@ -183,7 +193,7 @@ if real then
 	for a, b in (process.env.AWAY or ""):gmatch("([%d.]+)%-([%d.]+)") do table.insert(away, { tonumber(a), tonumber(b) }) end
 	local here = W.Camera.CFrame
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
-	local step, R = require("./replay")(W, real, { Height = 9, Health = tonumber(process.env.HEALTH),
+	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.BOSS) })
 	onStep = function(t, dt)
 		if #away > 0 then
