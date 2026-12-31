@@ -17,11 +17,12 @@ return function(k)
 	k:Group("Palm", nil, 1, 4.95, 1.15)
 	for i = 0, 4 do
 		local a = i * 72 + 36
-		local x, z = math.sin(math.rad(a)), math.cos(math.rad(a))
 		local col = i % 2 == 0 and LEAF or LEAF2
-		k:Box("Palm", "Leaf", 0.6 + x * 0.85, 5.15, 0.4 + z * 0.75, 0.75, 0.16, 1.5, col, { ry = a, rx = 10 })
-		k:Box("Palm", "LeafTip", 0.6 + x * 1.72, 4.75, 0.4 + z * 1.5, 0.6, 0.14, 1, col, { ry = a, rx = 42 })
+		k:Tilt(0.6, 5.15, 0.4, 0, a, 0) -- (each hangs down from the trunk its own way)
+		k:Box("Palm", "Leaf", 0.6, 5.15, 1.2, 0.75, 0.16, 1.5, col, { rx = 10 })
+		k:Box("Palm", "LeafTip", 0.6, 4.75, 2, 0.6, 0.14, 1, col, { rx = 42 })
 	end
+	k:Tilt()
 	k:Mirror(function(s) k:Box("Palm", "Coconut", 0.75 + s * 0.36, 4.75, 0.55, 0.52, 0.52, 0.52, C.DarkWood[1]) end)
 
 	k:Group("Head", nil, 0, 0.7, 0)
@@ -68,8 +69,8 @@ return function(k)
 
 	-- its tail, a question mark behind it
 	k:Group("Tail", "Monkey", -0.7, 1.8, 0.5)
-	k:Box("Tail", "Tail", -1.1, 1.85, 0.85, 1.1, 0.3, 0.3, FUR2, { ry = 25 })
-	k:Box("Tail", "Tail", -1.6, 2.6, 1.05, 0.3, 1.5, 0.3, FUR2)
-	k:Box("Tail", "Tail", -1.3, 3.3, 1.05, 0.8, 0.3, 0.3, FUR2)
+	k:Box("Tail", "Tail", -0.95, 1.72, 0.8, 0.95, 0.3, 0.3, FUR2, { ry = 20, rz = -14 })
+	k:Box("Tail", "Tail", -1.5, 2.42, 0.95, 0.3, 1.45, 0.3, FUR2, { rz = 14 })
+	k:Box("Tail", "Tail", -1.98, 3.1, 0.95, 0.72, 0.36, 0.36, FUR, { rz = -10 })
 	k:Muzzle(-1.3, 4.6, -0.9)
 end

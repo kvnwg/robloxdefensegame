@@ -46,11 +46,13 @@ return {
 			b(1, 1, 3, 1, 3, 1, "trim") b(5, 0, 3, 1, 4, 1, "trim") b(5, 0, 2, 1, 2, 1, "wood-2") b(1, 1, 2, 1, 1, 1, "wood-2") v.dot(1, 8, 1, "leaf") v.dot(5, 8, 1, "leaf") v.dot(1, 9, 1, "pink") v.dot(5, 9, 1, "pink") b(3, 2, 2, 1, 2, 1, "trim") b(3, 1, 2, 1, 1, 1, "trim+1")
 		end,
 	},
-	Curtains = { -- round the window; they go when a door opens there
-		Mount = "Wall", Size = { 12, 9, 2 }, Window = 5.1, Sway = true,
+	Curtains = { -- round the window; they go when a door opens there. Somebody is behind the left one
+		Mount = "Wall", Size = { 16, 22, 2 }, Window = 5.2, Sway = true,
 		Draw = function(v)
-			v.box(0, 8, 0, 12, 1, 1, "wood-1") v.dot(0, 8, 1, "trim") v.dot(11, 8, 1, "trim") v.box(0, 7, 0, 12, 1, 2, "cloth") for x = 1, 10, 3 do v.box(x, 7, 0, 1, 1, 1, "cloth-1") end
-			v.front(0, 0, 1, { "CKC......CKC", "CKC......CKC", "CK........KC", "TT........TT", "CK........KC", "CKC......CKC", "AAA......AAA" }, { C = "cloth", K = "cloth-1", T = "trim", A = "accent" })
+			local b = v.box
+			b(0, 21, 0, 16, 1, 1, "wood-1") v.dot(0, 21, 1, "trim") v.dot(15, 21, 1, "trim") b(0, 18, 0, 16, 3, 2, "cloth") v.front(0, 17, 0, { "C.CC.CC.C.CC.CCC" }, { C = "accent" }) for x = 2, 14, 3 do b(x, 18, 0, 1, 3, 1, "cloth-1") end
+			for _, x in ipairs({ 0, 12 }) do b(x, 1, 1, 4, 17, 1, "cloth") b(x + 1, 1, 1, 1, 17, 1, "cloth-1") end b(3, 6, 1, 1, 5, 1, nil) b(12, 6, 1, 1, 5, 1, nil) b(0, 8, 0, 3, 1, 2, "trim") b(13, 8, 0, 3, 1, 2, "trim")
+			b(0, 1, 1, 4, 1, 1, "accent") b(12, 1, 1, 4, 1, 1, "accent") b(0, 0, 0, 1, 1, 2, "brown") b(2, 0, 0, 1, 1, 2, "brown") b(1, 11, 0, 2, 5, 1, "cloth+1") b(1, 13, 0, 1, 1, 1, "pink")
 		end,
 	},
 	PartyFlags = {
@@ -193,6 +195,41 @@ return {
 			v.box(1, 5, 1, 3, 2, 1, "cloth")
 			v.front(0, 6, 1, { "yyyyy", "yyyyy", "yyyyy", "yyyyy", "yyyyy", ".yyy." }, { y = "yellow" }) v.front(0, 6, 0, { "yyyyy", "yiyiy", "yyyyy", "iyyyi", "yiiiy", "....." }, { y = "yellow", i = "ink" })
 			v.front(0, 0, 1, { "bbbbb", "bbbbb", "bbbbb", "bbbbb", "bbbbb", ".bbb." }, { b = "sky" }) v.front(0, 0, 0, { "bbbbb", "bibib", "bwbbb", "biiib", "ibbbi", "....." }, { b = "sky", i = "ink", w = "blue" })
+		end,
+	},
+	KnightTapestry = { -- the knight ran away. The snail tells it differently
+		Mount = "Wall", Size = { 13, 21, 2 }, Sway = true, At = 5.4,
+		Draw = function(v)
+			v.box(0, 20, 0, 13, 1, 1, "wood-1") v.dot(0, 20, 1, "trim") v.dot(12, 20, 1, "trim") v.box(3, 20, 1, 1, 1, 1, "trim") v.box(9, 20, 1, 1, 1, 1, "trim")
+			v.front(0, 0, 1, {
+				"TTTTTTTTTTTTT", "TCCCCCCCCCCCT", "TCCCCCCoooCCT", "TCCCCCoowooCT", "TCaCaCowoooCT", "TCaCaCooowoCT", "TaiaiCowwooCT", "TaaaaaoooooCT", "TCaaaaaaaaaaT", "TgggggggggggT",
+				"TCCCCCrrCCCCT", "TsCCCssssCCsT", "TsCCCsiisCCsT", "TCsssssssssCT", "TCCCCssssCCCT", "TCCCssCCssCCT", "TCCssCCCCsCCT", "TgggggggggggT", "TTTTTTTTTTTTT", "T.T.T.T.T.T.T",
+			}, { T = "trim", C = "cloth", o = "orange", w = "orange+2", a = "tan+1", i = "ink", g = "leaf", s = "steel", r = "red" })
+		end,
+	},
+	LongBanner = {
+		Mount = "Wall", Size = { 7, 23, 2 }, Sway = true, At = 5.6,
+		Draw = function(v)
+			v.box(0, 22, 0, 7, 1, 1, "wood-1") v.dot(0, 22, 1, "trim") v.dot(6, 22, 1, "trim")
+			v.box(0, 4, 1, 7, 18, 1, "cloth") v.box(0, 21, 1, 7, 1, 1, "trim") v.box(0, 4, 1, 1, 17, 1, "trim") v.box(6, 4, 1, 1, 17, 1, "trim") v.front(0, 0, 1, { "TCCCCCT", ".TCCCT.", "..TCT..", "...T..." }, { T = "trim", C = "cloth" })
+			v.front(1, 7, 1, { "..A..", "..A..", ".AAA.", "AAAAA", "AiAiA", "AAAAA", ".AiA.", ".A.A.", ".....", "A.A.A", ".AAA.", "..A.." }, { A = "accent", i = "ink" }) -- a castle ghost
+		end,
+	},
+	CowPortrait = { -- the founder
+		Mount = "Wall", Size = { 11, 14, 2 },
+		Draw = function(v)
+			v.box(0, 0, 0, 11, 14, 2, "trim")
+			v.front(1, 1, 0, { ".........", ".y.....y.", ".ywwwwwy.", "wwwwiiwww", "..wwiiw..", "..iwwwi..", "..ppppp..", "..pkpkp..", "..ppppp..", "WWWWWWWWW", "ccctttccc", "ccccccccc" }, { y = "bone", w = "white", i = "ink", p = "pink", k = "red-2", W = "linen", c = "purple", t = "gold" })
+			for y = 1, 12 do for x = 1, 9 do if v.cells[1 + x + 11 * y] == "trim" then v.dot(x, y, 0, "teal-2") end end end
+			v.cut(1, 1, 0, 9, 12, 0) for _, p in ipairs({ { 0, 0 }, { 10, 0 }, { 0, 13 }, { 10, 13 } }) do v.dot(p[1], p[2], 0, "trim+2") end
+		end,
+	},
+	HighShelf = { -- out of reach, says the cook. The mouse has other information
+		Mount = "Wall", Size = { 15, 6, 4 }, At = 8.6,
+		Draw = function(v)
+			local b = v.box
+			b(0, 1, 0, 15, 1, 4, "wood+1") b(1, 0, 2, 1, 1, 2, "wood-1") b(13, 0, 2, 1, 1, 2, "wood-1") b(0, 2, 1, 3, 3, 3, "copper") b(1, 5, 2, 1, 1, 1, "copper+1") b(3, 3, 2, 1, 1, 1, "copper-1")
+			b(5, 2, 1, 2, 3, 2, "accent") b(5, 5, 1, 2, 1, 2, "white") b(8, 2, 1, 3, 2, 3, "yellow") b(8, 2, 1, 1, 1, 1, "ink") b(10, 4, 2, 1, 1, 1, "yellow+1") b(8, 4, 2, 1, 1, 2, "grey") b(9, 4, 2, 1, 1, 1, "pink") b(12, 2, 1, 1, 4, 2, "green") b(13, 2, 1, 2, 2, 2, "sky") b(13, 4, 1, 2, 1, 2, "linen") b(4, 0, 0, 1, 2, 1, "leaf") b(4, 2, 0, 1, 1, 2, "leaf")
 		end,
 	},
 }

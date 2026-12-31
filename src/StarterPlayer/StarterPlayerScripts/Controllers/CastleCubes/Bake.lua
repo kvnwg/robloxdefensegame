@@ -1,5 +1,5 @@
--- CastleCubes.Bake: the meshes castle parts are drawn with. A part has one or two looks (its body, what is on top of it:
--- Util.CastleParts, cubes.Looks), and a look is there as a whole and section by section. Where the meshes come from, best first:
+-- CastleCubes.Bake: the meshes castle parts are drawn with. A part is put together from looks (a wall; a room's sides, floor and
+-- ceiling; what is on top: Util.CastleParts, cubes.Looks), and a look is there as a whole and section by section. Where the meshes come from, best first:
 --   1. baked in Studio: ReplicatedStorage.CastleLooks.<look> with the parts Whole, WholeGlow, S<n>, G<n> (n = the section's
 --      number in its look; Glow and G = its windows), made by tools/castle/bake_looks.luau. The attribute Print says which
 --      version of the maths it was made from: if that isn't this one, it is left alone and the Output says so,
@@ -10,7 +10,7 @@
 --   Bake.Section(cubes, k) -> the same for one section ({} = nothing in it shows)
 --   Bake.Detail(cubes, look) -> true when the look is there: as a whole, or all of its sections
 --   Bake.Piece(piece) -> the same for a piece of furniture (baked in ReplicatedStorage.CastleFurniture.<Look>)
---   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * template.Off
+--   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * the look's turn * template.Off
 --   Bake.Give(template, o)            back
 --   Bake.Ready = function(name)       called when all of a look's sections have become ready
 --   Bake.PieceReady = function(look)  the same for a piece of furniture

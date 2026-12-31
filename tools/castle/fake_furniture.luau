@@ -28,10 +28,10 @@ function F.Room(room, theme, seed)
 		return list
 	end
 	return {
-		{ Id = "Rug", Style = room.Style, Tier = room.Tier, CF = CFrame.new(0, low, 0), Cells = cells(4, 11, 0, 0, 4, 11) },
-		{ Id = "Chest", Style = room.Style, Tier = room.Tier, CF = CFrame.new(-2.5, low, h.Z - w - 0.75), Side = 3, Cells = cells(3, 6, 0, 0, 12, 13) },
-		{ Id = "Banner", Style = room.Style, Tier = room.Tier, CF = CFrame.new(3.5, 0.5, h.Z - w), Side = 3, Cells = cells(12, 13, 5, 8, 14, 14) },
-		{ Id = "Lamp", Style = room.Style, Tier = room.Tier, CF = CFrame.new(0, high, 0), Cells = cells(7, 8, 11, 11, 7, 8) },
+		{ Id = "Rug", Style = room.Style, Tier = room.Tier, CF = CFrame.new(0, low, 0), Cells = cells(8, 15, 0, 0, 8, 15) },
+		{ Id = "Chest", Style = room.Style, Tier = room.Tier, CF = CFrame.new(-2.5, low, h.Z - w - 0.75), Side = 3, Cells = cells(7, 10, 0, 0, 20, 21) },
+		{ Id = "Banner", Style = room.Style, Tier = room.Tier, CF = CFrame.new(3.5, 0.5, h.Z - w), Side = 3, Cells = cells(16, 17, 6, 11, 22, 22) },
+		{ Id = "Lamp", Style = room.Style, Tier = room.Tier, CF = CFrame.new(0, high, 0), Cells = cells(11, 12, 15, 15, 11, 12) },
 	}
 end
 return F

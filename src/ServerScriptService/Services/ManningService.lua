@@ -11,9 +11,12 @@
 -- Getting off (ManRequest "Dismount", or by itself): you die or leave, the turret goes (destroyed, sold, picked up,
 -- moved, fell), the run ends, or you are no longer at the gun. You are put down beside the turret on its floor.
 --
+-- The human cannonball (its Act has Rider): you sit in its barrel, and the shot is you (Services.HumanShot flies you and
+-- puts you down; m.Ride, called by its act).
+--
 -- Attributes: player Manning = placed id, ManningRange = the turret's range (studs); turret model MannedBy = user id,
 -- ManPivot = its yaw axis point (hitbox space), ManSeat = the gunner's root part offset from it (yaw-axis space, the
--- gun at rest). Every client turns the gunner around the yaw axis with the gun (ManningController), so the gunner
+-- gun at rest), ManTilt = degrees they lean forward (in a barrel; none: upright). Every client turns the gunner around the yaw axis with the gun (ManningController), so the gunner
 -- always stands behind the barrel; the server keeps them anchored at the rest seat.
 -- DEBUG (RunManager): ManNearest mounts you on your nearest turret; ManLog prints every turret's shots per second and
 -- damage per shot on its own and manned.
@@ -28,6 +31,7 @@ local PlacementRules = require(Shared.Util:WaitForChild("PlacementRules"))
 
 local PlacementService = require(script.Parent.PlacementService)
 local TurretService = require(script.Parent.TurretService)
+local HumanShot = require(script.Parent.HumanShot)
 local RateLimit = require(script.Parent.RateLimit)
 
 local Remotes = RS:WaitForChild("Remotes")
@@ -143,6 +147,25 @@ local function seatFor(obj, hum, root)
 		Pivot = pivot, Seat = seat, Eye = Vector3.new(0, eyeUp, back), RestPivot = restPivot,
 		RootCF = restPivot * CFrame.new(seat), HbCF = hbCF, Size = size, Floor = hbCF.Position.Y - size.Y / 2,
 		RootUp = rootUp,
+	}
+end
+
+-- In the barrel of a human cannonball (Act.Rider: where the body's middle is, studs from the turret's foot at scale 1, and how
+-- many degrees it leans forward with the barrel): no step, no lift, the eye where the head sticks out.
+local function riderSeat(obj, hum, root, rider)
+	local hb = obj.Model.PrimaryPart
+	local hbCF, size = hb.CFrame, hb.Size
+	local scale = obj.Item.ModelScale or (size.X / 4)
+	local head = obj.Model:FindFirstChild("Head")
+	local yawP = head and head:IsA("Model") and head.PrimaryPart
+	local pivot = Vector3.new(0, yawP and hbCF:PointToObjectSpace(yawP.Position).Y or 0, 0)
+	local seat = Vector3.new(0, rider.Y * scale - size.Y / 2 - pivot.Y, rider.Z * scale)
+	local lean = CFrame.new(seat) * CFrame.Angles(-math.rad(rider.Tilt), 0, 0)
+	local restPivot = hbCF * CFrame.new(pivot)
+	return {
+		Pivot = pivot, Seat = seat, Tilt = rider.Tilt, Eye = lean * Vector3.new(0, ManningAim.HeadOffset(hum, root), 0),
+		RestPivot = restPivot, RootCF = restPivot * lean, HbCF = hbCF, Size = size, Floor = hbCF.Position.Y - size.Y / 2,
+		RootUp = ManningAim.RootAbove(hum, root),
 	}
 end
 
@@ -267,7 +290,7 @@ function ManningService:Mount(player, id, force)
 	end
 	if obj.Owner ~= player then return false, "You can only man your own turrets" end
 	local ch, hum, root = aliveParts(player)
-	if not ch then return false, nil end
+	if not ch or HumanShot.IsFlying(player) then return false, nil end
 	local cur = byPlayer[player]
 	if cur and cur.Obj == obj then return true end
 	local other = byObj[obj]
@@ -275,7 +298,8 @@ function ManningService:Mount(player, id, force)
 	if not force and not inReach(obj, hum, root) then return false, "Get closer to man it" end
 	if cur then self:Dismount(player, "switch") end
 
-	local seat = seatFor(obj, hum, root)
+	local rider = obj.Item.Act and obj.Item.Act.Rider
+	local seat = rider and riderSeat(obj, hum, root, rider) or seatFor(obj, hum, root)
 	hum:UnequipTools()
 	local m = {
 		Player = player, Obj = obj, Seat = seat, Character = ch, Hum = hum, Root = root,
@@ -293,12 +317,23 @@ function ManningService:Mount(player, id, force)
 	m.OnShot = function(_, shot)
 		if shotRemote and player.Parent and shot then shotRemote:FireClient(player, shot.Hits, shot.Kills) end
 	end
+	if rider then
+		-- its act fires them at a point on the ground: returns where they come down, or nil (nowhere safe near it)
+		m.Ride = function(at, arc, seconds)
+			local spot = byPlayer[player] == m and HumanShot.Spot(at)
+			if not spot then return nil end
+			self:Dismount(player, "shot")
+			HumanShot.Fly(m, spot, arc, seconds)
+			return spot
+		end
+	end
 	hum.AutoRotate = false
 	root.Anchored = true -- first, so the client's own physics can't move it back
 	ch:PivotTo(seat.RootCF)
 	local model = obj.Model
 	model:SetAttribute("ManPivot", seat.Pivot)
 	model:SetAttribute("ManSeat", seat.Seat)
+	model:SetAttribute("ManTilt", seat.Tilt)
 	model:SetAttribute("MannedBy", player.UserId)
 	player:SetAttribute("ManningRange", TurretService:RangeOf(obj))
 	player:SetAttribute("Manning", obj.Id)
@@ -310,7 +345,8 @@ function ManningService:Mount(player, id, force)
 	return true
 end
 
--- reason: "asked", "switch", "died", "left", "gone" (the turret), "run" (it ended), "moved" (something moved you)
+-- reason: "asked", "switch", "died", "left", "gone" (the turret), "run" (it ended), "moved" (something moved you), "shot" (out of
+-- the barrel: HumanShot has the body now)
 function ManningService:Dismount(player, reason)
 	local m = byPlayer[player]
 	if not m then return end
@@ -323,6 +359,7 @@ function ManningService:Dismount(player, reason)
 	if model and model.Parent then
 		model:SetAttribute("MannedBy", nil)
 		model:SetAttribute("ManSeat", nil)
+		model:SetAttribute("ManTilt", nil)
 		model:SetAttribute("ManPivot", nil)
 	end
 	if player.Parent then
@@ -330,6 +367,7 @@ function ManningService:Dismount(player, reason)
 		player:SetAttribute("ManningRange", nil)
 	end
 	local ch, hum, root = m.Character, m.Hum, m.Root
+	if reason == "shot" then return end
 	if reason == "left" or not (root and root.Parent and ch and ch.Parent) then return end
 	if reason ~= "died" and reason ~= "moved" and hum and hum.Health > 0 then
 		local ok, spot = pcall(dismountSpot, m)
@@ -360,7 +398,7 @@ local function checkOne(player, m)
 	if not root.Anchored then return ManningService:Dismount(player, "moved") end
 	-- clients turn the gunner around the yaw axis; the server keeps them at the rest seat, so anything else moved them
 	local l = m.Seat.RestPivot:PointToObjectSpace(root.Position)
-	if math.sqrt(l.X * l.X + l.Z * l.Z) > m.Seat.Seat.Z + M.Check.Drift or math.abs(l.Y - m.Seat.Seat.Y) > M.Check.Drift then
+	if math.sqrt(l.X * l.X + l.Z * l.Z) > math.abs(m.Seat.Seat.Z) + M.Check.Drift or math.abs(l.Y - m.Seat.Seat.Y) > M.Check.Drift then
 		return ManningService:Dismount(player, "moved")
 	end
 	if os.clock() - m.LastAim > M.Aim.StaleSeconds then m.Firing = false end
@@ -469,6 +507,7 @@ end
 
 ---------------------------------------------------------------- init
 function ManningService:Init()
+	HumanShot.Init()
 	refreshGroundParams()
 	workspace.ChildAdded:Connect(function(c)
 		if c.Name == "Map" then refreshGroundParams() end

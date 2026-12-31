@@ -1,24 +1,29 @@
 --!nocheck
 -- furniture_tests.luau: checks Util.CastleFurniture and every piece (docs/design-review/castle/BUILD.md part D). Repo root:
---   lune run tools/castle/furniture_tests.luau            all checks, 2 seeds of every room
---   lune run tools/castle/furniture_tests.luau 8          8 seeds; "8 5" = seeds 5 to 12 (to spread them over processes)
+--   lune run tools/castle/furniture_tests.luau 1/4        one part of four (then 2/4, 3/4, 4/4): together they are every check
+--   lune run tools/castle/furniture_tests.luau            every check in one go; 1/4 8 = 8 seeds of every room, 1/4 8 5 = seeds 5 to 12
 -- The checks are written apart from the module: they look at the boxes that will be drawn, not at what Room believes.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local CF, Data, Parts, Canvas, CastleParts = require("./load_furniture").load()
 local V3 = roblox.Vector3.new
-local SEEDS, FROM = tonumber(process.args[1]) or 2, tonumber(process.args[2]) or 1
+local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
+PART, PARTS = tonumber(PART) or 1, tonumber(PARTS) or 1
+assert(PART >= 1 and PART <= PARTS, "which part? 1/4 to 4/4")
+local SEEDS, FROM = tonumber(process.args[2]) or 2, tonumber(process.args[3]) or 1
+local began = os.clock()
+local function mine(n) return (n - 1) % PARTS == PART - 1 end -- piece of work number n belongs to this part
 local E = 1e-3
 local STYLES = { "Timber", "Stone", "Sandstone", "Marble" }
 local TODAY = CastleParts.Inside("Room") -- the castle's own room (Data.CastleParts)
 local function today(style, tier, open, hatch) -- what Controllers.CastleCubes.Decor asks for
 	local room = table.clone(TODAY)
-	room.Style, room.Tier, room.Open, room.Hatch = style, tier, open or {}, hatch
+	room.Style, room.Tier, room.Open, room.Hatch = style, tier, open or {}, hatch and TODAY.HatchAt or hatch
 	return room
 end
 
 -- pieces with cubes in the air on purpose: magic, sparks, steam, snoring
-local FLOAT = { "Anvil", "BeeHive", "Cauldron", "DragonNest", "FlyingBooks", "FrogThrone", "GrumpyCloud", "LittleGalaxy", "MugWithFace", "StarBed", "StormCoil", "Grindstone" }
+local FLOAT = { "Anvil", "BeeHive", "Cauldron", "ClawTub", "DragonNest", "FlyingBooks", "FrogThrone", "GrumpyCloud", "LittleGalaxy", "MugWithFace", "StarBed", "StormCoil", "Grindstone" }
 
 local bad, shown = 0, {}
 local function fail(kind, text)
@@ -29,8 +34,8 @@ end
 local function count(t) local n = 0 for _ in pairs(t) do n += 1 end return n end
 
 ---------------------------------------------------------------- 1. the pieces
-print("pieces")
-do
+if mine(3) then
+	print("pieces")
 	local used = {}
 	for _, T in pairs(Data.Themes) do
 		for _, list in ipairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug, T.Top or {} }) do
@@ -177,7 +182,7 @@ local function text(list)
 	return table.concat(t, "\n")
 end
 
-local stats = { rooms = 0, most = 0, boxes = 0, least = 99, bySides = {}, hero = {}, heroOf = {} }
+local stats = { ways = 0, rooms = 0, most = 0, boxes = 0, least = 99, bySides = {}, hero = {}, heroOf = {} }
 local function check(room, theme, seed, name)
 	local ok, items = pcall(CF.Room, room, theme, seed)
 	if not ok then fail("error", name .. ": " .. tostring(items)) return {} end
@@ -249,7 +254,9 @@ local function check(room, theme, seed, name)
 	for i = 1, #things do
 		for k = i + 1, #things do
 			local a, b = things[i], things[k]
-			if hit(a[3], b[3]) then
+			if a[4].Flat or b[4].Flat then
+				-- a rug lies under what stands on it: looked at below
+			elseif hit(a[3], b[3]) then
 				if a[1].On or b[1].On then
 					for _, p in ipairs(a[2]) do
 						for _, q in ipairs(b[2]) do
@@ -262,66 +269,95 @@ local function check(room, theme, seed, name)
 			end
 		end
 	end
-	-- free: the openings, the hatch
+	for _, t in ipairs(things) do
+		if t[4].Flat then
+			local r, under = t[3], 0
+			for _, o in ipairs(things) do
+				local b = o[3]
+				if o ~= t and o[1].Side and b[2] < r[5] - E then under += math.max(0, math.min(r[4], b[4]) - math.max(r[1], b[1])) * math.max(0, math.min(r[6], b[6]) - math.max(r[3], b[3])) end
+			end
+			if under > (r[4] - r[1]) * (r[6] - r[3]) * 0.4 + E then fail("a rug under the furniture", name .. ": " .. t[1].Id) end
+		end
+	end
+	-- free: the openings (4.5 wide, 7.5 high, 2.5 deep) and the ladder's corner (4.5 x 4.5, up to the ceiling)
 	local function free(zone, what)
 		for _, t in ipairs(things) do
 			if not t[4].Flat and hit(t[3], zone) then fail(what .. " blocked", name .. ": " .. t[1].Id) end
 		end
 	end
-	local high, wayHigh = math.min(top, bottom + 6), math.min(top, bottom + 5.25)
+	local high = math.min(top, bottom + 7.5)
+	local WAY = 4 -- studs: every way is at least this wide
 	local starts = { { 0, 0 } }
 	for s = 1, 4 do
 		if s == 1 or room.Open[s] or Data.Keep.AllSides then
 			local n = (s == 1 or s == 3) and hz or hx
 			local sign = (s == 2 or s == 3) and 1 or -1
-			if s == 1 or s == 3 then free({ -2.25, bottom, math.min(sign * n, sign * (n - 2)), 2.25, high, math.max(sign * n, sign * (n - 2)) }, "side " .. s)
-			else free({ math.min(sign * n, sign * (n - 2)), bottom, -2.25, math.max(sign * n, sign * (n - 2)), high, 2.25 }, "side " .. s) end
-			local m = math.max(0, n - 1.5)
+			local n0, n1 = math.min(sign * n, sign * (n - 2.5)), math.max(sign * n, sign * (n - 2.5))
+			free((s == 1 or s == 3) and { -2.25, bottom, n0, 2.25, high, n1 } or { n0, bottom, -2.25, n1, high, 2.25 }, "side " .. s)
+			local e0, e1, hole = math.min(sign * n, sign * (n - 0.375)), math.max(sign * n, sign * (n - 0.375)), math.min(top, bottom + 8.25) -- (the arch over it: nothing hangs there)
+			free((s == 1 or s == 3) and { -2.25, bottom, e0, 2.25, hole, e1 } or { e0, bottom, -2.25, e1, hole, 2.25 }, "doorway " .. s)
+			local m = math.max(0, n - WAY / 2)
 			table.insert(starts, (s == 1 or s == 3) and { 0, sign * m } or { sign * m, 0 })
 		end
 	end
 	if room.Hatch then
 		local h = type(room.Hatch) == "table" and room.Hatch or nil
-		local sx, sz = h and h[3] or math.min(3, hx * 2), h and (h[4] or h[3]) or math.min(3, hz * 2)
+		local sx, sz = h and h[3] or math.min(4.5, hx * 2), h and (h[4] or h[3]) or math.min(4.5, hz * 2)
 		local x, z = h and h[1] or hx - sx / 2, h and h[2] or hz - sz / 2
-		free({ x - sx / 2, bottom, z - sz / 2, x + sx / 2, top, z + sz / 2 }, "hatch")
+		local corner = { x - sx / 2, bottom, z - sz / 2, x + sx / 2, top, z + sz / 2 }
+		free(corner, "ladder")
+		if room.Beams then free({ corner[1] - 0.75, top - room.Beams.Down, corner[3] - 0.75, corner[1], top, corner[6] }, "beam at the hatch") end
 		for _, t in ipairs(things) do
-			if t[4].Flat and hit(t[3], { x - sx / 2, bottom, z - sz / 2, x + sx / 2, top, z + sz / 2 }) then fail("rug on the hatch", name) end
+			if t[4].Flat and hit(t[3], corner) then fail("rug on the hatch", name) end
 		end
 		table.insert(starts, { x, z })
 	end
-	-- a square of 3 x 3 studs, 5.25 high (a player is 5), can be pushed from every opening to every other (a step of a quarter stud at a time)
-	if hx >= 1.5 and hz >= 1.5 then
+	-- a square of 4 x 4 studs, 7.5 high, can be pushed from every opening and the ladder to every other. Exact: along each axis only the
+	-- places where it touches something matter, and the stretches between those
+	if hx >= WAY / 2 and hz >= WAY / 2 then
 		local island = false
 		for _, t in ipairs(things) do
 			if t[4].Mount == "Floor" and not t[4].Flat and t[1].Side == nil and not t[1].On then island = true end
 		end
-		if island then table.remove(starts, 1) end -- (a table in the middle of a big room: the way goes round it)
-		-- (every quarter stud, and exactly where the openings are)
-		local function line(half, extra)
-			local at = {}
-			for i = -math.floor(half / 0.25), math.floor(half / 0.25) do at[#at + 1] = i * 0.25 end
-			for _, x in ipairs(extra) do if not table.find(at, x) then at[#at + 1] = x end end
-			table.sort(at)
-			return at
-		end
-		local ex, ez = {}, {}
-		for i, p in ipairs(starts) do ex[i], ez[i] = p[1], p[2] end
-		local xs, zs = line(hx - 1.5, ex), line(hz - 1.5, ez)
-		local blocked, W = {}, #xs
+		if island then table.remove(starts, 1) end -- (a table in the middle: the way goes round it)
+		local r, solid = WAY / 2, {}
 		for _, t in ipairs(things) do
-			local b = t[3]
-			if not t[4].Flat and b[2] < wayHigh - E then
-				for k, z in ipairs(zs) do
-					if z + 1.5 > b[3] + E and z - 1.5 < b[6] - E then
-						for i, x in ipairs(xs) do
-							if x + 1.5 > b[1] + E and x - 1.5 < b[4] - E then blocked[i + W * k] = true end
-						end
+			if not t[4].Flat and t[3][2] < high - E then solid[#solid + 1] = t[3] end
+		end
+		local function line(axis, half) -- places and the stretches between them, in order: { middle }
+			local at = { -half + r, half - r }
+			for _, p in ipairs(starts) do at[#at + 1] = p[axis] end
+			for _, b in ipairs(solid) do
+				local i = axis == 1 and 1 or 3
+				at[#at + 1], at[#at + 2] = b[i] - r, b[i + 3] + r
+			end
+			table.sort(at)
+			local out = {}
+			for _, v in ipairs(at) do
+				if v >= -half + r - E and v <= half - r + E and (#out == 0 or v > out[#out] + 2 * E) then
+					if #out > 0 then out[#out + 1] = (out[#out] + v) / 2 end
+					out[#out + 1] = v
+				end
+			end
+			return out
+		end
+		local xs, zs = line(1, hx), line(2, hz)
+		local blocked, W = {}, #xs
+		for _, b in ipairs(solid) do
+			for k, z in ipairs(zs) do
+				if z + r > b[3] + 2 * E and z - r < b[6] - 2 * E then
+					for i, x in ipairs(xs) do
+						if x + r > b[1] + 2 * E and x - r < b[4] - 2 * E then blocked[i + W * k] = true end
 					end
 				end
 			end
 		end
-		local function node(p) return table.find(xs, p[1]), table.find(zs, p[2]) end
+		local function node(p)
+			local bi, bk = 1, 1
+			for i, x in ipairs(xs) do if math.abs(x - p[1]) < math.abs(xs[bi] - p[1]) then bi = i end end
+			for k, z in ipairs(zs) do if math.abs(z - p[2]) < math.abs(zs[bk] - p[2]) then bk = k end end
+			return bi, bk
+		end
 		local si, sk = node(starts[1])
 		local seen, queue = { [si + W * sk] = true }, { { si, sk } }
 		if blocked[si + W * sk] then fail("no way", name .. ": the start is blocked") end
@@ -337,8 +373,9 @@ local function check(room, theme, seed, name)
 		end
 		for n = 2, #starts do
 			local i, k = node(starts[n])
-			if not seen[i + W * k] then fail("no way", name .. ": to opening " .. n) end
+			if not seen[i + W * k] then fail(room.Hatch and n == #starts and "ladder out of reach" or "no way", name .. ": to opening " .. n) end
 		end
+		stats.ways += #starts
 	end
 	if #items > 14 then fail("too many pieces", name .. ": " .. #items) end
 	if boxes * 12 > 5000 then fail("too many triangles", name .. ": " .. boxes * 12) end
@@ -346,19 +383,24 @@ local function check(room, theme, seed, name)
 	return items, boxes
 end
 
-print("rooms of today (Data.CastleParts), every theme, tier, set of open sides, with and without a hatch")
-do -- what Inside says is what the room is made of: no stone of it reaches into the space where furniture stands, but the beams
+if mine(4) then -- what Inside says is what the room is made of: no stone of it reaches into the space where furniture stands, but the beams
 	local hx, hz, y0, y1 = TODAY.Size.X / 2 - TODAY.Wall, TODAY.Size.Z / 2 - TODAY.Wall, TODAY.Ground - TODAY.Size.Y / 2, TODAY.Size.Y / 2 - TODAY.Floor
 	local stones, beams = 0, 0
 	for _, style in ipairs(STYLES) do
 		for seed = 1, Parts.Variants do
-			for _, roof in ipairs(Parts.Roofs) do
-				local cubes = CastleParts.Cubes("Room", style, seed, roof)
+			for n, roof in ipairs(Parts.Roofs) do
+				-- (the first as it stands alone, the next with doorways and a ladder on every side and up)
+				local ways = CastleParts.Ways and CastleParts.Ways(n == 1 and "1" or n == 2 and "1,2,3,4" or "1,3", n > 1, n == 3)
+				local ladder = { hx - 4.5, hz - 4.5 }
+				local cubes = CastleParts.Cubes("Room", style, seed, roof, nil, ways)
 				for n, st in ipairs(cubes.Stones) do
 					stones += 1
 					local x, y, z, sx, sy, sz = CastleParts.StoneFrame(cubes, n)
 					if math.abs(x) - sx / 2 < hx - E and math.abs(z) - sz / 2 < hz - E and y - sy / 2 < y1 - E and y + sy / 2 > y0 + E then
-						local own = false
+						local own = ways and ways.Hatch and st.Role == "Ladder" and x - sx / 2 > ladder[1] - E and z - sz / 2 > ladder[2] - E
+						if ways and ways.Hatch and st.Role == "Beam" then -- the short beam beside the hole: Room keeps it free too
+							own = own or x - sx / 2 > ladder[1] - 0.75 - E and x + sx / 2 < ladder[1] + E and z - sz / 2 > ladder[2] - 0.75 - E and y - sy / 2 > y1 - TODAY.Beams.Down - E
+						end
 						for _, b in ipairs(TODAY.Beams) do own = own or (z - sz / 2 > b[1] - E and z + sz / 2 < b[2] + E and y - sy / 2 > y1 - TODAY.Beams.Down - E) end
 						beams += own and 1 or 0
 						if not own then fail("a stone in the room", ("%s %s at %.2f %.2f %.2f"):format(style, st.Role, x, y, z)) end
@@ -376,69 +418,90 @@ do -- what Inside says is what the room is made of: no stone of it reaches into 
 	print(("  %.4g x %.4g x %.4g studs inside (high, wide, deep), %d beams; %d stones looked at: none in the way"):format(y1 - y0, hx * 2, hz * 2, #TODAY.Beams, stones))
 	if beams == 0 then fail("no beams", "Inside says there are") end
 end
+-- Every theme, tier, set of open sides, with and without the ladder. (Side 1 always counts as open.) A theme belongs to one part.
 local moved, stayed, pushed = 0, 0, 0
-local heroLess, twice = 0, 0
-local digest = 7
-local function mix(s) for i = 1, #s do digest = (digest * 131 + string.byte(s, i)) % 2147483647 end end
-for _, all in ipairs({ false, true }) do
-	Data.Keep.AllSides = all
-	for seed = FROM, FROM + (all and math.ceil(SEEDS / 3) or SEEDS) - 1 do
-		for t, theme in ipairs(CF.Themes(true)) do
-			for tier = 1, 10 do
-				local before = {}
-				for mask = 0, 15 do
-					for hatch = 0, 1 do
-						local open, sides = {}, 0
-						for s = 1, 4 do
-							if math.floor(mask / 2 ^ (s - 1)) % 2 == 1 then open[s] = true end
-							if s == 1 or open[s] or all then sides += 1 end
-						end
-						local style = STYLES[(seed + tier + t) % 4 + 1]
-						local room = today(style, tier, open, hatch == 1 or nil)
-						local name = ("%s %s %d seed %d open %d hatch %d"):format(theme, style, tier, seed, mask, hatch)
-						local items, boxes = check(room, theme, seed, name)
-						mix(text(items))
-						local S = stats.bySides[sides] or { n = 0, sum = 0, least = 99, boxes = 0 }
-						stats.bySides[sides] = S
-						S.n, S.sum, S.least, S.boxes = S.n + 1, S.sum + #items, math.min(S.least, #items), S.boxes + (boxes or 0)
-						if #items < ((hatch == 1 and sides >= 3) and 3 or 4) then fail("a bare room", name .. ": " .. #items) end
-						local hero = false
-						for _, it in ipairs(items) do
-							for _, h in ipairs(Data.Themes[theme].Hero) do
-								if it.Id == (type(h) == "table" and h[1] or h) then hero = true end
+local twice, digest = 0, 7
+local function mix(s) for i = 1, #s, 3 do digest = (digest * 131 + string.byte(s, i)) % 2147483647 end end
+local hatchAt = { TODAY.Size.X / 2 - TODAY.Wall - 2.25, TODAY.Size.Z / 2 - TODAY.Wall - 2.25 } -- the usual place of the ladder: the back right corner
+if TODAY.HatchAt then
+	for k = 1, 4 do
+		if math.abs(TODAY.HatchAt[k] - (hatchAt[k] or 4.5)) > E then fail("the hatch is elsewhere", tostring(TODAY.HatchAt[k])) end
+	end
+end
+local MISSING = 0.02 -- at most this share of a theme's rooms may be without its big piece
+local function isHero(theme, id)
+	for _, h in ipairs(Data.Themes[theme].Hero) do
+		if id == (type(h) == "table" and h[1] or h) then return true end
+	end
+	return false
+end
+print(("rooms of %.4g x %.4g x %.4g studs inside%s"):format(TODAY.Size.X - 2 * TODAY.Wall, TODAY.Size.Y - TODAY.Ground - TODAY.Floor, TODAY.Size.Z - 2 * TODAY.Wall,
+	require("./load_furniture").Standin and " (Data.CastleParts still has the small ones: stand-in)" or ""))
+for t, theme in ipairs(CF.Themes(true)) do
+	if mine(t) then
+		local own, without, where = 0, 0, {}
+		for _, all in ipairs({ false, true }) do
+			Data.Keep.AllSides = all
+			for seed = FROM, FROM + (all and math.ceil(SEEDS / 3) or SEEDS) - 1 do
+				for tier = 1, 10 do
+					local before = {}
+					for mask = 1, all and 1 or 15, 2 do
+						for hatch = 0, 1 do
+							local open, sides = {}, 0
+							for s = 1, 4 do
+								if math.floor(mask / 2 ^ (s - 1)) % 2 == 1 then open[s] = true end
+								if open[s] or all then sides += 1 end
 							end
-						end
-						if not hero then
-							heroLess += 1
-							stats.hero[theme] = stats.hero[theme] or {}
-							stats.hero[theme][sides .. (hatch == 1 and "h" or "")] = (stats.hero[theme][sides .. (hatch == 1 and "h" or "")] or 0) + 1
-						end
-						-- the same again: the same
-						if (mask + hatch + tier) % 7 == 0 then
-							twice += 1
-							if text(CF.Room(room, theme, seed)) ~= text(items) then fail("not the same twice", name) end
-							for _, other in ipairs(STYLES) do -- a style only changes the colours
-								local o = CF.Room(today(other, tier, open, room.Hatch), theme, seed)
+							local style = STYLES[(seed + tier + t) % 4 + 1]
+							local room = today(style, tier, open, hatch == 1 or nil)
+							local name = ("%s %s %d seed %d open %d ladder %d"):format(theme, style, tier, seed, mask, hatch)
+							local items, boxes = check(room, theme, seed, name)
+							mix(text(items))
+							local S = stats.bySides[sides] or { n = 0, sum = 0, least = 99, boxes = 0 }
+							stats.bySides[sides] = S
+							S.n, S.sum, S.least, S.boxes = S.n + 1, S.sum + #items, math.min(S.least, #items), S.boxes + (boxes or 0)
+							if #items < 5 then fail("a bare room", name .. ": " .. #items) end
+							local hero = false
+							for _, it in ipairs(items) do hero = hero or isHero(theme, it.Id) end
+							own += 1
+							if not hero then
+								without += 1
+								local key = sides .. (hatch == 1 and "+ladder" or "")
+								where[key] = (where[key] or 0) + 1
+							end
+							-- the same again: the same
+							if (mask + hatch + tier + seed) % 11 == 0 then
+								if hatch == 1 then -- the ladder's place said in studs is the same as "the usual place"
+									local usual = table.clone(room)
+									usual.Hatch = room.Hatch == true and { hatchAt[1], hatchAt[2], 4.5, 4.5 } or true
+									local other = CF.Room(usual, theme, seed)
+									local same = #other == #items
+									for k, it in ipairs(items) do same = same and other[k].Id == it.Id and (other[k].CF.Position - it.CF.Position).Magnitude < E end
+									if not same then fail("the ladder's place said another way: another room", name) end
+								end
+								twice += 1
+								if text(CF.Room(room, theme, seed)) ~= text(items) then fail("not the same twice", name) end
+								local o = CF.Room(today(STYLES[(seed + tier + t + mask) % 4 + 1], tier, open, room.Hatch), theme, seed) -- a style only changes the colours
 								if text(o) ~= text(items) then fail("the style moves things", name) end
 							end
-						end
-						-- how much stays where it was when a side opens
-						if hatch == 0 and not all then
-							local here = {}
-							for _, it in ipairs(items) do here[it.Id .. tostring(it.CF)] = true end
-							before[mask] = { here, items }
-							for s = 2, 4 do
-								local less = mask - 2 ^ (s - 1)
-								if open[s] and before[less] then
-									for _, it in ipairs(before[less][2]) do
-										if here[it.Id .. tostring(it.CF)] then
-											stayed += 1
-										else -- it went: was the new opening in its way?
-											local _, b = boxesOf(it)
-											local n, sign = 4.5, s == 4 and -1 or 1
-											local door = s == 3 and { -2.25, -9, n - 2, 2.25, 9, n } or { math.min(sign * n, sign * (n - 2)), -9, -2.25, math.max(sign * n, sign * (n - 2)), 9, 2.25 }
-											local way = s == 3 and { -1.5, -9, 0, 1.5, 9, n } or { math.min(0, sign * n), -9, -1.5, math.max(0, sign * n), 9, 1.5 }
-											if hit(b, door) or hit(b, way) then pushed += 1 else moved += 1 end
+							-- how much stays where it was when a side opens
+							if hatch == 0 and not all then
+								local here = {}
+								for _, it in ipairs(items) do here[it.Id .. tostring(it.CF)] = true end
+								before[mask] = { here, items }
+								for s = 2, 4 do
+									local less = mask - 2 ^ (s - 1)
+									if open[s] and before[less] then
+										for _, it in ipairs(before[less][2]) do
+											if here[it.Id .. tostring(it.CF)] then
+												stayed += 1
+											else -- it went: was the new opening in its way?
+												local _, b = boxesOf(it)
+												local n, sign = TODAY.Size.X / 2 - TODAY.Wall, s == 4 and -1 or 1
+												local door = s == 3 and { -2.25, -9, n - 2.5, 2.25, 9, n } or { math.min(sign * n, sign * (n - 2.5)), -9, -2.25, math.max(sign * n, sign * (n - 2.5)), 9, 2.25 }
+												local way = s == 3 and { -2, -9, 0, 2, 9, n } or { math.min(0, sign * n), -9, -2, math.max(0, sign * n), 9, 2 }
+												if hit(b, door) or hit(b, way) then pushed += 1 else moved += 1 end
+											end
 										end
 									end
 								end
@@ -448,57 +511,49 @@ for _, all in ipairs({ false, true }) do
 				end
 			end
 		end
-	end
-end
-Data.Keep.AllSides = false
-do -- every piece must come: 40 more seeds a theme and tier, only the front open
-	local rooms, seen = 0, {}
-	for _, theme in ipairs(CF.Themes(true)) do
+		Data.Keep.AllSides = false
+		local text = {}
+		for k, n in pairs(where) do text[#text + 1] = k .. ": " .. n end
+		table.sort(text)
+		print(("  %-12s big piece missing in %d of %d rooms (%.1f%%)%s"):format(theme, without, own, 100 * without / own, #text > 0 and "   sides open " .. table.concat(text, ", ") or ""))
+		if without > own * MISSING then fail("no big piece", ("%s: %d of %d rooms"):format(theme, without, own)) end
+		-- everything a theme names comes in it at some time (one door)
+		local seen, wanted = {}, {}
+		local T = Data.Themes[theme]
+		for _, list in ipairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug }) do
+			for _, e in ipairs(list) do wanted[type(e) == "table" and e[1] or e] = true end
+		end
 		for tier = 1, 10 do
-			for seed = 1, 40 do
-				rooms += 1
-				local style = ({ "Timber", "Stone", "Sandstone", "Marble" })[seed % 4 + 1]
-				for _, p in ipairs(CF.Room(today(style, tier), theme, FROM * 1000 + seed * 7 + tier)) do
-					seen[p.Id] = (seen[p.Id] or 0) + 1
-				end
+			for seed = 1, 30 do
+				for _, p in ipairs(CF.Room(today("Stone", tier), theme, FROM * 1000 + seed * 7 + tier)) do seen[p.Id] = true end
 			end
 		end
-	end
-	local never, rare = {}, nil
-	for _, id in ipairs(CF.Ids()) do
-		if not seen[id] then never[#never + 1] = id elseif not rare or seen[id] < seen[rare] then rare = id end
-	end
-	print(("  every piece comes in %d rooms with one door: %s (the rarest: %s, %d times)"):format(rooms, #never == 0 and "yes" or "NO", rare, seen[rare]))
-	if #never > 0 then fail("never in a room", table.concat(never, ", ")) end
-end
-print(("  %d rooms, at most %d pieces and %d boxes (%d triangles); %d worked out twice and in 4 styles"):format(stats.rooms, stats.most, stats.boxes, stats.boxes * 12, twice))
-for sides = 1, 4 do
-	local S = stats.bySides[sides]
-	print(("  %d side%s to keep free: %.1f pieces and %.0f triangles on average, at least %d pieces"):format(sides, sides == 1 and "" or "s", S.sum / S.n, S.boxes / S.n * 12, S.least))
-end
-print(("  the theme's big piece is missing in %d of %d"):format(heroLess, stats.rooms))
-for _, theme in ipairs(CF.Themes(true)) do
-	if stats.hero[theme] then
-		local t = {}
-		for k, n in pairs(stats.hero[theme]) do t[#t + 1] = k .. ": " .. n end
-		table.sort(t)
-		print("    " .. theme .. " (sides, h = hatch) " .. table.concat(t, ", "))
+		for id in pairs(wanted) do
+			if not seen[id] then fail("never in its room", theme .. ": " .. id) end
+		end
 	end
 end
-do
+if stats.rooms > 0 then
+	print(("  %d rooms, %d ways of 4 studs walked, at most %d pieces and %d boxes (%d triangles); %d worked out twice and in another style"):format(
+		stats.rooms, stats.ways, stats.most, stats.boxes, stats.boxes * 12, twice))
+	for sides = 1, 4 do
+		local S = stats.bySides[sides]
+		print(("  %d side%s open: %.1f pieces and %.0f triangles on average, at least %d pieces"):format(sides, sides == 1 and "" or "s", S.sum / S.n, S.boxes / S.n * 12, S.least))
+	end
 	local n = stayed + moved + pushed
 	print(("  when one more side opens: %.0f%% of the pieces stay where they are, %.0f%% stood in the way, %.0f%% make room for those"):format(100 * stayed / n, 100 * pushed / n, 100 * moved / n))
+	print("  digest of these rooms: " .. digest .. " (the same in every run of this part with these seeds)")
 end
-print("  digest of all rooms: " .. digest .. " (the same in every run with these seeds)")
 
 ---------------------------------------------------------------- 3. odd rooms
-print("rooms of odd sizes")
 do
 	local was, n, big = stats.rooms, 0, 0
-	local x = 4242 + FROM
+	local x
 	local function rnd(a, b) x = (x * 16807) % 2147483647 return a + (b - a) * (x / 2147483647) end
 	local themes = CF.Themes(true)
-	for i = 1, 1500 * SEEDS do
+	for i = PART, 1500 * SEEDS, PARTS do
+		x = (4242 + FROM * 7919 + i * 104729) % 2147483646 + 1
+		rnd(0, 1)
 		local open = {}
 		for s = 1, 4 do open[s] = rnd(0, 1) < 0.5 or nil end
 		local whole = i % 2 == 0
@@ -506,14 +561,14 @@ do
 		local room = { Size = V3(size(1, 42), size(1, 22), size(1, 42)), Wall = whole and 1.5 or rnd(0.2, 2), Floor = whole and 0.75 or rnd(0.2, 2), Style = i % 5 == 0 and "Candy" or STYLES[i % 4 + 1],
 			Tier = i % 3 == 0 and Data.Tiers[i % 10 + 1] or i % 10 + 1, Open = open, Ground = i % 4 == 0 and 0.75 or nil, Hatch = i % 3 == 0 or nil }
 		local hx, hz = room.Size.X / 2 - room.Wall, room.Size.Z / 2 - room.Wall
-		if i % 6 == 0 and hx > 2 and hz > 2 then room.Hatch = { rnd(-hx + 1.5, hx - 1.5), rnd(-hz + 1.5, hz - 1.5), 3, 3 } end
+		if i % 6 == 0 and hx > 2.5 and hz > 2.5 then room.Hatch = { rnd(-hx + 2, hx - 2), rnd(-hz + 2, hz - 2), 4, 4 } end
 		local items = check(room, themes[i % #themes + 1], i, ("%s %.1f x %.1f x %.1f"):format(themes[i % #themes + 1], room.Size.X, room.Size.Y, room.Size.Z))
 		n += #items
 		if room.Size.X > 24 and room.Size.Z > 24 and room.Size.Y > 8 then
 			big = math.max(big, #items)
 		end
 	end
-	print(("  %d rooms from 1 to 42 studs, %.1f pieces on average, up to %d in the big ones"):format(stats.rooms - was, n / (stats.rooms - was), big))
+	print(("odd sizes: %d rooms from 1 to 42 studs, %.1f pieces on average, up to %d in the big ones"):format(stats.rooms - was, n / (stats.rooms - was), big))
 	for _, odd in ipairs({ { nil, 1 }, { "", 1 }, { "Nonsense", 1 }, { nil, -5 }, { nil, 0 / 0 }, { nil, 1e300 }, { nil, 0.5 }, { nil, "a" } }) do
 		local ok, r = pcall(CF.Room, { Size = V3(12, 9, 12), Wall = 1.5, Floor = 1.5, Style = "Stone", Tier = "Mythic" }, odd[1], odd[2])
 		if not ok then fail("error", "Room with theme " .. tostring(odd[1]) .. ", seed " .. tostring(odd[2]) .. ": " .. tostring(r)) end
@@ -523,8 +578,8 @@ do
 end
 
 ---------------------------------------------------------------- 4. themes next to each other
-print("themes")
-do
+if mine(2) then
+	print("themes")
 	local seen, same = {}, 0
 	for castle = 1, 60 do
 		local at = {}
@@ -545,7 +600,7 @@ do
 end
 
 ---------------------------------------------------------------- 5. how long it takes
-do
+if mine(1) then
 	local themes = CF.Themes(true)
 	local t0, n = os.clock(), 0
 	local worst = 0
@@ -602,8 +657,8 @@ do
 end
 
 ---------------------------------------------------------------- 6. the bake script, in a made-up Studio
-print("bake script (made-up Studio: the calls, not the meshes)")
-do
+if mine(2) then
+	print("bake script (made-up Studio: the calls, not the meshes)")
 	local fs, luau = require("@lune/fs"), require("@lune/luau")
 	local alive, unions = 0, 0
 	local broken = {} -- looks whose union fails
@@ -698,5 +753,6 @@ do
 		#looks, solids + glows, boxes, boxes * 12, runs))
 end
 
+print(("part %d of %d, %.0f s"):format(PART, PARTS, os.clock() - began))
 print(bad == 0 and "ALL PASSED" or (bad .. " FAILED"))
 if bad > 0 then process.exit(1) end

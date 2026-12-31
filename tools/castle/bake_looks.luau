@@ -7,11 +7,14 @@
 -- attribute Print says which maths a look was made from), so after a change of the looks just run it again.
 -- Then save the place: the meshes live there, not in src/.
 --
--- What it makes, per look (a body such as Wall_Stone_1, or what is on top of one such as Room_Stone_Pointed):
+-- What it makes, per look (CastleParts.Looks: a wall such as Wall_Stone_1; one side of a room with a doorway or a window,
+-- Side_Stone_Door_1; its floor and its ceiling, with a hatch or without; what is on top, Room_Stone_Pointed. A room is put
+-- together from them, so every set of open sides is there without baking whole rooms):
 --   Folder <look>, attributes Print, Triangles, Boxes
 --     Whole, WholeGlow      all of it in one mesh, and its lit windows
 --     S<n>, G<n>            the same for section n of the look
---   each with the attribute Off (CFrame): where it belongs, from the middle of the part's box.
+--   each with the attribute Off (CFrame): where it belongs, from the middle of the part's box (a room's side: as if it were
+--   the front one).
 -- Nothing else is changed or left behind; a look that fails keeps its old version (Controllers.CastleCubes.Bake uses it only if
 -- its Print fits, and merges on the player's machine what is missing).
 local SECONDS = 40 -- stop after this long (0 = go on to the end)
@@ -103,25 +106,9 @@ local function triangles(part): number
 	return ok and type(n) == "number" and n or 12
 end
 
--- every look once: { Cubes, Look = number }
-local jobs, seen = {}, {}
-for shape, S in pairs(Data.Shapes) do
-	for style in pairs(Data.Styles) do
-		for variant = 1, Data.Variants do
-			for _, roof in ipairs(Data.Roofs) do
-				if roof ~= "Pointed" or S.Hollow then
-					local cubes = CastleParts.Cubes(shape, style, variant, roof)
-					for l, look in ipairs(cubes.Looks) do
-						if not seen[look.Name] then
-							seen[look.Name] = true
-							table.insert(jobs, { Name = look.Name, Cubes = cubes, Look = l })
-						end
-					end
-				end
-			end
-		end
-	end
-end
+-- every look once: { Name, Cubes, Look = number }
+local jobs, seen = CastleParts.Looks(), {}
+for _, job in ipairs(jobs) do seen[job.Name] = true end
 table.sort(jobs, function(a, b) return a.Name < b.Name end)
 
 local folder = ReplicatedStorage:FindFirstChild(B.Folder)
@@ -194,18 +181,18 @@ for _, old in ipairs(folder:GetChildren()) do -- looks that no longer exist
 end
 copy:Destroy()
 
--- what a part of the game is drawn with: its body and what is on top of it
+-- what a part of the game is drawn with: all its looks together. { shape, roof, open sides, hatch up, hole from below }
 for _, st in ipairs({ "Timber", "Stone", "Sandstone", "Marble" }) do
 	local text = {}
-	for _, p in ipairs({ { "Wall", "Battlements" }, { "Room", "Flat" }, { "Room", "Battlements" }, { "Room", "Pointed" } }) do
+	for _, p in ipairs({ { "Wall", "Battlements" }, { "Room", "Flat", "1,2,3,4", true, true }, { "Room", "Battlements", "1" }, { "Room", "Pointed", "" } }) do
 		local sum, whole = 0, true
-		for _, look in ipairs(CastleParts.Cubes(p[1], st, 1, p[2]).Looks) do
+		for _, look in ipairs(CastleParts.Cubes(p[1], st, 1, p[2], nil, p[3] and CastleParts.Ways(p[3], p[4], p[5])).Looks) do
 			local f = folder:FindFirstChild(look.Name)
 			if f then sum += f:GetAttribute("Triangles") or 0 else whole = false end
 		end
-		table.insert(text, ("%s %s %s"):format(p[1], p[2], whole and tostring(sum) or "?"))
+		table.insert(text, ("%s %s%s %s"):format(p[1], p[2], p[3] and " open " .. (p[3] == "" and "nowhere" or p[3]) or "", whole and tostring(sum) or "?"))
 	end
-	say(("triangles of a whole part, %s: %s"):format(st, table.concat(text, ", ")))
+	say(("triangles of a whole part, %s: %s"):format(st, table.concat(text, "; ")))
 end
 say(("%d looks: %d baked now, %d were up to date, %d pieces failed, %d still to do, %d triangles in all whole looks, %.0f s"):format(
 	#jobs, done, kept, failures, left, all, os.clock() - began))

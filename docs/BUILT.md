@@ -466,6 +466,38 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, the first 19 seen from the wall (2026-12-31, in `src/`, not in Studio yet; D40)
+The player stands behind the turrets, so every new one is also looked at from there (`CAM="20,24,34" tools/turrets/pictures.sh fight <Id>`); before and after:
+`castle/turrets/from-the-wall.jpg`. Eight had a blank or odd back; the shows of Spring Glove, Tube Man, Snowball Roller and Giant Yo-Yo went through the wall at close
+monsters and now go over its edge; flicker (two faces in one plane) fixed in the models and in `TurretKit:Lump`. Known: the show doesn't know how wide a building is, so from
+the middle of a roof wider than about 13 studs the Tube Man's arm can still touch the edge.
+
+### New turrets, group 2a (2026-12-31, in `src/`, not in Studio yet; D40)
+JunkCannon, HotPotato, HumanCannonball (Epic), GiantCat, BabyVolcano (World 5), HungryChest, PinballCannon, PartyCake (Legendary); pictures and critique:
+`castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`, `NOTE.md`. Bench: 0.94 to 1.18 of their DPS on hordes, 0.62 to 0.76 against a lone boss.
+New in the engine (how to use: TURRET-BUILD.md):
+- **The player as the shot** (`t:Ride`, `Act.Rider`; `Services.HumanShot`, `Controllers.HumanShotFx`, `Util.RideMath`, `Data.Manning` Ride; remote `ManRide`):
+  E puts you in the barrel, fire shoots you where you aim. The server picks the nearest safe spot (open ground under the sky, no water, roof or slope, on the
+  map), holds the body until it lands and nothing can hurt you until 1.5 s after.
+- **Lure** (`t:Tempt`, `EnemyService:Tempt`, `Data.Grit` Lure): ranked like a ringing bell (D29), paid from Grit; bosses, Tanks, flyers and ghosts resist.
+- **Your full bag's junk** (`t:Junk`): `RollService:DiscardOverflow` hands over the deleted item's id, at most 12 kept. Looks only: every shot does the same.
+- **Extra Coins** (`t:Coins`): at most a tenth of a wave's Coins for each kind of turret and player, a fresh tenth every wave.
+- **Growing turrets** (`Act.Grow`, waves stood kept in bag and checkpoint): their tag shows the DPS of the moment; fully grown against a crowd Baby Volcano and
+  Party Cake do about 1.4x their card, new ones 0.86x and 0.94x.
+- `shot.Of = n`: a shot that counts as hitting n however many each bounce finds.
+
+### New turrets, group 2b (2026-12-31, in `src/`, not in Studio yet; D40)
+DiceThrower, WantedPoster, GenieLamp (World 2), GiantBathtub, ShrinkLamp, GraveDigger (Mythic), GhostTrain, SnowGlobe (World 3) (Divine); pictures and
+critique: `castle/turrets/group-2b.jpg`, `group-2b-2.jpg`, `NOTE.md`. Bench: 0.80 to 1.21 of their DPS on hordes, 0.50 to 0.78 against a lone boss.
+- **Extra damage on one monster** (WANTED x2, tiny ones x1.5, whoever hits them): the act watches its health and pays the extra from the turret's own purse,
+  so it is part of its DPS. WANTED also sets the monster's `Speed` (x1.35) and puts it back.
+- **Shrinking:** model attributes `TinyUntil` / `TinyTo`; `TurretFx.Tiny` draws it, `EnemyAnimController` walks it (`TinyNow`); it is paid from Grit
+  (`EnemyService:PayStop`), at most 24 tiny at once a lamp.
+- `Data.DiceLooks`: the thrown die is painted like the die its owner has equipped. Nothing is staked.
+- `Util.TurretKit`: `k:Tilt` / `k:Turn` (draw a thing upright, then lean the whole of it). Tiers show on the model: Mythics 9 to 12.5 studs, Divines bigger,
+  on a trimmed foot with a small scene.
+- Banana Monkey: a gunner who points between two monsters hits the nearer one (he did 0.3 to 0.7 of his DPS when manned; 1.6 to 2.2 now).
+
 ### New turrets, group 1b (2026-12-31, in `src/`, not in Studio yet; D40)
 TubeMan, SpringGlove, GiantToaster, Mousetrap (Common), LogRoller, PopcornPot, BananaMonkey, GiantYoYo (Uncommon), JackInTheBox, PaintPopper (Rare);
 pictures and critique: `castle/turrets/group-1b.jpg`, `group-1b-2.jpg`, `NOTE.md`. New for all shows and acts:
@@ -505,25 +537,35 @@ with the same name: `Shared.Turrets.<Id>` (data), `Shared.TurretModels.<Id>` (lo
 - For the switch: old entries of the rarest-pull leaderboard number items by their place in `ItemCatalog.All`; the balance model's `HitStopBoss` doesn't
   know that bosses stop less.
 
-### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` parts B and C)
-A test only: ADMIN > TOOLS "Cube test". Walls and hollow rooms made of 0.75-stud cubes (about 1,200 a wall, 1,600 to 2,100 a room; the first version
-had 152 and 326) that crumble where they are hit and build back up. Pictures: `castle/cubes-fine.jpg`.
+### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` parts B to E)
+A test only: ADMIN > TOOLS "Cube test". Walls and hollow rooms made of 0.75-stud cubes (2,400 a wall, 3,200 to 4,600 a room; the first version
+had 152 and 326) that crumble where they are hit and build back up. Pictures: `castle/rooms-bigger.jpg`, `castle/cubes-fine.jpg` (the smaller rooms before).
+- **Bigger rooms** (the user: "it6 might be too cramped", "feel free to just make bigger rooms"; numbers in BUILD.md part E): a room is 24 x 16 x 24 cubes =
+  18 x 12 x 18 studs outside, 15 x 15 inside, 10.5 high (was 9 x 9, 7.5 high); a wall is 18 studs long. Every side can have a doorway 4.5 studs wide: attributes
+  `Open` ("1,3": 1 front, 2 right, 3 back, 4 left; missing = the front), `Hatch` (a hole in the ceiling, back right corner, and a ladder), `HatchBelow` (the hole in the
+  floor over it). A side without a doorway has a window. The climb is an invisible TrussPart.
+- A room is put together from shared looks (`Side_`, `Floor_`, `Ceiling_`, `Room_` for the top; a side is made once as the front and turned): 52 looks in all.
 - `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleMasonry`: the stones, beams,
   windows, trims and insides of each style (Timber, Stone, Sandstone, Marble). `Util.CastleParts`: the maths with no Instances: a look's cubes
   and stones, its sections, what goes first (near the hit, top before bottom, nothing left floating, the last row and what carries
   something go last), cubes for a health, the way back from the ground up.
 - A part is a Model tagged `CastlePart` with solid boxes (a room's door is open) and attributes (`Shape Style Seed Roof Theme Tier Health MaxHealth
   LastHit Carry`). The server only sets those; `Controllers.CastleCubesController` draws it on each client, section by section (`CastleCubes.Draw`):
-  whole = meshes baked in Studio (`tools/castle/bake_looks.luau` -> `ReplicatedStorage.CastleLooks`; 2 or 3 parts), else merged on the client
+  whole = meshes baked in Studio (`tools/castle/bake_looks.luau` -> `ReplicatedStorage.CastleLooks`; a wall 2 parts, a room 6 to 11), else merged on the client
   (`CastleCubes.Bake`), else rough boxes; a section that is hit = single cubes from a pool (`Pool`), falling and flying cubes by simple sums
   (`Movers`), dust and sounds (`Fx`), numbers for the test (`Meter`). It stops when nothing changes. Body and roof are each always
   all fine or all rough.
-- `CastleCubes.Decor`: puts furniture in rooms near the player from `Util.CastleFurniture` (BUILD part D); without that module rooms are empty.
+- Cubes that were picked to fall stay when health comes back before they go (`stay`), or they would drop out of a whole wall.
+- **Furniture** (BUILD part D): `CastleCubes.Decor` furnishes rooms near the player from `Util.CastleFurniture` (what stands where: 20 kinds of room, 175 pieces,
+  5 to 14 a room, richer with the rarity; ways at least 4 studs wide stay free between doors, hatch and ladder; 0 of 6,800 test rooms without their big piece),
+  `Data.CastleFurniture` (numbers) and `Shared.Furniture` (`Canvas` and 19 groups of pieces). Baked by `tools/castle/bake_furniture.luau` into
+  `ReplicatedStorage.CastleFurniture` (1,668 looks). Pictures: `castle/furniture/bigger.jpg`, `rooms.jpg`, `pieces.jpg`.
 - `Services.CastleTest`: the test itself (RunManager DEBUG `CubeTest`).
 - **After any change to `Data.CastleParts`, `Util.CastleMasonry` or `Util.CastleParts` bake again** (looks carry a print of the maths they came from).
-- Tests: `tools/castle/cube_tests.luau` (166,000 checks), `controller_sim.luau` (29,000); pictures with `export.luau` and `render.js`.
-- To watch in Studio: triangles (pointed roofs 12,000 to 14,300 by estimate), the size of the place file, the worst script time while five
-  parts break (4 to 10 ms in Lune), and a whole castle falling at once (about 9,000 rough boxes for a few seconds).
+- Tests, each in quarters (`1/4` ... `4/4`): `tools/castle/cube_tests.luau` (270,000 checks), `controller_sim.luau` (43,000), `furniture_tests.luau`; pictures with
+  `export.luau` and `render.js`.
+- To watch in Studio: triangles (a room with a pointed roof 15,700 to 17,964 by estimate, the budget is 18,000), the size of the place file, the worst script time while five
+  parts break (7 to 13 ms in Lune), and a whole castle falling at once (about 9,000 rough boxes for a few seconds).
 - For step 1: blocking monsters, joining rooms; a part that moves is redrawn from scratch (too dear for slow sinking in Swamp mud).
 
 ## Progress

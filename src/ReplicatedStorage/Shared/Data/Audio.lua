@@ -263,6 +263,46 @@ Audio.Sfx = {
 	FlingThrow   = { Id = id(137418155440140), Volume = 0.6, Speed = 1.8, Pitch = 0.05, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: let go
 	FlingLand    = { Id = id(1837830640), Volume = 0.5, Speed = 1.25, Pitch = 0.05, Gap = 0.15, Layer = "FishDust" }, -- BOOM-Mid Boom 04 (APM), fast: it lands in the pack
 
+	-- group 2a (2026-12-31): Junk Cannon, Hot Potato, Human Cannonball, Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party
+	-- Cake. Need a listen too
+	JunkLoad     = { Id = id(9120098454), Volume = 0.4, Speed = 1.3, Pitch = 0.12, Gap = 0.15 },     -- Toggle Switch Metal Industrial (PSE): clunk, down the pipe
+	JunkFire     = { Id = id(118395612976324), Volume = 0.38, Speed = 1.3, Pitch = 0.1, Gap = 0.12 }, -- Cannon Blast, higher: a trumpet of a cannon
+	JunkThud     = { Id = id(9119912427), Volume = 0.5, Speed = 1, Pitch = 0.12, Gap = 0.05 },       -- Table Impact Drop (PSE): a boot, a stone
+	JunkClang    = { Id = id(9125819208), Volume = 0.4, Speed = 1.7, Pitch = 0.12, Gap = 0.06 },     -- Robot Impact Metal Clangs (PSE), fast: a pan
+	JunkRing     = { Id = id(2415965014), Volume = 0.35, Speed = 1.25, Pitch = 0.06, Gap = 0.12, Layer = "JunkThud" }, -- ding-ding: the alarm clock
+	JunkBoom     = { Id = id(138533090376585), Volume = 0.5, Speed = 1.15, Pitch = 0.06, Gap = 0.1 }, -- Explosion Blast Impact Boom: a rare one goes up
+	PotatoToss   = { Id = id(15675055424), Volume = 0.4, Speed = 0.95, Pitch = 0.08, Gap = 0.06 },    -- cute pop: off it goes
+	PotatoTick   = { Id = id(137727855471828), Volume = 0.22, Speed = 1.1, Pitch = 0.02, Gap = 0.05 }, -- tick: faster and higher with every throw
+	PotatoBang   = { Id = id(1837830640), Volume = 0.55, Speed = 1.1, Pitch = 0.06, Gap = 0.1 },      -- mid boom, deeper the more throws
+	DummyShot    = { Id = id(118395612976324), Volume = 0.5, Speed = 0.95, Pitch = 0.05, Gap = 0.15, Layer = "DummyWhee" }, -- Cannon Blast: and off they go
+	DummyWhee    = { Id = id(137081214744553), Volume = 0.35, Speed = 0.8, Pitch = 0.06, Gap = 0.15 }, -- whoosh, long: through the air
+	DummySlam    = { Id = id(9113225986), Volume = 0.7, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },        -- thud on wood, low: down
+	CatSwat      = { Id = id(137081214744553), Volume = 0.45, Speed = 1.15, Pitch = 0.08, Gap = 0.12 }, -- whoosh: a paw goes by
+	CatHit       = { Id = id(9119912427), Volume = 0.6, Speed = 0.7, Pitch = 0.08, Gap = 0.12 },       -- Table Impact Drop (PSE), low: smack
+	CatPounce    = { Id = id(9113980319), Volume = 0.35, Speed = 1.9, Pitch = 0.05, Gap = 0.5 },       -- creature roar, high: mrrraow
+	CatLand      = { Id = id(1837830640), Volume = 0.6, Speed = 0.75, Pitch = 0.05, Gap = 0.4 },       -- mid boom, low: all of it at once
+	CatPurr      = { Id = id(9112823563), Volume = 0.35, Speed = 1.7, Pitch = 0.04, Gap = 0.3 },       -- lava rumble, fast: purring
+	LavaBurp     = { Id = id(103148587203698), Volume = 0.6, Speed = 1.3, Pitch = 0.08, Gap = 0.2 },   -- lava bubbles, quick: a burp
+	LavaTantrum  = { Id = id(9112823563), Volume = 0.6, Speed = 1.1, Pitch = 0.05, Gap = 0.5 },        -- lava rumble: it has had enough
+	LavaPlop     = { Id = id(9119912427), Volume = 0.4, Speed = 0.85, Pitch = 0.12, Gap = 0.08 },      -- Table Impact Drop (PSE), low: a lump lands
+	LavaErupt    = { Id = id(1837830640), Volume = 0.55, Speed = 0.9, Pitch = 0.05, Gap = 0.4 },       -- mid boom: up it goes
+	ChestBait    = { Id = id(9113849492), Volume = 0.55, Speed = 1.1, Pitch = 0.06, Gap = 0.2 },       -- coins clinking: free gold
+	ChestOpen    = { Id = id(9112823563), Volume = 0.5, Speed = 1.5, Pitch = 0.05, Gap = 0.4 },        -- lava rumble, fast: the ground opens
+	ChestSnap    = { Id = id(9113225986), Volume = 0.8, Speed = 0.6, Pitch = 0.05, Gap = 0.3 },        -- thud on wood, low: jaws as big as a barn door
+	ChestMunch   = { Id = id(9113225986), Volume = 0.4, Speed = 1.25, Pitch = 0.1, Gap = 0.12 },       -- thud on wood: munch
+	ChestSpit    = { Id = id(72264591133889), Volume = 0.45, Speed = 0.85, Pitch = 0.1, Gap = 0.05 },  -- pop, low: ptooey
+	ChestBurp    = { Id = id(9113980319), Volume = 0.35, Speed = 1.5, Pitch = 0.08, Gap = 0.4 },       -- creature roar, high: pardon
+	PinPull      = { Id = id(9116785204), Volume = 0.4, Speed = 1.3, Pitch = 0.05, Gap = 0.3 },        -- ratchet: the plunger is pulled
+	PinShot      = { Id = id(9125626478), Volume = 0.7, Speed = 0.8, Pitch = 0.05, Gap = 0.3 },        -- lever clunk, low: and let go
+	PinHit       = { Id = id(2415965014), Volume = 0.34, Speed = 1, Pitch = 0.03, Gap = 0.05 },        -- ding: points! (the show raises it with every bounce)
+	PinBumper    = { Id = id(15675055424), Volume = 0.5, Speed = 0.8, Pitch = 0.06, Gap = 0.06 },      -- cute pop, low: a bumper kicks
+	PinWall      = { Id = id(9125819208), Volume = 0.45, Speed = 1.3, Pitch = 0.08, Gap = 0.08 },      -- metal clang: off a wall
+	PinFull      = { Id = id(3299794881), Volume = 0.55, Speed = 1.1, Pitch = 0.02, Gap = 1 },         -- reel ding: at full speed
+	CakeNote     = { Id = id(15675055424), Volume = 0.45, Speed = 1, Pitch = 0, Gap = 0.05 },          -- cute pop: one note of the birthday tune a rocket (the show tunes it)
+	CakeWhoosh   = { Id = id(12222065), Volume = 0.3, Speed = 1.6, Pitch = 0.08, Gap = 0.3 },          -- launching rocket, small and high
+	CakeBang     = { Id = id(138533090376585), Volume = 0.42, Speed = 1.5, Pitch = 0.14, Gap = 0.07 }, -- explosion, high: a firework
+	CakeCandle   = { Id = id(81200237742121), Volume = 0.5, Speed = 1.1, Pitch = 0.03, Gap = 0.5 },    -- chime: one more candle
+
 	-- group 2b (2026-12-31): Dice Thrower, Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Grave Digger, Ghost Train, Snow Globe.
 	-- Need a listen too
 	DiceRattle   = { Id = id(9119912427), Volume = 0.4, Speed = 2.1, Pitch = 0.2, Gap = 0.05, Layer = "DiceShake" }, -- Table Impact Drop (PSE), very fast: a die in a cup

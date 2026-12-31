@@ -6,6 +6,7 @@
 --     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed, Wave,
 --     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile),
 --     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
+--     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
 --     Next = 4 (so often, in seconds, the next wave starts) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
@@ -20,7 +21,9 @@ return function(W, id, o)
 	local s3 = S.V3
 	S.StartTurrets()
 	local wall = high > 0 and S.Wall({ X = 0, Z = 3, W = 36, H = high, D = 6 }) or nil
-	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation })
+	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation,
+		Entry = o.Waves and { ItemId = id, Mutation = o.Mutation, Act = { W = o.Waves } } or nil })
+	for _, junk in ipairs(o.Junk or {}) do S.Acts:Junk(S.Player, junk) end
 	local item = obj.Item
 	local dps = item.Stats.Damage * item.Stats.FireRate
 	-- one clock for both sides (a second replay goes on from the first)

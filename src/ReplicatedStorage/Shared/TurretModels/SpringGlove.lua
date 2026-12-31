@@ -55,7 +55,7 @@ return function(k)
 		k:Box("Glove", "Lace", 0, y + 0.95 + i * 0.4, z - 0.86 - math.min(i, 1) * 0.16, 0.8 - i * 0.12, 0.16, 0.1, C.White, { rz = i % 2 == 0 and 14 or -14 })
 	end
 	-- the thumb stands off, with a dark gap to the fist
-	k:Box("Glove", "Gap", -1.12, y + 1.9, z - 0.5, 0.3, 1.2, 0.8, DEEP, { rz = 14 })
+	k:Box("Glove", "Gap", -1.12, y + 1.9, z - 0.53, 0.3, 1.2, 0.8, DEEP, { rz = 14 })
 	k:Box("Glove", "Thumb", -1.5, y + 1.75, z - 0.55, 0.72, 1.35, 0.95, RED, { rz = 20 })
 	k:Box("Glove", "ThumbTip", -1.62, y + 2.35, z - 0.55, 0.62, 0.55, 0.8, RED, { rz = -8 })
 	k:Box("Glove", "Shine", 0.35, y + 3.42, z - 0.2, 0.9, 0.08, 0.5, k.Tone(RED, 0.45))

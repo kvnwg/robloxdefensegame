@@ -33,6 +33,9 @@ return function(k)
 	k:Box("Body", "Band", 0, 3.25, 0.75, 1.62, 1.1, 0.36, BAND)
 	for i = 0, 2 do k:Box("Body", "Band", 0, 3.95 - i * 0.12, 0.2 + i * 0.5, 0.34, 0.4, 0.34, BAND, { rx = 45 }) end
 
+	for i = 0, 1 do k:Box("Body", "Band", 0, 3.58 - i * 0.52, 1.38, 0.36, 0.36, 0.3, BAND, { rz = 45 }) end -- (and on down its back)
+	k:Mirror(function(s) k:Box("Body", "Band", s * 0.5, 3.32, 1.4, 0.26, 0.62, 0.08, BAND, { rz = s * 12 }) end)
+
 	-- the face: a wide mouth, a crest that leans back
 	k:Group("Face", "Body", 0, 3.55, -0.1)
 	k:Box("Face", "Skin", 0, 3.95, -0.6, 1.7, 1.2, 1.35, SKIN)

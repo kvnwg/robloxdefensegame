@@ -1629,14 +1629,15 @@ indicator shows their blind spots". Tuning: `GameConfig.Placement.Sight`.
    with a Pebble Shooter on its roof. The Output prints "removed items cleared from the save", CONTINUE has no error,
    the tent is gone and the Pebble Shooter is in the bag. Undo the edit.
 
-### Cube test: castle parts that crumble and build back up (castle rework, step 0, 2026-12-31, small cubes)
-Admin only (ADMIN > TOOLS > "Cube test"); normal play has no such parts. What it should look like: `docs/design-review/castle/cubes-fine.jpg`.
-Monsters walk through the parts; rooms don't open into each other yet. Both come in step 1.
-1. Once, in Edit mode: run `tools/castle/bake_looks.luau` again and again until it says "all baked" (28 looks), then save the place. Again after
+### Cube test: castle parts that crumble and build back up (castle rework, step 0, 2026-12-31, small cubes, bigger rooms)
+Admin only (ADMIN > TOOLS > "Cube test"); normal play has no such parts. What it should look like: `docs/design-review/castle/rooms-bigger.jpg`,
+the furniture `castle/furniture/bigger.jpg`. Monsters walk through the parts; that comes in step 1.
+1. Once, in Edit mode: run `tools/castle/bake_looks.luau` again and again until it says "all baked" (52 looks), then `tools/castle/bake_furniture.luau`
+   (1,668 looks: first with `MOST = 100`, write down the time and how much bigger the place file gets, then all), then save the place. Again after
    any change to the looks (out-of-date meshes are left out, with a warning).
 2. Start a Grasslands run, leave the middle empty and stand about 80 studs out, looking at the plaza. TOOLS > "Cube test: 60 parts"
    (about 72 s). The Output prints a `[Cubes]` line every second; the first 3 s ("nothing there yet") are the baseline.
-3. The "whole" lines say `merged` about 128, `blocks 0`, `0 failed`, up to 28 looks ready, and `0 waiting` before the crumbling starts.
+3. The "whole" lines say `merged` about 400, `blocks 0`, `0 failed`, up to 52 looks ready, and `0 waiting` before the crumbling starts.
 4. Frame time over the baseline, desktop: whole at most 1 ms, crumbling and building up at most 3 ms on average, no frame over
    33 ms; script at most 1 ms on average, 5 ms worst. If Studio holds the window at 15 fps, compare the physics, render and
    heartbeat numbers at the end of the line instead.
@@ -1644,8 +1645,14 @@ Monsters walk through the parts; rooms don't open into each other yet. Both come
 6. Settings > Performance on: the line says `Low`; at most 500 single cubes, 50 in the air.
 7. "Cube test: baked / merged / boxes" goes round the three ways to draw: compare looks and frame time in each (merged: a wall about 8
    parts, a room 24 to 33). Leave it on baked.
-8. "Cube test: rooms to walk in": four rooms, one per style. Walk in through each door: a real floor, walls and ceiling, nothing flickers,
-   you don't stick, and the camera is usable inside.
+8. "Cube test: rooms to walk in": four furnished rooms in a row, one per style, joined by doorways; behind the third one a room with a ladder up to a room on
+   top. Walk through all six, desktop and phone:
+   - a real floor, walls and ceiling, nothing flickers, you never stick, also not between the furniture; every way is wide enough;
+   - up the ladder and down again without getting stuck in the hatch;
+   - the camera stays usable: not pressed against walls, beams or the chandelier;
+   - each room is furnished, no two next to each other alike, nothing in front of a doorway, the ladder or under the hatch;
+   - frame time while the rooms get furnished, and with all six in view.
+8b. Break a furnished room and let it build back up: the furniture tumbles with it and comes back last; nothing floats beside a doorway or hatch.
 9. "Cube test: one wall" (about 81 s), filmed on desktop and phone: stones go where it is hit, nothing floats, at 1% the wall's last
    row spans its full width, the lower room's ring and four corner posts stand until 0, everything comes back from the ground up. The
    part doesn't change its look or colour at the moment it starts to break.
@@ -1673,6 +1680,47 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 11. Phone emulator and Settings > Performance: you can tell the three apart from 45 studs.
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
+
+### New turrets: group 2a (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`. On a wall about 8 studs up, HEALTH slider so
+high that a horde lives for 20 seconds.
+1. Cards: Junk Cannon 7.5K DPS, Hot Potato 16.8K, Human Cannonball 42.3K (Epic); Giant Cat 759K, Baby Volcano 1.3M, Hungry Chest 1.78M, Pinball Cannon 2.98M,
+   Party Cake 4.73M (Legendary).
+2. **Junk Cannon:** with a full bag it fires the items the bag deletes, in their rarity's colour; without, boots, pans and clocks.
+3. **Hot Potato:** the monsters throw it to each other, the ticking gets faster, then a bang. A lone boss juggles it.
+4. **Human Cannonball:** E beside it: you sit in the barrel; aim: a ring shows where you land; fire: you fly, slam and stand up with control back, and gold in reach
+   comes to you. Aim at a roof, a wall, water, the map's edge and a hill: you always land on open ground, never stuck. You can't be hurt in the air. Die, sell the
+   cannon or end the run mid-flight: you are never left hanging. Desktop, phone, gamepad; with 2 players the other one sees you fly.
+5. **Giant Cat:** swats, dozes, jumps down on a crowd and goes back to its cushion; those under it that live walk on.
+6. **Baby Volcano** (Volcano): pools stay and burn; every wave it stands its tag's DPS grows (about 1.5x after 8 waves); a CONTINUE keeps it.
+7. **Hungry Chest:** monsters near it leave their way for the gold, not bosses; the jaws close; who still lives is spat out; the dead leave extra gold, at
+   most a tenth of the wave's Coins (two chests of the same player share that tenth).
+8. **Pinball Cannon:** the ball never stops during a wave, bounces off walls and bumpers. About 100 hits a second: frame time, and are the damage numbers too many?
+9. **Party Cake:** one more candle and rocket for every wave stood, at most 20; the rockets play the birthday tune.
+10. Hold a crowd with chest, cat and Disco Ball together at wave 60+: the horde still reaches the walls (Grit).
+11. Man each (E), move, sell, wall side, roof, checkpoint and CONTINUE.
+12. All eight at once against 300 monsters: frame time against the same wave with eight old turrets, desktop and phone.
+13. **Sounds were picked by name only:** the user judges.
+
+### New turrets: group 2b (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2b.jpg` and `group-2b-2.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde lives
+for 20 seconds (they are strong).
+1. Cards: Dice Thrower 8.35M DPS, Wanted Poster 16.4M, Genie Lamp 26M, Giant Bathtub 32M, Shrink Lamp 66.3M, Grave Digger 116M (Mythic); Ghost Train 526M,
+   Snow Globe 595M (Divine). Beside a Common they are clearly bigger and richer, the Divines most of all.
+2. **Dice Thrower:** the die looks like the one you have equipped (change it: the next throw changes); the number on top = the explosions; a six throws again.
+3. **Wanted Poster:** one monster a wave wears the star, never a boss; it runs, all hits on it count double, and it leaves about 10x the gold. At high noon
+   he hits a dozen. Sell him while one is WANTED: the star goes and it walks at its old speed.
+4. **Genie Lamp:** three waves in a row: fist, anvils, three golden copies of you (your own look). Each wish only for its wave.
+5. **Giant Bathtub:** the wave carries monsters back, never into a wall or building; bosses stay standing. The duck rides along.
+6. **Shrink Lamp:** tiny monsters keep their legs and proportions, walk with quick little steps and grow back to exactly their size, also when they are hit,
+   die or the lamp is sold. Run over them: a squeak and a hit, once each. A boss only shrinks a little.
+7. **Grave Digger:** every tenth monster that dies near him gets up as bones and fights until the wave ends; at most 8.
+8. **Ghost Train:** it runs where you turned the tunnel; walls stop it; sell it while the train runs: nothing stays behind.
+9. **Snow Globe:** monsters in the circle fall up and land again where they were; not one hangs in the air or ends in a wall; you can still see the fight through
+   the glass, also standing inside it.
+10. From the wall behind each one, desktop and phone: it doesn't hide the fight. Man each (E), move, sell, wall side, roof, checkpoint and CONTINUE.
+11. All eight at once against 300 monsters: frame time against the same wave with eight old turrets, desktop and phone, and with Settings > Performance.
+12. **Sounds were picked by name only:** the user judges.
 
 ### New turrets: group 1b (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-1b.jpg` and `group-1b-2.jpg`. On a wall about 8 studs up, Grasslands from wave 5.

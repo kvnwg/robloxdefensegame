@@ -1,16 +1,17 @@
 -- Furniture: the nursery for a baby dragon. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep).
 return {
 	DragonNest = { -- asleep at last. Walk softly
-		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 1, 0, 1, 11, 4, 7 }, Spot = "Middle",
+		Mount = "Floor", Size = { 14, 15, 13 }, Solid = { 0, 0, 1, 14, 5, 12 }, Spot = "Corner",
 		Draw = function(v)
 			local b = v.box
-			v.tube(0, 0, 0, 13, 3, 8, "brown", "y") v.tube(0, 1, 0, 13, 1, 8, "straw-1", "y") v.tube(1, 2, 1, 11, 1, 6, "straw", "y") v.dot(4, 2, 0, "straw") v.dot(9, 2, 0, "straw+1") v.dot(1, 2, 1, "straw+1") v.dot(11, 3, 5, "straw")
-			-- the dragon, curled round two eggs
-			b(4, 3, 3, 6, 3, 4, "dragon") b(5, 6, 4, 4, 1, 2, "dragon") for _, x in ipairs({ 5, 7 }) do v.dot(x, 7, 4, "accent") end
-			b(1, 3, 1, 5, 4, 4, "dragon") b(1, 3, 0, 3, 2, 1, "dragon+2") v.dot(1, 4, 0, "dragon-2") v.dot(3, 4, 0, "dragon-2") b(1, 5, 0, 1, 1, 1, "ink") v.cut(1, 5, 0, 1, 1, 1) b(1, 5, 1, 2, 1, 1, "ink") b(4, 5, 1, 2, 1, 1, "ink") b(2, 7, 3, 1, 2, 1, "bone") b(4, 7, 3, 1, 2, 1, "bone") v.dot(3, 7, 2, "accent")
-			b(9, 3, 2, 3, 2, 3, "dragon") b(8, 3, 1, 3, 1, 1, "dragon-1") b(6, 3, 1, 2, 1, 1, "dragon-1") v.dot(6, 4, 1, "accent") b(7, 6, 2, 1, 3, 1, "dragon-1") b(8, 6, 2, 3, 2, 1, "cloth") b(8, 8, 2, 3, 1, 1, "dragon-1") b(11, 7, 2, 1, 2, 1, "dragon-1")
-			b(10, 3, 5, 2, 3, 2, "white") v.dot(10, 4, 5, "cloth") v.dot(11, 5, 5, "cloth") b(2, 3, 5, 2, 3, 2, "accent") v.dot(2, 4, 5, "white")
-			b(0, 6, 0, 1, 1, 1, "grey+2") b(0, 8, 0, 1, 2, 1, "grey+3")
+			v.tube(0, 0, 0, 14, 4, 13, "brown", "y") v.tube(0, 1, 0, 14, 1, 13, "straw-1", "y") v.tube(0, 3, 0, 14, 1, 13, "straw-1", "y") v.tube(1, 3, 1, 12, 1, 11, "straw", "y") b(4, 2, 0, 2, 1, 1, "straw+1") b(10, 1, 0, 1, 2, 1, "straw") b(12, 4, 9, 1, 1, 2, "straw") b(1, 4, 10, 2, 1, 1, "straw+1") b(3, 0, 0, 1, 2, 1, "brown-1")
+			-- the dragon, curled round her eggs
+			b(4, 4, 6, 7, 5, 5, "dragon") b(5, 9, 7, 5, 1, 3, "dragon") for _, x in ipairs({ 5, 7, 9 }) do b(x, 10, 8, 1, 1, 1, "accent") end b(3, 4, 7, 1, 3, 3, "dragon")
+			b(1, 4, 2, 6, 5, 5, "dragon") b(1, 4, 1, 4, 3, 1, "dragon+2") b(1, 5, 1, 1, 1, 1, "dragon-2") b(4, 5, 1, 1, 1, 1, "dragon-2") b(1, 7, 1, 2, 1, 1, "dragon-2") b(4, 7, 1, 2, 1, 1, "dragon-2") v.cut(1, 7, 1, 5, 1, 1) b(1, 7, 2, 2, 1, 1, "ink") b(5, 7, 2, 2, 1, 1, "ink") for _, x in ipairs({ 1, 5 }) do b(x + x // 5, 9, 4, 1, 2, 2, "bone") b(x + x // 5, 11, 5, 1, 1, 1, "bone-1") end b(3, 9, 3, 2, 1, 2, "accent")
+			b(11, 4, 4, 3, 3, 4, "dragon") b(9, 4, 2, 4, 2, 3, "dragon-1") b(7, 4, 1, 3, 1, 2, "dragon-1") b(7, 5, 1, 1, 1, 1, "accent") b(7, 6, 1, 1, 1, 1, "accent")
+			b(8, 9, 5, 1, 5, 1, "dragon-1") b(9, 8, 4, 4, 4, 1, "cloth") b(9, 12, 4, 4, 1, 1, "dragon-1") b(13, 9, 4, 1, 3, 1, "dragon-1") b(10, 8, 4, 1, 4, 1, "cloth-1") b(9, 13, 4, 2, 1, 1, "dragon-1") b(9, 7, 4, 1, 1, 1, "cloth")
+			b(8, 5, 3, 3, 4, 2, "white") b(9, 9, 3, 1, 1, 1, "white") b(8, 6, 3, 1, 1, 1, "cloth") b(10, 7, 3, 1, 1, 1, "cloth") b(11, 6, 2, 2, 3, 2, "accent") b(11, 7, 2, 1, 1, 1, "white")
+			b(0, 8, 0, 1, 1, 1, "grey+2") b(0, 10, 0, 1, 2, 1, "grey+3") b(0, 13, 0, 2, 2, 1, "white")
 		end,
 	},
 	HatchingEgg = { -- it has decided to keep the hat

@@ -4,10 +4,13 @@
 #   tools/turrets/pictures.sh fight <Id> [seconds ...]    its real act and show against a small horde   -> <Id>_fight.jpg
 #   tools/turrets/pictures.sh fight <Id>:24:close [...]   from a wall 24 studs high (0: the ground), nearer (or top, phone)
 #       LOOK="x,y,z,fov" before it: where the camera looks and how wide (default 0,5,-14,44; the wall is 36 wide, 9 high, at Z 0 to 6)
+#       CAM="x,y,z" before it: where the camera stands (behind the wall: 20,24,34)
 #       HEALTH=0.2 before it: how much health the horde has, in seconds of the turret's DPS each (default 1.5)
 #       MOBS=40 GAP=0.1 FROM=-60: how many monsters, seconds between two, the Z they come from.  WAVE=2, SEED=3, NEXT=4 (seconds until the next wave)
 #       STATE="Die=Ruby": a state of its show that only a real player's profile gives (Dice Thrower)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
+#       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
+#       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 # Needs: lune, node with playwright (global), three (npm i three), python3 with Pillow. Set
 #   LUNE = the lune program (default: lune)   THREE_DIR = the folder with node_modules/three
@@ -43,5 +46,5 @@ fight)
 	node tools/turrets/preview_shot.js "$OUT/work/$id.json" "film||$OUT/work/${id}_f%.jpg|900|600|0:$(($# - 1)):1" > /dev/null
 	frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_f$(printf %04d $i).jpg"); done
 	join "$OUT/${id}_fight.jpg" 3 "${frames[@]}" ;;
-*) sed -n 2,15p "$0" ;;
+*) sed -n 2,17p "$0" ;;
 esac

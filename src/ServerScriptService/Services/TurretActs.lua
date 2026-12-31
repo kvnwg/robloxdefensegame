@@ -32,6 +32,7 @@ local TurretHelpers = require(script.Parent.TurretHelpers)
 local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
+local RIDE = require(Data:WaitForChild("Manning")).Ride
 local PURSE, SHOW, BURN, KINDS = Rules.Purse, Rules.Show, Rules.Burn, Rules.Kinds
 local HOP2 = ((TurretRoles.Balance.Spill or {}).HopRange or 22) ^ 2
 local V3 = Vector3.new
@@ -77,7 +78,8 @@ function T:_place()
 	local front = V3(look.X, 0, look.Z)
 	if front.Magnitude < 0.1 then front = V3(0, 0, -1) end
 	self.Front = front.Unit
-	self.Height = math.max(0, self.Foot.Y - self:Edge(self.Front).Y)
+	self.Below = self:Edge(self.Front) -- (the ground in front of it: where something it drops lands, where monsters it lures go)
+	self.Height = math.max(0, self.Foot.Y - self.Below.Y)
 	self._height = self.A.Height and TurretRules.Height(self.Height) or 1
 end
 
@@ -197,6 +199,16 @@ function T:Manned(): Vector3?
 	return at or (m and m.Position) or nil
 end
 
+-- Shoots whoever is in it (Act.Rider, the human cannonball) to a point on the ground, arc studs high, in s seconds. The server picks
+-- the nearest safe spot (Services.HumanShot). Returns where they come down, or nil: nobody in it, or nowhere safe near there.
+-- Till they land it does the gunner's damage.
+function T:Ride(at: Vector3, arc: number, s: number): Vector3?
+	local man = Kit.Manned(self.Obj)
+	local spot = man and man.Ride and man.Ride(at, arc, s)
+	if spot then self._rider, self._riderDown = man, os.clock() + s + 0.1 end
+	return spot or nil
+end
+
 ---------------------------------------------------------------- the purse
 -- Seconds are the act's own (at its data's pace). When the turret is faster than its data (Swift, augments, manning) it acts
 -- that much oftener and pays that much less of its purse each time: _rate; its Dps already has the extra speed in it.
@@ -211,6 +223,8 @@ end
 -- Takes up to `seconds` out of the purse for one thing that hits several monsters one after another (a boulder, a rolling
 -- ball): shot.Left is what it still has. Hits given { Shot = shot } are paid from it, and count together for Act.Full.
 -- t:Done(shot) gives back what is left; call it when the thing is gone.
+-- shot.Of = n (set it before the first hit): the whole shot counts as one that hits n, however many each of its hits finds. For things
+-- that differ in looks only (the junk cannon: a bomb and a pebble that skips do the same).
 function T:Shot(seconds: number)
 	local pay = math.min(seconds / self._rate, self._purse)
 	self._purse -= pay
@@ -300,6 +314,7 @@ function T:Hurt(m, seconds: number, opts): (number, boolean)
 			shot.N += 1
 			f = TurretRules.NextFactor(shot.N, self.A.Full)
 		end
+		if shot.Of then f = TurretRules.Factor(math.max(shot.Of, 1), self.A.Full) end
 	else
 		f = TurretRules.Factor(1, self.A.Full)
 	end
@@ -329,7 +344,7 @@ function T:Share(list, seconds: number, opts): (number, number)
 		for _, m in ipairs(hit) do
 			if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
 		end
-		f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full)
+		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full)
 	else
 		f = TurretRules.Factor(n, self.A.Full)
 	end
@@ -406,7 +421,7 @@ function T:Burn(m, seconds: number, over: number, opts): boolean
 	if opts and opts.Shot then
 		local shot = opts.Shot
 		if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
-		f = TurretRules.Factor(shot.N, self.A.Full)
+		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full)
 	elseif opts and opts.Of then
 		f = TurretRules.Factor(opts.Of, self.A.Full) -- lit as one of so many (a wave of fire)
 	end
@@ -495,6 +510,12 @@ function T:Back(m, to: Vector3?): boolean
 	return EnemyService:Back(m, self.Obj, to)
 end
 
+-- Lures it for up to s seconds: it goes for the ground in front of the turret (or `at`) and grabs at it, whatever it was doing.
+-- Returns the seconds it really does: 0 when it can resist (bosses, Tanks, flyers, ghosts, no grit left).
+function T:Tempt(m, s: number, at: Vector3?): number
+	return EnemyService:Tempt(m, self.Obj, at or self.Below, s)
+end
+
 ---------------------------------------------------------------- helpers and onlookers
 -- Sends out something that walks to monsters by itself (Services.TurretHelpers says what o holds). nil: no more may go out.
 function T:Send(o)
@@ -535,7 +556,8 @@ end
 
 -- Extra Coins on the ground at a point: n = monsters' worth (1 = an average monster of this wave). All of a player's turrets of
 -- this kind together pay at most Data.TurretActRules Coins.WaveShare of the wave. Returns the Coins dropped.
-local coins = { Wave = nil, Used = {} } -- this wave's: Unit, Most (before the player's multipliers), Used["userId:item id"]
+-- (this wave's: Unit, Most (before the player's multipliers), Used["userId:item id"]; Rest = what was too little to drop yet)
+local coins = { Wave = nil, Used = {}, Rest = {} }
 function T:Coins(n: number, at: Vector3?): number
 	local owner = self.Owner
 	if not owner or not (n > 0) then return 0 end
@@ -544,18 +566,36 @@ function T:Coins(n: number, at: Vector3?): number
 		local Worlds = require(Data:WaitForChild("Worlds"))
 		local world = Worlds.List[tonumber(RunState:GetAttribute("WorldOrder")) or 1] or Worlds.List[1]
 		local kills = require(Util:WaitForChild("CoinsByWave")).Wave(world, wave)
-		coins = { Wave = wave, Used = {}, Most = kills * Rules.Coins.WaveShare,
+		coins = { Wave = wave, Used = {}, Rest = {}, Most = kills * Rules.Coins.WaveShare,
 			Unit = kills / math.max(1, require(Util:WaitForChild("WaveMath")).WaveCount(world, wave)) }
 	end
 	local key = owner.UserId .. ":" .. self.Item.Id
 	local give = math.min(n * coins.Unit, coins.Most - (coins.Used[key] or 0))
 	if give <= 0 then return 0 end
 	coins.Used[key] = (coins.Used[key] or 0) + give
-	local amount = math.floor(give * LuckService:CoinMultiplier(owner) * AugmentService:Mult(owner, "CoinMult") + 0.5)
+	local rest = (coins.Rest[key] or 0) + give * LuckService:CoinMultiplier(owner) * AugmentService:Mult(owner, "CoinMult")
+	local amount = math.floor(rest + 1e-6)
+	coins.Rest[key] = rest - amount
 	if amount < 1 then return 0 end
 	local p = at or self.Foot
 	require(script.Parent.CoinDropService):Drop(owner, self:Ground(p.X, p.Z), amount, false)
 	return amount
+end
+
+-- The items a player's full bag deleted (RollService:DiscardOverflow), for turrets that throw them (the junk cannon). Only the
+-- id is kept, for its looks: it is gone from the bag, pays nothing and is saved nowhere. t:Junk() -> the oldest one or nil, and how
+-- many are left.
+local junk = {} -- [player] = { item ids }
+function TurretActs:Junk(player, itemId: string)
+	local pile = junk[player] or {}
+	junk[player] = pile
+	table.insert(pile, itemId)
+	if #pile > Rules.Junk.Keep then table.remove(pile, 1) end
+end
+function T:Junk(): (string?, number)
+	local pile = junk[self.Owner]
+	if not pile then return nil, 0 end
+	return table.remove(pile, 1), #pile
 end
 
 ---------------------------------------------------------------- show messages (Remotes.TurretShow; TURRET-BUILD.md "Show messages")
@@ -639,6 +679,7 @@ end
 -- its DPS of the moment: the item's (mutation, trait), augments, upgrades, Rebirth Stats, the gunner, how grown, how high
 function T:_dpsNow()
 	local st, man, A = self.Obj.Stats, self._man, self.A
+	if not man and self._rider and os.clock() < self._riderDown then man = self._rider end
 	local bonus, boss = Kit.Bonus(self.Obj)
 	local faster = AugmentService:Mult(self.Owner, "TurretFireRate") * (man and man.FireRateMult or 1)
 	local g = Rules.Grow
@@ -749,6 +790,9 @@ local function stepOne(t, now, dt)
 		end
 		man = Kit.Manned(t.Obj)
 	end
+	if man and man.Ride and t._in ~= man then -- somebody climbed in: loaded in a moment
+		t._in, t._due = man, math.min(t._due, now + RIDE.Load)
+	end
 	if man and not man.Firing then return end -- it only acts while its gunner holds the trigger
 	if now >= t._due and (man or #t._list > 0 or t.A.Always) then
 		local wait = act.Act and safe(t, "Act", act.Act, t, now)
@@ -781,6 +825,7 @@ end
 -- a wave starts or ends (RunState WaveLive)
 local function wave()
 	local on, n = RunState:GetAttribute("WaveLive") == true, tonumber(RunState:GetAttribute("Wave")) or 1
+	if on then coins.Wave = nil end -- (every wave has its own tenth, also the same number again: a new run, another world)
 	for _, t in pairs(live) do
 		if on then
 			t._purse = t._bank * PURSE.StartShare
@@ -808,7 +853,7 @@ function TurretActs:Init()
 		if obj.Item.Act then add(obj) end
 	end)
 	PlacementService:OnRemoved(removed)
-	Players.PlayerRemoving:Connect(function(player) waiting[player] = nil end)
+	Players.PlayerRemoving:Connect(function(player) waiting[player], junk[player] = nil, nil end)
 	RunState:GetAttributeChangedSignal("WaveLive"):Connect(wave)
 	RunService.Heartbeat:Connect(function()
 		local ok, err = pcall(flushShows)

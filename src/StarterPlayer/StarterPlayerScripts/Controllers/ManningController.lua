@@ -30,6 +30,8 @@
 --   turret goes or the run ends (the server). The camera eases back out to your own zoom.
 -- Other players on their guns: their bodies turn around the gun with it; on big guns, where the eye is high, every
 --   gunner stands on a step (a plate on a post, client-side parts in workspace.ClientFx).
+-- The human cannonball (its item's Act has Rider): you lie in the barrel, a ring on the ground shows where you come down, and
+--   FIRE shoots you there: you see yourself fly from your own camera (Controllers.HumanShotFx, Services.HumanShot).
 -- PUBLIC: ManningController.IsManning()
 
 local Players = game:GetService("Players")
@@ -47,6 +49,7 @@ local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local UIKit = require(script.Parent.UIKit)
 local TurretAimController = require(script.Parent.TurretAimController)
 local ManningHud = require(script.Parent.ManningHud)
+local HumanShotFx = require(script.Parent.HumanShotFx)
 
 local ManningController = {}
 
@@ -499,10 +502,12 @@ local function orbitStep()
 	end
 	local turn = rest * CFrame.Angles(0, c.Yaw, 0)
 	local back = c.Seat.Z
-	local eyeAxis = turn * Vector3.new(0, c.Seat.Y + c.HeadUp, 0)
-	local hit = workspace:Raycast(eyeAxis, turn.ZVector * (back + CAM.CollideMargin), collideParams)
-	if hit then back = math.max(c.MinBack, hit.Distance - CAM.CollideMargin) end
-	local cf = turn * CFrame.new(0, c.Seat.Y, back)
+	if not c.Rider then -- (in a barrel there is no wall behind you)
+		local eyeAxis = turn * Vector3.new(0, c.Seat.Y + c.HeadUp, 0)
+		local hit = workspace:Raycast(eyeAxis, turn.ZVector * (back + CAM.CollideMargin), collideParams)
+		if hit then back = math.max(c.MinBack, hit.Distance - CAM.CollideMargin) end
+	end
+	local cf = turn * CFrame.new(0, c.Seat.Y, back) * CFrame.Angles(-c.Tilt, 0, 0)
 	root.CFrame = cf
 	c.LastWrite = cf
 end
@@ -525,10 +530,16 @@ local function aimStep(dt)
 		c.Locked = target ~= nil
 		c.OutOfRange = not target and ManningAim.FlatDistance(ManningAim.Point(origin, dir, groundT, A.MaxStuds), axis) > range
 		c.Origin, c.Dir = origin, dir
+		if c.Rider then -- the ring where you come down (as the server picks it: Services.ManningService pickFor)
+			local at = target and target.Position or ManningAim.ClampFlat(ManningAim.Point(origin, dir, groundT, A.MaxStuds), axis, range)
+			local down = workspace:Raycast(Vector3.new(at.X, math.max(at.Y, axis.Y) + 60, at.Z), Vector3.new(0, -260, 0), groundParams)
+			HumanShotFx.Mark(down and down.Position or at, c.Rider.Ring)
+		end
 		TurretAimController.SetManned(c.Model, point)
 		TurretAimController.PoseNow(c.Model, dt)
 	else
 		c.Locked, c.OutOfRange = false, false
+		if c.Rider then HumanShotFx.Mark(nil) end
 	end
 	-- the trigger: the server fires; we only say where and whether
 	local firing = wantFire and usable and not menuOpen()
@@ -579,7 +590,9 @@ enter = function(id)
 	local cam = workspace.CurrentCamera
 	local custom = cam.CameraType == Enum.CameraType.Custom
 	local base = holdZoom(custom and camDistance(cam) or 12)
+	local item = ItemCatalog.Get(model:GetAttribute("ItemId") or "")
 	local c = {
+		Rider = item and item.Act and item.Act.Rider or nil, Tilt = math.rad(tonumber(model:GetAttribute("ManTilt")) or 0),
 		Id = id, Model = model, Hitbox = hb, Pivot = pivot, Seat = seat,
 		Char = ch, Hum = hum, Root = root, HeadUp = ManningAim.HeadOffset(hum, root),
 		MinBack = hb.Size.Z / 2 * M.Seat.MinBack, Started = os.clock(), Ready = false,
@@ -642,7 +655,7 @@ enter = function(id)
 		c.Ready = true
 		c.Started = os.clock()
 		bindInput()
-		ManningHud.Show(c.JumpRect)
+		ManningHud.Show(c.JumpRect, c.Rider and c.Rider.Title)
 		play("AssembleLock")
 		buzz("PlaceLock")
 		buff("Reveal", "Manning", true)
@@ -669,6 +682,7 @@ leave = function(ask)
 	unbindInput()
 	if c.DiedConn then c.DiedConn:Disconnect() end
 	pcall(TurretAimController.SetManned, c.Model, nil)
+	if c.Rider then HumanShotFx.Mark(nil) end
 	fadeGun(c, 0, CAM.LeaveSeconds) -- the gun comes back as the camera eases out
 	for _, st in ipairs(c.Building or {}) do fadeSee(st, 0, CAM.LeaveSeconds) end -- and the building turns solid
 	if c.Hum and c.Hum.Parent then
@@ -692,7 +706,8 @@ leave = function(ask)
 	forceZoom(0.5)
 	task.spawn(function()
 		local t0 = os.clock()
-		while my == camToken and os.clock() - t0 < 0.8 and c.Root.Parent and c.Root.Anchored do task.wait() end
+		while my == camToken and os.clock() - t0 < 0.8 and c.Root.Parent and c.Root.Anchored
+			and not HumanShotFx.Flying(player.UserId) do task.wait() end -- (shot out of the barrel: watch yourself fly)
 		local cam = workspace.CurrentCamera
 		local t1 = os.clock()
 		while my == camToken and cam.CameraType ~= Enum.CameraType.Custom and os.clock() - t1 < 120 do task.wait(0.1) end
@@ -735,7 +750,8 @@ local function addPrompt(m)
 	if not hb then return end
 	local p = Instance.new("ProximityPrompt")
 	p.Name = "ManPrompt"
-	p.ActionText = "Man turret"
+	local item = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
+	p.ActionText = item and item.Act and item.Act.Rider and item.Act.Rider.Prompt or "Man turret"
 	p.ObjectText = ""
 	p.KeyboardKeyCode = Enum.KeyCode.E
 	p.GamepadKeyCode = Enum.KeyCode.ButtonX -- the usual prompt button on gamepads (see Data.Manning)
@@ -805,7 +821,7 @@ end
 local function updateStep(r, hb, rootCF, hide)
 	local ST = M.Step
 	local feetAbove = r.Pivot.Y + r.Seat.Y - r.RootUp + hb.Size.Y / 2 -- the gunner's feet above the turret's floor
-	if not rootCF or feetAbove <= M.Seat.StepFrom then
+	if not rootCF or feetAbove <= M.Seat.StepFrom or r.Tilt ~= 0 then -- (in a barrel there is no step)
 		dropStep(r)
 		return
 	end
@@ -851,12 +867,12 @@ local function ridersStep()
 			if r.Mine then
 				local c = cur
 				cf = c and c.Model == m and c.LastWrite or nil
-			elseif root and root.Parent and root.Anchored and not r.Released then
+			elseif root and root.Parent and root.Anchored and not r.Released and not HumanShotFx.Flying(r.UserId) then
 				if r.LastWrite and (root.Position - r.LastWrite.Position).Magnitude > 0.05 then
 					r.Released = true -- the server moved them: stop turning them
 				else
 					local yaw = TurretAimController.YawOf(m) or 0
-					cf = hb.CFrame * CFrame.new(r.Pivot) * CFrame.Angles(0, yaw, 0) * CFrame.new(r.Seat)
+					cf = hb.CFrame * CFrame.new(r.Pivot) * CFrame.Angles(0, yaw, 0) * CFrame.new(r.Seat) * CFrame.Angles(-r.Tilt, 0, 0)
 					root.CFrame = cf
 					r.LastWrite = cf
 				end
@@ -883,7 +899,7 @@ local function scanRiders()
 				r = { UserId = uid, Mine = uid == player.UserId }
 				riders[m] = r
 			end
-			r.Pivot, r.Seat = m:GetAttribute("ManPivot"), m:GetAttribute("ManSeat")
+			r.Pivot, r.Seat, r.Tilt = m:GetAttribute("ManPivot"), m:GetAttribute("ManSeat"), math.rad(tonumber(m:GetAttribute("ManTilt")) or 0)
 			local pl = Players:GetPlayerByUserId(uid)
 			local ch = pl and pl.Character
 			local root = ch and ch:FindFirstChild("HumanoidRootPart")
@@ -1013,6 +1029,11 @@ function ManningController:Start()
 	end)
 	PPS.PromptHidden:Connect(function(prompt)
 		if prompt.Name == "ManPrompt" then ManningHud.HidePrompt(prompt, false) end
+	end)
+
+	-- shot out of the barrel: off the gun at once, whichever word comes first
+	HumanShotFx.Start(function()
+		if cur then leave(false) end
 	end)
 
 	-- on and off the gun

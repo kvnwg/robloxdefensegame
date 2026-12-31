@@ -37,6 +37,15 @@ function Show.On.Cast(s, way, down, out, sleep, back, up)
 	for i = 2, #way do far += (way[i] - way[i - 1]).Magnitude end
 	local lip = Vector3.new(way[1].X, s:Point(nil, 0, 1.6, 0).Y, way[1].Z)
 	local foot = way[1] + UP * r
+	-- the edge of the wall, which the string bends round (the act lets the yo-yo down 1 stud and 0.7 of its radius clear of it)
+	local base = s:Point(nil, 0, 0, 0)
+	local off = Vector3.new(way[1].X - base.X, 0, way[1].Z - base.Z)
+	local edge = base + UP * 0.2 + (off.Magnitude > 0.1 and off.Unit or Vector3.zAxis) * math.max(off.Magnitude - 0.7 * r - 0.8, 0)
+	local function bend(finger, at)
+		local out, to = Vector3.new(edge.X - finger.X, 0, edge.Z - finger.Z).Magnitude, Vector3.new(at.X - finger.X, 0, at.Z - finger.Z).Magnitude
+		local free = to <= out or finger.Y + (at.Y - finger.Y) * out / to >= edge.Y -- (nothing in its way: straight)
+		return free and { finger, at } or { finger, edge, at }
+	end
 	local whole = down + out + sleep + back + up
 	local small = BUILT * s.Scale
 	local spun, last, landed, slept = 0, nil, false, false
@@ -50,7 +59,7 @@ function Show.On.Cast(s, way, down, out, sleep, back, up)
 		g.Hand.CF = ANG(rad(-34) * flick + rad(20) * pull + rad(3) * sin(t * 30) * (t > down and 1 or 0), 0, 0)
 		local finger = s:Point("Hand", 0, 3.9, -1.62)
 		local hang = finger - UP * 1.8 * s.Scale
-		local at, dir, size, bends = nil, -Vector3.zAxis, r / small, nil
+		local at, dir, size = nil, -Vector3.zAxis, r / small
 		if t < down or t >= whole - up then
 			-- over the lip and down the wall, or the same way back up
 			local u = t < down and t / down or (whole - t) / up
@@ -59,11 +68,9 @@ function Show.On.Cast(s, way, down, out, sleep, back, up)
 				local e = u / first
 				at = hang:Lerp(lip, e) + UP * (1.2 * sin(e * math.pi))
 				size = 1 + (size - 1) * e
-				bends = { finger, at }
 			else
 				local e = (u - first) / (1 - first)
 				at = lip:Lerp(foot, t < down and e * e or e)
-				bends = { finger, lip, at }
 			end
 			local d = way[2] and way[2] - way[1] or dir
 			dir = Vector3.new(d.X, 0, d.Z)
@@ -72,7 +79,6 @@ function Show.On.Cast(s, way, down, out, sleep, back, up)
 			local e = u < out and u / out or u < out + sleep and 1 or 1 - (u - out - sleep) / back
 			local p, d = along(way, far, math.clamp(e, 0, 1))
 			at, dir = p + UP * r, Vector3.new(d.X, 0, d.Z)
-			bends = { finger, lip, foot + (at - foot).Unit * 0.01, at }
 			if not landed then
 				landed = true
 				s:Sound("YoYoHit", foot, { Volume = 1.3 })
@@ -103,7 +109,7 @@ function Show.On.Cast(s, way, down, out, sleep, back, up)
 		if dir.Magnitude < 0.05 then dir = -Vector3.zAxis end
 		s:Put("YoYo", CFrame.lookAt(at, at + dir) * ANG(-spun, 0, 0))
 		g.YoYo.Size = size
-		string_(s, bends)
+		string_(s, bend(finger, at))
 	end, function()
 		s:Put("YoYo")
 		g.YoYo.Size = 1
