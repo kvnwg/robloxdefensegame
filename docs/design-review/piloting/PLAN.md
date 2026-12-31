@@ -41,16 +41,25 @@ past its range), `Lever` (X = -1 to 1).
 number, x, y, how long it was held). The server drops NaN and infinities, old numbers, more than 3x the send rate, anybody who isn't on
 a turret; clamps X and Y; believes the client's "held" only within 0.25 s of its own clock. A cheat can at best play perfectly.
 
-**Client way:** `Way = { Start(k), Step(k, dt) -> camera CFrame, field of view, Press(k), Release(k, held), Stop(k), On = { <Show name> = fn } }`.
-`On` gets the server's show messages for the pilot's own turret first; returning true means "I have shown it already". `k:Look()`,
-`k:Lever()`, `k:Kick()`, `k:Punch()`, `k:Word()`, `k:Sound()`, `k:Buzz()`, `k.S` = the show's stage.
+**Client way:** `Way = { Start(k), Step(k, dt) -> camera CFrame, field of view, the point that must stay in sight; Press(k),
+Release(k, held), Stop(k), On = { <Show name> = fn(k, ...) } }`. `On` gets the server's show messages for the pilot's own turret first;
+returning true means "I have shown it already". What `k` has is listed at the top of `Controllers.PilotKit`: `Yaw`, `Pitch`, `Lever`,
+`Point(x, z)`, `Do(show handler, ...)` (play it here and now), `Kick`, `Punch`, `Cut`, `Aim`, `Word`, `Sound`, `Buzz`, `Monsters`, `Wall`.
+
+**Camera:** Roblox's own stays on (`Custom`) and goes on underneath; the kit writes the pilot's over it after it, so getting off is
+only easing back, menus and cutscenes keep working. It goes up over what stands between it and the action (never through a wall of
+somebody else's; the building under you is see-through and doesn't count), looks a little lower on phones so the action isn't under
+the gauge, and long cuts fly over things, not through them. A way only says where it wants to be.
+
+**Phones:** the walking stick is read from `Humanoid.MoveDirection` (this place has no `PlayerModule` to ask), any other thumb drags.
 
 **Steered things** move on the server at a limited speed and turn. The pilot's client runs the same `PilotMath` ahead of it and is
 pulled towards the server's track when they differ; everybody else gets the track about 8 times a second.
 
 ## On screen
-Bottom middle, over the roll bar: the multiplier (a big gold number, 1.5x to 2.25x) with a slim bar, under it the keys in words of one
-or two ("MOUSE steer", "CLICK burst", "E get off"), which dim after a moment. Over the bar a short word when something went well or
+Bottom middle, over the roll bar: the multiplier (a big gold number, 1.5x to 2.25x) with a slim bar, 252 px wide in all, under it the
+keys in words of one or two: gold for what you play with ("MOUSE steer", "CLICK burst"), dark for the rest ("E get off", START WAVE in a
+break). They dim after a moment. Over the bar a short word when something went well or
 wrong ("GOLDEN!", "BURNT"). Phones: a gold round button bottom left with the way's word, GET OFF where jump is. The multiplier also
 stands in the buff tray. No crosshair, no toast, no banner; the middle of the screen belongs to the crowd.
 
@@ -66,9 +75,19 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | By itself | rolls to the end and bursts | burns, pops black | hangs down, goes back to flopping |
 
 ## Tests and pictures
-`tools/turrets/pilot_tests.luau` (getting on and off, cheating clients, the buff, one test per way), `bench.luau -pIdle | -pAverage |
--pPerfect` (a robot pilot instead of nobody), and films from the pilot's own camera, desktop and phone, with the real HUD drawn from
-the real tokens, plus what a second player sees.
+- `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.
+- `tools/turrets/cockpit_tests.luau`: the pilot's side with the game's own ManningController, against the real server over a 50 ms line:
+  nothing left behind after getting off, a press heard in the same frame, menus, START WAVE, the ball where the server has it.
+- `tools/turrets/bench.luau <Id> -pIdle | -pAverage | -pPerfect`: a robot pilot instead of nobody (`robot.luau`): 1.50 exactly, about
+  1.9 to 2.1, at most 2.25.
+- `tools/turrets/pictures.sh pilot <Id> [seconds]`: films from the pilot's own camera, desktop and phone, with the game's real HUD code
+  drawn over them, plus what a second player sees (`NOTE.md` beside this).
+
+## A new way, step by step
+1. `Act.Pilot` in `Shared/Turrets/<Id>.lua` (copy the nearest of the three), `.Pilot` in `Services/Acts/<Id>.lua`.
+2. The robot's hands in `tools/turrets/robot.luau` (`Brains.<Id>`: what it sees and does, average and perfect), then `bench -p...`:
+   idle exactly 1.50, average near 2, perfect never over 2.25. A test of its own in `pilot_tests.luau`.
+3. `Controllers/TurretPilots/<Id>.lua`, its id in the lists of `cockpit_tests.luau`; `pictures.sh pilot <Id>`, look, fix, again.
 
 ## Order after these three
 The other Commons and Uncommons: Rock Goat, Spring Glove, Giant Mousetrap, Log Roller, Popcorn Pot, Banana Monkey, Giant Yo-Yo,
