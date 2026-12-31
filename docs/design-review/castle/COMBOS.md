@@ -3,7 +3,8 @@
 User, 2026-12-31: "the structures don't work togther and neither do the turrets, i want them to compliment eachother ... like a
 sepcific type of turret might be buffed by a certain type of tower ... but it has to make sense". It takes the place of the material,
 room and turret tables in `PROPOSAL.md`, which were made for the old turrets. **Built so far: step 1, the coats and what sets them off
-(part 10), behind `GameConfig.Combos = false`.** The rooms aren't. What the engine had before is marked *(is there)*.
+(part 10), behind `GameConfig.Combos = false`, and step 2, the first four rooms (part 11), behind that and `Castle.On`.** What the engine had
+before is marked *(is there)*.
 
 Three rules carry all of it:
 1. **Look at it and you can guess it.** An animal gets fed by the Kitchen, metal takes the lightning, wet and cold makes ice.
@@ -218,7 +219,10 @@ waves the model gives a normal player.
 - **Frosted monsters still walk and tarred ones aren't slower.** Players will expect both. A freeze would have to be paid from Grit
   like any hold; I'd leave it out until one sees whether it's missed.
 - **Tar has one source** (the Kettle), and the Haunted Organ only its room. Party Cake cream could be a second tar later.
-- **A room does the same to every turret it serves,** so the 12th hot thing may feel like the first.
+- **A room does the same to every turret it serves,** so the 12th hot thing may feel like the first. *Looked at again with the Forge standing:*
+  the thing itself glows, so a log, a boulder and a popped corn don't look alike, and corn (all of it bursts as it lands) and snow (melts, bursts as warm
+  water) act differently. But a glove, a yo-yo, dice and a steel ball all leave the same thing behind: a monster that burns. My next step for it: what
+  a hot thing leaves behind follows `Break`, as the ice does: a log a burning furrow, the moon a ring of fire, a boulder a spot at every bounce.
 - **Four Commons are hardly ever seen.** New players start with the Iron die (Luck 5), and rolls skip whatever is easier than your
   Luck: after 100 rolls only 1 to 2% of players have seen the Tube Man, the Goat or the Glove; the Toaster 95% at Luck 5, but 2% once
   the first Luck upgrade is bought. Their combos are real, but not the first ones. That is about the rolling, not this plan.
@@ -296,3 +300,122 @@ crowd; both have to be judged in Studio.
 **The legs of a bridge** (they are drawn, one walks through them): left that way. They stand on the walk of the part below, a pair of
 1.5 studs with 1.5 studs between them. Solid, they would shut the walk under the bridge for a player, and with it a way the castle rules
 count as open.
+
+## 11. The first four rooms: what is built (2026-12-31)
+
+Kitchen, Forge, Windmill and Water Spout, in plain boxes. They need `GameConfig.Castle.On` **and** `GameConfig.Combos`. With either off everything is
+as it was: a Marble Fortress is the old fortress on its card, in the bag and on the ground, and an old checkpoint loads.
+
+**What a player does.** Rolls a Marble Fortress: the reveal and the card say KITCHEN and show one. PLACE opens the castle's build screen with it in the
+hand. Lines of cubes run from it to the turrets it would feed, both ends glow. It joins, opens, crumbles and stands again like any part, and it takes a
+structure slot. With no spot left for another part, point at a plain room of yours: it becomes the Kitchen. Take it down and it's in the bag again.
+
+| Room | Numbers |
+|---|---|
+| Whom they serve | turrets on them, on their sides, or on a part joined to them; Common to Rare 2 of them, Epic to Mythic 3, Divine and up 4, nearest first (Water Spout: so many of its outer sides). Two Kitchens at one turret count once |
+| Kitchen | a snack every 8 s for each; its next go hits harder and comes twice. Nobody eats without a monster to shoot at |
+| Forge | what the turret hits with glows, and 0.32 of the hit burns on over 3 s; snow from there is warm water |
+| Windmill | what came down light is blown up again and comes down 10 studs farther out, for 0.2 of what it did; at most every 1.6 s |
+| Water Spout | every 6 s, 16 studs out from each free wall: wet for 5 s. No damage |
+| Mutation, trait | count for the castle's toughness only, never for the combo |
+| A room that falls | its combos stop at once; it stands again when the wave ends |
+
+**Measured** (`tools/turrets/combo_bench.luau`, walls 0, 8 and 24; one turret to serve). Alone a room should be worth 1.2 to 1.25, together with a pair at most 1.6:
+
+| Room | with one turret |
+|---|---|
+| Kitchen | Rock Goat 1.21, Chicken Coop 1.23, Banana Monkey 1.27, Dragon Egg 1.27, Land Whale 1.21, Two Doors 1.19, Boss on a Leash 1.21 |
+| Forge | Log Roller 1.19, Rock Goat 1.17, Yo-Yo 1.20, Popcorn 1.16, Spring Glove 1.24, Snowball Roller 1.19 |
+| Windmill | Tube Man 1.18, Paint Popper 1.18, Weather Jar 1.18, Popcorn 1.19 |
+| Two rooms or a room and a pair | Kitchen + Ice House + Goat 1.53, Forge + Ice House + Logs 1.46, Forge + Kitchen + Ice House + Goat 1.59, Windmill + Toaster + Tube Man 1.55, Forge + Windmill + Toaster + Popcorn 1.56, Kitchen + Toaster + Chickens 1.47, Windmill + Water Spout + Weather Jar 1.57 |
+
+A room holds and moves nobody itself. A fed turret that throws or trips monsters has more goes, so it does that more often too (Boss on a Leash moves them
+40% more studs, Banana Monkey 20%; Two Doors holds them 2.6% of the time instead of 2.3%). Each monster pays every one of them from its own
+Grit, with the same limit as ever.
+
+| Where | What |
+|---|---|
+| `Shared/Data/CastleRooms` | the 55, the rooms and all their numbers, what the cook throws whom, how the lines look |
+| `Shared/Util/RoomRules` | whom a room serves, where the water goes, what the lines show |
+| `Shared/Util/RoomModels` | what is loose on a room (cook, plates, bellows, chimney, sails, lions, tank), each a group of its own, apart from the walls: draw them anew here |
+| `Shared/Util/CastleStyle` | which looks one has (from the Index, no new save field), and which of the four stands in for one that isn't drawn yet |
+| `Services/CastleRooms`, `Services/Combos` | the cook, the lions; red hot, blown on |
+| `Controllers/CastleRoomsController` + `CastleRoomFx` | what moves on them, what falls off them, the bowl, embers or pinwheel beside each turret they serve |
+| `Controllers/CastleLinks` | the lines |
+
+**What one sees.** Before placing: the lines, the water's reach on the ground. On the building: a plate on the sill for each it feeds, embers in the stones
+and beside the turret, a pinwheel. While it happens: the cook swings and throws, the bellows go down and sparks fly, the sails speed up
+half a second before the gust, the lions fill their cheeks. Over the heads: a popped corn as big as a head, a flame that leans over to the next one.
+
+**Looks.** Every part of the castle can wear any look one has: four for everybody, and one more for each of the 55 ever rolled. The LOOK button shows
+them, the rarest first, with the roof beside it. A look never changes strength. The next new part wears the look picked last. Until the 55 are
+drawn each shows the nearest of the four; drawing one means adding it to `Data.CastleParts` `Styles` under its item id, nothing else changes.
+
+**What the 55 are now.** The last four kinds of room aren't built: with both switches on these structures still count for the toughness, as today.
+
+| Structure (its look) | Odds | Room | Looks like, until it is drawn |
+|---|---|---|---|
+| Timber Shack | Common, 1 in 4 | **Kitchen** | Timber |
+| Wildflower Wall | Uncommon, 1 in 25 (Grasslands) | **Kitchen** | Timber |
+| Cactus Thorn Wall | Rare, 1 in 700 (Desert) | **Kitchen** | Sandstone |
+| Cypress Raft | Rare, 1 in 1.5K (Swamp) | **Kitchen** | Timber |
+| Barn Fortress | Rare, 1 in 7K (Grasslands) | **Kitchen** | Timber |
+| Marble Fortress | Epic, 1 in 150K | **Kitchen** | Marble |
+| Driftwood Pontoon | Epic, 1 in 250K (Ocean) | **Kitchen** | Timber |
+| Moonstone Hall | Mythic, 1 in 70B | **Kitchen** | Marble |
+| Galaxy Hall | Celestial, 1 in 200Qa | **Kitchen** | Stone |
+| Clay Brick Wall | Uncommon, 1 in 18 | **Forge** | Sandstone |
+| Granite Keep | Epic, 1 in 40K | **Forge** | Stone |
+| Cobalt Bastion | Legendary, 1 in 8M | **Forge** | Stone |
+| Magma Rampart | Legendary, 1 in 30M (Volcano) | **Forge** | Stone |
+| Cinder Citadel | Mythic, 1 in 50B (Volcano) | **Forge** | Stone |
+| Prismatic Rampart | Celestial, 1 in 20Qa | **Forge** | Marble |
+| Starforged Bulwark | Cosmic, 1 in 60Qi | **Forge** | Sandstone |
+| Worldsmith Fortress | Infinite, 1 in 60Sx | **Forge** | Marble |
+| Log Hut | Common, 1 in 5 | **Windmill** | Timber |
+| Tower Hut | Uncommon, 1 in 50 | **Windmill** | Timber |
+| Thornwood Wall | Epic, 1 in 700K | **Windmill** | Timber |
+| Sky Citadel | Mythic, 1 in 550B | **Windmill** | Marble |
+| Celestine Barricade | Celestial, 1 in 1.2Qa | **Windmill** | Marble |
+| Cloudbreak Platform | Celestial, 1 in 30Qa (Sky) | **Windmill** | Marble |
+| Starwheel Hall | Cosmic, 1 in 10Qi | **Windmill** | Stone |
+| Sandstone Bulwark | Uncommon, 1 in 40 (Desert) | **Water Spout** | Sandstone |
+| Stone Keep | Uncommon, 1 in 85 | **Water Spout** | Stone |
+| Stilt Platform | Rare, 1 in 3.2K | **Water Spout** | Timber |
+| Boardwalk Pier | Epic, 1 in 60K (Swamp) | **Water Spout** | Timber |
+| Coral Reef Hold | Legendary, 1 in 40M (Ocean) | **Water Spout** | Sandstone |
+| Sunstone Palace | Legendary, 1 in 60M | **Water Spout** | Sandstone |
+| Tidewall Bastion | Mythic, 1 in 40B (Ocean) | **Water Spout** | Stone |
+| Sunken Cathedral | Divine, 1 in 80T | **Water Spout** | Stone |
+| Eternity Citadel | Infinite, 1 in 30Sx | **Water Spout** | Marble |
+| Watchtower Post | Rare, 1 in 1.5K | **Storm Spire** | Timber |
+| Iron Colossus Wall | Mythic, 1 in 8B | **Storm Spire** | Stone |
+| Stormglass Keep | Divine, 1 in 3T | **Storm Spire** | Stone |
+| Haunted Mausoleum | Divine, 1 in 5T (Haunted Forest) | **Storm Spire** | Stone |
+| Thunderhead Barricade | Divine, 1 in 500T (Sky) | **Storm Spire** | Marble |
+| Cumulus Spire Hall | Cosmic, 1 in 8Qi (Sky) | **Storm Spire** | Marble |
+| Pulsar Barricade | Cosmic, 1 in 400Qi | **Storm Spire** | Stone |
+| Aurora Deck | Mythic, 1 in 40B | **Observatory** | Marble |
+| Aegis Wall of Dawn | Divine, 1 in 200T | **Observatory** | Sandstone |
+| Halo Deck | Celestial, 1 in 5Qa | **Observatory** | Marble |
+| Nebula Dais | Cosmic, 1 in 500Qi | **Observatory** | Stone |
+| Scaffold Deck | Rare, 1 in 400 | **Ice House** | Timber |
+| Ice Block Fort | Rare, 1 in 600 (Snow) | **Ice House** | Marble |
+| Snow Igloo | Rare, 1 in 1.8K (Snow) | **Ice House** | Marble |
+| Crystal Bastion | Legendary, 1 in 220M | **Ice House** | Marble |
+| Dawnward Rampart | Divine, 1 in 15T | **Ice House** | Sandstone |
+| Blackstar Barricade | Cosmic, 1 in 1.5Qi | **Ice House** | Stone |
+| Iron Gate Barricade | Rare, 1 in 5K | **Tar Kettle** | Stone |
+| Obsidian Spike Wall | Epic, 1 in 200K (Volcano) | **Tar Kettle** | Stone |
+| Dragonbone Barricade | Mythic, 1 in 200B | **Tar Kettle** | Sandstone |
+| Gravebone Barricade | Divine, 1 in 300T (Haunted Forest) | **Tar Kettle** | Stone |
+| Paradox Barrier | Infinite, 1 in 200Sx | **Tar Kettle** | Stone |
+
+**Pictures** in `combos/`: `rooms.jpg` (the four, desktop), `rooms-phone.jpg`; `four.mp4` and `four-phone.mp4`, a small castle with all four in a fight, `kitchen.mp4`,
+`forge.mp4`, `windmill.mp4`, `water-spout.mp4`; `rooms-build.jpg` (the build screen, desktop and phone). They are drawn from the real scripts, not in Studio.
+How to look: `Castle:<scene>` in `tools/turrets/film.luau`, scenes in `tools/castle/rooms_scenes.luau`; `tools/castle/room_shots.luau` + `screen.js`.
+
+First round of criticism: the lines were too thin to follow, LOOK's last page had a hole in it, a turret in the hand vanished under a pointed roof,
+gust and food drowned in the crowd, the Forge glowed only at its mouth. Second round: lines of nearly double size, dents as on the shelf, the roof
+comes off under the turret, one clear mark over the heads, embers in the stones. Still weak: with four rooms and four turrets at work a fight
+is busy, and one follows one or two of them at a time; whether that is fun or noise only Studio tells.

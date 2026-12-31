@@ -1204,13 +1204,13 @@ local function esc(s)
 	return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
--- Display name with the tinted mutation prefix (RichText).
 -- "RARE", or "RARE KITCHEN" for a special room of the castle (Util.RoomRules)
 function RevealController.TierLine(tr, tierId, itemId)
 	local room = require(ReplicatedStorage.Shared.Util.RoomRules).Label(itemId)
 	return string.upper(((tr and (tr.Name or tr.Id)) or tierId) .. (room and " " .. room or ""))
 end
 
+-- Display name with the tinted mutation prefix (RichText).
 function RevealController.RichName(name, mutationId)
 	local m = mutationId and Mutations.ById[mutationId]
 	local text = esc(name or "?")
