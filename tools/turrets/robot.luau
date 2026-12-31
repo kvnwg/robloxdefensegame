@@ -491,6 +491,76 @@ function Brains.GardenGnomes(W, obj, how, rng)
 	end
 end
 
+-- waits a moment for the monster and the colour that make five of a kind; or takes any that do, not always the best, and sometimes the wrong colour
+function Brains.PaintPopper(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local who, colour, down, from, look, since, again, px, pz = nil, nil, nil, nil, 0, nil, 0, 0, 0
+	local function sizes(t, list, m, c)
+		local n, open, seen, i = 1, { m }, { [m] = true }, 1
+		while open[i] do
+			for _, o in ipairs(list) do
+				local on = t.Paint[o]
+				if on and on.C == c and not seen[o] and ((o.Position - open[i].Position) * W.V3(1, 0, 1)).Magnitude <= t.A.Near + (o.Radius or 0) then
+					seen[o] = true
+					n += on.N
+					table.insert(open, o)
+				end
+			end
+			i += 1
+		end
+		return n
+	end
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		local list = t:Seen()
+		if #list == 0 then return nil end
+		if not who or who.Health <= 0 then
+			who, down = nil, nil
+			local near, best = {}, 0
+			if now < again then return { X = px - t.Foot.X, Y = pz - t.Foot.Z, Down = false } end
+			since, again = since or now, now + 0.12
+			px, pz = thick(list, 12)
+			for _, m in ipairs(list) do if (m.Position.X - px) ^ 2 + (m.Position.Z - pz) ^ 2 < (perfect and 22 or 14) ^ 2 then table.insert(near, m) end end
+			if #near == 0 then near = list end
+			for i = 1, #near, math.max(1, #near // (perfect and 60 or 6)) do
+				for c = 1, t.A.Colours do
+					local n = sizes(t, near, near[i], c) + (c == t.Colour and 0.5 or 0) + rng:NextNumber() * (perfect and 0.1 or 5)
+					if n > best then who, colour, best = near[i], c, n end
+				end
+			end
+			if perfect and best < 5 and now - since < 0.7 then
+				who = nil
+				return { X = px - t.Foot.X, Y = pz - t.Foot.Z, Down = false }
+			end
+			since = nil
+			if not perfect and rng:NextNumber() < 0.25 then colour = colour % 3 + 1 end
+			from = now + (perfect and 0 or 0.35 + 0.4 * rng:NextNumber())
+		end
+		local x, z = who.Position.X - t.Foot.X, who.Position.Z - t.Foot.Z
+		if now < from then return { X = x, Y = z, Down = false } end
+		if not down then
+			down = now
+			look = ((colour - t.Colour) % t.A.Colours + (perfect and 0.45 or 0.3 + 0.4 * rng:NextNumber())) * P.Turn
+		end
+		if now - down >= look then
+			if perfect then -- (it looks once more who is best now)
+				local best = sizes(t, list, who, colour)
+				for _, m in ipairs(list) do
+					if (m.Position - who.Position).Magnitude < 24 then
+						local n = sizes(t, list, m, colour)
+						if n > best then x, z, best = m.Position.X - t.Foot.X, m.Position.Z - t.Foot.Z, n end
+					end
+				end
+			end
+			who, down, again = nil, nil, now + 0.25
+			return { X = x, Y = z, Down = false }
+		end
+		return { X = x, Y = z, Down = true }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

@@ -1410,6 +1410,105 @@ if table.find(WAYS, "GardenGnomes") then
 	clean(W, "statues")
 end
 
+if table.find(WAYS, "PaintPopper") then
+	print("match three")
+	local W = world("PaintPopper")
+	local t = W.T
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local A = t.Item.Act
+	local P = A.Pilot
+	mount(W, t)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end return nil end
+	local function count(name) local k = 0 for _, g in ipairs(got) do if g[1] == name then k += 1 end end return k end
+	local n = 0
+	local function at(x, z) n += 1 send(W, "ManPilot", W.Player, n, x, z) end
+	local p = W.Pilots:Of(W.Player)
+	local function spit(x, z, held)
+		n += 1
+		send(W, "ManButton", W.Player, true, n, x, z)
+		steps(W, held or 0.05)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, x, z, held or 0.05)
+		W.Step(DT)
+	end
+	at(0, -24)
+	W.Step(DT)
+	local far = crowd(W, 1, 1e12, V3(40, 0, 0))[1]
+	local mobs = crowd(W, 14, 1e12, V3(0, 0, -24))
+	steps(W, 2.5, function() at(math.random(), -24) end)
+	ok(last("Dab") ~= nil and count("Pop") == 0 and count("Spit") == 0, "they come with paint on, and nothing pops by itself")
+	local painted = 0
+	for _, q in pairs(act.Paint) do if q.C >= 1 and q.C <= A.Colours then painted += 1 end end
+	ok(painted >= 6 and painted <= P.Dabs, "%d of them have some", painted)
+	-- the button turns the colour
+	local c = act.Colour
+	spit(40, 0, 0.05)
+	ok(act.Colour == c and last("Spit")[2] == c, "a tap: the colour it has")
+	spit(40, 0, P.Turn * 1.5)
+	ok(act.Colour == c % 3 + 1 and last("Spit")[2] == act.Colour, "held a little: the next one")
+	spit(40, 0, P.Turn * 2.5)
+	ok(act.Colour == (c + 2) % 3 + 1, "held longer: the one after that (%d to %d)", c % 3 + 1, act.Colour)
+	steps(W, 1.2)
+	ok(act.Paint[far] ~= nil and far.Health < 1e12, "it is painted and hit")
+	-- three of a kind
+	table.clear(act.Paint)
+	table.clear(got)
+	local spot = mobs[1]
+	act.Game.Next = W.Clock() + 99
+	local near = {}
+	for i = 2, #mobs do
+		local d = (mobs[i].Position - spot.Position).Magnitude
+		if d <= A.Near - 0.5 then table.insert(near, mobs[i]) end
+	end
+	ok(#near >= 2, "(enough of them beside each other)")
+	act.Paint[near[1]] = { C = 2, N = 1, Ends = W.Clock() + 9 }
+	act.Colour = 2
+	local skill = p.Skill
+	act.Saved = 0
+	spit(spot.Position.X, spot.Position.Z)
+	steps(W, 0.8)
+	ok(last("Splat") ~= nil and count("Pop") == 0, "two of a colour: not yet")
+	ok(act.Saved > 0, "but some of it waits for the pop")
+	local wet = {}
+	for m, q in pairs(act.Paint) do if q.C == 2 then wet[m] = true end end
+	local third
+	for _, m in ipairs(near) do if not wet[m] and (m.Position - spot.Position).Magnitude <= A.Near - 0.5 then third = m break end end
+	spit(third.Position.X, third.Position.Z)
+	steps(W, 0.5)
+	local pop = nil
+	for _, g in ipairs(got) do if g[1] == "Pop" then pop = g break end end
+	ok(pop ~= nil and pop[2] == 2 and #pop[3] >= 3 and pop[5] == 1, "three: they pop")
+	ok(p.Skill > skill, "well played (%.2f to %.2f)", skill, p.Skill)
+	-- what flies about can make the next three
+	table.clear(got)
+	table.clear(act.Paint)
+	local sorted = table.clone(mobs)
+	table.sort(sorted, function(a, b) return (a.Position - spot.Position).Magnitude < (b.Position - spot.Position).Magnitude end)
+	for i, m in ipairs(sorted) do act.Paint[m] = { C = i <= 3 and 1 or i % 2 == 0 and 3 or 2, N = 1, Ends = W.Clock() + 9 } end
+	act.Colour = 1
+	spit(spot.Position.X, spot.Position.Z)
+	steps(W, 0.5 + P.Chain * (P.Chains + 1))
+	local row = 0
+	for _, g in ipairs(got) do if g[1] == "Pop" then row = math.max(row, g[5]) end end
+	ok(row >= 2 and row <= P.Chains, "the paint that flies about pops the next ones (%d in a row)", row)
+	-- the wrong colour, nobody there: funny at most
+	table.clear(act.Paint)
+	table.clear(got)
+	spit(-44, 6)
+	steps(W, 1)
+	ok(count("Spit") == 1 and count("Splat") == 0 and count("Pop") == 0, "nobody there: it flies all the same")
+	-- off in the middle of it
+	spit(mobs[1].Position.X, mobs[1].Position.Z)
+	W.Man:Dismount(W.Player, "asked")
+	table.clear(got)
+	steps(W, 3)
+	ok(act.Game == nil and count("Spit") > 0, "got off: it goes on by itself")
+	clean(W, "match three")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
