@@ -48,7 +48,7 @@ function Show.On.Cast(s, way, down, out, sleep, back, up)
 		local pull = math.clamp((t - down - out - sleep) / 0.2, 0, 1) * math.clamp((whole - t) / 0.2, 0, 1)
 		g.Arm.CF = ANG(rad(-12) * flick + rad(14) * pull, 0, 0)
 		g.Hand.CF = ANG(rad(-34) * flick + rad(20) * pull + rad(3) * sin(t * 30) * (t > down and 1 or 0), 0, 0)
-		local finger = s:Point("Hand", 0, 4.4, -1.62)
+		local finger = s:Point("Hand", 0, 3.9, -1.62)
 		local hang = finger - UP * 1.8 * s.Scale
 		local at, dir, size, bends = nil, -Vector3.zAxis, r / small, nil
 		if t < down or t >= whole - up then
@@ -129,7 +129,7 @@ function Show.Step(s, _, now)
 	local bob = math.abs(sin(now * 2.6))
 	g.Arm.CF = ANG(rad(3) * sin(now * 1.3), 0, rad(3) * sin(now * 1.1))
 	g.Hand.CF = ANG(rad(-9) * (1 - bob), 0, 0)
-	local finger = s:Point("Hand", 0, 4.4, -1.62)
+	local finger = s:Point("Hand", 0, 3.9, -1.62)
 	local at = finger - UP * (0.9 + 1.5 * bob) * s.Scale
 	s:Put("YoYo", CFrame.lookAt(at, at + (s.Groups.Head.World or s.Hitbox.CFrame).LookVector) * ANG(now * 9, 0, 0))
 	string_(s, { finger, at })
