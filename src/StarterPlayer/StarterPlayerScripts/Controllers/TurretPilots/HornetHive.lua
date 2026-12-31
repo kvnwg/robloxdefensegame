@@ -77,7 +77,7 @@ function Way.Step(k, dt)
 		k:Word("+1 HORNET", C.Gold)
 	end
 	my.Many = many
-	s:Spot("Aim", at, r, C.Gold, 0.45, r - 0.28 * PilotAim.Thick(k, cf, at))
+	s:Spot("Aim", at, r, C.Gold, 0.45, r - 0.28 * PilotAim.Thick(k, cf, at), true)
 	return cf, CAM.Fov, k.Foot + Vector3.new(0, 5 * k.Scale, 0)
 end
 

@@ -85,7 +85,7 @@ return function(W, id, o)
 	local conv
 	function conv(v)
 		if type(v) ~= "table" then return v end
-		if v.LookVector then return roblox.CFrame.lookAt(conv(v.Position), conv(v.Position + v.LookVector)) end -- (upright ones)
+		if v.LookVector then return roblox.CFrame.lookAt(conv(v.Position), conv(v.Position + v.LookVector), conv(v.UpVector)) end
 		if v.X and v.Y and v.Z then return V3(v.X, v.Y, v.Z) end
 		if v.IsA then return mine[v] or false end -- (a monster's model; false: this client hasn't got it)
 		local list = {}
@@ -173,8 +173,14 @@ return function(W, id, o)
 		W.Player:SetAttribute("ManningRange", S.Turret:RangeOf(obj))
 		W.OnServer = function(name, ...) table.insert(wire, { W.Now + lag, name, table.pack(...) }) end
 	end
-	local batches = {}
-	S.rbx.OnSend = function(remote, at, list)
+	local batches, rides = {}, {}
+	S.rbx.OnSend = function(remote, at, list, ...)
+		if remote == "ManRide" then -- (a turret that fires its pilot: cockpit.luau Body)
+			local m = table.pack(W.Player.UserId, list, ...)
+			for i = 2, 6 do m[i] = conv(m[i]) end
+			if m[7] then m[7] = { Flip = m[7].Flip, Flips = table.clone(m[7].Flips), Down = m[7].Down, Seat = m[7].Seat and conv(m[7].Seat) } end
+			table.insert(rides, { m, W.Now + lag })
+		end
 		if remote ~= "TurretShow" then return end
 		local out = {}
 		for i, msg in ipairs(list) do
@@ -287,6 +293,11 @@ return function(W, id, o)
 		sync(obj.Model, model, TURRET)
 		for _, e in ipairs(others) do sync(e[1].Model, e[2], TURRET) end
 		for _, e in ipairs(rooms) do sync(e[1], e[2], ROOM) end
+		while rides[1] and rides[1][2] <= W.Now do
+			local remote = W.Inside.Remotes:FindFirstChild("ManRide")
+			local m = table.remove(rides, 1)[1]
+			if remote then remote.OnClientEvent:Fire(table.unpack(m, 1, 7)) end
+		end
 		while batches[1] and batches[1][3] <= W.Now do
 			local b = table.remove(batches, 1)
 			W.Remote.OnClientEvent:Fire(b[1], b[2])

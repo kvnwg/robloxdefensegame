@@ -179,7 +179,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
     if (wallIs && fr.cam) Object.assign(wallIs.material, { transparent: fr.see > 0, opacity: 1 - fr.see, depthWrite: !(fr.see > 0) }); // (ManningController: the building under you turns see-through)
     meshes.forEach(m => { m.visible = false; }); fx.clear();
     if (fr.shares) broken(fr.shares);
-    for (const [x, y, z, r, ri, c, t] of Object.values(fr.rings)) { const m = new THREE.Mesh(new THREE.RingGeometry(ri, r, 56), soft(c, t)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); fx.add(m); }
+    for (const [x, y, z, r, ri, c, t, top] of Object.values(fr.rings)) { const m = new THREE.Mesh(new THREE.RingGeometry(ri, r, 56), soft(c, t)); if (top) { m.material = m.material.clone(); m.material.depthTest = false; m.renderOrder = 9; } m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); fx.add(m); }
     for (const [x, y, z, r, c, t] of Object.values(fr.puffs)) { const m = new THREE.Mesh(ball, soft(c, Math.min(t + .25, 1))); m.scale.setScalar(r); m.position.set(x, y, z); fx.add(m); }
     for (const [a, b, w0, w1, c, t0, t1] of Object.values(fr.beams)) { // a flat band turned to the camera, wide at its far end
       const A = new THREE.Vector3(...a), Z = new THREE.Vector3(...b), side = Z.clone().sub(A).cross(cam.position.clone().sub(A)).normalize(), q = [], col = [], C = new THREE.Color('#' + c);

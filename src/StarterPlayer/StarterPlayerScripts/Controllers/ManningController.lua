@@ -887,6 +887,11 @@ local function updateStep(r, hb, rootCF, hide)
 	)
 end
 
+-- where the one on r's turret is, turned with the gun
+local function seatOf(m, r, hb): CFrame
+	return hb.CFrame * CFrame.new(r.Pivot) * CFrame.Angles(0, TurretAimController.YawOf(m) or 0, 0) * CFrame.new(r.Seat) * CFrame.Angles(-r.Tilt, 0, 0)
+end
+
 -- after the camera: other gunners turn around their gun's axis with it (as you see the gun); steps follow everyone
 local function ridersStep()
 	for m, r in pairs(riders) do
@@ -897,12 +902,14 @@ local function ridersStep()
 			if r.Mine and not PilotKit.Is(m) then
 				local c = cur
 				cf = c and c.Model == m and c.LastWrite or nil
-			elseif root and root.Parent and root.Anchored and not r.Released and not HumanShotFx.Flying(r.UserId) then
+			elseif HumanShotFx.Flying(r.UserId) then -- (out of the barrel and back into it: HumanShotFx moves them)
+				r.LastWrite, r.Released = nil, false
+				HumanShotFx.Seat(r.UserId, seatOf(m, r, hb))
+			elseif root and root.Parent and root.Anchored and not r.Released then
 				if r.LastWrite and (root.Position - r.LastWrite.Position).Magnitude > 0.05 then
 					r.Released = true -- the server moved them: stop turning them
 				else
-					local yaw = TurretAimController.YawOf(m) or 0
-					cf = hb.CFrame * CFrame.new(r.Pivot) * CFrame.Angles(0, yaw, 0) * CFrame.new(r.Seat) * CFrame.Angles(-r.Tilt, 0, 0)
+					cf = seatOf(m, r, hb)
 					root.CFrame = cf
 					r.LastWrite = cf
 				end

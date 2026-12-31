@@ -102,7 +102,7 @@ local function round(k, dt): number
 end
 
 function Way.Step(k, dt)
-	local P, CAM, my, s = k.P, k.P.Camera, k.My, k.S
+	local P, CAM, my, s = k.P, PilotAim.Cam(k), k.My, k.S
 	s.At = k.Now
 	-- the handle after your hand
 	my.Want = math.min(my.Want + round(k, dt), 0.7)
@@ -149,14 +149,17 @@ function Way.Step(k, dt)
 	local dir = PilotMath.Dir(my.Look)
 	local right = Vector3.new(-dir.Z, 0, dir.X)
 	local eye = k.Foot - dir * CAM.Back * k.Scale + right * CAM.Side * k.Scale + Vector3.new(0, CAM.Up * k.Scale, 0)
-	local see = k.Foot + dir * math.max(Vector3.new(to.X, 0, to.Z).Magnitude, 12) + right * CAM.Side * k.Scale * 0.4
-	local cf = CFrame.lookAt(eye, Vector3.new(see.X, my.At and my.At.Y or k.Foot.Y, see.Z))
+	-- (it looks at a place between the box and them: the box stays beside the crowd, clear of the buttons, from the ground and from a tower)
+	local see = k.Foot + dir * math.max(Vector3.new(to.X, 0, to.Z).Magnitude, 12) * CAM.See + right * CAM.Side * CAM.Aside * k.Scale
+	local floor = my.At and my.At.Y or k.Foot.Y
+	my.Floor = my.Floor and my.Floor + (floor - my.Floor) * (1 - math.exp(-4 * dt)) or floor
+	local cf = CFrame.lookAt(eye, Vector3.new(see.X, k.Foot.Y + (my.Floor - k.Foot.Y) * CAM.See, see.Z))
 	if my.At and goal and rest and k.Playing then
 		local want = P.Radius[1] + (P.Radius[2] - P.Radius[1]) * much
 		my.Wide += (want - my.Wide) * (1 - math.exp(-14 * dt))
 		local beat = math.max(1 - (k.Now - (s.Beat or 0)) / 0.18, 0)
 		local r = my.Wide * (1 + 0.07 * beat)
-		s:Spot("Aim", my.At, r, much > 0.8 and C.Gold or WHITE, 0.45 - 0.35 * much, r - (0.3 + 0.35 * much) * PilotAim.Thick(k, cf, my.At))
+		s:Spot("Aim", my.At, r, much > 0.8 and C.Gold or WHITE, 0.45 - 0.35 * much, r - (0.3 + 0.35 * much) * PilotAim.Thick(k, cf, my.At), true)
 	else
 		s:Spot("Aim")
 		my.Wide = P.Radius[1]

@@ -199,7 +199,15 @@ function Cockpit.Man(W)
 	G.Man.Start(G.Man)
 	W.PilotMan = true -- (it has started the kit)
 	-- what Services.ManningService does and says
+	function G.Seat(R) -- (a turret that fires its pilot: in its barrel)
+		local m, rider, k = R.Model, R.Item.Act.Rider, R.Item.ModelScale or 1
+		if not rider then return end
+		m:SetAttribute("ManPivot", Vector3.zero)
+		m:SetAttribute("ManSeat", Vector3.new((rider.X or 0) * k, rider.Y * k - m.PrimaryPart.Size.Y / 2, rider.Z * k))
+		m:SetAttribute("ManTilt", rider.Tilt)
+	end
 	function G.On(R)
+		G.Seat(R)
 		local m, seat = R.Model, R.Item.Act.Pilot and R.Item.Act.Pilot.Seat
 		local hb = m.PrimaryPart
 		m:SetAttribute("PlacedId", "T1")
@@ -215,6 +223,7 @@ function Cockpit.Man(W)
 	end
 	function G.Off(R)
 		R.Model:SetAttribute("MannedBy", nil)
+		R.Model:SetAttribute("ManTilt", nil)
 		root.Anchored = false
 		p:SetAttribute("Manning", nil)
 	end
@@ -223,6 +232,47 @@ function Cockpit.Man(W)
 		return b and b.Fn(name, down and Enum.UserInputState.Begin or Enum.UserInputState.End, nil)
 	end
 	return G
+end
+
+-- A turret that fires its pilot (Act.Rider): a body in its barrel, for Cockpit.On without ManningController and for what others see; the real
+-- HumanShotFx draws its flights from the server's messages. Call the result every frame, after the turret turned: -> where the body is.
+function Cockpit.Body(W, model, item)
+	local I, p = W.Inside, W.Player
+	if not W.BodyRoot then
+		local function add(class, name, parent)
+			local i = W.New(class)
+			i.Name, i.Parent = name, parent
+			return i
+		end
+		if not I.Remotes:FindFirstChild("ManRide") then add("RemoteEvent", "ManRide", I.Remotes) end
+		if not I.SERVICES.RunService.BindToRenderStep then
+			local fns = {}
+			I.SERVICES.RunService.BindToRenderStep = function(_, name, _, fn) fns[name] = fn end
+			I.SERVICES.RunService.UnbindFromRenderStep = function(_, name) fns[name] = nil end
+			W.Bound = function(dt) for _, fn in pairs(table.clone(fns)) do fn(dt) end end
+		end
+		if not W.PilotMan then W.Real("HumanShotFx") end -- (ManningController has it already)
+		I.SERVICES.Players.GetPlayerByUserId = function(_, id) return id == p.UserId and p or nil end
+		local char = p.Character or add("Model", "Me", W.Workspace)
+		local hum, root = char:FindFirstChild("Humanoid") or add("Humanoid", "Humanoid", char), char:FindFirstChild("HumanoidRootPart") or add("Part", "HumanoidRootPart", char)
+		for k, v in pairs({ Health = 100, HipHeight = 2, AutomaticScalingEnabled = true, RigType = Enum.HumanoidRigType.R15 }) do hum[k] = v end
+		root.Size, root.Anchored, root.Transparency, p.Character = Vector3.new(2, 2, 1), true, 1, char
+		W.BodyRoot, W.BodyFx = root, W.Require("HumanShotFx")
+		if not W.PilotMan then W.BodyFx.Start() end
+	end
+	W.BodyRoot.Anchored = true
+	local rider, k = item.Act.Rider, item.ModelScale or 1
+	model:SetAttribute("MannedBy", p.UserId)
+	model:SetAttribute("ManTilt", rider.Tilt)
+	return function()
+		local hb = model.PrimaryPart
+		local head = model:FindFirstChild("Head")
+		local look = head and head.PrimaryPart and head.PrimaryPart.CFrame.LookVector or hb.CFrame.LookVector
+		local foot = hb.CFrame.Position - Vector3.new(0, hb.Size.Y / 2, 0)
+		local seat = CFrame.lookAt(foot, foot + Vector3.new(look.X, 0, look.Z)) * CFrame.new((rider.X or 0) * k, rider.Y * k, rider.Z * k) * CFrame.Angles(-math.rad(rider.Tilt or 0), 0, 0)
+		if W.BodyFx.Flying(p.UserId) then W.BodyFx.Seat(p.UserId, seat) else W.BodyRoot.CFrame = seat end
+		return W.BodyRoot.CFrame
+	end
 end
 
 -- gets on: what ManningController does before and after PilotKit.On
@@ -252,6 +302,10 @@ function Cockpit.On(W, R, how, o)
 	end
 	W.OwnCamera()
 	W.Camera.FieldOfView = 70
+	if item.Act.Rider then
+		P.Body = Cockpit.Body(W, model, item)
+		P.Body()
+	end
 	local way = assert(Kit.WayOf(item), item.Id .. " has no way here")
 	local start = way.Start
 	way.Start = function(k) P.K = k return start(k) end
@@ -286,6 +340,7 @@ function Cockpit.On(W, R, how, o)
 	end
 	function P.Step(dt)
 		local k = P.K
+		if P.Body then P.Body() end
 		late += dt
 		if late < (o.Wait or 0.5) then return end -- (a moment to look round)
 		local h = think(R.S.Clock(), dt)
@@ -306,7 +361,8 @@ function Cockpit.On(W, R, how, o)
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then
 			-- turn to where the spot is, look down at how far it is
-			local to = Vector3.new(k.Foot.X + h.X, k.Spot and k.Spot.Y or 0, k.Foot.Z + h.Y) - (k.Last and k.Last.Position or own.Position)
+			local look = h.Look or { h.X, h.Y } -- (Look: the eyes are somewhere else than what the pointer says)
+			local to = Vector3.new(k.Foot.X + look[1], k.Spot and k.Spot.Y or 0, k.Foot.Z + look[2]) - (k.Last and k.Last.Position or own.Position)
 			local yaw = PilotMath.Yaw(to)
 			local pitch = -math.atan2(-to.Y, math.sqrt(to.X * to.X + to.Z * to.Z))
 			dx = PilotMath.Wrap(k.Yaw - yaw) / px * ease
@@ -323,6 +379,10 @@ function Cockpit.On(W, R, how, o)
 		P.Flying = false
 		Kit.Off()
 		Aim.SetManned(model, nil)
+		if P.Body then
+			model:SetAttribute("MannedBy", nil)
+			W.BodyRoot.Anchored = false
+		end
 	end
 	return P
 end
