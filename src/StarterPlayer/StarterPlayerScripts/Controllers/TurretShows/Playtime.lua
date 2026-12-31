@@ -21,6 +21,7 @@ local FAR = 235                 -- studs from the turret to its face: behind the
 local UPPER, FORE = 150, 130    -- how long its upper arm and its forearm are
 local RISES = 0.9               -- seconds
 local FACE = 0.9                -- how big it is drawn
+local HALF = 21                 -- degrees of the horizon it takes up to each side (two children play side by side)
 local HOVER = 34                -- how high the hand waits
 local BLOCK = 10                -- how big a block is
 local GRIP = { Car = 9.4, Dino = 15.5, Plane = 3.4 } -- how high a toy is where it is held
@@ -198,7 +199,9 @@ local function kid(s, dir)
 	local c = s.Kid
 	if c then return c end
 	local f = 1 / s.Scale
-	c = { Dir = dir, To = dir, T0 = s.At, Face = s:Actor("Face", f), Hand = s:Actor("Hand", f), Upper = s:Actor("Upper", f), Pose = table.clone(POSE.Open), Tilt = 0, Blink = 0, Bob = 0 }
+	local want = dir
+	dir = s:Horizon(dir, HALF)
+	c = { Dir = dir, To = dir, Want = want, T0 = s.At, Face = s:Actor("Face", f), Hand = s:Actor("Hand", f), Upper = s:Actor("Upper", f), Pose = table.clone(POSE.Open), Tilt = 0, Blink = 0, Bob = 0 }
 	c.P = s.Hitbox.Position + dir * 90 + UP * 120
 	s.Kid = c
 	return c
@@ -221,7 +224,7 @@ end
 local function game_(s, kind, at)
 	local c = kid(s, flat(at - s.Hitbox.Position).Unit)
 	local dir = flat(at - s.Hitbox.Position).Unit
-	if dir:Dot(c.To) < 0.85 then c.To = dir end -- (it shuffles round the table on its knees)
+	if dir:Dot(c.Want) < 0.85 then c.Want, c.To = dir, s:Horizon(dir, HALF) end -- (it shuffles round the table on its knees)
 	local was = s.Game
 	if was and was.Toy then table.insert(s.Old, { A = was.Toy, T0 = s.At }) end
 	local e = { Kind = kind, T0 = s.At, From = c.P }
@@ -657,6 +660,7 @@ function Show.Step(s, dt, now)
 			s.Big = { At = c.Root.Position + UP * 50, R = 90 }
 		else
 			s:Free(c.Face) s:Free(c.Hand) s:Free(c.Upper)
+			s:Horizon()
 			s.Kid, s.Big, c = nil, nil, nil
 		end
 	end

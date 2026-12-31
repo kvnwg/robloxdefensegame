@@ -104,7 +104,7 @@ local function night(s, dir)
 	local n = s.Night
 	if not n then
 		n = { A = s:Actor("Night", 1 / s.Scale), Dir = dir or s.Hitbox.CFrame.LookVector, T0 = s.At }
-		n.Dir = V3(n.Dir.X, 0, n.Dir.Z).Unit
+		n.Dir = s:Horizon(V3(n.Dir.X, 0, n.Dir.Z).Unit, 14)
 		s.Night = n
 	end
 	return n
@@ -231,6 +231,7 @@ local function sets(s, now)
 	local u = n.Sets and 1 - (now - n.Sets) / RISES or math.min((now - n.T0) / RISES, 1)
 	if u <= 0 then
 		s:Free(n.A)
+		s:Horizon()
 		for i = 1, #DRAWN do s:Rope("Line" .. i) end
 		s.Night = nil
 		return
