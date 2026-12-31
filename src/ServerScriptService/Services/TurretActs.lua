@@ -29,6 +29,7 @@ local AugmentService = require(script.Parent.AugmentService)
 local LuckService = require(script.Parent.LuckService)
 local TurretService = require(script.Parent.TurretService)
 local TurretHelpers = require(script.Parent.TurretHelpers)
+local TurretFilm = require(script.Parent.TurretFilm)
 local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
@@ -320,6 +321,7 @@ local function strike(t, m, secs, opts)
 		t._hits += 1
 		if m.Health <= 0 then t._kills += 1 end
 	end
+	TurretFilm.Note(t, m.Position, real)
 	if TurretActs.Watch then TurretActs.Watch(t, m, real, killed) end
 	return cut, killed, killed and (over or 0) / unit or 0
 end
@@ -743,7 +745,9 @@ function T:_dpsNow()
 	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * factor
 	self._boss = boss
 	self._rate = math.max(0.05, (st.FireRate or 0) * (host and host.A or A).Every * faster)
-	local shown = factor ~= 1 and math.floor(factor * 1000 + 0.5) / 1000 or nil
+	if self._copy then return end -- (the card shows the DPS of what it is at the moment)
+	local share = host and self.Item.Soft or factor
+	local shown = share ~= 1 and math.floor(share * 1000 + 0.5) / 1000 or nil
 	if self.Obj.Model:GetAttribute("DpsFactor") ~= shown then self.Obj.Model:SetAttribute("DpsFactor", shown) end
 end
 
@@ -836,7 +840,7 @@ local function removed(obj)
 end
 
 -- Becomes another turret (the Copycat): o = that one's t (from t:Others). From now on that turret's act runs here, with this one's
--- DPS and purse, from where this one stands, as many waves old as that one, with what its player picked for it (Ask "Pick"); its first act
+-- DPS (less Util.TurretRules CopyOf's Soft when that one holds or moves monsters) and purse, from where this one stands, as many waves old as that one, with what its player picked for it (Ask "Pick"); its first act
 -- comes in `wait` seconds. This turret's own Step goes on, its own Act doesn't. o = nil: itself again.
 -- Clients: the attributes Copy (the other's item id) and CopyShow (the copy's own ShowId), its states as Copy_<name>
 -- (Controllers.TurretFx.Copies draws it).

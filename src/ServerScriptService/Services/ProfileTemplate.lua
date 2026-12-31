@@ -50,6 +50,7 @@ return {
 
 	Stats = { TotalRolls = 0, RunsPlayed = 0, HighestWave = 0, Kills = 0, PlaytimeSeconds = 0, FirstJoin = 0,
 		RarestPullN = 0, RarestPullId = "", -- rarest item ever rolled (its "1 in N"); lobby leaderboard
+		LastBoss = "",                      -- the boss that fell last (EnemyId; Services.BossPets)
 		HighestSoloWave = 0 }, -- HighestWave counts co-op runs too; the rebirth steps read this solo one
 
 	-- Luxury pass 5 (ProgressService): login streak, daily quests, achievements, titles, roll skins, badges

@@ -84,12 +84,12 @@ local function become(s, form)
 		return
 	end
 	s.Dragon = s.Dragon or s:Actor("Dragon")
-	s.Big = s.A.Forms[form].Size
+	s.Grown = s.A.Forms[form].Size
 	if flies(s) and not s.P then s.P, s.V = seat(s), UP * 14 end
 end
 
 function Show.Setup(s)
-	s.Drawn, s.Big = 0, 1
+	s.Drawn, s.Grown = 0, 1
 	s.NextPop, s.NextSmoke = 0, 0
 	s.Yaw, s.Mouth, s.Open = 0, nil, 0
 	if s.State.Form == nil then s.State.Form = s.Model:GetAttribute("Act_Form") end
@@ -119,7 +119,7 @@ function Show.OnSet.Form(s, form)
 		s:Ring(at - UP * 4, 16, 0.45, GOLD, 2)
 		s:Dust(at, 6, CREAM, 3)
 		s:Shake(0.6, 0.35, at)
-		s:Sound("DragonRoar", at, { Speed = 1.9 - 0.85 * math.min(s.Big, 1.4) })
+		s:Sound("DragonRoar", at, { Speed = 1.9 - 0.85 * math.min(s.Grown, 1.4) })
 		s.Roar, s.New = s.At, s.At
 	end)
 end
@@ -156,8 +156,8 @@ function Show.On.Breath(s, a, b, lead, sweep, wide)
 	s:Sound("DragonIn", s.Mouth or a)
 	s:Later(lead, function()
 		if s.Gone then return end
-		s:Sound("DragonFire", s.Mouth or a, { Speed = 1.25 - 0.25 * math.min(s.Big, 1.75) })
-		s:Shake(0.25 + 0.15 * s.Big, sweep, a:Lerp(b, 0.5))
+		s:Sound("DragonFire", s.Mouth or a, { Speed = 1.25 - 0.25 * math.min(s.Grown, 1.75) })
+		s:Shake(0.25 + 0.15 * s.Grown, sweep, a:Lerp(b, 0.5))
 	end)
 	for i = 1, 3 do -- where it has been, the ground is black and burns
 		s:Later(lead + sweep * (i - 0.5) / 3, function()
@@ -187,7 +187,7 @@ local function fire(s, now)
 	end
 	if now < f.Next then return end
 	f.Next = now + 0.034
-	local big = 0.75 + 0.55 * s.Big
+	local big = 0.75 + 0.55 * s.Grown
 	if now < f.From or now > f.To then
 		if now > f.To then flames(s, f, 0, 1, 2, big * 1.1) end
 		return
@@ -265,13 +265,13 @@ local function sits(s, d, now, dt)
 	else -- looks round
 		local front = s.Hitbox.CFrame.LookVector
 		local a = 0.7 * sin(now * 0.55) + 0.35 * sin(now * 1.7)
-		see = at + (CFrame.Angles(0, a, 0) * V3(front.X, 0, front.Z)) * 40 + UP * (3 * s.Big * s.Scale + 6 * sin(now * 0.8))
+		see = at + (CFrame.Angles(0, a, 0) * V3(front.X, 0, front.Z)) * 40 + UP * (3 * s.Grown * s.Scale + 6 * sin(now * 0.8))
 	end
 	local mid = f and f.A:Lerp(f.B, 0.5) or see
 	local want = math.atan2(-(mid.X - at.X), -(mid.Z - at.Z))
 	s.Yaw += ((want - s.Yaw + math.pi) % (2 * math.pi) - math.pi) * math.min(dt * (f and 7 or 1.6), 1)
 	local grow = s.New and math.clamp((now - s.New) / 0.35, 0, 1) or 1
-	d.Size = s.Big * s.Scale * (0.7 + 0.3 * grow + 0.25 * sin(grow * math.pi)) * (1 + 0.12 * (s.Shiver or 0) * sin(now * 40))
+	d.Size = s.Grown * s.Scale * (0.7 + 0.3 * grow + 0.25 * sin(grow * math.pi)) * (1 + 0.12 * (s.Shiver or 0) * sin(now * 40))
 	local hop = s.New and now - s.New < 0.6 and 4 * sin((now - s.New) / 0.6 * math.pi) or 0
 	pose(s, d, CF(at + UP * hop) * ANG(0, s.Yaw, 0), see, 0, 0, now, false)
 end
@@ -309,7 +309,7 @@ local function soars(s, d, now, dt)
 	s.Bank = (s.Bank or 0) + (math.clamp(turn * 0.42, -0.8, 0.8) - (s.Bank or 0)) * math.min(dt * 5, 1)
 	local climb = math.clamp(s.V.Y / 60, -0.5, 0.5)
 	s.Beat = (s.Beat or 0) + dt * (dive and 5 or 7.5 + 5 * math.max(climb, 0))
-	d.Size = s.Big * s.Scale
+	d.Size = s.Grown * s.Scale
 	pose(s, d, CF(s.P) * ANG(0, s.Yaw, 0) * ANG(climb, 0, 0) * ANG(0, 0, s.Bank), see or s.P + s.V + UP * -4, 1, s.Beat, now, true)
 end
 
@@ -349,7 +349,7 @@ function Show.Step(s, dt, now)
 	fire(s, now)
 	if now > s.NextSmoke and s.Mouth and not s.Fire then -- it smokes a little
 		s.NextSmoke = now + (flies(s) and 0.5 or 1.7)
-		s:Dust(s.Mouth, 2, SMOKE, 0.8 + s.Big)
+		s:Dust(s.Mouth, 2, SMOKE, 0.8 + s.Grown)
 	end
 end
 

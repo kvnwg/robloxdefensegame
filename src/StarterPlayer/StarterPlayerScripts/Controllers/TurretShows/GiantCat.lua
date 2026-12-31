@@ -41,8 +41,8 @@ function Show.On.Swat(s, at, wind, asleep, side)
 end
 
 local function noPaw(s)
-	s:Free(s.Big)
-	s.Big = nil
+	s:Free(s.Swat)
+	s.Swat = nil
 	s:Rope("Leg")
 	for i = 1, 3 do
 		s:Rope("Claw" .. i)
@@ -76,7 +76,7 @@ local function swat(s, p, now)
 	local out = d.Magnitude > 0.5 and d.Unit or V3(0, 0, -1)
 	local across = V3(-out.Z, 0, out.X) * p.S -- (to its own side)
 	local big = p.Lazy and 2.5 or 3.3
-	s.Big = s.Big or s:Actor("Swat", 1)
+	s.Swat = s.Swat or s:Actor("Swat", 1)
 	local low = 0.45 * big * sc
 	local from = p.At + across * p.Wide + V3(0, p.Lazy and 5 or 8, 0) * sc / 1.5
 	local on, off = p.At + V3(0, low, 0), p.At - across * p.Wide * 0.95 + V3(0, low + 1.5, 0)
@@ -113,7 +113,7 @@ local function swat(s, p, now)
 	end
 	g[arm].Size, g[paw].Size = 0, 0
 	local cf = CFrame.lookAt(pos, pos + out) * ANG(rad(t < lift and 30 or -12), 0, rad(-24) * p.S * math.min(size - 1, 1))
-	if s.Big then s.Big.CF, s.Big.Size = cf, size * sc end
+	if s.Swat then s.Swat.CF, s.Swat.Size = cf, size * sc end
 	reach(s, shoulder, cf * V3(0, 0.05 * size * sc, 0.85 * size * sc), size)
 	-- three white scratches behind the claws
 	if not p.Lazy and t > lift * 0.8 then

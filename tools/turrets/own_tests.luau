@@ -321,6 +321,17 @@ section("Copycat", "it becomes its neighbour", function()
 	ok(share > 0.75 and share < 1.25, "with the DPS of a Copycat (%.2f)", share)
 	W.Remove(egg)
 
+	-- one that holds monsters hits softer, and so does a picture of it; afterwards the Copycat has all of its DPS again
+	local globe = W.Turret1("SnowGlobe", { X = 14, Z = 3 })
+	steps(W, 1)
+	ok(is() == "SnowGlobe" and me.Model:GetAttribute("DpsFactor") == 0.75, "a copy of one that holds shows 0.75 of its DPS (%s)", tostring(me.Model:GetAttribute("DpsFactor")))
+	steps(W, 12) -- (till what it had saved up is spent)
+	share = does(20)
+	ok(share > 0.75 * 0.75 and share < 0.75 * 1.35, "and does no more (%.2f)", share)
+	W.Remove(globe)
+	steps(W, 1)
+	ok(me.Model:GetAttribute("DpsFactor") == nil, "itself again: all of it (%s)", tostring(me.Model:GetAttribute("DpsFactor")))
+
 	-- a third arm wakes no castle giant
 	local tower = W.Wall({ X = 0, Z = 28, W = 14, H = 21, D = 12 })
 	local a = W.Turret1("CastleGiant", { X = -10.6, Y = 9, Z = 28, Yaw = 90, Host = tower, Mount = { Face = "Left", U = 0, V = 9 } })
@@ -342,6 +353,169 @@ section("Copycat", "it becomes its neighbour", function()
 	W.Said = {}
 	steps(W, 3)
 	clean(W, "copying")
+end)
+
+section("TheCursor", "who goes in the bin comes out of it", function()
+	local W = fresh()
+	local dps = W.DpsOf("TheCursor")
+	local A = W.Catalog.Get("TheCursor").Act
+	local obj = W.Turret1("TheCursor", {})
+	local list = crowd(W, 20, dps * 1e4)
+	local boss = W.Spawn({ Health = dps * 1e4, Speed = 0.001, At = V3(4, 0, -32), Boss = true })
+	local home, most, bossAway = {}, 0, false
+	for _, m in ipairs(list) do home[m] = m.Ground end
+	local was = {}
+	steps(W, A.Go + A.Drag + 0.9, function()
+		local n = 0
+		for _, m in ipairs(list) do if m.Held then n += 1; was[m] = true end end
+		most = math.max(most, n)
+		bossAway = bossAway or boss.Held ~= nil
+	end)
+	ok(most > 0 and most <= A.Files, "some of them are picked up, at most %d (%d)", A.Files, most)
+	ok(not bossAway, "a boss is too heavy")
+	ok(lost({ boss }) > 0, "so it is clicked")
+	steps(W, A.Stay + 0.3)
+	local back, moved = 0, 0
+	for m in pairs(was) do
+		if not m.Held and not m.Gone and m.Health > 0 then back += 1 end
+		if (m.Ground - home[m]).Magnitude > 4 then moved += 1 end
+	end
+	ok(back == most and moved == most, "all of them are out again, beside the bin (%d, %d of %d)", back, moved, most)
+	W.Said = {}
+	steps(W, A.Every * 6)
+	ok((W.Said.Hang or 0) == 2 and (W.Said.Tip or 0) == 2 and (W.Said.Drag or 0) >= 4, "every third time it hangs (%d of %d)", W.Said.Hang or 0, (W.Said.Drag or 0) + (W.Said.Hang or 0))
+	clean(W, "binned")
+end)
+
+section("PocketBlackHole", "who was eaten comes out again", function()
+	local W = fresh()
+	local dps = W.DpsOf("PocketBlackHole")
+	local A = W.Catalog.Get("PocketBlackHole").Act
+	W.Turret1("PocketBlackHole", {})
+	local list = crowd(W, 40, dps * 1e5)
+	local boss = W.Spawn({ Health = dps * 1e5, Speed = 0.001, At = V3(0, 0, -30), Boss = true })
+	local eaten, most, bossAway, longest = {}, 0, false, 0
+	steps(W, A.Every * 6, function()
+		local n = 0
+		for _, m in ipairs(list) do
+			if m.Held then
+				n += 1
+				eaten[m] = (eaten[m] or 0) + DT
+			elseif eaten[m] then
+				longest = math.max(longest, eaten[m])
+				eaten[m] = 0
+			end
+		end
+		most = math.max(most, n)
+		bossAway = bossAway or boss.Held ~= nil
+	end)
+	ok(most > 4 and most <= A.Files[3], "never more than %d in its belly (%d)", A.Files[3], most)
+	ok(longest < 2.05, "nobody is gone longer than 2 seconds (%.2f)", longest)
+	ok(not bossAway and lost({ boss }) > 0, "a boss is squeezed, not eaten")
+	local back = 0
+	for _, m in ipairs(list) do if not m.Gone and m.Health > 0 then back += 1 end end
+	ok(back == #list, "all of them live and are here (%d of %d)", back, #list)
+	ok((W.Said.Burp or 0) >= 5 and W.Said.Star >= 5, "a burp and a star after each (%d, %d)", W.Said.Burp or 0, W.Said.Star or 0)
+	clean(W, "eating")
+end)
+
+section("InstantReplay", "what the others did happens again, with its own DPS", function()
+	local W = fresh()
+	local dps = W.DpsOf("InstantReplay")
+	local list = crowd(W, 30, dps * 1e5)
+	local me = W.Turret1("InstantReplay", { Z = 3 })
+	local twin = W.Turret1("InstantReplay", { X = 16, Z = 3 })
+	steps(W, 16)
+	ok((W.Said.Echo or 0) >= 6 and not W.Said.Replay, "two of them and nobody else: only old footage, never a film of a film")
+	W.Remove(twin)
+
+	-- a turret far weaker than it on one side: that is where the light hits
+	local goat = W.Turret1("RockGoat", { X = -10, Z = 3 })
+	W.Said = {}
+	local got, by, hurt = 0, {}, W.Enemy.Damage
+	function W.Enemy:Damage(m, amount, source)
+		local before = m.Health
+		local a, b = hurt(self, m, amount, source)
+		if source and source.Taker == me then
+			got += before - math.max(m.Health, 0)
+			by[m] = (by[m] or 0) + 1
+		end
+		return a, b
+	end
+	steps(W, 34)
+	W.Enemy.Damage = hurt
+	ok((W.Said.Replay or 0) >= 3 and W.Said.Flash >= 3, "it plays what the goat did (%d)", W.Said.Replay or 0)
+	local share = got / 34 / dps
+	ok(share > 0.75 and share < 1.25, "and does its own DPS with it, not the goat's (%.2f)", share)
+	local some = 0
+	for _ in pairs(by) do some += 1 end
+	ok(some >= 20, "nearly everybody gets some of it (%d)", some)
+
+	-- with the goat gone the film is empty again
+	W.Remove(goat)
+	steps(W, 9)
+	W.Said = {}
+	steps(W, 12)
+	ok(not W.Said.Replay and (W.Said.Echo or 0) >= 4, "nothing on the film: old footage again")
+	ok(lost(list) > 0, "they are hurt")
+	clean(W, "the film")
+end)
+
+section("BossOnALeash", "the last boss you beat, on a chain", function()
+	local W = fresh()
+	local Pets = W.req("ServerScriptService/Services/BossPets")
+	local Enemies = W.req("ReplicatedStorage/Shared/Data/Enemies")
+	Pets:Init()
+	W.Profile = { Stats = { LastBoss = "" } }
+	local dps = W.DpsOf("BossOnALeash")
+	local A = W.Catalog.Get("BossOnALeash").Act
+	local dog = W.Turret1("BossOnALeash", {})
+	W.Step(DT)
+	local first = state(dog, "Boss")
+	ok(Enemies.ById[first] and Enemies.ById[first].IsBoss, "nobody beaten: the world's first boss (%s)", tostring(first))
+	local list = crowd(W, 40, dps * 1e5)
+	local far = W.Spawn({ Health = dps * 1e5, Speed = 0.001, At = V3(0, 0, -(A.Chain + A.Reach + 12)) })
+	local boss = W.Spawn({ Health = dps * 1e5, Speed = 0.001, At = V3(0, 0, -40), Boss = true })
+	local at, moved = boss.Position, false
+	local tripped, longest, air = {}, 0, {}
+	steps(W, A.Every * 2 + 1, function()
+		moved = moved or (boss.Position - at).Magnitude > 1
+		for _, m in ipairs(list) do
+			if m.Fling or m.Position.Y > 4 then
+				tripped[m] = true
+				air[m] = (air[m] or 0) + DT
+				longest = math.max(longest, air[m])
+			else
+				air[m] = 0
+			end
+		end
+	end)
+	local n = 0
+	for _ in pairs(tripped) do n += 1 end
+	ok(n >= 3 and n <= 2 * 10 * A.Trip, "the chain trips some of them (%d)", n)
+	ok(longest < 1, "and they are down again within a second (%.2f)", longest)
+	ok(not moved and boss.Health < boss.MaxHealth, "a boss is hit, and stays where it is")
+	ok(far.Health == far.MaxHealth, "nobody past the end of its chain is hit by the first two")
+	ok(W.Said.Sic == 3 or W.Said.Sic == 2 and W.Said.Big == 1, "twice it charges (%d)", W.Said.Sic or 0)
+	steps(W, A.BigEvery)
+	ok(W.Said.Big == 1 and W.Said.Slam == 1, "the third time it is as big as it was")
+
+	-- a boss falls: that one is on the chain from the next act on, and still in the next run
+	local other = first == "GoblinChief" and "GrizzlyAlpha" or "GoblinChief"
+	W.Enemy.Died:Fire({ Data = Enemies.ById[other], Extra = "Summon" }, true)
+	steps(W, 7)
+	ok(state(dog, "Boss") == first, "a boss another monster called doesn't count")
+	W.Enemy.Died:Fire({ Data = Enemies.ById[other] }, false)
+	steps(W, 7)
+	ok(state(dog, "Boss") == first, "nor one that wasn't beaten")
+	W.Enemy.Died:Fire({ Data = Enemies.ById[other] }, true)
+	steps(W, 7)
+	ok(state(dog, "Boss") == other and W.Profile.Stats.LastBoss == other, "the one that falls is on the chain, and in the save (%s)", tostring(state(dog, "Boss")))
+	W.Player:SetAttribute("LastBoss", nil)
+	ok(Pets.Of(W.Player) == other, "the next run remembers it")
+	W.Profile.Stats.LastBoss = "NoSuchBoss"
+	ok(Pets.Of(W.Player) == first, "one that is gone from the game: the first boss again")
+	clean(W, "the leash")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
