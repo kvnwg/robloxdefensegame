@@ -621,6 +621,40 @@ do
 	ok(W3.Acts:Get(o5):Coins(1e6) > 0, "another kind has its own tenth")
 	W3.RunState:SetAttribute("Wave", 26)
 	ok(W3.Acts:Get(o3):Coins(1) > 0 and W3.Coins[1].FromKill == false, "and a new wave a new one")
+	-- sold and placed again it isn't a new one; many small ones add up to no more than the tenth; a second player has their own
+	local function tenth(n)
+		table.clear(W3.Coins)
+		W3.RunState:SetAttribute("WaveLive", false)
+		W3.RunState:SetAttribute("Wave", n)
+		W3.RunState:SetAttribute("WaveLive", true)
+		return CBW.Wave(Worlds.List[1], n) * 0.1
+	end
+	local function paid(who)
+		local s = 0
+		for _, c in ipairs(W3.Coins) do if not who or c.Player == who then s += c.Amount end end
+		return s
+	end
+	for _, n in ipairs({ 1, 10, 60, 99 }) do
+		local most = tenth(n)
+		for _ = 1, 6 do
+			for _ = 1, 400 do W3.Acts:Get(o3):Coins(0.6) W3.Acts:Get(o4):Coins(2) end
+			local entry = o3.Entry
+			W3.Remove(o3)
+			o3 = W3.Turret1(o4.Item.Id, { X = -8, Entry = entry })
+		end
+		ok(paid() <= most + 1 and paid() > most * 0.6, "wave %d: 4800 small finds and 6 sales pay %d of %.1f", n, paid(), most)
+	end
+	local most = tenth(60)
+	W3.Acts:Get(o3):Coins(1e6)
+	local had = paid()
+	most = tenth(60)
+	W3.Acts:Get(o3):Coins(1e6)
+	ok(had > most * 0.9 and near(paid(), had, 1e-9), "the same wave number in another run has its own tenth (%d, %d)", had, paid())
+	local other = H.rbx.Make("Player", "Friend")
+	rawset(other, "UserId", 2)
+	W3.Acts:Get(o4).Owner = other
+	W3.Acts:Get(o4):Coins(1e6)
+	ok(near(paid(other), had, 1e-9) and near(paid(W3.Player), had, 1e-9), "each player has their own tenth (%d)", paid(other))
 	clean(W3, "coins")
 end
 

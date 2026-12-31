@@ -535,7 +535,8 @@ end
 
 -- Extra Coins on the ground at a point: n = monsters' worth (1 = an average monster of this wave). All of a player's turrets of
 -- this kind together pay at most Data.TurretActRules Coins.WaveShare of the wave. Returns the Coins dropped.
-local coins = { Wave = nil, Used = {} } -- this wave's: Unit, Most (before the player's multipliers), Used["userId:item id"]
+-- (this wave's: Unit, Most (before the player's multipliers), Used["userId:item id"]; Rest = what was too little to drop yet)
+local coins = { Wave = nil, Used = {}, Rest = {} }
 function T:Coins(n: number, at: Vector3?): number
 	local owner = self.Owner
 	if not owner or not (n > 0) then return 0 end
@@ -544,14 +545,16 @@ function T:Coins(n: number, at: Vector3?): number
 		local Worlds = require(Data:WaitForChild("Worlds"))
 		local world = Worlds.List[tonumber(RunState:GetAttribute("WorldOrder")) or 1] or Worlds.List[1]
 		local kills = require(Util:WaitForChild("CoinsByWave")).Wave(world, wave)
-		coins = { Wave = wave, Used = {}, Most = kills * Rules.Coins.WaveShare,
+		coins = { Wave = wave, Used = {}, Rest = {}, Most = kills * Rules.Coins.WaveShare,
 			Unit = kills / math.max(1, require(Util:WaitForChild("WaveMath")).WaveCount(world, wave)) }
 	end
 	local key = owner.UserId .. ":" .. self.Item.Id
 	local give = math.min(n * coins.Unit, coins.Most - (coins.Used[key] or 0))
 	if give <= 0 then return 0 end
 	coins.Used[key] = (coins.Used[key] or 0) + give
-	local amount = math.floor(give * LuckService:CoinMultiplier(owner) * AugmentService:Mult(owner, "CoinMult") + 0.5)
+	local rest = (coins.Rest[key] or 0) + give * LuckService:CoinMultiplier(owner) * AugmentService:Mult(owner, "CoinMult")
+	local amount = math.floor(rest + 1e-6)
+	coins.Rest[key] = rest - amount
 	if amount < 1 then return 0 end
 	local p = at or self.Foot
 	require(script.Parent.CoinDropService):Drop(owner, self:Ground(p.X, p.Z), amount, false)
@@ -781,6 +784,7 @@ end
 -- a wave starts or ends (RunState WaveLive)
 local function wave()
 	local on, n = RunState:GetAttribute("WaveLive") == true, tonumber(RunState:GetAttribute("Wave")) or 1
+	if on then coins.Wave = nil end -- (every wave has its own tenth, also the same number again: a new run, another world)
 	for _, t in pairs(live) do
 		if on then
 			t._purse = t._bank * PURSE.StartShare
