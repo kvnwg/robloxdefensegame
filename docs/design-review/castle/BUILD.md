@@ -114,9 +114,16 @@ Every room is furnished by itself, and it looks lived in. Not a gameplay thing: 
       and seed and the new `Open`; most pieces come back at the same place, so only the changed ones need to move.
     - Only sides that are open (and always the front) keep their middle free; furniture may stand in the middle of a closed side.
       `Data.CastleFurniture.Keep.AllSides = true` keeps all four free all the time (tested too, but a room then has no big piece).
+    - `room.Window = { Width, From, To }` (studs above the floor; pictures and shelves keep off the glass) and `room.Beams = { Down,
+      { from Z, to Z }, ... }` (ceiling beams: tall pieces end under them, what hangs goes up between them). `Util.CastleParts.Inside(shape)`
+      gives both, with Size, Wall, Floor and Ground, so a change of the castle's rooms moves the furniture by itself.
+    - `room.Pause` = a function `Room` calls now and then; it may wait a frame, so that furnishing a room doesn't cost one frame
+      everything (`Decor` does that, `Data.CastleParts.Bake.Slice` seconds a frame).
+    - The doorways stay free 6 studs high, the 3-stud way through the room 5.25 (`Keep.WayHeight`; a player is 5): the ceiling is at 7.5
+      and its beams at 6.75, so a chandelier would fit nowhere otherwise.
   - Themes with `Special = true` (`Forge`, `Barracks`, `Storm`) are for the special rooms: `Theme` never picks them, name them yourself.
 - **Baked meshes:** `ReplicatedStorage.CastleFurniture.<Look>` (Folder) > `Solid` (one union, colours per face) and `Glow` (Neon, only when
-  something glows). A part's own CFrame is its place seen from the piece's origin: `copy.CFrame = item.CF (in the world) * template.CFrame`.
+  something glows). Each part has the attribute `Off` (CFrame): `copy.CFrame = item.CF (in the world) * Off`.
   Made by `tools/castle/bake_furniture.luau`. A look that isn't there is merged on the player's machine like the castle's looks, or drawn
   from `Piece(...).Boxes`.
 - Drawing: `Controllers.CastleCubes.Decor` (new), called by `CastleCubesController`: `Decor.Set(rec)`, `Decor.Update(rec)` when cells went or came

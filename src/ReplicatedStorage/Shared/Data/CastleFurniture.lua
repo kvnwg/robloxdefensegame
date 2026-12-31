@@ -33,7 +33,7 @@ return {
 			rock = hex("#cda06c"), glow = hex("#ffd24d"),
 		},
 		Marble = {
-			wood = { hex("#cda77c"), hex("#6b2d4c"), hex("#efe6fb") }, cloth = hex("#e0577a"), accent = hex("#8c74dd"),
+			wood = { hex("#cda77c"), hex("#6b2d4c"), hex("#1a6b7a") }, cloth = hex("#e0577a"), accent = hex("#8c74dd"),
 			rock = hex("#ddd4c6"), glow = hex("#ff86e4"),
 		},
 	},
@@ -195,7 +195,7 @@ return {
 		Forge = {
 			Name = "Forge", Special = true,
 			Hero = { "ForgeHearth" }, Key = { "Anvil", "SwordRowTrough", "Grindstone" }, Fill = { "WeaponRack", "ArmourStand", "ArrowBasket", "PaintPots" },
-			Wall = { "ToolWall", "SmallShield", "HelmetShelf" }, Ceiling = { { "BoneChandelier", 4, 10 }, "WheelChandelier" }, Rug = {},
+			Wall = { "ToolWall", "SmallShield", "HelmetShelf" }, Ceiling = { { "BoneChandelier", 4, 10 }, "WheelChandelier" }, Rug = { "CheckRug", "WovenRug" },
 		},
 		Barracks = {
 			Name = "Barracks", Special = true,

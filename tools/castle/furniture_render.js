@@ -37,10 +37,10 @@ L.forEach((it, i) => {
       // the front and the right-hand wall cut down to a kerb, no ceiling, the rest whole
       const kerb = it.floor + .45, shell = it.shell.flatMap(b => { const t = b[8]; if (t === 'top') return []; if (t === 'wall1' || t === 'wall2') { const y0 = b[1] - b[4] / 2, top = Math.min(b[1] + b[4] / 2, kerb); return top > y0 && !b[7] ? [[b[0], (y0 + top) / 2, b[2], b[3], top - y0, b[5], b[6], false]] : []; } return [b.slice(0, 8)]; });
       add(scene, shell); add(scene, it.items.filter(p => !(p.mount === 'Wall' && p.side < 3)).flatMap(p => p.boxes)); // (what hangs on the cut walls goes with them)
-      man(scene, .3, it.floor, -hz - .7, .25);
+      man(scene, -hx + 3, it.floor, -hz - 1.5, .25);
       lit(scene, 13, [14, 22, -20]);
-      const a = CW / CH, half = 7.6 * Math.max(hx, hz) / 6; cam = new T.OrthographicCamera(-half * a, half * a, half, -half, .1, 200);
-      cam.position.set(26, 25, -34); cam.lookAt(0, -.6, 0);
+      const a = CW / CH, half = 8.3 * Math.max(hx, hz) / 6; cam = new T.OrthographicCamera(-half * a, half * a, half, -half, .1, 200);
+      cam.position.set(26, 25, -34); cam.lookAt(0, -.6, 0); cam.translateX(.35); cam.translateY(.35);
       label(i, it.theme + ' <span style="font-weight:400">' + it.style + ', ' + it.tier + '</span>', 8);
     } else {
       scene.background = new T.Color('#a9d3f0');
@@ -56,7 +56,7 @@ L.forEach((it, i) => {
 window.done = [W, H];
 </script>`;
 const srv = http.createServer((q, s) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (q.url === '/') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end(page); } if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': 'text/javascript' }); fs.createReadStream(f).pipe(s); }).listen(0, async () => {
-  const list = JSON.parse(fs.readFileSync(json)), cw = +cell, ch = Math.round(mode === 'pieces' ? cw * 1.08 : mode === 'rooms' ? cw * .9 : cw * .62), rows = Math.ceil(list.length / cols);
+  const list = JSON.parse(fs.readFileSync(json)), cw = +cell, ch = Math.round(mode === 'pieces' ? cw * 1.08 : mode === 'rooms' ? cw * .96 : cw * .62), rows = Math.ceil(list.length / cols);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: cols * cw, height: rows * ch } }); p.on('pageerror', e => console.log('PAGE', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text()));
   await p.addInitScript(s => { window.S = s; }, { list, mode, cols: +cols, cw, ch });
