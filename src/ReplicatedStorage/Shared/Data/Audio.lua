@@ -211,6 +211,17 @@ Audio.Sfx = {
 	LogRoll      = { Id = id(9125869504), Volume = 0.45, Speed = 0.8, Pitch = 0.08, Gap = 0.15 },      -- Rock Cracks Debris (PSE), low: it rumbles on
 	LogBonk      = { Id = id(9119912427), Volume = 0.4, Speed = 1.7, Pitch = 0.14, Gap = 0.05 },       -- Table Impact Drop (PSE), high: bonk, a head
 	LogBreak     = { Id = id(9113225986), Volume = 0.5, Speed = 0.65, Pitch = 0.08, Gap = 0.08, Layer = "LogBonk" }, -- Axe Impact on wood (PSE), low: it splits into firewood
+	CornToss     = { Id = id(9125640290), Volume = 0.4, Speed = 1.35, Pitch = 0.08, Gap = 0.1 },       -- Magic Poofs (PSE), higher: the pot spits a handful
+	CornPop      = { Id = id(72264591133889), Volume = 0.5, Speed = 1.25, Pitch = 0.22, Gap = 0.03, Pool = 5 }, -- ui-pop-sound, every pitch: pop, pop, pop-pop
+	MonkeyThrow  = { Id = id(137081214744553), Volume = 0.24, Speed = 1.3, Pitch = 0.1, Gap = 0.08 },  -- whoosh, higher: a banana flies
+	MonkeyMunch  = { Id = id(96692894596329), Volume = 0.5, Speed = 1.5, Pitch = 0.12, Gap = 0.05 },   -- Snow Footstep 1, high: munch, munch
+	BananaSplat  = { Id = id(9125640290), Volume = 0.45, Speed = 0.8, Pitch = 0.1, Gap = 0.08 },       -- Magic Poofs (PSE), low: splat
+	BananaSlip   = { Id = id(137081214744553), Volume = 0.45, Speed = 1.9, Pitch = 0.08, Gap = 0.08 }, -- whoosh, very high: a foot shoots away
+	BananaCrash  = { Id = id(9119912427), Volume = 0.45, Speed = 0.9, Pitch = 0.1, Gap = 0.08 },       -- Table Impact Drop (PSE): they go down in a heap
+	YoYoDrop     = { Id = id(137081214744553), Volume = 0.32, Speed = 0.75, Pitch = 0.06, Gap = 0.1 }, -- whoosh, lower: down it goes
+	YoYoSpin     = { Id = id(9118920576), Volume = 0.34, Speed = 1.4, Pitch = 0.05, Gap = 0.15 },      -- Servo Motor 13 (PSE), higher: it spins on the spot
+	YoYoHit      = { Id = id(9113225986), Volume = 0.26, Speed = 1.25, Pitch = 0.1, Gap = 0.06 },      -- Axe Impact on wood (PSE), higher: it rolls over somebody
+	YoYoCatch    = { Id = id(9119912427), Volume = 0.35, Speed = 1.6, Pitch = 0.06, Gap = 0.1 },       -- Table Impact Drop (PSE), high: slap, back in the hand
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

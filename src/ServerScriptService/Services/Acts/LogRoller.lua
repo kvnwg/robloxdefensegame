@@ -4,6 +4,7 @@
 --   it loses on the way, how high it fell 0 to 1); Bonk(log number, the monsters it rolled over (at most 12)), at most every
 --   0.12 s; Break(log number).
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local V3 = Vector3.new
 local LogRoller = {}
 
@@ -25,9 +26,7 @@ function LogRoller.Act(t, now)
 	from = t:Ground(from.X, from.Z)
 	local falls = 0.3 + math.sqrt(math.max(muzzle.Y - from.Y, 0) / 60)
 	-- at where they will be when it gets there
-	if m and m.Facing and not m.Target then
-		aim += m.Facing * (m.Speed * (falls + (aim - from).Magnitude / speed))
-	end
+	if m then aim = ActAim.Lead(m, falls + (aim - from).Magnitude / speed) end
 	local way = t:Path(from, V3(aim.X - from.X, 0, aim.Z - from.Z), length, A.Radius, 0)
 	t.Made += 1
 	-- it would stand still a little past its length; a wall cuts it short, still fast

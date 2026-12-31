@@ -1,6 +1,7 @@
 -- Giant Mousetrap (Shared.Turrets.Mousetrap): the trap leaps to where the crowd will be, lies open for a moment and slams shut on
 -- everything standing on it. The next leap starts from there.
 -- Shows: Leap(where it lands, seconds in the air); Snap(where, monsters it caught).
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local Mousetrap = {}
 
 function Mousetrap.Act(t)
@@ -8,15 +9,8 @@ function Mousetrap.Act(t)
 	if t.Trap then return nil end
 	local m, aim = t:Pick("Pack", 4)
 	if not aim then return nil end
-	-- the middle of those round it, where they will be once it is down (who is hitting something already stays where it is)
-	if m then
-		local sum, n = Vector3.zero, 0
-		for _, o in ipairs(t:Near(m.Position, A.Radius)) do
-			sum += o.Position + (o.Facing and not o.Target and o.Facing * (o.Speed * (A.Fly + A.Patience * 0.5)) or Vector3.zero)
-			n += 1
-		end
-		if n > 0 then aim = sum / n end
-	end
+	-- the middle of those round it, where they will be once it is down
+	if m then aim = ActAim.Crowd(t, m, A.Radius, A.Fly + A.Patience * 0.5) end
 	t:Aim(aim)
 	local to = t:Ground(aim.X, aim.Z)
 	local down = os.clock() + A.Fly
