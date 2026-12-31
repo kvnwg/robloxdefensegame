@@ -198,6 +198,7 @@ Two files, named after the Id: the data `Shared/Turrets/<Id>.lua` (copy `RockGoa
    `t:Share(list, s)` share s out over all they hit. Spend `t:Budget(A.Every)` an act: that is `Every` seconds, and more after misses.
 4. Something that hits monsters one after another (a boulder, a train): `local shot = t:Shot(t:Budget(A.Every))`, then
    `t:Hurt(m, part, { Shot = shot })` for each, `shot.Left` is what it still has, and `t:Done(shot)` when it is gone (the rest comes back).
+   When the same shot can look different (a bomb, a pebble that skips), set `shot.Of` = how many it counts as hitting, or looks change its strength.
 5. Hold and move only with `t:Hold`, `t:Move`, `t:Slow`, `t:Take`. They return what the monster's Grit allowed; 0 = it shrugged it off.
    `t:Take(m, "Eaten", 2, function(m) ... end)`: hurt it while it is away with t:Hurt; it comes back by itself. Always write what
    happens when it returns 0 (a boss, a Tank, one that was taken a moment ago): the frog licks it, the elephant slaps it.

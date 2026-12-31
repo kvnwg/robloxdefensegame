@@ -223,6 +223,8 @@ end
 -- Takes up to `seconds` out of the purse for one thing that hits several monsters one after another (a boulder, a rolling
 -- ball): shot.Left is what it still has. Hits given { Shot = shot } are paid from it, and count together for Act.Full.
 -- t:Done(shot) gives back what is left; call it when the thing is gone.
+-- shot.Of = n (set it before the first hit): the whole shot counts as one that hits n, however many each of its hits finds. For things
+-- that differ in looks only (the junk cannon: a bomb and a pebble that skips do the same).
 function T:Shot(seconds: number)
 	local pay = math.min(seconds / self._rate, self._purse)
 	self._purse -= pay
@@ -312,6 +314,7 @@ function T:Hurt(m, seconds: number, opts): (number, boolean)
 			shot.N += 1
 			f = TurretRules.NextFactor(shot.N, self.A.Full)
 		end
+		if shot.Of then f = TurretRules.Factor(math.max(shot.Of, 1), self.A.Full) end
 	else
 		f = TurretRules.Factor(1, self.A.Full)
 	end
@@ -341,7 +344,7 @@ function T:Share(list, seconds: number, opts): (number, number)
 		for _, m in ipairs(hit) do
 			if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
 		end
-		f = TurretRules.Factor(math.max(shot.N, 1), self.A.Full)
+		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full)
 	else
 		f = TurretRules.Factor(n, self.A.Full)
 	end
@@ -418,7 +421,7 @@ function T:Burn(m, seconds: number, over: number, opts): boolean
 	if opts and opts.Shot then
 		local shot = opts.Shot
 		if not shot.Hit[m] then shot.Hit[m] = true shot.N += 1 end
-		f = TurretRules.Factor(shot.N, self.A.Full)
+		f = TurretRules.Factor(math.max(shot.Of or shot.N, 1), self.A.Full)
 	elseif opts and opts.Of then
 		f = TurretRules.Factor(opts.Of, self.A.Full) -- lit as one of so many (a wave of fire)
 	end
