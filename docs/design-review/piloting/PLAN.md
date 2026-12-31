@@ -61,7 +61,8 @@ pulled towards the server's track when they differ; everybody else gets the trac
 
 **What a client reads when it has to choose what to draw:** the turret you pilot must always be complete. `stage.Pilot ~= nil` (a field of
 its `TurretFx.Stage`) or, from outside, `PilotKit.Is(model)`: true from getting on to getting off, on this client only. Not the
-model attribute `Piloting`: that one is about the hands (gone after 3 seconds of nothing) and everybody sees it.
+model attribute `Piloting`: that one is about the hands (gone after 3 seconds of nothing) and everybody sees it. The budget for many
+shows at once (`TurretFx.Director`) goes by the server's `MannedBy`, which is there just as long: it never makes the one you are on cheaper.
 
 ## On screen
 Bottom middle, over the roll bar: the multiplier (a big gold number, 1.5x to 2.25x) with a slim bar, 252 px wide in all, under it the
@@ -108,3 +109,12 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
    idle exactly 1.50, average near 2, perfect never over 2.25. Then `bench -pAll` and set `Act.Pilot.Crowd` to what it says. A test of its own
    in `pilot_tests.luau`.
 3. `Controllers/TurretPilots/<Id>.lua`, its id in the lists of `cockpit_tests.luau`; `pictures.sh pilot <Id>`, look, fix, again.
+
+**What has gone wrong before**
+- A field of the way with a name that is taken: on `t` the engine's own functions (`t.Line`, `t.Shot`, `t.Hold`), on the show's `s` what
+  `TurretShowController` reads (`s.Big` is a moon or whale far away: a number there stopped all shows), on `k` the kit's own (`k.Icon`,
+  `k.Spot`, `k.Last`).
+- `show_tests.luau <Id>` after every change to a show, also when only its pilot's part changed: the cockpit tests look at the turret, the
+  show tests also away from it.
+- An act whose shot takes longer than its pause pays less at 1.5x: what it spends is reckoned with `t._rate` then (`Acts/GiantYoYo`).
+  One that gets money back later (peels, eggs nobody stood on) needs a bigger `Act.Bank`, or what comes back is lost.
