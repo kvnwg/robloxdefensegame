@@ -170,7 +170,8 @@ local function look()
 	local eye = W.Camera.CFrame.Position
 	local things = {}
 	for _, p in ipairs(Kit.Folder():GetDescendants()) do
-		if owner[p] and p.Transparency < 0.5 and kind[p] ~= "cube" and p.CFrame.Position.Y > -500 and p.Size.Magnitude > 1.2 then
+		-- (what turns to glass for whoever is close to it, a.Clear of an actor, doesn't hide them)
+		if owner[p] and 1 - (1 - p.Transparency) * (1 - (p.LocalTransparencyModifier or 0)) < 0.5 and kind[p] ~= "cube" and p.CFrame.Position.Y > -500 and p.Size.Magnitude > 1.2 then
 			table.insert(things, { p, p.CFrame:PointToObjectSpace(eye), p.Size / 2, owner[p], p.Shape == roblox.Enum.PartType.Ball })
 		end
 	end
@@ -218,7 +219,9 @@ local function look()
 	if hid / all > 0.5 then
 		cover.Half += 1
 		cover.Run += 1
-		cover.Long = math.max(cover.Long, cover.Run)
+		if cover.Run == 1 then cover.Here = {} end
+		for id, n in pairs(by) do cover.Here[id] = (cover.Here[id] or 0) + n / all end
+		if cover.Run > cover.Long then cover.Long, cover.LongBy, cover.LongAt = cover.Run, cover.Here, frames / 60 end
 	else
 		cover.Run = 0
 	end
@@ -352,6 +355,7 @@ if opt.cover then
 	print(string.format("of the crowd in front of the wall %.0f%% hidden on average; more than half of it for %.1f s a minute, at most %.1f s at a stretch; two at once in the way for %.1f s a minute",
 		cover.Sum / cover.N * 100, cover.Half / cover.N * 60, cover.Long * sec, cover.Two / cover.N * 60))
 	print("by whom: " .. top(cover.By, cover.N / 100))
+	if cover.LongBy then print(string.format("the longest stretch ends at %.1f s; by whom: %s", cover.LongAt + WARM, top(cover.LongBy, cover.Long / 100))) end
 	print("every " .. sec .. " s, tenths of it: " .. table.concat(cover.Line))
 end
 for _, name in ipairs(names) do refused(name, T[name]) end
