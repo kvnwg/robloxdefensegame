@@ -414,6 +414,7 @@ return Show
   those moments. What it needs is at the top of the script. Before `fight`: `LOOK="x,y,z,fov"` points the camera, `HEALTH=0.2` makes weak
   monsters (kills), `BOSS=1` sends a lone boss (does what is too heavy look right?), `AWAY="1-2.5"` turns the player's back.
 - `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.
-  `lune run tools/turrets/show_tests.luau`: runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
-  the air fails. `lune run tools/turrets/act_tests.luau` also puts every turret on a wall's side, mans it, moves it and sells it in mid-act.
+  `lune run tools/turrets/show_tests.luau` (or a quarter of it: `1/4` to `4/4`): runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
+  the air fails. `lune run tools/turrets/act_tests.luau` also puts every turret on a wall's side, mans it, moves it and sells it in mid-act;
+  `lune run tools/turrets/turret_tests.luau <Id>` checks that a gunner's aim counts and that nothing is left behind after 24 sales.
 - Not seen outside Studio: how the sounds fit, particles and beams in the game's light, the real monsters.

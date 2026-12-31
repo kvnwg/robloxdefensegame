@@ -1674,6 +1674,23 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 1b (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-1b.jpg` and `group-1b-2.jpg`. On a wall about 8 studs up, Grasslands from wave 5.
+1. Cards: Tube Man 58.6 DPS, Spring Glove 72.1, Giant Toaster 96.1, Giant Mousetrap 115 (Common); Log Roller 162, Popcorn Pot 199, Banana Monkey 206,
+   Giant Yo-Yo 312 (Uncommon); Jack-in-the-Box 1.23K, Paint Popper 2.06K (Rare).
+2. **Log Roller:** the same one on the ground, one floor up and three floors up (about 24 studs): the log goes further and faster and "damage
+   dealt" over the same wave grows (about 0.86, 1.05 and 1.33 of its card). A log stops at a standing wall and never rolls through.
+3. Tube Man: an arm goes over the edge and slaps the lane; the arm is one piece, also when he stands 24 studs up.
+4. Spring Glove: the one it hits flies back into those behind it; a boss only takes the punch.
+5. Toaster: two burning slices bounce through the crowd. Mousetrap: the trap leaps out, lies open, slams shut on who stands on it.
+6. Popcorn: kernels lie at their feet, then pop. Monkey: who steps on the peel slips. Sell each in the middle: nothing stays lying around.
+7. Yo-Yo: down the wall, out, spins, back in the hand; the string never goes through the wall.
+8. Jack: the tune is in time with the notes; at the last note he shoots out and they run. Let go of the trigger (E): he pops early.
+9. Paint Popper: each splat sits on the monster's head and walks with it; three of one colour near each other burst; he changes colour.
+10. Man each (E) and point at the ground between two monsters: it still hits one. Wall side, roof, moving, selling, checkpoint and CONTINUE.
+11. All ten at once against wave 30: frame time against the same wave with ten old turrets, desktop and phone.
+12. **Sounds were picked by name only:** write down any that don't fit; the user judges.
+
 ### New turrets: group 1a (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-1a.jpg`. Each on a wall about 8 studs up, Grasslands from wave 5, unless it says else.
 1. Cards and tags: Chicken Coop 366 DPS (Uncommon), The Fisherman 789 and Hornet Hive 3.2K (Rare), Garden Gnomes 11.7K, The Frog King 21.8K and

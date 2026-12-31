@@ -466,6 +466,16 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 1b (2026-12-31, in `src/`, not in Studio yet; D40)
+TubeMan, SpringGlove, GiantToaster, Mousetrap (Common), LogRoller, PopcornPot, BananaMonkey, GiantYoYo (Uncommon), JackInTheBox, PaintPopper (Rare);
+pictures and critique: `castle/turrets/group-1b.jpg`, `group-1b-2.jpg`, `NOTE.md`. New for all shows and acts:
+- `Util.ActAim`: throws where the crowd will be when it lands; finds somebody when a gunner points between two.
+- `TurretFx.Stage`: `s:Reach` (an arm, spring or string from one point to another), `s:Home`, `s:Colour`, `s:Hop`, a group's `Long`. A value of a show's
+  own must not have the name of one of these calls (`s.Hop = 1` hides `s:Hop()`); `model_tests` checks it.
+- `TurretFx.Pools`: things that stay upright, sit on a monster's head, hop; nothing new is thrown once the turret is sold.
+- `Data.Audio`: 41 names, all on sound ids the game already had; not listened to yet.
+- Tests: `tools/turrets/turret_tests.luau` (every real turret manned, moved, sold 24 times mid-fight, the run ending); `show_tests` runs in 4 parts.
+
 ### New turrets, group 1a (2026-12-31, in `src/`, not in Studio yet; D40)
 ChickenCoop, TheFisherman, HornetHive, GardenGnomes (World 1), FrogKing (World 4), MonsterFlinger; pictures and critique: `castle/turrets/group-1a.jpg`, `NOTE.md`.
 Bench: 0.85 to 1.19 of their DPS on hordes, 0.69 to 0.76 against a lone boss. New in the engine (how to use: TURRET-BUILD.md):

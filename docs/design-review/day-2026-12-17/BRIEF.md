@@ -875,7 +875,7 @@ The five parts below are all in `src/` and need each other's newest scripts, so 
 part. If your start message names other commits (`a3e9ae0`, `28051cf`, `98322db`), this section goes before it.
 1. **First bring Studio's own changes home:** export and run `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes
    into `src/` and gets committed. Nothing of yours may be overwritten.
-2. **Take `src/` as it is at commit `e0a8e52`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ e0a8e52 -- src` is the full
+2. **Take `src/` as it is at commit `15cd0a8`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ 15cd0a8 -- src` is the full
    list: every changed script and every new one. Take nothing the cloud session pushed later, unless a part here names it.
 3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.TurretFx`,
    `Controllers.TurretShows`. The remotes `TurretShow` and `LookAt` are made by the server.
@@ -951,13 +951,17 @@ against a wave into `docs/design-review/castle/turrets/`, at least two critique 
 to nothing but note which sounds play at the wrong moment; the user judges how they sound. If you change a script, copy it back into
 `src/`. The FIXES lines stay open until all 54 are in.
 
-## Part 25: six more new turrets, ready to check (added 2026-12-31)
-Same FIXES lines as Part 24. Chicken Coop, The Fisherman, Hornet Hive, Garden Gnomes, The Frog King, The Monster Flinger. How they should look:
-`docs/design-review/castle/turrets/group-1a.jpg`; what the builder thought of them: `NOTE.md` there, "Group 1a". What it is: BUILT "New turrets,
-group 1a". They are synced above; only from ADMIN > ITEMS.
+## Part 25: sixteen more new turrets, ready to check (added 2026-12-31)
+Same FIXES lines as Part 24, and "like a turret that drops logs that roll is increased damage by being higher up" (the Log Roller).
+- **Group 1a:** Chicken Coop, The Fisherman, Hornet Hive, Garden Gnomes, The Frog King, The Monster Flinger. Look: `group-1a.jpg`.
+- **Group 1b:** Wobbly Tube Man, Spring Glove, Giant Toaster, Giant Mousetrap (Common), Log Roller, Popcorn Pot, Banana Monkey, Giant Yo-Yo
+  (Uncommon), Jack-in-the-Box, Paint Popper (Rare). Look: `group-1b.jpg`, `group-1b-2.jpg`.
 
-**Check:** TESTING "New turrets: group 1a", steps 1 to 10, desktop and phone, filmed like the first three (at least two critique rounds in our light).
-The other 45 are being written; don't build any of them in Studio.
+The pictures and `NOTE.md` (what their builders thought of them) are in `docs/design-review/castle/turrets/`. What they are: BUILT "New turrets, group
+1a" and "group 1b". They are synced above; only from ADMIN > ITEMS.
+
+**Check:** TESTING "New turrets: group 1a" and "group 1b", desktop and phone, filmed like the first three (at least two critique rounds in our
+light; several in one film is fine). The other 35 are being written; don't build any of them in Studio.
 
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
