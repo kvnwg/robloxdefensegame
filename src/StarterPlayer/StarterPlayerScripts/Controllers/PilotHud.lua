@@ -40,6 +40,7 @@ function PilotHud.Place()
 	ui.Scale.Scale = s
 	ui.WordScale.Scale = s
 	local bottom = math.min(ManningHud.BarTop(), vp.Y) - (isTouch() and H.GapPhone or H.Gap) * s
+	if ui.WordAt then return end -- (a word that hangs over something in the world: Follow has it)
 	if ui.Bottom ~= bottom then
 		ui.Bottom = bottom
 		ui.Dock.Position = UDim2.new(0.5, 0, 0, bottom)
@@ -153,6 +154,15 @@ function PilotHud.Hints()
 end
 
 ---------------------------------------------------------------- the gauge, the word, the button
+-- a word that hangs over a point of the world: PilotKit calls this once the camera is where it goes this frame
+function PilotHud.Follow()
+	if not ui or not ui.WordAt then return end
+	local cam = workspace.CurrentCamera
+	local p, seen = cam:WorldToViewportPoint(ui.WordAt)
+	local vp = cam.ViewportSize
+	if seen then ui.WordHolder.Position = UDim2.fromScale(math.clamp(p.X / vp.X, 0.1, 0.9), math.clamp(p.Y / vp.Y, 0.16, 0.8)) end
+end
+
 -- every frame: skill 0 to 1 as it is shown, playing = you did something in the last 3 seconds
 function PilotHud.Step(skill: number, playing: boolean, dt: number)
 	if not ui or not shown then return end
@@ -189,8 +199,12 @@ function PilotHud.Step(skill: number, playing: boolean, dt: number)
 	end
 end
 
-function PilotHud.Word(text: string, color, big: boolean?)
+-- at: over this point of the world (nil: where this way has its words)
+function PilotHud.Word(text: string, color, big: boolean?, at: Vector3?)
 	if not ui or not shown then return end
+	if ui.WordAt and not at then ui.Bottom = nil end
+	ui.WordAt = at
+	if not at then PilotHud.Place() end
 	wordToken += 1
 	local token = wordToken
 	local l, sc = ui.Word, ui.WordPop
@@ -316,7 +330,7 @@ function PilotHud.Show(P, jump)
 	if not ui then return end
 	shown = { P = P, Jump = jump }
 	ui.High, ui.Bump, ui.Text, ui.Playing, ui.Bottom = 0, 0, nil, nil, nil
-	ui.Word.Visible = false
+	ui.Word.Visible, ui.WordAt = false, nil
 	ui.Act.Text = P.Keys.Button or ""
 	ui.ActScale.Scale = 1
 	PilotHud.Hints()

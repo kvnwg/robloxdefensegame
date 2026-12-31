@@ -5,7 +5,7 @@
 --
 -- A way: { Start(k), Step(k, dt) -> camera CFrame, field of view, the point that must stay in sight; Press(k), Release(k, held), Stop(k),
 --   On = { <Show message> = fn(k, args...) } }   On gets the server's messages for this turret first; true = "I have shown that already"
--- What it works with, k:
+-- What it works with, k (a way keeps its own things in it too, but not under the kit's names: see k = setmetatable below):
 --   k.S, k.Show        the turret's stage (TurretFx.Stage) and its show module; k.A, k.P = Item.Act and Act.Pilot; k.Foot, k.Scale
 --   k.Yaw, k.Pitch     where you look (radians; Pitch 0 = level); k.Lever = -1 to 1; k.X, k.Y = the pointer the server gets:
 --                      Yaw and Lever set it by themselves, for Pointer = "Point" the way says k:Point(x, z) (studs from its foot)
@@ -15,7 +15,7 @@
 --   k:Kick(pitch, roll, back)  a blow to the camera (degrees, degrees, studs); k:Punch(degrees) the lens, wider; both die down
 --   k:Cut(seconds)     the camera goes over from where it is to what Step says from now on in so many seconds
 --   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
---   k:Word(text, colour, big), k:Sound(name, { Volume, Speed }), k:Buzz(name)
+--   k:Word(text, colour, big, at)  at = a point of the world it hangs over (nil: where the way has room for its words); k:Sound(name, { Volume, Speed }), k:Buzz(name)
 --   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
 --   k:Count(at, r)     how many of them are within r studs of a point of the ground
 --   k:Over(CAM)        the usual view: from behind and over the turret (Camera Back, Up, Side), looking where Yaw and Pitch say -> its CFrame,
@@ -212,8 +212,8 @@ function Kit:Aim(point: Vector3)
 	TurretAimController.PoseNow(self.Model, self.Dt)
 end
 
-function Kit:Word(text: string, colour, big: boolean?)
-	PilotHud.Word(text, colour or C.Gold, big)
+function Kit:Word(text: string, colour, big: boolean?, at: Vector3?)
+	PilotHud.Word(text, colour or C.Gold, big, at)
 end
 
 function Kit:Sound(name: string, o)
@@ -375,6 +375,7 @@ local function step(dt: number)
 	k.Last, k.LastFov = cf, fov
 	cam.CFrame = cf * CFrame.new(0, 0, k.KickZ) * CFrame.Angles(math.rad(k.KickP), 0, math.rad(k.KickR)) * CameraShakeController.Offset
 	cam.FieldOfView = math.clamp(fov + k.Wide, 40, 105)
+	PilotHud.Follow()
 end
 
 ---------------------------------------------------------------- on and off (ManningController)

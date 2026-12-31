@@ -190,6 +190,13 @@ for _, id in ipairs(WAYS) do
 	local byItself = shows
 	-- the robot plays
 	shows = {}
+	local own = W.req("ServerScriptService/Services/Acts/" .. id)
+	local theirs, acts = own.Act, 0
+	own.Act = function(...) acts += 1 return theirs(...) end
+	local before = acts
+	steps(W, 4, keep)
+	ok(acts > before, "(this test would see its own act: %d)", acts)
+	acts = 0
 	local hands = Robot.Hands(W, W.Player, Robot.Brain(W, t, "Perfect", 3), 0.06)
 	local most, least = 0, 9
 	steps(W, 20, function(dt) -- (monsters come in no fixed order here: it isn't the same game twice)
@@ -202,14 +209,8 @@ for _, id in ipairs(WAYS) do
 	ok(W.Acts:Get(t)._most == P.Crowd, "and that holds while it is played")
 	ok(most > 1.75, "%s: played well it gets near the top (x%.2f)", id, most)
 	ok(t.Model:GetAttribute("Piloting") == true and near(t.Model:GetAttribute("PilotSkill"), W.Pilots:Of(W.Player).Skill, 0.06), "clients see how good it goes")
-	local new, was, is = 0, 0, 0
-	for name, n in pairs(shows) do
-		if not byItself[name] then new += 1 end
-		is += n / 20
-	end
-	for _, n in pairs(byItself) do was += n / 8 end
-	if is > was * 1.5 then new += 1 end -- (the same, only far more of it: the glove)
-	ok(new > 0, "it does something else than by itself")
+	ok(acts == 0, "its own act rests meanwhile (%d)", acts)
+	own.Act = theirs
 	-- three seconds of nothing: by itself again
 	shows = {}
 	steps(W, 3.3)
@@ -698,6 +699,67 @@ if table.find(WAYS, "SpringGlove") then
 	for _, e in ipairs(got) do if e[1] == "Pow" then said = e[2] end end
 	ok(count("Pow") == 1 and said == false, "nobody there: it says so (%d)", count("Pow"))
 	clean(W, "glove")
+end
+
+if table.find(WAYS, "Mousetrap") then
+	print("greed")
+	local W = world("Mousetrap")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end end
+	local n = 0
+	local function button(down, held)
+		n += 1
+		send(W, "ManButton", W.Player, down, n, 0, -20, held)
+	end
+	-- nobody there: it lies open till the cheese is gone, as long as you hold
+	button(true)
+	steps(W, 0.2)
+	ok(last("Leap") and math.abs(last("Leap")[2].Z - act.Foot.Z + 20) < 0.5 and math.abs(last("Leap")[2].X - act.Foot.X) < 0.5, "it leaps to the pointer")
+	steps(W, 1)
+	ok(last("Snap") == nil, "and lies there open")
+	steps(W, 3)
+	ok(last("Snap") and last("Snap")[3] == 0 and last("Snap").At - last("Leap").At <= P.Fly + P.Wait + 0.1, "after %.1f s it snaps by itself", last("Snap") and last("Snap").At - last("Leap").At or -1)
+	button(false, 4)
+	-- a crowd eats the cheese quicker, and stops for it
+	for i = 1, 12 do W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(i % 4 - 1.5, 0, -21 + i % 3) }) end
+	table.clear(got)
+	button(true)
+	steps(W, 3)
+	local quick = last("Snap") and last("Snap").At - last("Leap").At or 9
+	ok(quick < P.Fly + P.Wait * 0.85 and last("Snap")[3] >= 4, "with %d on it: after %.1f s", last("Snap") and last("Snap")[3] or -1, quick)
+	button(false, 3)
+	steps(W, 0.6)
+	-- let go: now
+	table.clear(got)
+	button(true)
+	steps(W, P.Fly + 0.3)
+	ok(last("Snap") == nil, "still open")
+	button(false, P.Fly + 0.3)
+	steps(W, 0.1)
+	ok(last("Snap") ~= nil, "let go: snap")
+	ok(W.Pilots:Of(W.Player).Skill > 0.1, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	-- a tap: there and shut, and hammering doesn't make it quicker
+	steps(W, 1)
+	table.clear(got)
+	for _ = 1, 60 do
+		button(n % 2 == 0, 0.02)
+		W.Step(DT)
+	end
+	local leaps = 0
+	for _, e in ipairs(got) do if e[1] == "Leap" then leaps += 1 end end
+	ok(leaps >= 1 and leaps <= 2 / (P.Fly + P.Next) + 1, "hammered it leaps %d times in 2 s", leaps)
+	-- off with the trap out there: it shuts, and the turret goes on by itself
+	button(true)
+	steps(W, 0.8)
+	W.Man:Dismount(W.Player, "asked")
+	table.clear(got)
+	steps(W, 5)
+	ok(last("Snap") ~= nil and last("Leap") ~= nil and last("Leap")[4] == nil, "off: it shuts, and leaps by itself again")
+	clean(W, "trap")
 end
 
 -- each way has a brain for the robot and a file for the client

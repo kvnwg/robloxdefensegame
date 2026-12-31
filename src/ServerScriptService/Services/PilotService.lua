@@ -7,7 +7,7 @@
 --   Press(t, p, now), Release(t, p, now, held)   the button; held = seconds
 --   Rest(t, p)               has stopped: 3 seconds of nothing (the turret fights by itself, still 1.5x), or got off
 -- (all optional). p.X, p.Y = the pointer (Act.Pilot.Pointer says what it is), p.Held, p.HeldAt (when it went down), p.Skill;
--- p:Score(well, weight) = something went so well (0 to 1) and counts so much; p:Due(t) = the seconds of the turret's act there are to pay
+-- p:Spot(t) = the ground at the pointer (Pointer = "Point"); p:Score(well, weight) = something went so well (0 to 1) and counts so much; p:Due(t) = the seconds of the turret's act there are to pay
 -- for since the last time it was asked.
 -- Everything the client says is checked: whose turret, NaN and infinity, order, how often, how far; the rest the acts decide. The buff is
 -- Rate x (1 to 1.5 by Skill), so at best 2.25x whatever is sent.
@@ -66,6 +66,10 @@ function P:Score(well: number, weight: number)
 	self.Skill = PilotMath.Score(self.Skill, well, weight)
 	self.ScoreAt = os.clock()
 	self:_buff()
+end
+
+function P:Spot(t): Vector3
+	return t:Ground(t.Foot.X + self.X, t.Foot.Z + self.Y)
 end
 
 function P:Due(t): number

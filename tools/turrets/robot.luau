@@ -223,6 +223,38 @@ function Brains.SpringGlove(W, obj, how, rng)
 	end
 end
 
+-- greed: the trap goes where they are about to be; an average one lets go too soon or too late
+function Brains.Mousetrap(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, since, best, hold, nextAt = nil, nil, 0, false, 0, 0, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look and not down then
+			look = now + (perfect and 0.1 or 0.4)
+			local bx, bz = thick(t:Seen(), P.Radius + 1)
+			if bx then
+				local off = perfect and 0 or 11
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if down then
+			local trap = t.Trap and t.Trap.By and t.Trap
+			local n = trap and now >= trap.Down and #t:Near(trap.At, P.Radius) or 0
+			best = math.max(best, n)
+			local enough = n >= P.Full or trap and trap.Cheese < 0.12 or n < best
+			if perfect and (now - since > 0.35 and enough or now - since > 1.5) or not perfect and now - since > hold then
+				down, nextAt = false, now + (perfect and 0.1 or 0.2 + 0.4 * rng:NextNumber())
+			end
+		elseif now >= nextAt and #t:Seen() > 0 then
+			down, since, best, hold = true, now, 0, 0.3 + 1.8 * rng:NextNumber()
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

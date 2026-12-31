@@ -108,6 +108,13 @@ function M:GetDescendants()
 end
 function M:FindFirstChild(name) for _, c in ipairs(raw[self].Kids) do if c.Name == name then return c end end return nil end
 M.WaitForChild = function(self, name) return self[name] or error("no " .. name .. " in " .. self.Name) end
+-- (Camera) a point of the world in pixels of the screen, and whether it is on it
+function M:WorldToViewportPoint(at)
+	local p, vp = self.CFrame:PointToObjectSpace(at), self.ViewportSize
+	local k = vp.Y / 2 / math.tan(math.rad(self.FieldOfView) / 2) / math.max(-p.Z, 1e-3)
+	local x, y = vp.X / 2 + p.X * k, vp.Y / 2 - p.Y * k
+	return Vector3.new(x, y, -p.Z), p.Z < 0 and x >= 0 and y >= 0 and x <= vp.X and y <= vp.Y
+end
 function M:IsA(class)
 	local own = raw[self].Class
 	return own == class or class == "Instance" or (ISA[own] ~= nil and table.find(ISA[own], class) ~= nil)
