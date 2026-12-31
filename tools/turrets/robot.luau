@@ -578,6 +578,61 @@ function Brains.JackInTheBox(W, obj, how, rng)
 end
 
 -- sweeps from one bunch of monsters that aren't stung yet to the next
+-- Party Cake: over the nearest ones that have no hat yet, while it holds; lets go when the stack is empty (the average one: when it thinks so)
+function Brains.PartyCake(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look, down, wait, quit = nil, nil, 0, 0, 0, false, 0, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local C, list = t.Party, t:Seen()
+		if #list == 0 and not down then return nil end
+		if not C then
+			local hx, hz = thick(list, 9)
+			x, z = hx - t.Foot.X, hz - t.Foot.Z
+			return { X = x, Y = z, Down = false }
+		end
+		local P, L = t.Item.Act.Pilot, C.L
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.22 + 0.2 * rng:NextNumber())
+			local best, bx, bz = -math.huge, nil, nil
+			for i = 1, #list, math.max(1, #list // 50) do
+				local a = list[i]
+				if (L.On[a] or 0) < (a.Data.IsBoss and P.Wears.Boss or a.Elite and P.Wears.Elite or 1) then
+					local n = 0
+					for _, b in ipairs(list) do
+						if not L.On[b] and (b.Position.X - a.Position.X) ^ 2 + (b.Position.Z - a.Position.Z) ^ 2 < 36 then n += 1 end
+					end
+					local s = math.min(n, 5) / (5 + math.sqrt((a.Position.X - t.Foot.X - (x or 0)) ^ 2 + (a.Position.Z - t.Foot.Z - (z or 0)) ^ 2))
+					if s > best then best, bx, bz = s, a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z end
+				end
+			end
+			if bx then
+				local off = perfect and 0 or 6
+				gx, gz = bx + off * (rng:NextNumber() - 0.5), bz + off * (rng:NextNumber() - 0.5)
+				if not x then x, z = gx, gz end
+			end
+			C.None = not bx
+		end
+		if not x then return nil end
+		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local go = math.min((perfect and 80 or 34) * dt, far)
+		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
+		if down then
+			quit = quit or (perfect and 1 or 0.6 + 0.4 * rng:NextNumber()) * L.N
+			local full = #L.Given >= quit
+			if full or C.None and #L.Given > 0 or L.First and now > L.First + P.Burn - (perfect and 0.2 or 0.9 * rng:NextNumber()) then
+				down, quit = false, nil
+				wait = now + (perfect and 0.12 or 0.35)
+			end
+		elseif now >= wait and #list > 0 then
+			down = true
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Brains.HornetHive(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, gx, gz, look = nil, nil, 0, 0, 0
