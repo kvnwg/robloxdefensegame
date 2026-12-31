@@ -128,7 +128,7 @@ local function run(id, o)
 					gone[m] = nil
 				end
 				if m.Held then R.Held += DT end
-				if m.Ground.Z > -14 and (o.Kind == "Horde" or o.Kind == "Easy") then
+				if not m.Gone and m.Ground.Z > -14 and (o.Kind == "Horde" or o.Kind == "Easy") then
 					stood[m] = (stood[m] or 0) + DT
 					if stood[m] > (m.Data.IsBoss and 20 or 7) then
 						R.Through += 1
