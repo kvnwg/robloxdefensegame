@@ -4,7 +4,7 @@
 --   Pick(ball number, monsters it picked up, its radius now); Burst(ball number, where, how wide, monsters hit). A ball bursts
 --   at the end of its way by itself: Burst only says so earlier.
 local RS = game:GetService("ReplicatedStorage")
-local ShowMath = require(RS.Shared.Util.ShowMath)
+local ActPath = require(RS.Shared.Util.ActPath)
 local SNOW = { Color3.fromHex("ffffff"), Color3.fromHex("e0ecf9"), Color3.fromHex("c4dcf4") }
 local PUFF = Color3.fromHex("f2f8ff")
 local ANG, rad = CFrame.Angles, math.rad
@@ -56,16 +56,12 @@ function Show.On.Roll(s, no, from, falls, way, speed)
 	shove(s)
 	local A = s.A
 	local rest = s:Point("Ball", 0, 3.35, -0.55) -- (it starts where the resting one lies, not at the muzzle)
-	local points, times = ShowMath.Follow(from, falls, way, ShowMath.Length(way) / speed)
-	table.insert(points, 1, rest)
-	table.insert(times, 2, falls * 0.35)
 	local ball = { Picked = 0, Radius = A.Radius }
 	local puffs = 0
-	ball.Throw = s:Throw("Ball", points, times, { 0, 0, 0.8 }, {
-		Radius = BALL, Studs = A.Radius, Hops = { 3, 0.5 },
+	ball.Throw = s:Throw("Ball", { rest, from, way[1] }, { 0, falls * 0.35, falls }, { 0, 0, 0.8 }, {
+		Radius = BALL, Studs = A.Radius, Way = way, Roll = ActPath.Length(way) / speed, Hops = { 3, 0.5 },
 		OnHop = function(at) s:Dust(at, 3, PUFF, 1) end,
-		OnLeg = function(i, at)
-			if i ~= 3 then return end
+		OnLand = function(at)
 			s:Dust(at, 5, PUFF, 1.2)
 			s:Sound("SnowCrunch", at)
 			ball.Down = true

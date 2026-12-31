@@ -255,3 +255,124 @@ A monster that is moved needs nothing: the server moves its model (thrown in an 
 1. Engine and Grit; the kit, the previews and the show controller; 3 turrets that prove them (RockGoat, DiscoBall, SnowballRoller).
 2. All the others, in groups by one builder each, every one with its bench line and pictures looked at.
 3. The switch: old turrets out (`RemovedItemsVersion` 3, saves, checkpoints, Index), new list in, balance model re-tuned, Studio films.
+
+## Writing a model and a show
+Two more files with the same Id: the look `Shared/TurretModels/<Id>.lua` (built by `ItemModels.Build` for every item with an `Act`,
+so also the ghost, the bag picture and the drop get it) and what it looks like at work `Controllers/TurretShows/<Id>.lua`. The Popgun
+below goes with the act above. `RockGoat`, `SnowballRoller` and `DiscoBall` are the ones to copy from; every call is listed at the
+top of `Util/TurretKit.lua` (`k`) and `Controllers/TurretFx/Stage.lua` (`s`).
+
+**The model**
+1. Studs from the middle of the foot, at scale 1: y up, front -Z, the foot 4 x 4 (3.7 and the trim), nothing under y 0 or behind Z 2.3.
+   It is scaled by rarity afterwards. Tall is fine, and higher up it may lean out to the front and the sides.
+2. 25 to 60 parts. From Mythic on `k:Trim` alone is 18, 8 of them lamps that aren't counted: keep the rest under 44.
+3. One clear figure, readable as a shape at 45 studs on a phone: a head, a face, one big prop. Chunky, warm, a joke you get at
+   once. Layers instead of single boxes (`k:Slab`, `k:Lump`, a cap, a lip, a step), two or three shades (`k.C` entries take turns).
+   The thing it throws has a colour that nothing round it has.
+4. Rarity: `k:Trim(y, w, d)` round the foot, and what it is made of. Common: bare wood and stone. Uncommon and Rare: painted. Epic
+   and up: gold, and finer things. Mythic and up: something on it that never stands still. No crystals, no halo, no glow all over.
+5. What moves is a group: `k:Group(name, parent, x, y, z)`, x y z = the point it turns about. `Head` turns to the aim by itself, a `Barrel`
+   in it also tips. `k:Muzzle(x, y, z)` = where shots leave.
+
+```lua
+-- Popgun (Uncommon): a painted toy cannon on wheels with a cork in its mouth and a cheeky face.
+-- Groups: Head (turns) > Barrel (tips to the aim, kicks back) > Cork (the show hides it while it flies).
+return function(k)
+	local C = k.C
+	local CORK = { Color3.fromHex("d9a566"), Color3.fromHex("c48f50") }
+
+	k:Slab(nil, "Foot", 0, 0.4, 0, 3.7, 0.8, 3.7, C.Wood)
+	k:Trim(0.3, 3.7, 3.7)
+
+	k:Group("Head", nil, 0, 0.9, 0)
+	k:Slab("Head", "Carriage", 0, 1.35, 0.2, 1.3, 0.6, 2.8, C.PaleWood)
+	k:Mirror(function(s) -- both sides: s is 1, then -1
+		k:Disc("Head", "Wheel", s * 1.05, 1.6, 0.2, 1.7, 0.4, C.Red, { axis = "X" })
+		k:Disc("Head", "Hub", s * 1.3, 1.6, 0.2, 0.7, 0.16, C.Cream, { axis = "X" })
+		k:Box("Head", "Cheek", s * 0.75, 2.2, 0.3, 0.3, 1.5, 1.1, C.Wood)
+	end)
+
+	k:Group("Barrel", "Head", 0, 2.6, 0.3)
+	k:Disc("Barrel", "Tube", 0, 2.6, -0.3, 1.5, 3, C.Blue, { axis = "Z" })
+	k:Disc("Barrel", "Lip", 0, 2.6, -1.75, 1.8, 0.4, C.Yellow, { axis = "Z" })
+	k:Box("Barrel", "Tongue", 0.2, 1.72, -1.9, 0.5, 0.6, 0.14, C.Pink, { rz = 8 })
+	k:Disc("Barrel", "Band", 0, 2.6, 0.6, 1.66, 0.3, C.Yellow, { axis = "Z" })
+	k:Disc("Barrel", "Rod", 0, 2.6, 1.45, 0.35, 0.7, C.Wood, { axis = "Z" })
+	k:Box("Barrel", "Handle", 0, 2.6, 1.8, 1.1, 0.4, 0.3, C.Red)
+	k:Mirror(function(s)
+		k:Box("Barrel", "Eye", s * 0.4, 3.35, -0.9, 0.55, 0.6, 0.4, C.White)
+		k:Box("Barrel", "Pupil", s * 0.36, 3.35, -1.12, 0.24, 0.34, 0.06, C.Ink)
+		k:Box("Barrel", "Brow", s * 0.42, 3.72, -0.95, 0.7, 0.16, 0.5, C.DarkBlue, { rz = s * 14 })
+	end)
+	k:Group("Cork", "Barrel", 0, 2.6, -2)
+	k:Disc("Cork", "Cork", 0, 2.6, -2, 1.15, 0.5, CORK, { axis = "Z" })
+	k:Muzzle(0, 2.6, -2.1)
+end
+```
+
+**The show**
+1. `Show.On.<Name>(s, ...)` for every `t:Show("Name", ...)` of the act, same arguments; `Show.OnSet.<Name>(s, value)` or `s.State.<Name>` for every
+   `t:Set`. `Show.Step(s, dt, now)` = what it does between shots (breathe, chew, look round): it must never stand dead still.
+   `Show.Props.<Name>(k)` = a loose thing it throws, drawn round its own middle with the same `k`.
+2. Pose groups with `s.Groups.<Name>.CF` (from their place at rest; multiply lengths by `s.Scale`) and `.Size` (0 hides). Everything goes out in one
+   `BulkMoveTo` a frame, so never move, make or destroy a part yourself: props, cubes, rings and beams come from pools.
+3. Times count from the message (`s:Play`, `s:Later`, `s:Throw` know its server time), so every player sees the same. A message can get lost:
+   whatever a show starts must also end by itself.
+4. What rolls or slides gets the corners the act sent: `s:Throw(prop, { from, way[1] }, { 0, air }, { 0, high }, { Way = way, Roll = seconds })`. It
+   follows them with `ActPath.At`, so it is drawn where the server hits.
+5. Its rarity limits it by itself (`Data.TurretActRules.ShowByTier`, in `s.Look`): cubes in the air at once, how loud and how far its sounds are.
+   `s:Shake` does nothing below Mythic, `s:Screen()` is true for Infinite only. Don't plan a Common show that needs more.
+6. A wind-up (0.2 to 0.6 s), the hit, a settling down: squash, kick back, look pleased. One sound for each. Sound names are `Data.Audio.Sfx`: add
+   new ones there, with ids the game already has.
+7. Held monsters (dancing, slipping, asleep, gone) need nothing from you: `TurretFx.Held` poses them from `HoldKind`. A new kind of holding gets
+   its pose there.
+
+```lua
+-- Popgun: pops its cork in a high arc; the barrel kicks back; a bang of paper snow; a new cork pops up.
+-- From the act (Services.Acts.Popgun): Cork(from, to, seconds); Bang(where, monsters hit).
+local CORK = { Color3.fromHex("d9a566"), Color3.fromHex("c48f50") }
+local PAPER = { Color3.fromHex("ffd23a"), Color3.fromHex("5fa3d6"), Color3.fromHex("d9483b") }
+local SMOKE = Color3.fromHex("efe8da")
+
+local Show = { On = {}, Props = {} }
+
+function Show.Props.Cork(k)
+	k:Disc(nil, "Cork", 0, 0, 0.15, 1.15, 0.6, CORK, { axis = "Z" })
+	k:Disc(nil, "Cork", 0, 0, -0.3, 0.9, 0.5, CORK, { axis = "Z" })
+end
+
+function Show.On.Cork(s, from, to, air)
+	s.Groups.Cork.Size = 0
+	s:Sound("RevealPop", from, { Speed = 0.9 })
+	s:Dust(from, 3, SMOKE, 0.8)
+	s:Play("Kick", 0.35, function(k)
+		s.Groups.Barrel.CF = CFrame.new(0, 0, 0.6 * s.Scale * (1 - k) ^ 2)
+	end)
+	s:Throw("Cork", { from, s:Ground(to.X, to.Z) }, { 0, air }, { 0, 7 }, { Radius = 0.55 })
+	s:Later(0.6, function()
+		s:Play("Next", 0.2, function(k) s.Groups.Cork.Size = k end)
+	end)
+end
+
+function Show.On.Bang(s, at, n)
+	local ground = s:Ground(at.X, at.Z)
+	s:Burst(ground, PAPER, 9, { Speed = 12, Size = 0.4, Ground = ground.Y })
+	if n > 0 then s:Ring(ground, s.A.Blast, 0.3, PAPER[1], 0.8) end
+	s:Sound("RevealPop", ground, { Speed = 0.6 })
+end
+
+function Show.Step(s, _, now)
+	s.Groups.Head.CF = CFrame.new(0, 0.05 * s.Scale * math.sin(now * 5), 0) -- (it can hardly wait)
+end
+
+return Show
+```
+
+**Looking at it.** Pictures decide, not the code: look, write down what looks cheap, fix it, look again, at least twice.
+- `tools/turrets/pictures.sh look <Id> ...` draws it close by, beside a player at its real size, on a phone 45 studs away and on a
+  wall side. `tools/turrets/pictures.sh fight <Id> [seconds ...]` lets its real act fight a small horde and draws the real show at
+  those moments. What it needs is at the top of the script.
+- `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.
+  `lune run tools/turrets/show_tests.luau`: runs every act against its show; a wrong name or argument, a warning, or something left in
+  the air fails.
+- Not seen outside Studio: how the sounds fit, particles and beams in the game's light, the real monsters.

@@ -13,7 +13,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'one', W = innerWidth, H = innerHeight;
 const data = await (await fetch('/data?f=' + encodeURIComponent(Q.get('data')))).json();
-const all = Object.values(data.turrets || {}), byId = Object.fromEntries(all.flatMap((t, i) => [[t.id, t], [String(i), t]])); // by id, or by number when one turret is in it twice; // (an empty Lua list comes as {})
+const all = Object.values(data.turrets || {}), byId = Object.fromEntries(all.flatMap((t, i) => [[t.id, t], [String(i), t]])); // by id, or by number when one turret is in it twice (an empty Lua list comes as {})
 const ids = (Q.get('id') || all.map(t => t.id).join(',')).split(',');
 
 const rng = s => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;

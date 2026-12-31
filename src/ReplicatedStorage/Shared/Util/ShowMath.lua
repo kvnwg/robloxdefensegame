@@ -20,26 +20,6 @@ function ShowMath.Path(points, times, arcs, t: number)
 	return points[n], n, 1, true
 end
 
--- How long a way is (its corners on the ground).
-function ShowMath.Length(way): number
-	local n = 0
-	for i = 2, #way do n += (way[i] - way[i - 1]).Magnitude end
-	return n
-end
-
--- The points and times of something that leaves `from`, is on the ground at way[1] after `air` seconds and then goes along the
--- corners of its way (the act's t:Path) in `seconds`, at one speed.
-function ShowMath.Follow(from: Vector3, air: number, way, seconds: number)
-	local points, times, length = { from, way[1] }, { 0, air }, ShowMath.Length(way)
-	local at = air
-	for i = 2, #way do
-		at += seconds * (way[i] - way[i - 1]).Magnitude / math.max(length, 1e-3)
-		table.insert(points, way[i])
-		table.insert(times, at)
-	end
-	return points, times
-end
-
 -- The shared beat: how many beats since the server started, whole and rest (0-1).
 function ShowMath.Beat(now: number, perSecond: number): (number, number)
 	local b = now * perSecond

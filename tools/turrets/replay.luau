@@ -4,7 +4,8 @@
 -- (world.luau). film.luau uses it for "Real:<Id>", show_tests.luau to check that the act and the show speak the same language.
 --   local step, R = Replay(W, id, { Height = 9 (the wall it stands on, 0 = the ground), Mobs = 24, Health = seconds of its DPS each,
 --     Gap = seconds between them, From = Z they come from, Mutation, Seed })
---   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems()
+--   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
+--   R.Act = the act's own table (its t), R.Stop()
 local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3.new, roblox.CFrame.new
@@ -19,13 +20,15 @@ return function(W, id, o)
 	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation })
 	local item = obj.Item
 	local dps = item.Stats.Damage * item.Stats.FireRate
-	-- (Lune keeps Vector3s with 32 bits: the server's time is a plain number, both sides have the same)
+	-- one clock for both sides (a second replay goes on from the first)
+	local late = W.Now - S.rbx.Clock() - 1e6
+	if late > 0 then S.rbx.Advance(late) end
 	W.Now = S.rbx.Clock() + 1e6
-	W.Start()
+	if not W.Show then W.Start() end
 	local model = W.Place(id, CF(0, high, 3), { Act = item.Act, ModelScale = item.ModelScale, Rarity = item.Rarity })
 	model:SetAttribute("Mutation", o.Mutation)
 
-	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems }
+	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj) }
 	local mine = {} -- server monster -> client model
 	local function conv(v)
 		if type(v) ~= "table" then return v end
@@ -58,6 +61,12 @@ return function(W, id, o)
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true }
 
 	local mobs, made, start, dead = {}, 0, W.Now, {}
+	function R.Stop()
+		S.rbx.OnSend = nil
+		model:Destroy()
+		for _, e in ipairs(mobs) do e.M:Destroy() end
+		for _, e in ipairs(dead) do e.M:Destroy() end
+	end
 	return function(dt)
 		while made < (o.Mobs or 24) and W.Now - start >= made * (o.Gap or 0.25) do
 			made += 1

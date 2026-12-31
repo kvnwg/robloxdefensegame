@@ -260,6 +260,12 @@ W.Require = function(path)
 	for name in path:gmatch("[^.]+") do at = at:WaitForChild(name) end
 	return requireAny(at)
 end
+-- a show that isn't in the game (example.luau)
+function W.AddShow(id, source)
+	local m = new("ModuleScript")
+	m.Name, m.Parent = id, controllers:WaitForChild("TurretShows")
+	raw[m].Path, raw[m].Source = id, source
+end
 W.Shared = function(folder, name) return C.requireInst(C.shared[folder][name]) end
 
 ---------------------------------------------------------------- turrets and monsters

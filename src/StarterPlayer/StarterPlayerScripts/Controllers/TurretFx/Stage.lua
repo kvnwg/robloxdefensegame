@@ -14,7 +14,7 @@
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
---                there are too many. s:Grow(throw, studs), s:End(throw), s:Stick(throw, prop, off, size) = one more prop on it
+--                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:End(throw), s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Cube(at, size, colour, seconds, o)    a cube of its own (Pools.Cube)
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
 --   s:Dust(at, n, colour, size), s:Spark(at, n, colour, size)    soft puffs, bright sparks

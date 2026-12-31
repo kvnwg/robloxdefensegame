@@ -6,7 +6,9 @@
 --   B. what the rest of the game needs: Hitbox, Head with YawPivot and Muzzle, a pivot for every group, anchored, not queried
 --   C. where it is: on its foot, nothing under it, nothing in the wall behind it, its middle in the middle
 --   D. no two turrets look alike
---   E. its show (Controllers.TurretShows.<Id>): the groups and sounds it names exist
+--   E. its show (Controllers.TurretShows.<Id>): the groups and sounds it names exist, and it has a handler for every message
+--      and reads every state its act (Services.Acts.<Id>) sends
+-- Without ids also the example builders copy from the document (example.luau).
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local L = require("../gadgets/loader")
@@ -22,6 +24,7 @@ local OUT = 0.3        -- studs the trim may stand out of it
 local LOW = 0.6        -- what is lower than this belongs to the foot
 local SAME = 0.3       -- the most two turrets may share (parts of the same size and colour)
 local SHOWS = "src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/"
+local ACTS = "src/ServerScriptService/Services/Acts/"
 
 local pass, fail = 0, 0
 local function check(name, cond, detail)
@@ -54,6 +57,7 @@ local function visible(model)
 end
 
 local ids = #process.args > 0 and process.args or Stub.Models()
+if #process.args == 0 then table.insert(ids, require("./example").Id) end
 local looks = {}
 for _, id in ipairs(ids) do
 	local item = Stub.Item(id)
@@ -155,7 +159,17 @@ for _, id in ipairs(ids) do
 		for name in src:gmatch('Sound%("(%w+)"') do
 			check(id .. " show", Audio.Sfx[name] ~= nil, "no sound " .. name .. " in Data.Audio")
 		end
-	else
+		if fs.isFile(ACTS .. id .. ".lua") then
+			local act = fs.readFile(ACTS .. id .. ".lua")
+			for name in act:gmatch('t:Show%("(%w+)"') do
+				check(id .. " show", src:find("On%." .. name .. "%f[%W]") ~= nil, "no On." .. name .. ", which its act sends")
+			end
+			for name in act:gmatch('t:Set%("(%w+)"') do
+				check(id .. " show", src:find("OnSet%." .. name .. "%f[%W]") or src:find("State%." .. name .. "%f[%W]") or src:find("st%." .. name .. "%f[%W]"),
+					"never reads the state " .. name .. ", which its act sets")
+			end
+		end
+	elseif id ~= "Popgun" then
 		print("(" .. id .. " has no show yet)")
 	end
 	print(string.format("%-18s %-10s %d parts, %.1f studs tall at scale 1", id, item.Rarity, #parts, (function()

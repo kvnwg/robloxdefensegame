@@ -6,6 +6,7 @@ local Cfg = require(RS.Shared.Data.TurretShow)
 local TurretKit = require(RS.Shared.Util.TurretKit)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local ShowMath = require(RS.Shared.Util.ShowMath)
+local ActPath = require(RS.Shared.Util.ActPath)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Pools = {}
@@ -57,12 +58,14 @@ local throws = {}
 -- Sends a prop along a path (ShowMath.Path); it turns as it goes. o = {
 --   At = server time its clock starts, Mutation = the turret's (its colours),
 --   Radius = the prop's own radius as its build function makes it, Studs = the radius it is drawn with (Pools.Grow changes it),
---   Slow = { from, seconds }: from then on it slows down evenly and stops after `seconds` (its way still ends at times[n]),
---   Hops = { n, high }: small bounces on the way after points[2], n of them, the first `high` studs, each lower,
---   OnLeg(i, point) each time it reaches a point, OnHop(point) each time it lands, OnEnd(point) }
+--   Way = the corners the act sent (Util.ActPath): from the last of `points` on it rolls along them for Roll seconds, just where
+--     the server has it; Slow = true: it slows down evenly to a stop. OnLand(point) as it comes down on the way,
+--   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
+--   OnLeg(i, point) each time it reaches a point in between, OnEnd(point) }
 function Pools.Throw(build, item, points, times, arcs, o)
 	if #throws >= cap(Cfg.MaxThrows) then return nil end
 	local studs = o.Studs or o.Radius
+	if o.Way then o.Length = ActPath.Length(o.Way) end
 	local w = { Prop = takeProp(build, item, o.Mutation or ""), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = CFrame.identity,
 		Last = points[1], Extra = {}, Studs = studs, Want = studs, Hop = 0 }
 	table.insert(throws, w)
@@ -110,39 +113,46 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		local w = throws[i]
 		local o = w.O
 		local t = now - w.At
-		if o.Slow and t > o.Slow[1] then
-			local u = math.min((t - o.Slow[1]) / math.max(o.Slow[2], 1e-3), 1)
-			t = u < 1 and o.Slow[1] + o.Slow[2] * u * (2 - u) or t
-		end
+		local r = w.Studs + (w.Want - w.Studs) * math.min(dt * 9, 1)
+		w.Studs = r
 		local at, leg, k, over = ShowMath.Path(w.P, w.T, w.H, t)
-		if t == math.huge then at = w.Ground or at end -- (ended before its time)
-		w.Ground = at
 		while w.Leg < leg or (over and w.Leg <= #w.P) do -- (every point it passed since the last frame, in order)
 			local reached = w.Leg
 			w.Leg += 1
 			if o.OnLeg and reached < #w.P and t < math.huge then o.OnLeg(reached, w.P[reached]) end
 			if reached == #w.P then break end
 		end
+		-- it leaves from its middle and touches the ground with its underside
+		local up = r * (o.Way and (leg == #w.P and k or 0) or leg > 2 and 1 or k)
+		if o.Way and over then
+			k = math.min((t - w.T[#w.T]) / math.max(o.Roll, 1e-3), 1)
+			over = k >= 1
+			at = ActPath.At(o.Way, o.Length * (o.Slow and k * (2 - k) or k))
+			up = r
+			if not w.Landed then
+				w.Landed = true
+				if o.OnLand and t < math.huge then o.OnLand(o.Way[1]) end
+			end
+			if o.Hops then
+				local u = k * o.Hops[1]
+				local hop = math.floor(u)
+				up += o.Hops[2] / (hop + 1) ^ 1.3 * 4 * (u - hop) * (1 - u + hop)
+				if hop > w.Hop and not over then
+					w.Hop = hop
+					if o.OnHop then o.OnHop(at) end
+				end
+			end
+		end
+		if t == math.huge then at = w.Ground or at end -- (ended before its time)
+		w.Ground = at
 		if over then
 			endThrow(i)
 			if o.OnEnd then o.OnEnd(at) end
 			continue
 		end
-		w.Studs += (w.Want - w.Studs) * math.min(dt * 9, 1)
-		local r = w.Studs
 		local f = r / o.Radius
 		resize(w.Prop, f)
-		-- it leaves from its middle and touches with its underside
-		local mid = at + UP * (r * (leg > 2 and 1 or k))
-		if o.Hops and t > w.T[2] then
-			local u = (t - w.T[2]) / math.max(w.T[#w.T] - w.T[2], 1e-3) * o.Hops[1]
-			local hop = math.floor(u)
-			mid += UP * (o.Hops[2] / (hop + 1) ^ 1.3 * 4 * (u - hop) * (1 - u + hop))
-			if hop > w.Hop then
-				w.Hop = hop
-				if o.OnHop then o.OnHop(at) end
-			end
-		end
+		local mid = at + UP * up
 		local move = mid - w.Last
 		local flat = Vector3.new(move.X, 0, move.Z)
 		if flat.Magnitude > 1e-3 then

@@ -8,6 +8,9 @@
 --   D. what a rarity may show: cubes, sounds, shaking, the screen; Settings > Performance
 --   E. held monsters: every pose ends, "Gone" never stays hidden, one that died in there never shows again, shrugs
 --   F. turrets that go in the middle of a throw
+--   G. the real acts (Services.Acts, in harness.luau) fight, the shows get every message they send (replay.luau): each has a
+--      handler, none warns, and what the server hits with is where the client draws it
+--   H. the example builders copy from TURRET-BUILD.md
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local W = require("./world")
@@ -124,7 +127,7 @@ for _, id in ipairs({ "RockGoat", "SnowballRoller", "DiscoBall" }) do
 		run(0.2)
 	end
 end
-do -- a golden goat throws a golden boulder, a plain one a grey one
+do -- a golden goat throws a golden boulder, a plain one a stone one
 	local function colour(mutation)
 		local m, item = W.Place("RockGoat", CF(0, 0, 0))
 		m:SetAttribute("Mutation", mutation)
@@ -318,6 +321,95 @@ for _, id in ipairs({ "RockGoat", "SnowballRoller", "DiscoBall" }) do
 	local lit = 0
 	for _, b in ipairs(W.Workspace:GetDescendants()) do if b.ClassName == "Beam" and b.Enabled then lit += 1 end end
 	check(id .. ": its lights are out", lit == 0, lit)
+end
+
+---------------------------------------------------------------- G
+do
+	local fs = require("@lune/fs")
+	local Replay = require("./replay")
+	local function flat(a, b) return math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2) end
+	-- the drawn thing of that name nearest to a point, not one of the turret's own
+	local function drawn(name, model, at)
+		local best = math.huge
+		for _, p in ipairs(W.Workspace:GetDescendants()) do
+			if p.Name == name and p:IsA("BasePart") and p.CFrame.Position.Y > -500 and not p:IsDescendantOf(model) then best = math.min(best, flat(p.CFrame.Position, at)) end
+		end
+		return best
+	end
+	local WHERE = { -- how far the server's thing is from the client's, now
+		RockGoat = function(R)
+			local most = 0
+			for _, r in ipairs(R.Act.Rocks) do if r.Landed and r.Ends > W.Now - 1e6 + 0.05 then most = math.max(most, drawn("Boulder", R.Model, r.At)) end end
+			return most, 0.6
+		end,
+		SnowballRoller = function(R)
+			local most = 0
+			for _, b in ipairs(R.Act.Balls) do
+				local d = (W.Now - 1e6 - b.From) * R.Act.A.Speed
+				if d > 0 and d < b.Length then most = math.max(most, drawn("Snowball", R.Model, (W.Shared("Util", "ActPath").At(b.Way, d)))) end
+			end
+			return most, 1
+		end,
+		DiscoBall = function(R)
+			local core = R.Model:FindFirstChild("MirrorCore", true)
+			for _, p in ipairs(R.Model:GetDescendants()) do if p.Name == "MirrorCore" then core = p end end
+			return R.Act.Sent and R.Now > 5 and flat(core.CFrame.Position, R.Act.Spot) or 0, 5
+		end,
+	}
+	W.Camera.CFrame = CF(26, 22, -48) * roblox.CFrame.Angles(0, math.pi - 0.5, 0) * roblox.CFrame.Angles(math.rad(-22), 0, 0)
+	for _, f in ipairs(fs.readDir("src/ServerScriptService/Services/Acts")) do
+		local id = f:match("^(%w+)%.lua$")
+		local show = fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/" .. id .. ".lua") and W.Require("TurretShows." .. id)
+		if not show then print("(" .. id .. " has an act and no show yet)") continue end
+		for _, high in ipairs({ 9, 0 }) do
+			local step, R = Replay(W, id, { Height = high, Mobs = 30 })
+			local most, limit, t0 = 0, 0, W.Now
+			run(18, function()
+				R.Now = W.Now - t0
+				if WHERE[id] then -- (asked before the server's next step: both are at the same moment)
+					local d, l = WHERE[id](R)
+					most, limit = math.max(most, d), l
+				end
+				step(1 / 60)
+			end)
+			local n = 0
+			for name, times in pairs(R.Got) do
+				n += times
+				check(id .. " handles " .. name, show.On and show.On[name] ~= nil, "no On." .. name)
+			end
+			check(id .. " sends something", n > 0)
+			check(id .. " replay: no warnings", #W.Warns == 0, warned())
+			check(id .. " replay: no server errors", #R.Problems() == 0, table.concat(R.Problems(), " | "))
+			check(id .. " is drawn where it hits", most <= limit, string.format("%.2f studs off", most))
+			print(string.format("%s from %d studs up: %d messages, %d killed%s", id, high, n, R.Killed, WHERE[id] and string.format(", at most %.2f studs off", most) or ""))
+			R.Stop()
+			run(4)
+			local throws, cubes = W.Pools.Counts()
+			check(id .. " replay: all back in the pools", throws == 0 and cubes == 0, throws .. ", " .. cubes)
+		end
+	end
+end
+
+---------------------------------------------------------------- H
+do
+	local Example = require("./example")
+	W.AddShow(Example.Id, Example.Show)
+	W.Camera.CFrame = CF(0, 14, -34) * roblox.CFrame.Angles(0, math.pi, 0) * roblox.CFrame.Angles(math.rad(-14), 0, 0)
+	local m = W.Place(Example.Id, CF(0, 0, 0))
+	run(0.1)
+	local sounds = #W.Sounds
+	for _ = 1, 3 do
+		W.Send(m, "Cork", V(0, 2.8, -2.2), V(2, 1.7, -18), 0.6)
+		run(0.6)
+		W.Send(m, "Bang", V(2, 1.7, -18), 4)
+		run(0.6)
+	end
+	run(2)
+	local throws, cubes = W.Pools.Counts()
+	check("the example in the document: no warnings", #W.Warns == 0, warned())
+	check("the example in the document: it is heard", #W.Sounds - sounds == 6, #W.Sounds - sounds)
+	check("the example in the document: all back in the pools", throws == 0 and cubes == 0, throws .. ", " .. cubes)
+	m:Destroy()
 end
 
 print(string.format("%d passed, %d failed", pass, fail))
