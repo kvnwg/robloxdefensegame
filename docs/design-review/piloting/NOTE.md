@@ -227,6 +227,8 @@ Click, and it flies at whoever is nearest to your pointer. Then you say who gets
 bang bigger, and the ring that closes in on whoever has it is the time you have left. Too slow, and it goes off in their hands.
 - **Round 1:** three potatoes at once (the turret's own went on beside yours), the monsters small, the rings and the line thin.
 - **Round 2:** one potato; a nearer camera; a thicker ring and a line to whom it would go. The word stands on the grass and not on them.
+- With `GameConfig.Combos` on: in the hands of one that somebody else set on fire it goes off at once, as big as it gets ("EXTRA CRISPY!"), as
+  it does without a pilot. Tested, not filmed.
 
 ## Disco Ball: you're the DJ
 The ball flies where you point, and a ring runs out from under it with every beat: tap just as it meets the eight lamps. On the beat a lamp
