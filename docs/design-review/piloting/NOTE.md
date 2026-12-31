@@ -28,6 +28,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Shrink Lamp | `lamp-desktop.jpg` | `lamp-phone.jpg` | `lamp-others.jpg` |
 | Ghost Train | `train-desktop.jpg` | `train-phone.jpg` | `train-others.jpg` |
 | Grave Digger | `grave-desktop.jpg` | `grave-phone.jpg` | `grave-others.jpg` |
+| Castle Giant | `giant-desktop.jpg` | `giant-phone.jpg` | `giant-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg` | `chest-phone.jpg` | `chest-others.jpg` (night) |
@@ -37,7 +38,8 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
 Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
 Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
-Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others,
+Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
+`CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8),
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
 
@@ -340,3 +342,24 @@ eight of them at most. So you go to and fro between the thickest crowd and your 
 - In the bench a perfect hand is hardly better than an average one here (the shovel reaches everybody near him), and against the same turret with nobody on it he does
   more on a high wall (2.2x) than on a low one (1.9x): what he does himself is the same everywhere, by itself he throws less far from up there.
 - Open: graves he has walked away from can be outside of the picture; the nearest one within 16 studs is always in it.
+
+## Castle Giant: two fists
+The castle's arm goes into the ground and both come up among the monsters, as tall as a house, one for each hand. Left, right, left, right: every blow lights the
+two up a little more. After four you read NOW BOTH!: press both and the open hands clap round everybody who stands there, with what every blow has put aside.
+- **Round 1:** the words were nowhere (they need `Word = { X, Y }`), its own third fist came up between the two, and the gauge lay across the arms. -> Words over the
+  middle, its own fists go when somebody gets on, the camera looks down on the arms.
+- **Round 2:** with the arms 12 studs apart the lane between them was the worst place to stand for the player and the best for the monsters. -> 10 apart, wider blows,
+  the rings on the ground overlap in the middle. The same fist twice used to put the light out: it only doesn't light it any further now. Bad timing is no penalty.
+- **Its tests found** that the messages of two presses at once can come up to 0.15 s apart: the client says how far apart they were pressed, the server believes that
+  up to that much. And the pilot's own count of the light now follows the server's.
+- Two of them side by side (its twin): one arm is yours, the other castle goes on by itself.
+- Open: whether both mouse buttons at once feel natural, only Studio shows (A and D, both triggers and two thumbs work as well).
+
+## Three things found on the way
+- **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball
+  over to the server's could push it into a wall, and whoever is inside a wall doesn't meet it any more (yours rolled through, the server's slid along); and with
+  the hand turned right round, yours could turn left and the server's right. -> The pull stops at walls and is spread over all frames (before: a jerk 8 times a
+  second), and the ball goes round the way your hand went. 14 runs: 1.4 to 2.4 studs apart at the most (before: 1.9 to 3.7, once 10.4).
+- **Chicken Coop on a phone:** with the corn drawn from in front of the coop to behind it one end was outside of the picture. -> The farther apart the two ends, the
+  higher the camera; and no pointer (`PilotAim.Glide`) goes farther back than the lower edge of the picture.
+- **Every way:** a press counts where you pointed when you pressed, also when the next move came in the same frame (`PilotService`).
