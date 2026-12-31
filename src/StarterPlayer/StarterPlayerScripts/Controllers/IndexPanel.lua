@@ -467,6 +467,8 @@ function IndexPanel.Build(gui)
 		local found, total = rewardProgress(r, idx)
 		local claimed = idx.ClaimedRewards and idx.ClaimedRewards[r.Id]
 		local complete = found >= total and total > 0
+		-- a claimed section stays claimed when new items join it (the server keeps the reward): its bar stays full
+		if claimed then found = total end
 		local row = UIKit.new("Frame", {
 			Name = r.Id, BackgroundColor3 = CFG.TileColor, Size = UDim2.new(1, 0, 0, 62), LayoutOrder = order, ZIndex = 4,
 		}, rewardsFrame)
