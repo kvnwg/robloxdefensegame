@@ -2,7 +2,7 @@
 -- and he peeks out; the notes fly at the monsters and sting. At "Pop!" he shoots out over the crowd, twice his size, and yells:
 -- confetti, a ring over the ground, everybody runs. The rest of the tune he swings back into place.
 -- From the act (Services.Acts.JackInTheBox): Note(which of the tune, where it lands, seconds in the air); Pop(where, studs round
---   it, seconds until he is there, 0 to 1 of the tune played).
+--   it, seconds until he is there, 0 to 1 of the tune played). With a pilot: Track(where he would land).
 local ANG, rad, sin = CFrame.Angles, math.rad, math.sin
 local UP = Vector3.yAxis
 local TEAL, GOLD, PINK, PURPLE = Color3.fromHex("22c1b0"), Color3.fromHex("ffc93a"), Color3.fromHex("ff6fa3"), Color3.fromHex("8a45d6")
@@ -74,12 +74,21 @@ local function neck(s, collar: CFrame, size)
 	end
 end
 
-function Show.On.Note(s, which, at, fly)
-	local pop = s.A.PopAt
-	s.In = which < pop
+-- a note is played: its sound, and the lid jumps
+function Show.Chime(s, which)
+	s.In = which < s.A.PopAt
 	s.Heard, s.Beat = s.At, s.At
-	s.Turns = (s.Turns or 0) + 1
 	s:Sound("JackNote", nil, { Speed = 0.9 * 2 ^ (s.A.Tune[which][1] / 12) })
+end
+
+function Show.On.Note(s, which, at, fly)
+	s.Turns = (s.Turns or 0) + 1
+	Show.Chime(s, which)
+	Show.Toss(s, which, at, fly)
+end
+
+-- and flies at somebody
+function Show.Toss(s, which, at, fly)
 	local from = s:Point("Head", 0, 2.7, -0.6)
 	s:Throw("Note" .. (which % 4 + 1), { from, at }, { 0, fly }, { 0, 2 + (at - from).Magnitude * 0.08 }, {
 		Radius = 1, Studs = 1.25, Upright = true, Turn = (s.Groups.Head.World or s.Hitbox.CFrame).Rotation,
@@ -90,7 +99,14 @@ function Show.On.Note(s, which, at, fly)
 	})
 end
 
+function Show.On.Track() end
+
 function Show.On.Pop(s, at, radius, jump, much)
+	local P = s.Model:GetAttribute("Piloting") and s.A.Pilot -- (a pilot has the next tune to play: he yells short, and is back soon)
+	Show.Pop(s, at, radius, jump, much, P and P.Yell or HOLD, P and P.Home or BACK)
+end
+
+function Show.Pop(s, at, radius, jump, much, HOLD, BACK)
 	local g = s.Groups
 	local big = BIG[1] + (BIG[2] - BIG[1]) * much
 	local whole = jump + HOLD + BACK
@@ -144,7 +160,7 @@ function Show.Step(s, dt, now)
 	local g = s.Groups
 	local winding = s.In and now - (s.Heard or 0) < 3
 	-- the crank: a quarter turn a note
-	s.Angle = (s.Angle or 0) + ((s.Turns or 0) * 90 - (s.Angle or 0)) * math.min(dt * 12, 1)
+	if not s.Hand then s.Angle = (s.Angle or 0) + ((s.Turns or 0) * 90 - (s.Angle or 0)) * math.min(dt * 12, 1) end -- (s.Hand: your own does it)
 	g.Crank.CF = ANG(rad(-s.Angle), 0, 0)
 	if s.Plays.Pop then return end
 	-- into the box and out again

@@ -7,7 +7,7 @@
 --   * Phones: a gold round button bottom left with the way's word, GET OFF where the jump button is, "DRAG STEER" as the only key.
 --   * Ways with something to keep in balance: a slim upright meter beside what you aim at (Meter), gold where it should be.
 --   * While a menu is open a Modal button frees the mouse.
--- PUBLIC: Build(handlers), Show(P, jump), Hide(), Step(skill, playing, dt), Word(text, color, big), Press(down), Hints(), Place(), Visibility()
+-- PUBLIC: Build(handlers), Show(P, jump), Hide(), Step(skill, playing, dt), Word(text, color, big), Label(text), Press(down), Hints(), Place(), Visibility()
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
@@ -131,7 +131,7 @@ function PilotHud.Hints()
 		word(K.Move)
 		if K.Button then
 			image(Enum.KeyCode.ButtonR2)
-			word(K.Hold and "HOLD: " .. K.Button or K.Button)
+			word(K.Hold and "HOLD: " .. shown.Label or shown.Label)
 		end
 		if waiting then
 			image(Enum.KeyCode.ButtonY)
@@ -145,7 +145,7 @@ function PilotHud.Hints()
 	word(K.Move)
 	if K.Button then
 		key(K.Hold and "HOLD CLICK" or "CLICK", true)
-		word(K.Button)
+		word(shown.Label)
 	end
 	if waiting then
 		key("SPACE")
@@ -253,6 +253,18 @@ function PilotHud.Press(down: boolean)
 	if not ui or not isTouch() then return end
 	local M = UIKit.T.Motion
 	TweenService:Create(ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
+end
+
+-- what the button does right now (nil: what Act.Pilot.Keys says)
+function PilotHud.Label(text: string?)
+	if not ui or not shown then return end
+	text = text or shown.P.Keys.Button or ""
+	if text == shown.Label then return end
+	shown.Label = text
+	ui.Act.Text = text
+	PilotHud.Hints()
+	ui.Playing = nil -- (they are bright again, and settle again)
+	if ui.Touch.Visible then UIKit.popIn(ui.ActHolder) end
 end
 
 ---------------------------------------------------------------- what shows now
@@ -376,11 +388,11 @@ end
 -- P = the turret's Act.Pilot; jump = ManningHud.JumpRect() from before jumping went off
 function PilotHud.Show(P, jump)
 	if not ui then return end
-	shown = { P = P, Jump = jump }
+	shown = { P = P, Jump = jump, Label = P.Keys.Button or "" }
 	ui.High, ui.Bump, ui.Text, ui.Playing, ui.Bottom = 0, 0, nil, nil, nil
 	ui.Word.Visible, ui.WordAt = false, nil
 	PilotHud.Meter(nil)
-	ui.Act.Text = P.Keys.Button or ""
+	ui.Act.Text = shown.Label
 	ui.ActScale.Scale = 1
 	PilotHud.Hints()
 	PilotHud.Place()

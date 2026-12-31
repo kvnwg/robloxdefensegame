@@ -2,6 +2,9 @@
 -- with a pop and swing back home. Every kill pops one more out of the hole: the nest swells and shakes.
 -- From the act (Services.Acts.HornetHive): Sting(monsters, one for each hornet, seconds till the first sting; then one every
 --   Act.Apart). State: Swarm = hornets now.
+-- With a pilot they fly in a string behind the first one (s.Lead: your own pointer, or what Track(where) says) and jab whoever they brush
+--   (Show.Jab, from your own screen; for others Jab(monsters)).
+local Heads = require(script.Parent.Parent.TurretFx.Heads)
 local YELLOW, BLACK, WING = Color3.fromHex("ffc21f"), Color3.fromHex("2b2320"), Color3.fromHex("eaf6ff")
 local POP = { Color3.fromHex("ffd84a"), Color3.fromHex("ffffff"), Color3.fromHex("ff8a2b") }
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
@@ -26,6 +29,12 @@ function Show.Props.Hornet(k)
 	k:Box("Tail", "HornetSting", 0, -0.12, 1.4, 0.14, 0.14, 0.4, k.C.Steel)
 end
 
+-- the bump on the head of somebody they stung (with a pilot: it stays till they can sting there again)
+function Show.Props.Welt(k)
+	k:Box(nil, "Welt", 0, 0.2, 0, 0.8, 0.5, 0.8, Color3.fromHex("ff5a4a"))
+	k:Box(nil, "Welt", 0, 0.55, 0, 0.46, 0.36, 0.46, Color3.fromHex("ff9d8c"))
+end
+
 -- where hornet i circles when it is home
 local function round(s, i, now)
 	local hole = s:Point("Nest", 0, 4, -0.35)
@@ -45,7 +54,7 @@ local function middle(b, last)
 end
 
 function Show.Setup(s)
-	s.Bugs = {}
+	s.Bugs, s.Welts = {}, {}
 	s.Fat = 0
 end
 
@@ -82,8 +91,119 @@ function Show.On.Sting(s, list, fly)
 	end
 end
 
+---------------------------------------------------------------- with a pilot
+-- the first of them is at `at` (on the ground): the others come after it the way it went
+function Show.Lead(s, at, now)
+	local L = s.Lead
+	if not L then
+		L = { Way = {}, Speed = 0 }
+		s.Lead = L
+	end
+	local last = L.Way[#L.Way]
+	if last and now > last.T then
+		L.Speed += ((at - last.At).Magnitude / (now - last.T) - L.Speed) * math.min((now - last.T) * 8, 1)
+	end
+	L.At = at
+	table.insert(L.Way, { At = at, T = now })
+	while #L.Way > 2 and now - L.Way[2].T > 1.2 do table.remove(L.Way, 1) end
+	if L.Speed > 14 and now - (L.Hum or 0) > 0.55 then
+		L.Hum = now
+		s:Sound("HiveBuzz", at, { Speed = 0.9 + math.min(L.Speed, 70) * 0.006 })
+	end
+end
+
+-- where the first of them was at time t
+function Show.Ago(L, t)
+	local way = L.Way
+	for n = #way, 2, -1 do
+		local a, b = way[n - 1], way[n]
+		if t >= a.T then return a.At:Lerp(b.At, math.clamp((t - a.T) / math.max(b.T - a.T, 1e-3), 0, 1)) end
+	end
+	return way[1].At
+end
+
+-- hornet i in the string; standing still they swarm round it
+local function strung(s, L, i, now)
+	local at = Show.Ago(L, now - (i - 1) * s.A.Pilot.String)
+	local a = now * (5 + i % 3 * 1.1) * (i % 2 == 0 and 1 or -1) + i * 2.4
+	local r = (0.5 + 1.9 * math.max(1 - L.Speed / 30, 0)) * (0.7 + i % 3 * 0.3)
+	return at + V3(cos(a) * r, s.A.Pilot.Up + sin(now * 6 + i * 1.7) * (0.4 + 0.3 * r), sin(a) * r)
+end
+
+local WELTS = 16 -- bumps at once, less for every hornet (what moves in a frame stays about the same)
+
+-- one of them is stung: the next hornet jabs at it out of the string
+function Show.Jab(s, m)
+	local n = #s.Bugs
+	if n == 0 then return end
+	s.Jabs = (s.Jabs or 0) % n + 1
+	local b = s.Bugs[s.Jabs]
+	b.From, b.Prey = b.At, m
+	b.Dart, b.Goal = s.At, middle(b, b.At)
+	s:Burst(b.Goal, POP, 2, { Speed = 8, Size = 0.34, Life = 0.35 })
+	s:Spark(b.Goal, 3, POP[1], 0.9)
+	s:Sound("HiveSting", b.Goal, { Speed = 0.94 + 0.12 * math.random() })
+	if #s.Welts < (WELTS - n * 0.7) * (s.Low and 0.5 or 1) then
+		local a = s:Actor("Welt", 0.2)
+		if a then table.insert(s.Welts, { A = a, M = m, From = s.At, Till = s.At + (m:GetAttribute("IsBoss") and s.A.Pilot.AgainBoss or s.A.Pilot.Again) }) end
+	end
+end
+
+local function welts(s, now)
+	for i = #s.Welts, 1, -1 do
+		local w = s.Welts[i]
+		if not w.M.Parent or now >= w.Till or not s.Lead then
+			s:Free(w.A)
+			table.remove(s.Welts, i)
+		else
+			local k, left = (now - w.From) / 0.22, (w.Till - now) / 0.2
+			local head, off, wide = Heads.Of(w.M)
+			local pop = k < 1 and k * (1 + 0.9 * sin(k * math.pi)) or 1 + 0.08 * sin(now * 16)
+			w.A.CF = head.CFrame * off * ANG(0, 0, 0.18)
+			w.A.Size = math.clamp(wide * 0.5, 0.7, 2.6) * math.max(pop * math.min(left, 1), 0.05)
+		end
+	end
+end
+
+function Show.On.Track(s, at)
+	s.Told = { At = at, Till = s.At + 4 }
+end
+
+function Show.On.Jab(s, list)
+	for i, m in ipairs(list) do
+		if m and i <= 4 then Show.Jab(s, m) end
+	end
+end
+
+local DART = 0.24 -- seconds a jab out of the string takes
+local STREAK = 4 -- pieces of the streak behind them
+
 function Show.Step(s, dt, now)
 	local g = s.Groups
+	-- (somebody else's: after what the server says)
+	local told = s.Told
+	if told and not s.Mine then
+		if now > told.Till or not s.Model:GetAttribute("Piloting") then
+			s.Told, s.Lead = nil, nil
+		else
+			local from = s.Lead and s.Lead.At or told.At
+			Show.Lead(s, from:Lerp(told.At, 1 - math.exp(-10 * dt)), now)
+		end
+	end
+	local lead = s.Lead
+	-- (a yellow streak where they went)
+	for i = 1, STREAK do
+		local a = lead and lead.Speed > 8 and Show.Ago(lead, now - (i - 1) * 0.07)
+		local b = a and Show.Ago(lead, now - i * 0.07)
+		if b and (b - a).Magnitude > 0.2 then
+			local up = V3(0, s.A.Pilot.Up, 0)
+			s:Beam("Streak" .. i, a + up, b + up, 1.3 * (1 - (i - 1) / STREAK), 1.3 * (1 - i / STREAK), POP[1], 0.05 + 0.13 * i)
+		else
+			s:Beam("Streak" .. i)
+		end
+	end
+	welts(s, now)
+	s.Large = (s.Large or 1) + ((lead and s.A.Pilot.Big or 1) - (s.Large or 1)) * math.min(dt * 5, 1)
 	local n = s.Known or s.A.Hornets
 	if s.Low then n = math.min(n, 6) end
 	for i = #s.Bugs, n + 1, -1 do -- (a new wave: the others go in to sleep)
@@ -114,8 +234,21 @@ function Show.Step(s, dt, now)
 				at = b.Back:Lerp(round(s, i, now), e) + up
 				look = k < 0.18 and b.Look or at - b.At
 			end
-		else
+		elseif lead then
 			b.T1 = nil
+			local want = strung(s, lead, i, now)
+			at = b.At:Lerp(want, 1 - math.exp(-16 * dt))
+			look = at - b.At
+			if b.Dart then
+				local k = (now - b.Dart) / DART
+				if k >= 1 then b.Dart = nil else
+					b.Goal = middle(b, b.Goal)
+					at = want:Lerp(b.Goal, sin(k * math.pi) ^ 0.6)
+					look = b.Goal - b.At
+				end
+			end
+		else
+			b.T1, b.Dart = nil, nil
 			local home = round(s, i, now)
 			-- (comes out of the hole, and never jumps)
 			at = b.At:Lerp(home, 1 - math.exp(-7 * dt))
@@ -128,10 +261,11 @@ function Show.Step(s, dt, now)
 		if b.Look.Magnitude < 0.05 then b.Look = V3(0, 0, -1) end
 		b.At = at
 		-- the jab: tail first, right when it stings
-		local jab = b.T1 and math.max(1 - math.abs(now - b.T1) / 0.13, 0) or 0
+		local hit = b.T1 or b.Dart and b.Dart + DART / 2
+		local jab = hit and math.max(1 - math.abs(now - hit) / 0.13, 0) or 0
 		local a = b.A
 		a.CF = CFrame.lookAt(at, at + b.Look) * ANG(rad(-75) * jab, 0, rad(10) * sin(now * 5 + i))
-		a.Size = SIZE * s.Scale * math.clamp((now - b.Born) / 0.25, 0.2, 1)
+		a.Size = SIZE * s.Large * s.Scale * math.clamp((now - b.Born) / 0.25, 0.2, 1)
 		local flap = rad(34) * sin(now * 70 + i)
 		a.Groups.WingL.CF, a.Groups.WingR.CF = ANG(0, 0, -flap - 0.25), ANG(0, 0, flap + 0.25)
 		a.Groups.Tail.CF = ANG(rad(24 + 8 * sin(now * 9 + i)) * (1 - jab) + rad(60) * jab, 0, 0)

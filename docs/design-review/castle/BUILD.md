@@ -154,3 +154,175 @@ The user is right: 9 x 9 studs inside with 3-stud doors is too tight for furnitu
 - **What the space is for:** air to walk and turn the camera in, not more clutter. The room's big piece stays with every set of doors, the ladder
   included (at most 2 in 100 rooms without it); furniture stands along the walls and in the corners, a table or a rug may take the middle.
 - **Budgets:** a room at most 18,000 triangles and 24 drawn parts (furniture apart), a wall 12,000 and 14; furniture as in Part D.
+
+## Part F: castle step 1, the rules (behind `GameConfig.Castle.On = false`)
+What the user asked: "how they latch on to eachother, and if i go inside, is there a way to walk through from one part to
+another", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on from that
+piece", "freedom. where they can build their unique looking castles as well". The plan: `PROPOSAL.md`. With the switch off nothing
+of this runs and today's structures work as before. Not seen in Studio.
+
+**Decisions (made while building, all in data):**
+- **The step is 4.5 studs, not 4.** Cubes are 0.75 studs, rooms 18 x 18, walls 4.5 thick, doorways 4.5 wide; none of them is a
+  multiple of 4, so 4-stud steps would leave slits. One unit = 4.5 studs = 6 cubes. "Touch over at least 4 studs" = one unit.
+- **One lattice for the whole map,** steps of 3 cubes (2.25 studs) from the map centre, storeys of 16 cubes (12 studs), quarter
+  turns. The half unit is there so that a wall can sit in the middle of a room's side. Whatever is built apart can be joined later.
+- **45 degrees is a shape:** turning a wall by 45 degrees makes it a slanted wall (a 4 x 4 unit corner whose two ends are exactly a
+  wall wide), turning on makes it a wall again. Eight positions for a wall, four for the rest.
+- **A castle stands on the flat ground** within `Castle.BuildRadius` (100) studs of the map centre (a ring there is 35 walls long).
+
+**1. Parts** (`Data.CastleParts.Build`, `Util.CastleGrid`; test `tools/castle/parts_tests.luau`). The shapes everybody may build,
+each costs 1 of the castle size:
+
+| Shape | Outside (studs) | What it is | Doorways | Health of a wall's |
+|---|---|---|---|---|
+| Wall | 18 x 4.5 | solid, a walk on top | - | 1 |
+| Slanted wall | fills an 18 x 18 corner, 5.3 thick | the same at 45 degrees | - | 1 |
+| Gate | 18 x 9 | a passage 9 wide and 9.75 high, a walk on top; only on the ground | both sides, the passage at both ends | 1.5 |
+| Room | 18 x 18 | hollow, 15 x 15 x 10.5 inside | every side | 1 |
+| Round tower | 18 across | hollow, 15 across inside | the middle of every side | 1 |
+| Square tower | 13.5 x 13.5 | hollow, 10.5 x 10.5 inside | every side | 0.9 |
+| Bridge | 18 x 4.5 | a walk with nothing under it | - | 0.6 |
+| Stairs | 4.5 x 18 | up 12 studs to a landing, from outside | - | 0.5 |
+
+`CastleGrid.Solids(shape, cuts)` gives what is solid as boxes (1 to 30 a part, and its battlements), with doorways, hatches and
+gaps in the battlements cut out. The server makes its invisible collision from them and the tests walk through them.
+
+**2. Joining** (`Util.CastleJoin`; numbers `Castle.Snap`; test `join_tests.luau`). `Spot(ix, shape, x, y, z, turn)` is what the
+build preview asks with the point under the pointer: the best place within 14 studs, on a side (its corners, its middle, unit
+steps from both corners) or on top (lined up, or up to half over the edge), green with its place or red with one line why.
+Touching more parts, lying in the middle or flush with a corner and staying the way it was turned count as a few studs nearer; a
+part turns by itself only where that is clearly better (a wall into a gap). `Check(ix, part)` is the rule alone, and the server
+asks it again. 2 ms a look in a castle of 60 parts without native code: ask when the pointer has moved, not every frame.
+
+**3. Standing** (`Util.CastleGraph`; numbers `Castle.Stand`; test `graph_tests.luau`).
+- A part stands on the ground, or on parts that stand with at least half of it over them, or it hangs on a neighbour it touches,
+  at most 2 parts out from what is held up from below (counted on upwards too, so nothing grows out over the edge forever).
+- When a part goes, whatever nothing holds any more falls straight down onto the highest part below it, or the ground (D9 "Falling
+  stacks"): a tower whose ground floor breaks sinks one storey and has to be broken again. It lies there as it fell, even with a
+  corner on something, until that goes too or the castle is built back up. All in the lattice, so nothing ever overlaps.
+- `With(ix, id)` names what would come down with a part, for the preview of taking it down.
+
+**4. Ways through** (`Util.CastleWays`; test `ways_tests.luau`, which walks through 100 castles cube by cube). Worked out from the
+parts whenever the castle changes, nothing to click:
+- **Side by side:** two rooms (also towers and gates) open into each other with a doorway 4.5 studs wide and 9 high where their
+  insides touch over at least that much, as near the middle of both as it can lie.
+- **One above the other:** a hatch and a ladder, in the back right corner of a room, the middle of a round tower, or wherever both
+  rooms have space; a tower gets one straight shaft. Hatches keep clear of the floor inside every doorway; where both don't fit
+  the ladder wins.
+- **Out onto a walk:** a room opens onto every wall, gate, bridge or roof that is level with its floor, so one crosses the gate from
+  tower to tower and walks out of an upper floor along the wall. Battlements have gaps wherever a walk goes on, in front of doors
+  and where a ladder comes up.
+- **Onto its own roof** by a ladder, only where nothing else leads there. A pointed roof has no walk.
+- **Stairs** lead from the ground, a walk or a room up to the walk they end at.
+- **In from outside:** through a gate; if no room has a way out, the first one gets a front door. A yard that nothing leads into
+  gets a door too.
+- **By hand:** any way has a name ("3-7", "3>5", "3^", "3@2") and can be shut and opened again; a room can get a door to the outside
+  on any side.
+- **In a fight** nothing is worked out anew: a doorway to a part that is broken, or has sunk to another storey, gets bars (a hatch in
+  the floor a lid). On the ground, and in a room that has no other way left, a player gets through the bars. Monsters never use a way:
+  for them a part is one solid box as wide as it is (5.).
+- **Not a way:** two rooms that touch with less than a doorway of their insides (offset by three quarters), and a squeeze past the
+  corner of a slanted wall: one may fit through, but no ladder or door is left out because of it.
+
+Tested by walking (a body 2 studs wide and 5.25 high that steps up 1.5 studs) through 60 random castles of 20 to 60 parts and 40
+where every part has a way to the rest: 110,708 checks. What CastleWays says is open is open, every doorway is 4.5 studs wide, and in
+the 40 one gets from the first room to every room, every walk and the highest place (up to 60 studs) without going outside.
+About 30 ms for a castle of 60 parts without native code, once per change.
+
+**5. Blocking and crumbling** (`Util.CastleState`, `Util.CastleBody`, `Services.CastleService`; tests `state_tests.luau`,
+`service_tests.luau`). A part is one number of health and one placed thing of `PlacementService`, so turrets, sight, shelter, tides,
+lava and eruptions treat it like every structure:
+- **A tiny bit left is a whole wall to a monster.** Its solid box is as wide as the part until health is 0. A slanted wall's box
+  reaches into the corners at its two ends, so that nothing squeezes past.
+- **Shots go over a stump.** Turrets look over what stands: a part with half its health stops shots half as high (in eighths,
+  `Castle.Stumps`; looked at again at most twice a second, `SightEvery`). The drawing's last row stays as low as it was.
+- **At 0 it breaks.** What only it held up comes straight down with its turrets and the players on it and loses 2.5% of its health a
+  stud (30% a storey, at most 50%, as falling stacks); one that doesn't survive that breaks too. Turrets on a broken part drop and
+  can break by that fall. A bridge with nothing at either end breaks (it has no legs).
+- **A turret keeps its place.** Anywhere on the sides and the top (Part A), never before a doorway or over a ladder; where one
+  hangs, a doorway that would open behind it stays walled up. A pointed roof turns into a flat one while a turret stands on it.
+- **In a fight** new parts may be built, but not where something stood that comes back ("Something broken is in the way").
+  Nothing is moved, turned or taken down.
+- Hits are told to clients at most ten times a second, with the spot, so the cubes there go first.
+
+**6. Building back up** (`CastleState.Raise`; the same tests). When the wave ends every part is back where it was built, whole, free:
+broken ones appear with 0 health and fill up (the drawing takes `Data.CastleParts.Rebuild.Seconds`, 3 s), fallen ones go back up with
+their turrets and whoever stands on them. A turret that lies where a part comes back is lifted onto it; destroyed turrets stay gone;
+the others stay where they landed. A wall is solid again once nobody stands in it. Nothing heals during a wave.
+
+**7. Castle size and toughness** (numbers `Castle.Size`, `Castle.Tough`). 12 parts, one more every 2 waves cleared, at most 60 (wave
+96). Every part costs 1 (`Cost`), a broken one keeps its place. In co-op each player has an even share and changes only their own
+parts (anybody those of someone who left). Every wall has the same health, `Tough`; a part has `Health` times that (a
+gate 1.5, rooms, towers and walls 1, a square tower 0.9 because it is smaller, a bridge 0.6, stairs 0.5). `Tough` = 100 x N^0.45 x mutation x trait of the best structure rolled in this run ("1 in
+N"), 150 before the first; a better one counts from the next break on. That is about what one wall or room of the same odds has
+today. RunState shows `CastleSize`, `CastleUsed`, `CastleTough`.
+- **For the balance step** (`tools/balance`): the model counts structures by their slots (`sim.wave_slots`) and health; with the
+  switch on it has to count a castle instead: parts a side (size / open sides), health = Tough x share, whole at the start of every
+  wave. The numbers above are first guesses and deliberately low.
+
+
+**8. Where monsters go** (`Util.CastleNav`, `Services.CastleHunt`; numbers `Castle.Nav`; tests `nav_tests.luau`, `hunt_tests.luau`,
+`hunt_bench.luau`). "So you choose where the fight happens" (PROPOSAL rule 6):
+- **The walls don't close:** round the castle and in through the opening, nothing is broken. A way more than 360 studs longer
+  than breaking a gate (720 for a wall) counts as closed, so a maze doesn't hold them for ever.
+- **They close:** to the gate, from every side of the map, wherever the player is in or on the castle. With several gates to the
+  nearest. Once a gate is down they go in there and not round to the next front door.
+- **No gate:** to the weakest wall in the way, on the side they come from.
+- **They are in** (or nothing closes): at the player; one who stands on a wall or in a tower: at that part.
+- A monster that has started on a part stays on it until it is gone; the ones behind it wait. The walls next to a gate are left
+  alone however big the crowd is.
+- Nobody hits, or goes for, something behind a castle wall: a player, a soldier, a bell, a bait. A turret on the ground that plugs
+  a hole is an obstacle like a wall.
+- **Flyers** rise over the castle and reach every roof (today's reach stops at 12 studs; that hasn't changed without a castle). Under
+  a roof one is safe until that roof is gone. **Ghosts** pass through, **leapers** jump one storey, **burrowers** come up behind the
+  wall, **bombers** run at the nearest part, as they do today. A ploughing boss stops at a castle wall.
+- **How:** one map of the ground (steps of 2.25 studs, 115 studs round the middle) and one field for every place monsters are after
+  and size of monster, shared by all of them. The map is worked out again only when what stands changes, a field when a player has
+  moved to another place, both a little every frame (`Work`); until they are ready the old ones serve. No path requests inside
+  the 115 studs. It doesn't matter which sides are open (D41): the field leads in from anywhere.
+
+Tested with the real EnemyService, PlacementService and CastleService: walks through 60 generated castles against a slow search cube
+by cube (where there is a way nothing is broken, where there is none something is), 30 sieges until the player's own part is down
+(5.8 parts on average with 40 parts built), 154 monsters of two sizes round 14 castles (all of them get to work, none in a wall).
+**Cost with 300 monsters and 60 parts** (Lune, compiled, its vectors are plain tables, a busy machine): the monsters' own step 4.5 to
+5.4 ms a frame at the walls against 4.2 without a castle, the ways 0.01 ms while nothing changes, 0.3 ms on average (at most 3.3) in
+the second after a part has gone, 0.15 to 0.2 (at most 2) while a player runs about in the open. The true figures only Studio can show.
+
+**9. Saving** (`Util.CastlePlan`; test `plan_tests.luau`).
+- **Checkpoint:** the plan (broken parts too), what was walled up by hand and the best structure roll go into the run's checkpoint;
+  CONTINUE puts it all up whole, then its turrets. The wave gamble moves it like the rest.
+- **Three designs** in the profile (`CastleDesigns`): save what you have built, and put it up again in a later run. It grows part
+  by part (0.12 s each) in an order in which everything has something to stand on, as far as the castle's size goes, and on in the
+  next breaks. It can be turned by quarters, because the monsters come from another side in every run (D41). A part that is
+  taken down stays down; what is in the way is left out until there is room. In co-op a design holds one's own parts only.
+- Every part of a save goes through the same rules as one a player places; what doesn't belong in it is cut out. A castle of 60
+  parts is about 6 KB.
+- For clients: `CastleRequest("Save", { Slot })`, `("Put", { Slot, Turn })` (Slot 0 stops), `("Designs")` -> three plans or false;
+  player attribute `CastleComing` = parts still to come.
+- **Left for the switch step:** a checkpoint from before the castle still holds today's structures. PROPOSAL: they go, their turrets
+  come back to the bag.
+
+**Picture:** `step1.jpg` (`tools/castle/step1_scene.luau`, `render.js`): the two sample castles and one thrown together by a test, from
+the side and cut open floor by floor, with the doorways, the ladders and one walk through each.
+
+**To try it in Studio** (`GameConfig.Castle.On = true`, a solo run, a break): ADMIN > TOOLS "Castle": *ring* and *eight sides* put a
+whole castle up part by part, *take down*, *report* (what stands, the monsters' maps and fields). "Hit structure 30%" and "Break
+structure" work on castle parts. While `Castle.Plain` is on the parts are the plain boxes one bumps into, redder as they are hurt.
+The old structures still go beside it; the build screen is the next step, so parts can't be placed by hand yet but with the remote:
+`game.ReplicatedStorage.Remotes.CastleRequest:InvokeServer("Build", { Shape = "Wall", X = 0, Z = -20, Level = 0, Turn = 0 })`.
+
+**What the next steps need from here**
+- **Build screen.** `Join.Spot` for the pointer (ask when it moves, 2 ms), `CastleBody.Things` for the ghost, `CastleWays.Of` with
+  the ghost put into a `Graph.Copy` to show the new doorways before one lets go, `Graph.With` for what would come down.
+  Requests: `Build`, `Move`, `Take`, `Look`, `Way`, `Save`, `Put`, `Designs`. RunState `CastleSize`, `CastleUsed`, `CastleTough`; player
+  `CastleComing`; the model attributes `CastleId`, `Health`, `MaxHealth`. It has to say where there is no way: a bridge needs to lie at
+  least 2.25 studs from a room's corner to get a door, and a round tower in the middle of four square ones has no room for a
+  ladder. A click on a wall towards the yard opens a door there (`Way`); by itself a yard gets one only when nothing else leads in.
+- **The cubes' looks of the new shapes.** `Draw` knows Wall and Room; it needs the slanted wall, gate, round and square tower,
+  bridge and stairs from the same `CastleGrid.Solids`, and has to read `Doors`, `Ladders`, `Holes`, `Bars` and `Keep` (places, not just
+  sides) and the box `Frame` where the model has one. Then `Castle.Plain = false`. Falling parts and the way back up need their
+  own show: a fallen part's model jumps with `FallDrop` and `FallAt`, a broken one waits in `workspace.CastleRuins` with `Health` 0.
+- **Materials.** Every part has its `Style` and `Roof` already, free and without strength; only looks to add.
+- **Special rooms.** A shape in `Data.CastleParts.Build` with a `Kind` of its own; `Cost`, `Health`, `Mounts` are data. What rolls them and
+  what they do is PROPOSAL's.
+- **The switch.** Old structures go, old checkpoints give their turrets back, the balance model counts castles.

@@ -13,6 +13,7 @@ Sight boxes (GameConfig.Placement.Sight.Kinds): upright boxes turned like the st
   "Deck"   only the top DeckThickness studs of the hitbox (platforms: shots pass under the deck, between the legs)
   "Solids" only item.Solids at full height (axe arches' legs, lightning fences' pylons: shots pass through the gaps)
   false    nothing (spiked rings, launch pads, war bells, flame braziers: low or open)
+  A castle part (item.Sight, Util.CastleBody) has boxes of its own, cut down to what still stands of it.
 Turrets never block. The structure a turret is mounted on and everything holding that one up (Chain, the same rule as
 PlacementService restsOn) never block that turret, so a roof turret shoots down past its own building and a turret on a
 wall slot through that wall. A box the eye is inside never blocks.
@@ -21,8 +22,9 @@ Used by the server (TurretService through PlacementService:SightPieces / SightSk
 (Controllers.SightShade, which shades a range ring's blind spots with Shade), so the ring shows the rule the server
 applies. Pure maths on plain numbers; tests: tools/sight/test_sight.luau (Lune).
 
-  Piece(key, cf, size, item, kind, cells?) -> piece { Key, X, Y, Z, UX, UZ, VX, VZ, SX, SY, SZ, Bottom, Top, Cells?,
-      DeckTop?, Boxes }   cf only needs Position, XVector, ZVector. cells: a fortress's rooms { X, Z, Half, H, Dead, Deck }
+  Piece(key, cf, size, item, kind, cells?, standing?) -> piece { Key, X, Y, Z, UX, UZ, VX, VZ, SX, SY, SZ, Bottom, Top, Cells?,
+      DeckTop?, Boxes }   cf only needs Position, XVector, ZVector. cells: a fortress's rooms { X, Z, Half, H, Dead, Deck };
+      standing: how high a castle part still stands, 0..1 (CastleBody.Standing)
   Chain(pieces, host, eyeY?) -> { [piece] = true }: host and everything holding it up (Sight.Joined: and what is joined
       to those, under the eye)
   View(ex, ey, ez, pieces, skip?, reach, bins?) -> a turret's view: the boxes within reach in angle buckets
@@ -68,7 +70,7 @@ function TurretSight.Mode(item, kind)
 	return m
 end
 
-function TurretSight.Piece(key, cf, size, item, kind, cells)
+function TurretSight.Piece(key, cf, size, item, kind, cells, standing)
 	local pos, xv, zv = cf.Position, cf.XVector, cf.ZVector
 	local p = {
 		Key = key, X = pos.X, Y = pos.Y, Z = pos.Z, UX = xv.X, UZ = xv.Z, VX = zv.X, VZ = zv.Z,
@@ -81,6 +83,17 @@ function TurretSight.Piece(key, cf, size, item, kind, cells)
 	end
 	local mode = TurretSight.Mode(item, kind)
 	local b = p.Boxes
+	if type(item) == "table" and item.Sight then
+		local up = size.Y * (standing or 1)
+		for _, s in ipairs(item.Sight) do
+			local top = min(s.Y1, up)
+			if top > s.Y0 then
+				table.insert(b, newBox(key, p.X + p.UX * s.X + p.VX * s.Z, p.Z + p.UZ * s.X + p.VZ * s.Z, p.UX, p.UZ, p.VX, p.VZ,
+					s.W / 2, s.D / 2, p.Bottom + s.Y0, p.Bottom + top))
+			end
+		end
+		return p
+	end
 	if mode == "Cells" and cells then
 		local deck = F.Deck or size.Y
 		for _, c in ipairs(cells) do

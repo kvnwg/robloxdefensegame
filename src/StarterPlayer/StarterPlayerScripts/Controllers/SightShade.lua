@@ -24,6 +24,7 @@ local GameConfig = require(RS.Shared.Data.GameConfig)
 local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
 local PlacementRules = require(RS.Shared.Util.PlacementRules)
 local TurretSight = require(RS.Shared.Util.TurretSight)
+local CastleBody = require(RS.Shared.Util.CastleBody)
 
 local SIGHT = GameConfig.Placement.Sight or {}
 local RING = SIGHT.Ring or {}
@@ -75,6 +76,11 @@ local function pieces()
 			if m:IsA("Model") and m:GetAttribute("Category") == "Structure" then
 				local hb = m.PrimaryPart
 				local item = ItemCatalog.ById[m:GetAttribute("ItemId") or ""]
+				local standing
+				if hb and not item and CastleBody.Of(m) then -- a castle part (GameConfig.Castle.On), as high as it still stands
+					item = CastleBody.Item(m:GetAttribute("Shape"), m:GetAttribute("Style"))
+					standing = CastleBody.Standing((m:GetAttribute("Health") or 0) / math.max(m:GetAttribute("MaxHealth") or 1, 1e-9))
+				end
 				if hb and item then -- (every structure, as on the server: the ones that never block can still hold one up)
 					-- a fortress's rooms as the server keeps them (CellsDown: fallen, Decked: cut down to the deck)
 					local cells
@@ -87,7 +93,7 @@ local function pieces()
 								Deck = decked[i] }
 						end
 					end
-					local p = TurretSight.Piece(m, hb.CFrame, hb.Size, item, m:GetAttribute("Kind") or item.Kind, cells)
+					local p = TurretSight.Piece(m, hb.CFrame, hb.Size, item, m:GetAttribute("Kind") or item.Kind, cells, standing)
 					table.insert(list, p)
 					byModel[m] = p
 				end

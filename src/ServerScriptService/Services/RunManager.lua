@@ -684,6 +684,8 @@ local DEBUG = {
 		if not fn then return false end
 		return fn(player)
 	end,
+	-- the castle's rules (Services.CastleService; says so while GameConfig.Castle.On is off)
+	Castle = function(what, player) return require(script.Parent.CastleService):Sample(player, what) end,
 	-- prints every player's numbers for this run (the Run Stats panel's numbers) to the Output
 	RunStats = function() require(script.Parent.RunStatsService):Print() end,
 	-- starts wave n at once (forward or back; for testing a wave again and again)

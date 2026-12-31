@@ -16,6 +16,7 @@
 --   k:Kick(pitch, roll, back)  a blow to the camera (degrees, degrees, studs); k:Punch(degrees) the lens, wider; both die down
 --   k:Cut(seconds)     the camera goes over from where it is to what Step says from now on in so many seconds
 --   k:Aim(point)       the gun turns there with your hand, not a moment later when the server says so
+--   k:Label(text)      the button does something else now ("JUMP" instead of "SNAP"); nil: Act.Pilot.Keys.Button again
 --   k:Word(text, colour, big, at)  at = a point of the world it hangs over (nil: where the way has room for its words); k:Sound(name, { Volume, Speed }), k:Buzz(name)
 --   k:Meter(value, from, to, at)  something to keep in balance: an upright gauge beside at, gold from from to to (0 to 1); nil: away
 --   k:Monsters()       those there are now: { { Position, R }, ... } (10 times a second); k:Wall(x, y, z, dx, dz, max, r) -> studs, normal
@@ -221,6 +222,10 @@ end
 
 function Kit:Word(text: string, colour, big: boolean?, at: Vector3?)
 	PilotHud.Word(text, colour or C.Gold, big, at)
+end
+
+function Kit:Label(text: string?)
+	PilotHud.Label(text)
 end
 
 function Kit:Sound(name: string, o)

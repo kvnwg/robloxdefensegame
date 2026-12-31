@@ -345,6 +345,150 @@ function Brains.BananaMonkey(W, obj, how, rng)
 	end
 end
 
+-- casts at the crowd, waits till it hangs high, puts it down where most of them are
+function Brains.TheFisherman(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, till, long = nil, nil, 0, false, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, line = t.A.Pilot, t.Fishing
+		local hangs = line and line.From and not line.Heavy
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.45)
+			local near = {}
+			for _, m in ipairs(t:Seen()) do
+				if not m.Gone and (not hangs or (m.Position.X - line.Ox) ^ 2 + (m.Position.Z - line.Oz) ^ 2 < (P.Reach + 4) ^ 2) then table.insert(near, m) end
+			end
+			local bx, bz = thick(near, P.BlastHigh * 0.8)
+			if bx then
+				local off = perfect and 0 or 12
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if not down then
+			if now >= till then
+				down, till = true, now + 0.5
+				long = perfect and P.Rise + 0.1 or 0.35 + 0.9 * rng:NextNumber()
+			end
+		elseif hangs and now - line.From >= long or now >= till and (not line or line.Heavy and line.Tugs >= P.Tugs) then
+			down, till = false, now + (perfect and 0.1 or 0.15 + 0.35 * rng:NextNumber())
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- round and round; pops when many stand there and the tune is long enough
+function Brains.JackInTheBox(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local turned, speed, vary, down, stop, early = 0, 0, 0, false, 0, 0
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, wind = t.A.Pilot, t.Wind
+		if now >= vary then
+			vary = now + 0.7
+			speed = perfect and P.Fast or 1.3 + 0.9 * rng:NextNumber()
+			if not perfect and rng:NextNumber() < 0.08 then stop = now + 0.9 end -- (lost for a moment)
+			early = rng:NextNumber()
+		end
+		local on = now >= stop
+		if on and not (wind and now < wind.Out) then turned += speed * (dt or 1 / 30) end
+		down = not perfect and on and wind ~= nil and wind.Next > 12 and early < 0.12
+		return { X = M.Round(turned * P.Studs), Y = 0, Down = down, Round = on and speed or 0 }
+	end
+end
+
+-- sweeps from one bunch of monsters that aren't stung yet to the next
+function Brains.HornetHive(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look = nil, nil, 0, 0, 0
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local F = t.Flight
+		local mx, mz = F and F.X or 0, F and F.Z or 0
+		if now >= look then
+			look = now + (perfect and 0.08 or 0.3 + 0.25 * rng:NextNumber())
+			local best, bx, bz = 0, nil, nil
+			local list = t:Seen()
+			for i = 1, #list, math.max(1, #list // 40) do
+				local a = list[i]
+				if not F or (F.Stung[a] or 0) <= now + 0.1 then
+					local n = 0
+					for _, b in ipairs(list) do
+						if (not F or (F.Stung[b] or 0) <= now + 0.1) and (b.Position.X - a.Position.X) ^ 2 + (b.Position.Z - a.Position.Z) ^ 2 < 25 then n += 1 end
+					end
+					local far = math.sqrt((a.Position.X - t.Foot.X - mx) ^ 2 + (a.Position.Z - t.Foot.Z - mz) ^ 2)
+					local s = n / (6 + far)
+					if s > best then best, bx, bz = s, a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z end
+				end
+			end
+			if bx then
+				local off = perfect and 0 or 6
+				gx, gz = bx + off * (rng:NextNumber() - 0.5), bz + off * (rng:NextNumber() - 0.5)
+				-- (on through them, not up to them)
+				local d = math.max(math.sqrt((gx - mx) ^ 2 + (gz - mz) ^ 2), 1)
+				gx, gz = gx + (gx - mx) / d * 3, gz + (gz - mz) / d * 3
+				if not x then x, z = gx, gz end
+			end
+		end
+		if not x then return nil end
+		-- a hand goes only so fast
+		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local go = math.min((perfect and 85 or 32) * dt, far)
+		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
+		return { X = x, Y = z, Down = false }
+	end
+end
+
+-- a click a tongue, at the thickest bunch he hasn't just had; full: at the thickest crowd he can reach; and again as he lands
+function Brains.FrogKing(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, nextClick, aimed, bounced = nil, nil, 0, false, 0, nil, nil
+	local function click(now, wait) down, nextClick = true, now + wait end
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, P, J = t.A, t.A.Pilot, t.Jump
+		local full = t.Eaten >= A.Belly - 0.01
+		local kind = J and "Jump" .. J.N or full and "Full" or "Snap"
+		if now >= look or kind ~= aimed then
+			look, aimed = now + (perfect and 0.06 or 0.4), kind
+			local near = {}
+			for _, m in ipairs(t:Seen()) do
+				local mx, mz = m.Position.X - t.Foot.X, m.Position.Z - t.Foot.Z
+				local ok = not m.Gone
+				if J then ok = ok and (mx - J.X) ^ 2 + (mz - J.Z) ^ 2 < P.Far ^ 2
+				elseif full then ok = ok and mx * mx + mz * mz < (A.Leap + 4) ^ 2
+				else ok = ok and (t.Had[m] or 0) <= now and m.Radius <= A.Gulp end
+				if ok then table.insert(near, m) end
+			end
+			if #near == 0 then near = t:Seen() end
+			local bx, bz = thick(near, (J or full) and A.Flop * 0.8 or P.Sticky * 0.8)
+			if bx then
+				local off = perfect and 0 or (J or full) and 8 or 4.5
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if down then
+			down = false
+		elseif J then
+			if bounced ~= J.Lands and now >= J.Lands + (perfect and -0.03 or -0.2 + 0.45 * rng:NextNumber()) then
+				bounced = J.Lands
+				if perfect or rng:NextNumber() < 0.6 then click(now, 0.2) end
+			end
+		elseif now >= nextClick and now >= (t.Busy or 0) then
+			click(now, perfect and P.Every or P.Every + 0.05 + 0.4 * rng:NextNumber())
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

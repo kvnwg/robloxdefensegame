@@ -250,7 +250,8 @@ end
 -- perfect one, over so many hordes each. User, 2026-12-31: at most 2.25x, whatever it hits (5% more is luck).
 local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
 local function compare(id, seeds)
-	local crowd = H.World().Catalog.Get(id).Act.Pilot.Crowd
+	local act = H.World().Catalog.Get(id).Act
+	local crowd = act.Pilot.Crowd
 	local all, did, said = 0, 0, 0
 	print(("%s (Act.Pilot.Crowd %s)"):format(id, tostring(crowd)))
 	for _, h in ipairs({ 0, 8, 24 }) do
@@ -260,7 +261,8 @@ local function compare(id, seeds)
 			local a, b = 0, 0
 			for s = 1, seeds do
 				local R = run(id, { Kind = "Horde", Height = h, Seconds = 70, Seed = seed + s - 1 })
-				a, b = a + R.Card / (R.Factor or 1) / seeds, b + R.Skill / math.max(R.Reach, DT) / seeds
+				-- (standing high counts for both and is taken out; what one grows by in the fight is part of what it does: Factor is that at the end only)
+				a, b = a + R.Card / (act.Grow and 1 or R.Factor or 1) / seeds, b + R.Skill / math.max(R.Reach, DT) / seeds
 				problems(R)
 				if R.MaxBuff and R.MaxBuff > 2.25 + 1e-6 or R.Vanished + R.Early > 0 or R.Lost > 0 or R.Idle > 2.2 then
 					row(false, "%s, wall %d: buff up to %.3f, %d gone with health left, %d shows over the limit, nothing to see for %.1f s", how, h, R.MaxBuff or 0, R.Vanished + R.Early, R.Lost, R.Idle)

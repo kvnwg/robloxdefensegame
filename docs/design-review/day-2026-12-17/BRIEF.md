@@ -1029,6 +1029,20 @@ turret's show while a Dragon Egg, Giant Cat or Snow Globe is out of view; it is 
 `Replay`; `Main.server` starts BossPets after TurretActs; `ProfileTemplate` has `Stats.LastBoss`. `NewTurrets` stays false.
 **Check:** TESTING "New turrets: group 3a, second half", desktop and phone, day and night, filmed, at least two critique rounds.
 
+## Part 33: castle step 1, the rules (added 2026-12-31, after Part 32)
+FIXES lines "i want theem to be made of voxels...", "and then rebuild when they regen", "even if they are just a tiny bit left...", "freedom...", "how they latch on to eachother...".
+Rules: `docs/design-review/castle/BUILD.md` Part F; picture `castle/step1.jpg`. **Sync:** `git diff --name-status b7c72df 1094f99 -- src`, in one go with the game stopped, then
+`verify_export.py`. New: eight `Shared.Util.Castle*` modules, `Services.CastleService`, `Services.CastleHunt`. **`GameConfig.Castle.On` stays false** in what is saved: turn it on only
+for the test, and off again after it.
+**Check:** TESTING "Castle step 1: the rules", first step 1 (nothing may have changed with the switch off). It shows plain boxes on purpose: no critique of the look here, but of walking
+through it, the camera inside, and the frame times. Write the frame times into `STUDIO.md`.
+
+## Part 34: piloting, the next ways (added 2026-12-31, after Part 33)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it. its unique per turret...". **The Fisherman, Jack-in-the-Box, Hornet Hive, The Frog King.** Look:
+`docs/design-review/piloting/*.jpg`, what each does in `NOTE.md` "The Rares". **Sync:** `git diff --name-status 1094f99 81868df -- src` with the game stopped, then `verify_export.py`.
+More ways are on their way: this part's end commit moves on until you have started it. `NewTurrets` stays false (turrets come from ADMIN > ITEMS).
+**Check:** TESTING "Piloting: the first four Rares", desktop, phone and gamepad, filmed, at least two critique rounds.
+
 The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 

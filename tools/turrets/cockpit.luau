@@ -111,7 +111,7 @@ function Cockpit.Open(W, o)
 	function M:GetPlayers() return { W.Player } end
 
 	---------------------------------------------------------------- the scripts
-	for _, name in ipairs({ "UIKit", "PilotKit", "PilotHud", "ManningHud", "SightShade", "TurretAimController", "CameraShakeController", "AudioController",
+	for _, name in ipairs({ "UIKit", "PilotKit", "PilotHud", "PilotAim", "ManningHud", "SightShade", "TurretAimController", "CameraShakeController", "AudioController",
 		"HapticController" }) do W.Real(name) end
 	for name, stub in pairs({
 		AudioController = {
@@ -294,7 +294,15 @@ function Cockpit.On(W, R, how, o)
 		local most = (how == "Perfect" and 4200 or 2200) * dt * (o.Touch and 0.5 or 1)
 		local ease = math.min((how == "Perfect" and 30 or 12) * dt, 1)
 		local dx, dy = 0, 0
-		if k.P.Pointer == "Yaw" then
+		if h.Round then -- (round and round: so many turns a second)
+			P.Hand = (P.Hand or 0) + h.Round * dt * math.pi * 2
+			local r = (o.Touch and 34 or 52) * math.pi * 2 * h.Round * dt
+			dx, dy = -math.sin(P.Hand) * r, math.cos(P.Hand) * r
+		elseif k.Glide then -- (a cursor on the ground)
+			local gx, gz, look = h.X - k.Glide.X, h.Y - k.Glide.Z, PilotMath.Dir(k.Glide.Look)
+			dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
+			dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
+		elseif k.P.Pointer == "Yaw" then
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then
 			-- turn to where the spot is, look down at how far it is
