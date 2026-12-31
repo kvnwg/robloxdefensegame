@@ -1040,8 +1040,15 @@ through it, the camera inside, and the frame times. Write the frame times into `
 ## Part 34: piloting, the next ways (added 2026-12-31, after Part 33)
 FIXES line "for 2 u give them the ability to pilot a turret that buffs it. its unique per turret...". **The Fisherman, Jack-in-the-Box, Hornet Hive, The Frog King.** Look:
 `docs/design-review/piloting/*.jpg`, what each does in `NOTE.md` "The Rares". **Sync:** `git diff --name-status 1094f99 81868df -- src` with the game stopped, then `verify_export.py`.
-More ways are on their way: this part's end commit moves on until you have started it. `NewTurrets` stays false (turrets come from ADMIN > ITEMS).
+`NewTurrets` stays false (turrets come from ADMIN > ITEMS).
 **Check:** TESTING "Piloting: the first four Rares", desktop, phone and gamepad, filmed, at least two critique rounds.
+
+## Part 35: castle step 2, the build screen (added 2026-12-31, after Part 34)
+FIXES lines "i want it to feel like a gaem where u can actualyl build a sick looking castle...", "freedom...", "how they latch on to eachother...". Plan, pictures and critique:
+`docs/design-review/castle/build-screen/`. **Sync Parts 33, 34 and 35 in one go:** `git diff --name-status b7c72df dd617e5 -- src` with the game stopped, then `verify_export.py`.
+**`GameConfig.Castle.On` stays false** in what is saved.
+**Check:** TESTING "Castle step 2: the build screen" with the switch on, desktop, phone and gamepad, real screenshots into `castle/build-screen/`, at least two critique rounds (the pictures there were
+drawn by a browser). The castle itself is still plain boxes. Then the switch back to false, and STRUCTURES and B open what they do today.
 
 The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
