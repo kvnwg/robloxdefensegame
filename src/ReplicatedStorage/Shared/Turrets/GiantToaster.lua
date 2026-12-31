@@ -20,5 +20,19 @@ return {
 		Apart = 5,          -- studs between the two slices' ways
 		Knock = 0.25,       -- the share of a monster's part that hits at once; the rest burns
 		Burn = 2,           -- seconds it burns
+		-- piloted (Data.Piloting): hold the lever down, let go while the bread is golden
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "AIM", Button = "TOAST", Hold = true },
+			Seat = { X = 3.3, Y = 0.7, Z = 0.2 }, -- by the lever
+			Timing = { Early = 0.5, From = 0.92, To = 1.34, Late = 1.75 }, -- seconds: white, golden from, to, black
+			Burnt = 2.1,          -- seconds until it pops by itself
+			Quick = 0.1, QuickMost = 5, -- every golden one in a row toasts so much quicker, for at most so many
+			Snap = 9,             -- it goes for the thick of the crowd this near the ring
+			Roll = 16,            -- studs a golden slice rolls
+			Flop = 5,             -- a white one flops on
+			Smoke = 5.5,          -- studs round where a black one goes up in smoke
+			Score = { Golden = 0.25, Off = 0.5 },
+			Camera = { Back = 9.5, Up = 6.6, Side = 0, Low = -62, High = 12 },
+		},
 	},
 }

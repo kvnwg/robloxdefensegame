@@ -1,0 +1,191 @@
+--!nocheck
+-- robot.luau: a robot that pilots a turret its own way (docs/design-review/piloting/PLAN.md): what a player's hands would do, for the bench,
+-- pilot_tests and the films. A brain looks at the real server's monsters and says where it wants the pointer and whether it holds the button.
+--   local Robot = require("./robot")
+--   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down } or nil (hands in the lap)
+--   local r = Robot.On(W, obj, how, { Lag = 0.06, Seed }) -> gets on (without ManningService); r.Step(dt), r.Off(), r.Pilot
+-- Average = a player who is all right at it: reacts late, aims a bit off, times it so-so.
+local Robot = {}
+local SEND = 1 / 20
+
+-- the same luck every time
+local function dice(seed)
+	local s = (seed * 7919 + 17) % 2147483647
+	return { NextNumber = function()
+		s = s * 48271 % 2147483647
+		return s / 2147483647
+	end }
+end
+
+-- the middle of the thickest spot (r studs) among monsters, and how many are there
+local function thick(list, r, skip)
+	local best, bx, bz = 0, nil, nil
+	for i = 1, #list, math.max(1, #list // 40) do
+		local a = list[i]
+		if not (skip and skip[a]) then
+			local n, x, z = 0, 0, 0
+			for _, b in ipairs(list) do
+				if not (skip and skip[b]) then
+					local dx, dz = b.Position.X - a.Position.X, b.Position.Z - a.Position.Z
+					if dx * dx + dz * dz <= r * r then n, x, z = n + 1, x + b.Position.X, z + b.Position.Z end
+				end
+			end
+			if n > best then best, bx, bz = n, x / n, z / n end
+		end
+	end
+	return bx, bz, best
+end
+
+local Brains = {}
+
+function Brains.SnowballRoller(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, burstAt, press, best = nil, 0, 0, false, 0
+	local ballNo
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local ball = t.Steered
+		local P = t.A.Pilot
+		local list = t:Seen()
+		if not yaw then yaw = M.Yaw(t.Front) end
+		if ball and ball.No ~= ballNo then
+			ballNo, best = ball.No, 0
+			burstAt = now + (perfect and 60 or 2.4 + 2.2 * rng:NextNumber())
+		end
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.35)
+			local x, z = ball and ball.X or t.Foot.X, ball and ball.Z or t.Foot.Z
+			local near = {}
+			for _, m in ipairs(list) do if not (ball and ball.Hit[m]) then table.insert(near, m) end end
+			local bx, bz, n = nil, nil, 0
+			if ball and perfect then
+				-- the thickest spot for its way there
+				local score = 0
+				for i = 1, #near, math.max(1, #near // 30) do
+					local a, k = near[i], 0
+					for _, b in ipairs(near) do if (b.Position - a.Position).Magnitude < 6 then k += 1 end end
+					local d = math.sqrt((a.Position.X - x) ^ 2 + (a.Position.Z - z) ^ 2)
+					local s = k / (8 + d)
+					if s > score then score, bx, bz, n = s, a.Position.X, a.Position.Z, k end
+				end
+			else
+				bx, bz, n = thick(near, 7)
+			end
+			if bx then yaw = M.Yaw(W.V3(bx - x, 0, bz - z)) + (perfect and 0 or 0.35 * (rng:NextNumber() - 0.5) * 2) end
+		end
+		press = false
+		if ball and now >= ball.From + 0.3 then
+			local wide = t.A.Burst + t.A.BurstGrow * ball.Picked
+			local n = #ball.In
+			for _, m in ipairs(list) do
+				local dx, dz = m.Position.X - ball.X, m.Position.Z - ball.Z
+				if dx * dx + dz * dz <= wide * wide then n += 1 end
+			end
+			best = math.max(best, n)
+			if perfect then press = n >= math.min(P.Full + 2, #list) and n > 0 or n >= P.Full * 0.75 and n < best - 1 else press = now >= burstAt end
+		end
+		return { X = M.Wrap(yaw), Y = 0, Down = press }
+	end
+end
+
+function Brains.GiantToaster(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, look, down, till = nil, nil, 0, false, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.5)
+			local bx, bz = thick(t:Seen(), 7)
+			if bx then
+				local off = perfect and 0 or 7
+				x, z = bx - t.Foot.X + off * (rng:NextNumber() - 0.5), bz - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			end
+		end
+		if not x then return nil end
+		if now >= till then
+			down = not down
+			local T, q = t.A.Pilot.Timing, 1 + t.A.Pilot.Quick * math.min(t.Row or 0, t.A.Pilot.QuickMost)
+			local mid = (T.From + T.To) / 2 / q
+			if down then till = now + (perfect and mid or math.max(0.2, mid + 0.3 * (rng:NextNumber() + rng:NextNumber() - 1)))
+			else till = now + (perfect and 0.12 or 0.2 + 0.35 * rng:NextNumber()) end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+function Brains.TubeMan(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local side, turnAt = 1, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		if now >= turnAt then
+			side = -side
+			local P = t.A.Pilot
+			local man = W.Turret.Kit.Manned(obj)
+			local skill = man and man.Pilot and man.Pilot.Skill or 0
+			local swing = P.Swing + (P.SwingQuick - P.Swing) * skill
+			turnAt = now + swing + (perfect and 0.1 or -0.12 + 0.75 * rng:NextNumber())
+		end
+		return { X = side, Y = 0, Down = false }
+	end
+end
+
+function Robot.Brain(W, obj, how, seed)
+	if how == "Idle" then return function() return nil end end
+	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
+end
+
+-- Its hands on the real remotes: the pointer at most 20 times a second, the button as it goes down and up, all of it Lag seconds late.
+function Robot.Hands(W, player, think, lag)
+	local remotes = W.Remotes
+	local n, last, wire, was, downAt = 0, nil, {}, false, 0
+	local nextSend = 0
+	return function(now, dt)
+		local h = think(now, dt)
+		if h then
+			if h.Down ~= was then
+				was = h.Down
+				n += 1
+				if was then downAt = now end
+				table.insert(wire, { At = now + lag, Name = "ManButton", was, n, h.X, h.Y, not was and now - downAt or nil })
+			end
+			if now >= nextSend and (not last or last.X ~= h.X or last.Y ~= h.Y) then
+				nextSend, last = now + SEND, h
+				n += 1
+				table.insert(wire, { At = now + lag, Name = "ManPilot", n, h.X, h.Y })
+			end
+		end
+		while wire[1] and wire[1].At <= now do
+			local e = table.remove(wire, 1)
+			remotes[e.Name].OnServerEvent:Fire(player, table.unpack(e, 1, 5))
+		end
+	end
+end
+
+function Robot.On(W, obj, how, o)
+	o = o or {}
+	local Pilots = W.req("ServerScriptService/Services/PilotService")
+	if not W.PilotsOn then
+		W.PilotsOn = true
+		Pilots:Init()
+	end
+	local m = { Player = obj.Owner, Obj = obj, Firing = false, FireRateMult = 1.5, DamageMult = 1.5, Pick = function() return nil, nil end }
+	Pilots:Begin(m)
+	assert(m.Pilot, obj.Item.Id .. " can't be piloted")
+	W.Turret:SetManned(obj, m)
+	local hands = Robot.Hands(W, obj.Owner, Robot.Brain(W, obj, how, o.Seed), o.Lag or 0.06)
+	return {
+		Pilot = m.Pilot, Man = m,
+		Step = function(dt) hands(W.Clock(), dt) end,
+		Off = function()
+			W.Turret:SetManned(obj, nil)
+			Pilots:End(m)
+		end,
+	}
+end
+
+return Robot
