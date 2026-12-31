@@ -57,7 +57,7 @@ function PinballCannon.Act(t, now)
 	local at, clock, dir = from, 0, t.Dir
 	while clock < long - A.Least and #run.At < A.Bounces do
 		local n = t.N
-		local to, what
+		local to, what, lost
 		local later = start - now + clock
 		if n % A.Table ~= A.Table - 1 then
 			if n == 0 or (gunner and #run.At == 0) then -- (a gunner sends it where he aims, once a run)
@@ -66,6 +66,8 @@ function PinballCannon.Act(t, now)
 				what = what or "B"
 			else
 				what, to = nextOne(t, at, dir, seen, t.Had, n, later + 0.1)
+				local back = flat(aim - at)
+				if not what and back.Magnitude > 3 then lost = back.Unit end -- (nobody left out there: back to where they are, off a bumper on the way)
 			end
 			if what and what ~= "B" and n > 0 and flat(to - at).Magnitude < 3 then what = nil end -- (it is on it already: off a bumper first)
 			if what and n > 0 then -- a wall in the way? Off it, then
@@ -79,8 +81,8 @@ function PinballCannon.Act(t, now)
 		end
 		if not what then
 			-- on in the direction it bounced off: a wall, or a bumper
-			local ways = { dir.Magnitude > 0.1 and dir or t.Front }
-			for i = 1, 3 do
+			local ways = { lost or dir.Magnitude > 0.1 and dir or t.Front }
+			for i = 1, lost and 0 or 3 do
 				local a = i * math.pi / 2
 				local d = ways[1]
 				ways[i + 1] = V3(d.X * math.cos(a) - d.Z * math.sin(a), 0, d.X * math.sin(a) + d.Z * math.cos(a))
@@ -93,7 +95,7 @@ function PinballCannon.Act(t, now)
 			end
 			if not what then
 				-- a bumper that is up already, or a new one, on the side of the turret's aim
-				for _, b in ipairs(t.BumpersAt) do
+				for _, b in ipairs(lost and {} or t.BumpersAt) do
 					local far = flat(b - at).Magnitude
 					if far > 5 and far < A.Bumper[2] + 3 then to = b break end
 				end
@@ -128,6 +130,13 @@ function PinballCannon.Act(t, now)
 	if #run.At == 0 then
 		t:Done(shot)
 		return nil
+	end
+	-- hardly anybody to hit from there (it got behind a wall): home it goes, and out again
+	local met = 0
+	for _, w in ipairs(run.Off) do if type(w) ~= "string" then met += 1 end end
+	if not fresh and met * A.Few < #run.At then
+		t:Done(shot)
+		return math.max(start - now, 0.05) * shot.Rate
 	end
 	t.Dir, run.To, run.Ends = dir, at, start + clock
 	t.Ball = at
@@ -287,11 +296,11 @@ local function send(t, b, from: Vector3, way, at: number, shot, seen, bounces: n
 		x, v = math.clamp(x, -wide, wide), math.max(v, P.High + 3 * t.Rng:NextNumber())
 		hop(PinTable.World(T, x, v), "B", A.SpeedMax)
 	end
-	-- (all it will hit counts together from the first bounce on: Act.Full)
+	-- (all it will hit, or roll over on its way back, counts together from the first bounce on: Act.Full)
 	local n = 0
 	for _, m in ipairs(seen) do
 		for _, p in ipairs(run.At) do
-			if flat(m.Position - p).Magnitude < A.Ring[2] then n += 1 break end
+			if flat(m.Position - p).Magnitude < A.Ring[2] + PinTable.R then n += 1 break end
 		end
 	end
 	shot.Of = math.max(n, 1)
@@ -349,8 +358,8 @@ local function keep(t, b)
 	pot.Left, pot.Total, shot.Left = pot.Left + shot.Left, pot.Total + shot.Left, 0
 end
 
--- a flip that meets a ball u of the way along that flipper, at the moment `at`
-local function flip(t, p, b, side: number, u: number, at: number)
+-- a flip that meets a ball u of the way along that flipper, at the moment `at` -> how good it was, how much that says
+local function flip(t, b, side: number, u: number, at: number)
 	local P, C = t.A.Pilot, t.Pin
 	local seen = onIt(t)
 	local x, v = PinTable.On(C.T, side, u)
@@ -365,7 +374,7 @@ local function flip(t, p, b, side: number, u: number, at: number)
 	end
 	C.Row += 1
 	-- (hardly anybody there: it says little about you)
-	p:Score((0.1 + 0.9 * math.min(n / best * 1.05, 1) ^ 2) * (0.8 + 0.2 * math.min(C.Row / P.Multi, 1)), P.Score * math.min(#seen / 10, 1))
+	local well, much = (0.1 + 0.9 * math.min(n / best * 1.15, 1) ^ 3) * (0.8 + 0.2 * math.min(C.Row / P.Multi, 1)), P.Score * math.min(#seen / 10, 1)
 	local shot = C.Pot
 	C.Pot = t:Shot(0)
 	keep(t, b)
@@ -373,6 +382,7 @@ local function flip(t, p, b, side: number, u: number, at: number)
 	if C.Row % P.Multi == 0 and #C.Balls == 1 then
 		for i = 1, P.More do serve(t, os.clock(), 0.25 * i) end
 	end
+	return well, much
 end
 
 -- since: seconds since the table was laid, as the pilot's screen had it (its own word, close to the server's clock)
@@ -384,17 +394,18 @@ function Pilot.Press(t, p, now, since, side)
 	-- whoever stands on it is slapped too
 	local hx, hv = PinTable.On(C.T, side, 0.5)
 	if C.Pot.Total > 0 then t:Blast(PinTable.World(C.T, hx, hv) - HIGH * 0.5, P.Slap, C.Pot.Total * P.SlapShare, { Shot = C.Pot }) end
-	local hit = false
+	local well, much = nil, 0
 	for _, b in ipairs(table.clone(C.Balls)) do
 		if b.Fall and at >= b.Drop then
 			local on, u = PinTable.Lies(C.T, b.Fall, at - b.Drop)
 			if on == side then
-				flip(t, p, b, side, u, at)
-				hit = true
+				-- (two at once: the better one counts)
+				local w, k = flip(t, b, side, u, at)
+				if not well or w > well then well, much = w, k end
 			end
 		end
 	end
-	if not hit then C.Want[side] = at end
+	if well then p:Score(well, much) else C.Want[side] = at end
 end
 
 function Pilot.Step(t, p, now, dt)
@@ -430,7 +441,7 @@ function Pilot.Step(t, p, now, dt)
 			if want and s >= F.On then
 				C.Want[F.Side] = nil
 				if want >= b.Drop + F.On - P.Early then
-					flip(t, p, b, F.Side, F.U, b.Drop + F.On)
+					p:Score(flip(t, b, F.Side, F.U, b.Drop + F.On))
 					continue
 				end
 			end
@@ -444,7 +455,7 @@ function Pilot.Step(t, p, now, dt)
 				end
 			end
 			-- past the flippers (a press may still be on its way here)
-			if s > F.End + Piloting.Send.HeldSlack then
+			if s > math.max(F.End, (F.Off or 0) + Piloting.Send.HeldSlack) then
 				t:Blast(at - HIGH, P.Slap, run.Shot.Left, { Shot = run.Shot })
 				keep(t, b)
 				table.remove(C.Balls, i)

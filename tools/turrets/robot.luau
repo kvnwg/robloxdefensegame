@@ -240,10 +240,13 @@ function Brains.PinballCannon(W, obj, how, rng)
 			local s = now - b.Drop
 			if F.On and s >= F.On and s <= F.Off then
 				local mine = plan[F]
-				if not mine then
+				-- (the perfect one looks at the line all the way)
+				if not mine or perfect then
+					local _, _, _, now_ = Table.At(C.T, F, s)
+					local from = mine and now_ or F.U
 					local best, at = -1, 0.5
 					for i = 0, 10 do
-						local u = F.U + (1 - F.U) * i / 11.5
+						local u = from + (1 - from) * i / 11.5
 						local bx, bv = Table.On(C.T, F.Side, u)
 						local n = Table.Meets(C.T, Table.Way(C.T, bx, bv, Table.Aim(F.Side, u)), list, P.Near)
 						if n > best then best, at = n, u end
