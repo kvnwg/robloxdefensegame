@@ -12,15 +12,17 @@ const mat = m => new T.Matrix4().set(m[3], m[6], m[9], m[0], m[4], m[7], m[10], 
 const unit = new T.BoxGeometry(1, 1, 1);
 const wedge = (() => { const g = new T.BufferGeometry(), A = [-.5,-.5,-.5], B = [.5,-.5,-.5], C = [.5,-.5,.5], D = [-.5,-.5,.5], E = [.5,.5,.5], F = [-.5,.5,.5];
   g.setAttribute('position', new T.Float32BufferAttribute([A,B,C,A,C,D, D,C,E,D,E,F, A,F,E,A,E,B, A,D,F, B,E,C].flat(), 3)); g.computeVertexNormals(); return g; })();
-const mesh = (b, material) => { const m = new T.Mesh(b.k === 'w' ? wedge : unit, material); m.matrixAutoUpdate = false; m.matrix.copy(mat(b.m)).multiply(new T.Matrix4().makeScale(...b.s)); return m; };
-const sky = () => { const s = new T.Scene(); s.background = new T.Color('#a9d3f0'); s.fog = new T.Fog('#c4e0f2', 220, 700); s.add(new T.HemisphereLight(0xdcebff, 0x8d9a62, 1.7));
-  const sun = new T.DirectionalLight(0xffedcf, 2.6); sun.position.set(-60, 90, -75); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 300 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; s.add(sun); return s; };
+const tube = new T.CylinderGeometry(.5, .5, 1, 24).rotateZ(Math.PI / 2), ball = new T.SphereGeometry(.5, 20, 14); // (Roblox's cylinders lie along X)
+const mesh = (b, material) => { const m = new T.Mesh({ w: wedge, c: tube, s: ball }[b.k] || unit, material); m.matrixAutoUpdate = false; m.matrix.copy(mat(b.m)).multiply(new T.Matrix4().makeScale(...b.s)); return m; };
+// night: as dark as the game's (Worlds: Ambient 60, 74, 130; a blue moon)
+const sky = night => { const s = new T.Scene(); s.background = new T.Color(night ? '#1b2747' : '#a9d3f0'); s.fog = new T.Fog(night ? '#22305a' : '#c4e0f2', 220, 700); s.add(night ? new T.HemisphereLight(0x6f86d6, 0x2c3566, .85) : new T.HemisphereLight(0xdcebff, 0x8d9a62, 1.7));
+  const sun = night ? new T.DirectionalLight(0xa9c0ff, .9) : new T.DirectionalLight(0xffedcf, 2.6); sun.position.set(-60, 90, -75); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 300 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; s.add(sun); return s; };
 const camera = (c, w, h) => { const k = new T.PerspectiveCamera(c.fov, w / h, .5, 1500); k.matrixAutoUpdate = false; k.matrix.copy(mat(c.m)); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrix).invert(); k.matrixWorldAutoUpdate = false; return k; };
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.LinearToneMapping; r.toneMappingExposure = .82; r.setPixelRatio(window.devicePixelRatio);
 // the shelf's pictures
-window.views = (S.views || []).map(v => { r.setSize(150, 150, false); const s = sky(); s.background = null; s.fog = null; r.setClearColor(0, 0); for (const b of v.boxes) s.add(mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9 }))); r.render(s, camera(v, 150, 150)); return r.domElement.toDataURL(); });
+window.views = (S.views || []).map(v => { const vw = Math.round((v.w || 150) * 2), vh = Math.round((v.h || 150) * 2); r.setSize(vw, vh, false); const s = sky(); s.background = null; s.fog = null; r.setClearColor(0, 0); for (const b of v.boxes) s.add(mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9 }))); r.render(s, camera(v, vw, vh)); return r.domElement.toDataURL(); });
 r.setSize(W, H); document.body.appendChild(r.domElement);
-const cam = camera(S.cam, W, H), world = sky(), solid = [], groups = S.lights.map(() => []);
+const cam = camera(S.cam, W, H), world = sky(S.night), solid = [], groups = S.lights.map(() => []);
 const g = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshStandardMaterial({ color: '#79b356', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; world.add(g);
 for (const b of S.boxes) { const m = mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9, transparent: b.t > 0, opacity: 1 - b.t })); m.castShadow = m.receiveShadow = b.t < .5; world.add(m); (b.g ? groups[b.g - 1] : solid).push(b); }
 // the box a small man would stand in, for the size

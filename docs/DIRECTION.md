@@ -59,15 +59,15 @@ The same for all of them:
 | Turret | How you pilot it |
 |---|---|
 | Wobbly Tube Man | Swing him left and right. He slaps whoever is on that side, harder the longer you keep the swing going |
-| Rock Goat | Hold to back up, let go to butt. The longer the run-up, the bigger the boulder |
-| Spring Glove | Line it up like pool: a line shows where the monster you punch will fly |
+| Rock Goat | Hold to back up, let go to butt. The longer the run-up, the bigger the boulder (built) |
+| Spring Glove | Line it up like pool: a line shows where the monster you punch will fly (built) |
 | Giant Toaster | Watch the bread and let go when it's golden. Too early is only bread, too late is only smoke |
-| Giant Mousetrap | You hold the bar open. A number counts who stands on it. Let go when it's full, before the cheese is gone |
-| Log Roller | Stack up to five logs, then cut the rope |
-| Popcorn Pot | Hold to heat it. Keep the needle in the yellow: too cold nothing pops, too hot it burns |
-| Banana Monkey | Throw them by hand. The peels stay, so lay a line of them across the lane |
-| Giant Yo-Yo | Throw it out and swing it round on its string before you pull it back |
-| Chicken Coop | Whistle and the chickens run where you point. Whistle again and all their eggs go off |
+| Giant Mousetrap | You hold the bar open. A number counts who stands on it. Let go when it's full, before the cheese is gone (built) |
+| Log Roller | Drop logs on a tower; the fourth sends them all rolling (built) |
+| Popcorn Pot | Hold to heat it. Keep the needle in the yellow: too cold nothing pops, too hot it burns (built) |
+| Banana Monkey | Throw bananas: he surfs from one to the next, right through the crowd (built; in a crowd peels never stay) |
+| Giant Yo-Yo | Throw it out, swing it round on its string, let go and it is pulled home through them; it runs down after 5 seconds (built) |
+| Chicken Coop | Draw a line of corn: four hens run along it laying eggs. Press again and the eggs go off (built) |
 | Snowball Roller | Steer the ball. Whoever you hit gets stuck in it. Burst it where it's busiest |
 | The Fisherman | Cast, hook, reel in, and drop your catch on the others |
 | Jack-in-the-Box | Turn the handle round and round. Let go and it pops: the longer the tune, the bigger the pop |

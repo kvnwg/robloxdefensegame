@@ -136,6 +136,9 @@ end
 -- (its pilot got off or does nothing: it rolls straight on and bursts by itself)
 steered = function(t, ball, now, dt)
 	local A, P, p = t.A, t.A.Pilot, ball.By
+	-- its DPS goes into the ball from the moment it leaves the hand, also on its way down a high wall
+	if ball.Shot.Total < P.Most * t._rate then t:Feed(ball.Shot, dt * t._rate) end
+	p.PaidAt = now
 	if now < ball.From then return end
 	PilotMath.Roll(ball, p.Playing and p.X or ball.Yaw, dt, P.Speed, P.Turn, function(x, z, dx, dz, max)
 		local at, n = t:Bounce(V3(x, ball.At.Y + 1, z), V3(dx, 0, dz), max, A.Radius, true)
@@ -144,8 +147,6 @@ steered = function(t, ball, now, dt)
 	end)
 	ball.At = t:Ground(ball.X, ball.Z)
 	ball.R = math.min(ball.R + P.Swell * dt, P.RadiusMax)
-	if ball.Shot.Total < P.Most * t._rate then t:Feed(ball.Shot, dt * t._rate) end
-	p.PaidAt = now
 	local out = V3(ball.X - t.Foot.X, 0, ball.Z - t.Foot.Z).Magnitude
 	local boss = pickUp(t, ball, ball.At + V3(0, ball.R, 0), PilotMath.Dir(ball.Yaw), P.CarryMost, P.Carry, P.RadiusMax)
 	if boss or ball.Burst or out >= t.Range or now - ball.From >= P.Last then

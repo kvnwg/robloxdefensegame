@@ -34,6 +34,12 @@ function draw(e, parent, inList) {
     s.background = rgba(e.b, e.bt);
     if (e.lip) s.backgroundImage = `linear-gradient(#0000,#00000012 42%,#00000024 ${100 - e.lip * 100}%,#00000066 ${100 - e.lip * 100}%)`;
   }
+  if (e.grad && e.bt < 1) { // (colours multiply, transparencies as well)
+    const cs = Object.values(e.grad[1]), ts = Object.values(e.grad[2]), mul = c => '#' + [0, 2, 4].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * parseInt(e.b.slice(i, i + 2), 16) / 255).toString(16).padStart(2, '0')).join('');
+    const at = (l, t, k) => { for (let i = 1; i < l.length; i++) if (t <= l[i][0] + 1e-6) { const f = (t - l[i - 1][0]) / Math.max(l[i][0] - l[i - 1][0], 1e-6); return l[i - 1][1] + (l[i][1] - l[i - 1][1]) * f; } return l.length ? l[l.length - 1][1] : 0; };
+    const stops = cs.length > 1 ? cs.map(([t, c]) => [t, mul(c)]) : ts.map(([t]) => [t, '#' + e.b.toLowerCase()]);
+    s.background = `linear-gradient(${e.grad[0] + 90}deg,${stops.map(([t, c]) => c + Math.round((1 - at(ts, t)) * (1 - e.bt) * 255).toString(16).padStart(2, '0') + ` ${t * 100}%`).join(',')})`;
+  }
   if (e.view) { s.backgroundImage = `url(${window.views[e.view - 1]})`; s.backgroundSize = '100% 100%'; } // (a ViewportFrame: tools/castle/screen.js)
   if (e.round) s.borderRadius = e.round[0] ? e.round[0] * 100 + '%' : e.round[1] + 'px';
   if (e.line) s.boxShadow = `0 0 0 ${e.line[1]}px ${rgba(e.line[0], e.line[2])}`;
@@ -43,7 +49,7 @@ function draw(e, parent, inList) {
   if (e.t) {
     s.display = 'flex'; s.alignItems = 'center'; s.justifyContent = { Left: 'flex-start', Right: 'flex-end' }[e.x] || 'center';
     const span = document.createElement('span'); span.textContent = e.t; el.append(span);
-    span.style.cssText = `color:${rgba(e.c, e.tt)};font-weight:${e.w === 'Heavy' ? 900 : 800};line-height:1.2;text-align:center;` + (e.scaled && e.k === 'TextButton' ? '' : 'white-space:nowrap;');
+    span.style.cssText = `color:${rgba(e.grad && Object.values(e.grad[1]).length ? Object.values(e.grad[1])[Object.values(e.grad[1]).length >> 1][1] : e.c, e.tt)};font-weight:${e.w === 'Heavy' ? 900 : 800};line-height:1.2;text-align:center;` + (e.scaled && e.k === 'TextButton' ? '' : 'white-space:nowrap;');
     if (e.ink) { span.style.webkitTextStroke = `${e.ink[1] * 2}px ${rgba(e.ink[0], Math.max(e.ink[2], e.tt))}`; span.style.paintOrder = 'stroke fill'; }
     if (e.scaled) fit(el, e); else s.fontSize = e.ts + 'px';
   }

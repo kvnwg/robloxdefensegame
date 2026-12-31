@@ -26,6 +26,7 @@ return {
 		-- piloted (Data.Piloting): you steer the ball from behind it and burst it
 		Pilot = {
 			Pointer = "Yaw", Keys = { Move = "STEER", Button = "BURST" },
+			Crowd = 1.2,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 2.9, Y = 0.7, Z = 1.4 }, -- beside the snowman
 			Speed = 23, Turn = 3.2, -- studs and radians a second
 			Last = 7,             -- seconds it rolls at most; at the end of the turret's range it bursts too

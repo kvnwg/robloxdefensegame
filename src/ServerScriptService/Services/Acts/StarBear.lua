@@ -1,10 +1,12 @@
 -- Star Bear (Shared.Turrets.StarBear): Act.Volleys times a handful of shooting stars while the bear is drawn, then it comes down on the thickest
 -- crowd and walks: a step every StepTime seconds towards where most of them are, and close to the castle along it, to and fro (all
 -- of it in view from the wall, and its nose not in the castle). Every PoundEvery-th beat it stands up and comes down with
--- both paws. After Rounds of that it goes up again and is drawn anew. It moves nobody (no Grit).
+-- both paws. After Rounds of that (one, when another big show waits for the lane: Services.ActTurns) it goes up again and is drawn anew.
+-- It moves nobody (no Grit).
 -- Shows: Draw(which way from the turret, seconds); Stars(where they come down, seconds); Come(where, which way it looks, seconds);
 --   Walk(from, to, which way, which front paw (1 right, -1 left), seconds); Pound(where, which way, seconds up, how wide); Gone(where); Home().
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local ActTurns = require(script.Parent.Parent.ActTurns)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local StarBear = {}
@@ -23,7 +25,6 @@ local function pay(t, now, share)
 	return shot
 end
 
-local function edge(t, out) return flat(t:Edge(out) - t.Foot).Magnitude end
 
 ---------------------------------------------------------------- while it is drawn
 local function stars(t, now, m, aim)
@@ -55,20 +56,16 @@ end
 ---------------------------------------------------------------- the bear
 -- Its middle, moved out until none of it (looking along dir) is in the castle.
 local function clear(t, p, dir)
-	local A = t.A
-	local out = unit(flat(p - t.Foot), t.Front)
-	local need = edge(t, out) + A.Wide + (A.Long - A.Wide) * math.max(0, -dir:Dot(out))
-	local q = t.Foot + out * math.max(flat(p - t.Foot).Magnitude, need)
-	return t:Ground(q.X, q.Z)
+	return ActAim.Clear(t, p, t.A.Wide + 1, nil, dir * (t.A.Long - t.A.Wide))
 end
 
 local function come(t, now, m, aim)
 	local A = t.A
 	local c = m and ActAim.Crowd(t, m, A.ComeRadius, A.ComeTime) or aim
-	local out = unit(flat(c - t.Foot), t.Front)
-	t.Dir = -out
-	-- (too near for all of it: it comes down sideways)
-	if flat(c - t.Foot).Magnitude < edge(t, out) + A.Long then t.Dir = V3(-out.Z, 0, out.X) * t.Side end
+	t.Dir = -unit(flat(c - t.Foot), t.Front)
+	-- (too near the wall for all of it: it comes down along it)
+	local far, out = ActAim.Wall(t, c)
+	if far < A.Long + 1 then t.Dir = V3(-out.Z, 0, out.X) * t.Side end
 	t.Bear = clear(t, c, t.Dir)
 	t.Beats = 0
 	t:Show("Come", t.Bear, t.Dir, A.ComeTime)
@@ -85,10 +82,10 @@ local function walk(t, now, m, aim)
 	local A = t.A
 	local c = m and ActAim.Crowd(t, m, A.StepRadius, A.StepTime) or aim
 	local from = t.Bear
-	local out = unit(flat(c - t.Foot), t.Front)
+	local far, out = ActAim.Wall(t, c)
 	local man = t:Manned() ~= nil -- (a gunner: its paws stay where he points)
 	local want
-	if flat(c - t.Foot).Magnitude < edge(t, out) + A.Long + 4 then
+	if far < A.Long + 5 then
 		-- along the castle, to and fro past them
 		local side = V3(-out.Z, 0, out.X)
 		if flat(from - c):Dot(side) * t.Side > A.Stride * (man and 2.5 or 1.2) then t.Side = -t.Side end
@@ -144,23 +141,31 @@ function StarBear.Act(t, now)
 			t.Volley += 1
 			return stars(t, now, m, aim)
 		end
+		-- (is there room for it on the lane? Else more stars)
+		if not ActTurns.Ask(t, now, aim, A.Long, A.ComeTime + A.PoundEvery * A.StepTime) then return stars(t, now, m, aim) end
 		return come(t, now, m, aim)
 	end
 	t.Beats += 1
-	if t.Beats > A.PoundEvery * A.Rounds then
+	local round = t.Beats % A.PoundEvery == 1 and t.Beats > 1
+	if t.Beats > A.PoundEvery * A.Rounds or round and ActTurns.Wanted(t, now) then
 		t:Show("Gone", t.Bear)
 		t.Bear, t.Volley = nil, 0
+		ActTurns.Leave(t)
 		return A.Leave
 	end
+	ActTurns.Stay(t, now, t.Bear, A.PoundTime + A.StepTime)
 	if t.Beats % A.PoundEvery == 0 then return pound(t, now) end
 	return walk(t, now, m, aim)
 end
+
+function StarBear.Stop(t) ActTurns.Leave(t) end
 
 function StarBear.Step(t, now)
 	if t.Up and now > t.Idle then
 		if t.Bear then t:Show("Gone", t.Bear) end
 		t:Show("Home")
 		t.Bear, t.Volley, t.Up = nil, 0, false
+		ActTurns.Leave(t)
 	end
 end
 

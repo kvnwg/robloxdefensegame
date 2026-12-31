@@ -413,27 +413,29 @@ local function stash(player, item)
 		ItemId = item.Id, Mutation = mutation and mutation.Id or nil, Trait = trait.Id,
 		SellValue = sellValue(item, mutation),
 	})
-	if GameConfig.Castle.On and item.Category == "Structure" then require(script.Parent.CastleService):Rolled(item, entry) end
+	-- (tougher: this roll is the castle's best one so far, CastleService:Rolled)
+	local tougher = GameConfig.Castle.On and item.Category == "Structure" and require(script.Parent.CastleService):Rolled(item, entry) or nil
 	local discarded = RollService:DiscardOverflow(player, entry)
 	local newItem, newMut, newTrait = recordIndex(player, item, mutation, trait)
 	require(script.Parent.ProgressionService):CheckIndex(player)
 	local tierInfo = require(RS.Shared.Data.Rarities).ById[item.Rarity]
 	require(script.Parent.Stats).Add(player, "RolledTier", tierInfo and tierInfo.Order or 1)
-	return entry, mutation, discarded, newItem, newMut, newTrait
+	return entry, mutation, discarded, newItem, newMut, newTrait, tougher
 end
 
 -- opts (optional): JudgeLuck = the Luck the twin is judged at (a jackpot's Luck without the jackpot),
 -- Jackpot = the jackpot tier this item was rolled with (sent to the client).
 function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem, opts)
-	local entry, mutation, discarded, newItem, newMut, newTrait = stash(player, item)
+	local entry, mutation, discarded, newItem, newMut, newTrait, tougher = stash(player, item)
 	local effective = forcedOdds or RollMath.EffectiveOdds(item.Chance, luck)
 	local twin = nil
 	if twinItem then
-		local e2, m2, disc2, n2, nm2, nt2 = stash(player, twinItem)
+		local e2, m2, disc2, n2, nm2, nt2, t2 = stash(player, twinItem)
 		twin = {
 			Uid = e2.Uid, ItemId = twinItem.Id, Name = twinItem.Name, Category = twinItem.Category, Rarity = twinItem.Rarity,
 			Chance = twinItem.Chance, EffectiveOdds = RollMath.EffectiveOdds(twinItem.Chance, (opts and opts.JudgeLuck) or luck),
 			Mutation = e2.Mutation, Trait = e2.Trait, New = n2, NewMutation = nm2, NewTrait = nt2, Discarded = disc2,
+			Castle = t2,
 		}
 		announce(player, twinItem, m2, twin.EffectiveOdds)
 	end
@@ -457,6 +459,7 @@ function RollService:GiveItem(player, s, item, luck, auto, forcedOdds, twinItem,
 		New = newItem, NewMutation = newMut, NewTrait = newTrait,
 		Discarded = discarded, -- { Name, Rarity, IsNew } when the bag was full (the weakest item was deleted)
 		MomentAt = plan and at or nil, -- server time the rare-pull cutscene was planned from
+		Castle = tougher, -- { From, To, Now }: a structure that makes the castle tougher (only with GameConfig.Castle.On)
 		Twin = twin, -- the Double Roll pass's second item (same fields, no cutscene of its own)
 		Jackpot = opts and opts.Jackpot or nil, -- rolled with a Jackpot / Mega Jackpot spin
 	})
@@ -503,10 +506,12 @@ local function sellTotal(player, entries)
 	return math.floor(total * AugmentService:Mult(player, "SellValueMult") * (1 + LuckService:UpgradeValue(player, "SellValue")))
 end
 
--- How strong a bag entry is, for a full bag: its rarity (1 in N) times its mutation multiplier.
+-- How strong a bag entry is, for a full bag: its rarity (1 in N) times its mutation multiplier. With the castle on, the
+-- walls and rooms it takes the place of can't be placed (they counted when they were rolled): those go before anything else.
 local function power(e)
 	local it = ItemCatalog.Get(e.ItemId)
 	local m = e.Mutation and require(RS.Shared.Data.Mutations).ById[e.Mutation]
+	if it and GameConfig.Castle.On and GameConfig.Castle.Replaces[it.Kind] then return -1 / (it.Chance * (m and m.Multiplier or 1)) end
 	return (it and it.Chance or 1) * (m and m.Multiplier or 1)
 end
 

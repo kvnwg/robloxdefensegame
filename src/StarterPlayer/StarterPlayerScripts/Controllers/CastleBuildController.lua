@@ -9,12 +9,21 @@
 --   can hang. E / Q: only on this floor. 1 to 7: the shapes. Right click: put it away.
 --   Nothing in your hand: point at a part (white), click: MOVE, TURN, DOORS, LOOK, TAKE DOWN; or pull it straight to where you want it.
 --   What only it holds up goes along. X takes down what you point at. Z and Y: undo, redo.
+--   The two last cards of the shelf turn it over. ROLLED (8): what was rolled and is placed as it is: rings, bells, arches, fences, barracks.
+--   One in your hand is BuildController's (Begin with this screen as opts.Screen): its rules, its ghost, this screen's hands. Nothing
+--   in your hand: a click on one of your own that stands (a turret too): MOVE, TO BAG; X: back into the bag.
+--   SAVED (9): three saved castles. An empty card saves what stands, a full one takes the whole castle in your hand: green goes up now, white
+--   when the castle has grown, red can't. R turns it by a quarter, a click (BUILD IT, the tick) puts it up part by part, asked twice when something
+--   has to come down for it; SAVE (X) writes over it. A run with nothing built yet opens with the last one in your hand.
+--   From above: the camera flies over the castle (CastleCamera; V or the button beside the floors: on foot and back). A break opens that
+--   way, a fight on foot; a hit in a fight brings you back to yourself. Over the floor one builds on everything is see-through.
 --   Phone: the grip under the ghost moves it, the one at its end pulls a row, a tap on the ground brings it there, the green tick places.
 --   Gamepad: the middle of the screen points. R2 places (hold and turn: a row), Y turns, X takes down, d-pad: floors and shapes,
 --   L1 and R1 undo and redo, B puts away and leaves.
 --
 -- PUBLIC: On() -> is this how one builds now?   IsOpen(), Open(shape?), Close(), Toggle()   and what the keys do (also for the tests):
---   Hold(shape or nil), Turn(by?), Floor(by), Press(), Release(), Place(), Undo(back), Take(), Act(name), Aim(viewport point or nil)
+--   Hold(shape or nil), Turn(by?), Floor(by), Press(), Release(), Place(), Undo(back), Take(), Act(name), Aim(viewport point or nil),
+--   Side("Parts", "Rolled" or "Saved"), Item(key), View(above?), Slot(i), PutUp(), Save()
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -24,6 +33,7 @@ local UIS = game:GetService("UserInputService")
 
 local Shared = RS:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("Data"):WaitForChild("GameConfig"))
+local ItemCatalog = require(Shared:WaitForChild("Util"):WaitForChild("ItemCatalog"))
 local B = require(Shared.Data:WaitForChild("CastleParts")).Build
 local BUILD = require(Shared.Data:WaitForChild("CastleBuild"))
 local Util = Shared:WaitForChild("Util")
@@ -33,9 +43,19 @@ local Join = require(Util:WaitForChild("CastleJoin"))
 local State = require(Util:WaitForChild("CastleState"))
 local Body = require(Util:WaitForChild("CastleBody"))
 local Preview = require(Util:WaitForChild("CastlePreview"))
+local Plan = require(Util:WaitForChild("CastlePlan"))
+local ItemStat = require(Util:WaitForChild("ItemStat"))
+local Tough = require(Util:WaitForChild("CastleTough"))
+local SideRules = require(Util:WaitForChild("SideRules"))
+local View = require(Util:WaitForChild("CastleView"))
 local UIKit = require(script.Parent.UIKit)
 local Mirror = require(script.Parent.CastleMirror)
 local Ghost = require(script.Parent.CastleGhost)
+local Build = require(script.Parent.BuildController)
+local Fade = require(script.Parent.CastleFade)
+local Camera = require(script.Parent.CastleCamera)
+local Picture = require(script.Parent.CastlePicture)
+local Hands = require(script.Parent.CastleHands)
 
 local WORK, SAY, HANDLE = BUILD.Work, BUILD.Say, BUILD.Handle
 local LEVEL = Grid.LevelStuds
@@ -47,6 +67,9 @@ local ui = nil
 local S = nil -- while the screen is open: { Shape, Turn, Floor, Look, Sel, Carry, Hover, From (pressed here), Aim, ... }
 local lastShape, lastTurn = "Wall", 0
 local look = { Style = B.Styles[1], Roof = B.Roofs[1] } -- what new parts look like
+local above = true -- how one likes to build between waves
+local lastView, lastCount = nil, 0 -- where the camera was over this castle, and how many parts it had
+local closed = 0 -- when the screen was closed
 local request
 
 function Controller.On() return GameConfig.Castle.On end
@@ -140,9 +163,11 @@ local function pointed(skip)
 	local at = screenPoint()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
 	local list = { workspace.Terrain }
+	local parts = Mirror.State().Plan.Parts
 	for _, m in ipairs(workspace.Placed:GetChildren()) do
 		local id = m:GetAttribute("CastleId")
-		if id and not (skip and skip[id]) then table.insert(list, m) end
+		local over = id and (S.Near and S.Near[id] or S.Floor and parts[id] and parts[id].Level > S.Floor)
+		if id and not over and not (skip and skip[id]) then table.insert(list, m) end
 	end
 	rayParams.FilterDescendantsInstances = list
 	local dir = ray.Direction.Unit * WORK.Reach
@@ -172,6 +197,18 @@ end
 
 ---------------------------------------------------------------- WHAT IS IN YOUR HAND
 
+-- phone: where the grip hangs: under a box, clear of it; and to its left, for when the shelf is in the way there
+local function under(cf, size)
+	local mid = toScreen(cf.Position)
+	local low, left, off = -math.huge, math.huge, HANDLE.Gap + HANDLE.Size / 2
+	for i = 0, 7 do
+		local p = toScreen(cf * Vector3.new((i % 2 - 0.5) * size.X, (i // 4 - 0.5) * size.Y, (i // 2 % 2 - 0.5) * size.Z))
+		left = math.min(left, p.X)
+		if i < 4 then low = math.max(low, p.Y) end
+	end
+	return Vector2.new(mid.X, low + off), Vector2.new(left - off, mid.Y)
+end
+
 local function riders(id)
 	local set = { [id] = true }
 	for _, i in ipairs(Graph.With(Mirror.State().Plan, id)) do set[i] = true end
@@ -187,11 +224,31 @@ local function modelsOf(set)
 	return list
 end
 
-local function dim(on) -- the parts that are being moved: faint where they stand
-	for _, m in ipairs(S.Dim or {}) do
-		for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = on and 0.72 or 0 end end
+-- see-through: what is being moved, where it stands; what is over the floor one builds on; what the camera has flown into. And what hangs on it
+local function fade()
+	local with, floor = S.Carry and S.Carry.With or S.Saved and S.Saved.With, S.Floor
+	local parts, want = Mirror.State().Plan.Parts, {}
+	S.Near = nil
+	if Camera.On() then
+		local at, by = workspace.CurrentCamera.CFrame.Position, BUILD.View.Through
+		for id, p in pairs(parts) do
+			local x0, y0, z0, x1, y1, z1 = Grid.Box(p)
+			if at.X > x0 - by and at.X < x1 + by and at.Y > y0 - by and at.Y < y1 + by and at.Z > z0 - by and at.Z < z1 + by then
+				S.Near = S.Near or {}
+				S.Near[id] = true
+			end
+		end
 	end
-	if not on then S.Dim = nil end
+	if not with and not floor and not S.Near then return Fade.Set(nil) end
+	for _, m in ipairs(workspace.Placed:GetChildren()) do
+		local id = m:GetAttribute("CastleId") or tonumber(string.match(m:GetAttribute("ManHost") or "", "^Castle(%d+)$"))
+		if id and with and with[id] then
+			want[m] = BUILD.Fade.Carry
+		elseif id and (S.Near and S.Near[id] or floor and parts[id] and parts[id].Level > floor) then
+			want[m] = BUILD.Fade.Above
+		end
+	end
+	Fade.Set(want)
 end
 
 local function nothing() -- no ghost
@@ -210,17 +267,18 @@ local function evaluate(force)
 			if os.clock() < S.Quiet[1] and (screenPoint() - S.Quiet[2]).Magnitude < WORK.Pull then return end
 			S.Quiet = nil
 		end
-		if UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not S.From and ui.Over(screenPoint()) then
+		if UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not S.From and not S.First and ui.Over(screenPoint()) then
 			if S.R then nothing() end
 			return
 		end
 	end
+	if S.First and (S.From or S.Aim or (screenPoint() - S.First).Magnitude >= WORK.Pull) then S.First = nil end
 	local st = Mirror.State()
 	local carry = S.Carry
 	local skip = carry and carry.With
 	-- (a phone: where it was tapped or pulled to; it stays there while the camera goes round)
 	local pos = S.World
-	if S.Aim or not pos then pos = pointed(skip) end
+	if S.Aim or not pos then pos = S.First and Vector3.zero or pointed(skip) end
 	if UIS.PreferredInput == Enum.PreferredInput.Touch then S.World, S.Aim = pos, nil end
 	if not pos then
 		if not S.R then return end
@@ -331,8 +389,26 @@ local function nope(why)
 	if why then say(why) end
 end
 
+-- phone: the next one hangs beside the one just placed, the way the last two went (else to the right), so that the tick alone builds on
+local function axis(d)
+	if math.abs(d.X) > math.abs(d.Z) then return Vector3.new(math.sign(d.X), 0, 0) end
+	return Vector3.new(0, 0, d.Z < 0 and -1 or 1)
+end
+local function onward(part)
+	local cf, size = Body.Hitbox(part)
+	local at = cf.Position
+	local function long(d) return math.abs(d:Dot(cf.RightVector)) * size.X + math.abs(d:Dot(cf.LookVector)) * size.Z end
+	local dir = axis(workspace.CurrentCamera.CFrame.RightVector)
+	local went = S.Put and at - S.Put
+	if went and went.Magnitude > 1 and (went - axis(went) * long(axis(went))).Magnitude < 1 then dir = axis(went) end
+	S.Put = at
+	S.World, S.Aim = Vector3.new(at.X, at.Y - size.Y / 2, at.Z) + dir * long(dir), nil
+end
+
 function Controller.Place()
 	if not S then return end
+	if S.Rolled then return task.spawn(Build.Confirm) end
+	if S.Saved then return Controller.PutUp() end
 	evaluate(true)
 	local R = S.R
 	if not R then return end
@@ -346,8 +422,8 @@ function Controller.Place()
 		parts[i] = e.Id and { Id = e.Id, Shape = e.To.Shape, X = e.To.X, Z = e.To.Z, Level = e.To.Level, Turn = e.To.Turn } or wire(e.To)
 	end
 	if carry then
-		dim(false)
 		S.Carry, S.Hand = nil, true
+		fade()
 	end
 	S.From, S.Cache, S.Pull = nil, nil, nil
 	local token = Mirror.Expect(changes)
@@ -365,9 +441,372 @@ function Controller.Place()
 		end
 	end)
 	nothing()
+	if ui.IsTouch() and not carry then onward(drop[#drop].Part) end
 	S.LastRow = nil
 	S.Quiet = { os.clock() + WORK.Quiet, screenPoint() }
 	if carry then ui.Hold(nil) end
+end
+
+---------------------------------------------------------------- WHAT WAS ROLLED
+
+local bag = 0 -- how much is in it
+local function slots() return (player:GetAttribute("StructureLimit") or 3) - (player:GetAttribute("StructuresPlaced") or 0) end
+
+local function fill() -- the other side of the shelf: what is in the bag
+	if not S then return end
+	local list = {}
+	for i, g in ipairs(Build.Groups(function(item) return item.Category == "Structure" and not Tough.Replaced(item) end)) do
+		local stat, unit = ItemStat.Of(g.Item, g.Entry.Mutation, g.Entry.Trait)
+		list[i] = { Key = g.Key, Item = g.Item, Mutation = g.Entry.Mutation, Count = g.Count, Stat = stat, Unit = unit, Entry = g.Entry }
+	end
+	S.Things = list
+	ui.Items(list)
+end
+
+-- what BuildController shows of the one in your hand (it asks this of BuildUI otherwise)
+local hands = {}
+local function heldKey()
+	local e, moving = Build.Held()
+	return e and not moving and tostring(e.ItemId) .. "|" .. tostring(e.Mutation or "") or nil
+end
+function hands.Show()
+	S.Hand = false
+	ui.HoldItem(heldKey())
+end
+function hands.SetCount() ui.HoldItem(heldKey()) end -- (the next one of them may be another mutation)
+function hands.Hide()
+	if not S then return end
+	S.Hand, S.Spot = true, nil
+	ui.HoldItem(nil)
+end
+function hands.SetStatus(valid, text) S.Spot = { valid, text } end
+function hands.SetBusy() end
+function hands.SetGrid() end
+function hands.Flash(text, good)
+	if good then S.Still = os.clock() + WORK.Quiet else nope(text) end
+end
+function hands.Ray()
+	local at = screenPoint()
+	if UIS.PreferredInput == Enum.PreferredInput.Touch then
+		if not S.Aim then return nil end -- (it stays where it was tapped or pulled to)
+		S.Aim = nil
+	elseif UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and ui.Over(at) then
+		return nil
+	end
+	return workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
+end
+
+local thingParams = RaycastParams.new()
+thingParams.FilterType = Enum.RaycastFilterType.Include
+local function pointedThing() -- one of your own that stands there: turrets too, not the castle
+	local at = screenPoint()
+	local ray = workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
+	thingParams.FilterDescendantsInstances = { workspace.Placed }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction.Unit * WORK.Reach, thingParams)
+	local m = hit and hit.Instance
+	while m and m.Parent ~= workspace.Placed do m = m.Parent end
+	return m and m:GetAttribute("PlacedId") and not m:GetAttribute("CastleId") and m:GetAttribute("Owner") == player.UserId and m or nil
+end
+
+local function chooseThing(m) -- nil: none
+	S.Thing = m
+	local item = m and ItemCatalog.Get(m:GetAttribute("ItemId"))
+	local mutation = m and m:GetAttribute("Mutation")
+	ui.Thing(item and { Item = item, Mutation = mutation ~= "" and mutation or nil } or nil)
+end
+
+local function putAway()
+	Build.Stop(true)
+	S.Down = nil
+	if S.Thing then chooseThing(nil) end
+	S.Hover = nil
+	Ghost.Point(nil)
+end
+
+local function toBag(m)
+	if bag >= (player:GetAttribute("InventoryMax") or math.huge) then return nope(SAY.BagFull) end
+	sfx("BuildClose", { Volume = 0.35, Speed = 1.15 })
+	RS.Remotes.PickupRequest:FireServer(m:GetAttribute("PlacedId"))
+	chooseThing(nil)
+end
+
+function Controller.Item(key) -- into your hand, or away again
+	if not (S and S.Rolled) then return end
+	local same = heldKey() == key
+	putAway()
+	if same then return end
+	for _, e in ipairs(S.Things) do
+		if e.Key == key then
+			if slots() <= 0 then return nope(SAY.Slots) end
+			if UIS.PreferredInput == Enum.PreferredInput.Touch and not S.Aim then
+				local vp = workspace.CurrentCamera.ViewportSize
+				S.Aim = Vector2.new(vp.X / 2, vp.Y * 0.42)
+			end
+			Build.Begin(e.Entry, { Screen = hands })
+		end
+	end
+end
+
+local function rolledStep()
+	if S.Thing and not S.Thing.Parent then chooseThing(nil) end
+	if S.Hand then
+		if S.Down then
+			local m = S.Down.Thing
+			if m and m.Parent and (screenPoint() - S.Down.At).Magnitude > WORK.Pull then -- (pulled away: it comes along)
+				if S.Thing then chooseThing(nil) end
+				Ghost.Point(nil)
+				S.Hover = nil
+				Build.BeginMove(m, hands)
+				S.Down = { Moving = true }
+			end
+			return
+		end
+		local m
+		if UIS.PreferredInput ~= Enum.PreferredInput.Touch and not ui.Over(screenPoint()) then m = pointedThing() end
+		if m ~= S.Hover or S.Pointed ~= S.Thing then
+			S.Hover, S.Pointed = m, S.Thing
+			Ghost.Point({ S.Thing or m, S.Thing and m ~= S.Thing and m or nil })
+		end
+	elseif heldKey() and slots() <= 0 then
+		Build.Stop(true) -- (that was the last there is room for)
+	end
+end
+
+---------------------------------------------------------------- SAVED CASTLES
+
+local SLOTS = GameConfig.Castle.Designs
+local designs = nil -- [slot] = Util.CastlePlan or false, once the server has told
+local pictures = {} -- [slot] = { Plan, Aspect } of the picture on its card
+local lastSlot = nil
+
+local function going() -- the one that is going up: its slot, how it is turned, how many parts are still to come
+	local slot, turn = string.match(player:GetAttribute("CastleDesign") or "", "^(%d+):(%d+)$")
+	return tonumber(slot), tonumber(turn), player:GetAttribute("CastleComing") or 0
+end
+
+local function fetch()
+	ask("Designs", {}, function(ok, list) if ok then designs = list end end)
+end
+
+-- how the castle of that slot has to be turned so that its front looks at the monsters that come first
+local function facing(plan)
+	local at = SideRules.SpotOf(runState(), 1)
+	return at and plan.Front and (View.Quarter(View.Heading(at.X, at.Z)) - plan.Front) % 4 or 0
+end
+
+local function sides()
+	local rs, list = runState(), {}
+	for i = 1, tonumber(rs:GetAttribute("SidesOpen")) or 0 do
+		local at = SideRules.SpotOf(rs, i)
+		if at then table.insert(list, at) end
+	end
+	return list
+end
+
+local function holdSlot(i, turn) -- nil: none
+	local d = S.Saved
+	table.clear(d)
+	Ghost.Down(nil)
+	ui.HoldSlot(i)
+	if not i then
+		Ghost.Design(nil)
+		return fade()
+	end
+	lastSlot = i
+	local plan = designs[i]
+	d.Slot, d.Turn, d.Plan = i, turn or facing(plan), plan
+	-- (what is quite covered shows nothing round its roof)
+	local list = {}
+	for n in ipairs(plan.Parts) do
+		list[n] = Plan.Part(plan, n)
+		list[n].Id = n
+	end
+	local ix = Graph.Index(list)
+	d.Parts, d.Bare = list, {}
+	for n, p in ipairs(list) do
+		local over, bare = ix.At[p.Level + 1], true
+		for _, c in ipairs(Grid.Mask(p.Shape, p.Turn)) do
+			if not (over and over[Grid.Key(p.X + c[1], p.Z + c[2])]) then bare = false break end
+		end
+		d.Bare[n] = bare
+	end
+	-- from above: all of it and all that stands on the screen
+	local v = Camera.Now()
+	if v then
+		local all = Plan.Turned(plan, d.Turn)
+		list = {}
+		for n in ipairs(all.Parts) do list[n] = Plan.Part(all, n) end
+		for _, p in pairs(Mirror.State().Plan.Parts) do table.insert(list, p) end
+		local cam = workspace.CurrentCamera
+		Camera.Go(View.Open(list, sides(), { Fov = cam.FieldOfView, Aspect = cam.ViewportSize.X / math.max(cam.ViewportSize.Y, 1), Yaw = v.Yaw, Pitch = math.min(v.Pitch, math.rad(BUILD.View.Pitch.First)), Down = ui.Free() }))
+	end
+	fade()
+end
+
+local GHOST = { Now = "Good", Later = "Later", No = "Bad" }
+local function savedStep()
+	local d = S.Saved
+	local slot, turn, left = going()
+	local fight = Mirror.State().Fight
+	-- the cards
+	local some = next(Mirror.State().Plan.Parts) ~= nil
+	local sig = ("%s:%d:%s:%s"):format(tostring(slot), left, tostring(some), tostring(d.Told == designs))
+	if sig ~= d.Sig or d.Told ~= designs then
+		d.Sig, d.Told = sig, designs
+		local list = {}
+		for i = 1, SLOTS do
+			local p = designs and designs[i]
+			list[i] = p and { Parts = #p.Parts, Stand = i == slot and math.max(#p.Parts - left, 0) or nil } or false
+		end
+		ui.Slots(list, some)
+	end
+	for i = 1, SLOTS do
+		local p = designs and designs[i] or nil
+		local stage, aspect = ui.Stage(i)
+		local has = pictures[i]
+		if (has and has.Plan) ~= p or has and math.abs(has.Aspect / aspect - 1) > 0.05 then
+			if has and has.Frame then has.Frame:Destroy() end
+			local e = { Plan = p, Aspect = aspect }
+			pictures[i] = e
+			if p then
+				job("Picture" .. i, function()
+					e.Frame = Picture.Castle(stage, p, aspect, pause)
+					if pictures[i] ~= e and e.Frame then e.Frame:Destroy() elseif e.Frame then UIKit.popIn(e.Frame) end
+				end)
+			end
+		end
+	end
+	-- the one in your hand: what of it can go up now
+	local mine = d.Slot ~= nil and slot == d.Slot and turn == d.Turn
+	if d.Slot then
+		local key = ("%d:%d:%s"):format(Mirror.Version(), d.Turn, tostring(mine))
+		if key ~= d.Key then
+			d.Key = key
+			job("Design", function()
+				local with = {}
+				local o = Mirror.Options()
+				o.Blocked, o.With, o.May, o.Keep, o.Pause = Mirror.Blocked(with, true), with, Mirror.Mine, mine, pause
+				local look = Preview.Design(Mirror.State(), Plan.Turned(d.Plan, d.Turn), o)
+				if not (S and S.Saved == d and d.Key == key) then return end
+				d.Look, d.With, d.Sure = look, with, nil
+				Ghost.Down(nil)
+				local list = {}
+				for i, p in ipairs(d.Parts) do list[i] = { Part = p, State = GHOST[look.State[i]], Bare = d.Bare[i] } end
+				d.List = list
+				Ghost.Design(list, d.Turn)
+				fade()
+			end)
+		end
+	end
+	if d.Sure and os.clock() > d.Sure then
+		d.Sure = nil
+		Ghost.Down(nil)
+	end
+	if d.Over and os.clock() > d.Over then d.Over = nil end
+	local L = d.Look
+	d.Mine = mine
+	local state = nil
+	if L then
+		if mine and left > 0 or d.Asked and os.clock() < d.Asked then state = "Stop"
+		elseif L.Here == #d.Parts then state = "Stands"
+		elseif fight or L.Now + L.Later == 0 then state = "No"
+		else state = d.Sure and "Sure" or "Go" end
+	end
+	if state ~= d.State or not d.Shown then
+		d.State, d.Shown = state, true
+		ui.Build(state)
+	end
+	local can = some and (d.Over and "Sure" or "On") or nil
+	if can ~= d.Can or not d.CanShown then
+		d.Can, d.CanShown = can, true
+		ui.Save(can)
+	end
+end
+
+function Controller.Slot(i) -- a card: into your hand, or away again; an empty one: what stands is saved there
+	if not (S and S.Saved and designs) then return end
+	if not designs[i] then return Controller.Save(i) end
+	local slot, turn = going()
+	if S.Saved.Slot == i then holdSlot(nil) else holdSlot(i, slot == i and turn or nil) end
+end
+
+function Controller.PutUp()
+	local d = S and S.Saved
+	if not (d and d.Look) then return end
+	local L = d.Look
+	if d.State == "Stop" then
+		if d.Asked and os.clock() < d.Asked then return end -- (a second press by mistake)
+		sfx("UIClick")
+		return ask("Put", { Slot = 0 })
+	elseif d.State == "Stands" then
+		return
+	elseif d.State == "No" then
+		return nope(Mirror.State().Fight and SAY.Fight or L.Why or SAY.NoRoom)
+	elseif #L.Down > 0 and not d.Sure then
+		d.Sure = os.clock() + WORK.Confirm
+		Ghost.Down(modelsOf(d.With))
+		return sfx("UIClick")
+	end
+	d.Sure, d.Asked = nil, os.clock() + WORK.Twice
+	Ghost.Down(nil)
+	sfx("BuildOpen", { Volume = 0.6 })
+	buzz("PlaceLock")
+	ask("Put", { Slot = d.Slot, Turn = d.Turn, Clear = #L.Down > 0 or nil }, function(ok, message)
+		if ok then return end
+		d.Asked = nil
+		if S and S.Saved == d then nope(message) end
+	end)
+end
+
+function Controller.Save(i) -- nil: into the one in your hand, else into the first empty one
+	local d = S and S.Saved
+	if not (d and designs) then return end
+	if next(Mirror.State().Plan.Parts) == nil then return nope(SAY.NoSave) end
+	i = i or d.Slot
+	for n = 1, SLOTS do if not i and not designs[n] then i = n end end
+	if not i then return nope(SAY.Pick) end
+	if designs[i] and not d.Over then
+		d.Over = os.clock() + WORK.Confirm
+		return sfx("UIClick")
+	end
+	d.Over = nil
+	ask("Save", { Slot = i }, function(ok, message, plan)
+		if not ok or type(plan) ~= "table" then return S and nope(message) end
+		designs = table.clone(designs)
+		designs[i], lastSlot = plan, i
+		sfx("AssembleLock", { Volume = 0.8 })
+		buzz("PlaceLock")
+		if S and S.Saved then holdSlot(i, 0) end
+	end)
+end
+
+---------------------------------------------------------------- THE SIDES OF THE SHELF
+
+local function sideNow() return S.Rolled and "Rolled" or S.Saved and "Saved" or "Parts" end
+
+-- the shelf turns over: the castle's parts (with this shape in your hand), what was rolled, the saved castles
+function Controller.Side(to, shape)
+	if not S then return end
+	local was = sideNow()
+	if was == to then return end
+	if was == "Rolled" then putAway() elseif was == "Saved" then holdSlot(nil) else Controller.Hold(nil) end
+	S.Rolled, S.Saved, S.Spot, S.Down, S.TickSig = nil, nil, nil, nil, nil
+	if S.Floor then
+		S.Floor = nil
+		Camera.Rise(nil)
+		fade()
+	end
+	if to == "Rolled" then
+		S.Rolled = true
+		fill()
+	elseif to == "Saved" then
+		S.Saved = {}
+	end
+	ui.Side(to)
+	if to == "Parts" then return Controller.Hold(shape or lastShape) end
+	if ui.IsTouch() then ui.Tick(nil) end
+	local slot, turn = going()
+	if to == "Saved" and slot and designs and designs[slot] then holdSlot(slot, turn) end
 end
 
 ---------------------------------------------------------------- A PART THAT STANDS
@@ -384,8 +823,7 @@ end
 local function pick(id, shape) -- into your hand
 	S.Carry = { Id = id, Shape = shape or Mirror.State().Plan.Parts[id].Shape, With = riders(id) }
 	S.Turn = Mirror.State().Plan.Parts[id].Turn
-	S.Dim = modelsOf(S.Carry.With)
-	dim(true)
+	fade()
 	choose(nil)
 	S.Hand = false
 	S.Seen = nil
@@ -464,6 +902,19 @@ function Controller.Mark(i)
 end
 
 function Controller.Act(name)
+	if S and S.Thing then
+		local m = S.Thing
+		if name == "ThingMove" then
+			chooseThing(nil)
+			Ghost.Point(nil)
+			S.Hover = nil
+			if UIS.PreferredInput == Enum.PreferredInput.Touch then S.Aim = toScreen(m:GetPivot().Position) end
+			Build.BeginMove(m, hands)
+		elseif name == "ThingBag" then
+			toBag(m)
+		end
+		return
+	end
 	local id = S and S.Sel
 	if not id or not Mirror.State().Plan.Parts[id] then return end
 	if name == "Take" then return takeDown(id) end
@@ -503,6 +954,12 @@ end
 
 function Controller.Take()
 	if not S then return end
+	if S.Rolled then
+		local m = S.Hand and (S.Thing or S.Hover)
+		if m then toBag(m) else putAway() end
+		return
+	end
+	if S.Saved then return Controller.Save() end
 	if S.Shape or S.Carry then return Controller.Hold(nil) end
 	local id = S.Sel or S.Hover
 	if id then takeDown(id) end
@@ -523,9 +980,12 @@ end
 
 function Controller.Hold(shape)
 	if not S then return end
+	if shape and sideNow() ~= "Parts" then return Controller.Side("Parts", shape) end
+	if S.Rolled then return putAway() end
+	if S.Saved then return holdSlot(nil) end
 	if S.Carry then
-		dim(false)
 		S.Carry = nil
+		fade()
 	end
 	choose(nil)
 	S.From, S.Cache, S.Pull, S.Seen, S.LastRow, S.Quiet = nil, nil, nil, nil, nil, nil
@@ -542,6 +1002,20 @@ end
 
 function Controller.Turn(by)
 	if not S then return end
+	if S.Rolled then
+		if S.Hand then return end
+		sfx("RollTick", { Volume = 0.45, Speed = 1.2 })
+		return Build.Rotate()
+	end
+	if S.Saved then
+		local d = S.Saved
+		if not d.Slot then return end
+		d.Turn = (d.Turn + (by or 1)) % 4
+		d.Sure = nil
+		Ghost.Down(nil)
+		if d.List then Ghost.Design(d.List, d.Turn) end -- (it swings at once; what of it fits comes with the next frame)
+		return sfx("RollTick", { Volume = 0.6, Speed = 0.9 })
+	end
 	if S.Sel and S.Hand then return Controller.Act("Turn") end
 	by = by or 1
 	if S.Carry then
@@ -566,6 +1040,8 @@ local function topFloor()
 end
 function Controller.Floor(by)
 	if not S then return end
+	if S.Rolled then return ui.Page() end
+	if S.Saved then return end
 	local now = S.Floor
 	if by > 0 then
 		S.Floor = math.min(now and now + 1 or 0, topFloor())
@@ -573,11 +1049,22 @@ function Controller.Floor(by)
 		S.Floor = now and now > 0 and now - 1 or nil
 	end
 	S.Seen = nil
+	fade()
+	Camera.Rise(S.Floor and S.Floor * LEVEL or nil)
 	if S.Floor ~= now then sfx("RollTick", { Volume = 0.4, Speed = by > 0 and 1.1 or 0.9 }) end
 end
 
 function Controller.Press()
 	if not S then return end
+	if S.Rolled then
+		if not S.Hand then return Controller.Place() end
+		S.Down = { Thing = pointedThing(), At = screenPoint() }
+		return
+	end
+	if S.Saved then -- (a click in the world never stops it)
+		if S.Saved.State ~= "Stop" or UIS.PreferredInput == Enum.PreferredInput.Gamepad then Controller.PutUp() end
+		return
+	end
 	if S.Hand then
 		local _, id = pointed()
 		S.Down = { Id = id, At = screenPoint() }
@@ -594,6 +1081,15 @@ function Controller.Release()
 	if not S then return end
 	local d = S.Down
 	S.Down = nil
+	if S.Rolled then
+		if d and d.Moving then return Controller.Place() end
+		if d and S.Hand then
+			if d.Thing then sfx("UIClick") end
+			chooseThing(d.Thing ~= S.Thing and d.Thing or nil)
+		end
+		return
+	end
+	if S.Saved then return end
 	if d and S.Hand then
 		if d.Id then sfx("UIClick") end
 		return choose(d.Id ~= S.Sel and d.Id or nil)
@@ -683,8 +1179,21 @@ end
 local function words()
 	local R = S.R
 	local text, kind, at
+	if S.Rolled then
+		local _, target = Build.Preview()
+		at = target and target.Position + Vector3.new(0, LEVEL / 2, 0)
+	end
 	if S.Said and os.clock() < S.Said[4] then
-		text, kind, at = S.Said[1], S.Said[2], S.Said[3]
+		text, kind, at = S.Said[1], S.Said[2], S.Said[3] or at
+	elseif S.Rolled then
+		if S.Spot and not S.Spot[1] and os.clock() > (S.Still or 0) then text, kind = S.Spot[2], "No" end
+	elseif S.Saved then
+		local L = S.Saved.Look
+		if not L or L.Here == #S.Saved.Parts then -- (nothing to say)
+		elseif L.Why then text, kind = L.Why, "No"
+		elseif L.No > 0 then text, kind = SAY.SomeNo:format(L.No), "No"
+		elseif #L.Down > 0 then text, kind = SAY.InWay:format(#L.Down), "Know"
+		elseif L.Later > 0 and (L.Now == 0 or not S.Saved.Mine) then text, kind = SAY.More:format(L.Later), "Know" end
 	elseif R then
 		S.Said = nil
 		if not R.Ok then
@@ -708,17 +1217,31 @@ local function words()
 			return ui.WordsAt(s, { m.X - wide, m.X + wide, m.Y })
 		end
 	end
+	if S.Saved then return ui.WordsAt(nil) end
 	local vp = workspace.CurrentCamera.ViewportSize
 	ui.WordsAt(Vector2.new(vp.X / 2, vp.Y))
 end
 
 local function step(dt)
+	Fade.Step(dt)
 	if not S then
-		if not Ghost.Step(dt) then RunService:UnbindFromRenderStep("CastleBuild") end
+		if not Ghost.Step(dt) and os.clock() > closed + BUILD.Fade.Seconds + 0.1 then RunService:UnbindFromRenderStep("CastleBuild") end
 		return
 	end
 	local st = Mirror.State()
-	if S.Shape or S.Carry then
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local health = hum and hum.Health or 0
+	if st.Fight and Camera.On() and health < (S.Health or 0) - 0.5 then Controller.View(false) end -- (something bites you: back to yourself)
+	S.Health = health
+	if (S.Floor or S.Carry or S.Near or Camera.On()) and os.clock() > (S.Faded or 0) then -- (parts come and go, turrets are hung up)
+		S.Faded = os.clock() + 0.1
+		fade()
+	end
+	if S.Rolled then
+		rolledStep()
+	elseif S.Saved then
+		savedStep()
+	elseif S.Shape or S.Carry then
 		evaluate()
 		rest()
 	else
@@ -730,15 +1253,36 @@ local function step(dt)
 	end
 	chosen()
 	work()
+	-- what the others are about to build, and what they see of yours
+	local R, d = S.R, S.Saved
+	if d and d.Look then
+		Hands.Mine("Saved" .. d.Key .. d.Slot, function()
+			local list, all = {}, Plan.Turned(d.Plan, d.Turn)
+			for i in ipairs(all.Parts) do if d.Look.State[i] ~= "Here" then table.insert(list, Plan.Part(all, i)) end end
+			return list
+		end)
+	elseif not d then
+		Hands.Mine(R and S.Key or "", function() return R and R.Row end)
+	else
+		Hands.Mine("", function() end)
+	end
+	ui.Names(Hands.Step(toScreen))
 	Ghost.Step(dt)
 	-- the screen
 	local used = State.Used(st)
-	local R = S.R
+	R = S.R
 	local after = R and R.Ok and not S.Carry and st.Size - R.Used or nil
-	local sig = used .. "/" .. st.Size .. "/" .. tostring(after)
+	local left, total = st.Size - used, st.Size
+	if S.Rolled then
+		left, total = slots(), player:GetAttribute("StructureLimit") or 3
+		after = S.Spot and S.Spot[1] and heldKey() and left - 1 or nil
+	end
+	local L = S.Saved and S.Saved.Look
+	if L and S.Saved.State ~= "Stop" then after = left + #L.Down - L.Now end
+	local sig = left .. "/" .. total .. "/" .. tostring(after) .. tostring(S.Rolled)
 	if sig ~= S.SizeSig then
 		S.SizeSig = sig
-		ui.Size(st.Size - used, after, st.Size)
+		ui.Size(left, after, total, S.Rolled and SAY.SlotsLeft or SAY.PartsLeft)
 	end
 	local a, b = player:GetAttribute("CastleUndo") or 0, player:GetAttribute("CastleRedo") or 0
 	local past = a .. "/" .. b .. tostring(st.Fight)
@@ -753,22 +1297,30 @@ local function step(dt)
 		ui.Floor(S.Floor, top)
 	end
 	words()
+	ui.Coming(player:GetAttribute("CastleComing") or 0)
 	if S.Marks then
 		local list = {}
 		for i, m in ipairs(S.Marks) do list[i] = { Point = toScreen(m.Pos), Open = m.Open } end
 		ui.Marks(list)
 	end
-	if ui.IsTouch() then
+	if S.Saved then
+		ui.Grips(nil, nil)
+	elseif ui.IsTouch() then
 		local good = not S.Hand and (R ~= nil and R.Ok and #R.Send > 0) -- (nil: nothing in the hand)
+		if S.Rolled and S.Spot then good = S.Spot[1] end
 		if S.Hand then good = nil end
 		if tostring(good) ~= S.TickSig then
 			S.TickSig = tostring(good)
 			ui.Tick(good)
 		end
-		local move, pull
-		if R then
+		local move, pull, beside
+		local _, target = Build.Preview()
+		if S.Rolled and target then
+			local item = Build.Preview()
+			move, beside = under(target, item.Footprint)
+		elseif R then
 			local x, y, z = Grid.Centre(R.Row[1])
-			move = toScreen(Vector3.new(x, y - LEVEL / 2, z)) + Vector2.new(0, HANDLE.Below * 0.6)
+			move, beside = under(Body.Hitbox(R.Row[1]))
 			if S.Shape and Preview.Lines[S.Shape] then
 				local last = R.Row[#R.Row]
 				local lx, ly, lz = Grid.Centre(last)
@@ -786,7 +1338,7 @@ local function step(dt)
 				if (pull - move).Magnitude < HANDLE.Size * 1.15 then pull = move + (pull - move).Unit * HANDLE.Size * 1.15 end
 			end
 		end
-		ui.Grips(move, pull)
+		ui.Grips(move, pull, beside)
 	else
 		ui.Grips(nil, nil)
 	end
@@ -802,16 +1354,27 @@ local KEYS = {
 	{ "Undo", { Enum.KeyCode.Z, Enum.KeyCode.ButtonL1 }, function() Controller.Undo(true) end },
 	{ "Redo", { Enum.KeyCode.Y, Enum.KeyCode.ButtonR1 }, function() Controller.Undo(false) end },
 	{ "Away", { Enum.KeyCode.ButtonB, Enum.KeyCode.Backspace }, function()
-		if S.Shape or S.Carry or S.Sel then Controller.Hold(nil) else Controller.Close() end
+		if S.Shape or S.Carry or S.Sel or S.Rolled and (S.Thing or not S.Hand) or S.Saved and S.Saved.Slot then Controller.Hold(nil) else Controller.Close() end
 	end },
+	{ "View", { Enum.KeyCode.V, Enum.KeyCode.ButtonL3 }, function() Controller.View() end },
 	{ "Next", { Enum.KeyCode.DPadRight }, function() Controller.Step(1) end },
 	{ "Last", { Enum.KeyCode.DPadLeft }, function() Controller.Step(-1) end },
 }
-local DIGITS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight }
+local DIGITS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine }
 for i, id in ipairs(BUILD.Shelf.Order) do
 	table.insert(KEYS, { "Shape" .. i, { DIGITS[i] }, function()
 		sfx("UIClick") -- (buttons click by themselves)
-		Controller.Pick(id)
+		if S.Saved then return i <= SLOTS and Controller.Slot(i) end
+		if not S.Rolled then return Controller.Pick(id) end
+		local key = ui.At(i)
+		if key == "Page" then ui.Page() elseif key then Controller.Item(key) end
+	end })
+end
+local function over(which) if S then Controller.Side(sideNow() == which and "Parts" or which) end end
+for i, which in ipairs({ "Rolled", "Saved" }) do
+	table.insert(KEYS, { "Over" .. which, { DIGITS[#BUILD.Shelf.Order + i] }, function()
+		sfx("UIClick")
+		over(which)
 	end })
 end
 
@@ -821,11 +1384,30 @@ function Controller.Pick(id)
 	local same = S.Shape and (S.Shape == id or B.Shapes[S.Shape].Slant and id == "Wall")
 	Controller.Hold(not same and id or nil)
 end
-function Controller.Step(by)
+function Controller.Step(by) -- gamepad: the next card, over all sides of the shelf
 	if not S then return end
-	local order = BUILD.Shelf.Order
-	local at = table.find(order, S.Shape == "SlantWall" and "Wall" or S.Shape or "") or (by > 0 and 0 or 1)
-	Controller.Hold(order[(at - 1 + by) % #order + 1])
+	local list = {} -- { side, what is on that card or nil: that side is empty }
+	for _, id in ipairs(BUILD.Shelf.Order) do table.insert(list, { "Parts", id }) end
+	for _, e in ipairs(S.Things[1] and S.Things or { {} }) do table.insert(list, { "Rolled", e.Key }) end
+	local n = #list
+	for i = 1, SLOTS do if designs and designs[i] then table.insert(list, { "Saved", i }) end end
+	if #list == n then table.insert(list, { "Saved" }) end
+	local side, at = sideNow(), nil
+	local held = S.Rolled and heldKey() or S.Saved and S.Saved.Slot or side == "Parts" and (S.Shape == "SlantWall" and "Wall" or S.Shape) or nil
+	for i, e in ipairs(list) do
+		if e[1] == side then
+			if e[2] == held then at = i break end
+			if by < 0 then at = i + 1 elseif not at then at = i - 1 end -- (nothing in your hand: the first or the last of this side)
+		end
+	end
+	local e = list[(at - 1 + by) % #list + 1]
+	if e[1] == "Parts" then return Controller.Hold(e[2]) end
+	Controller.Side(e[1])
+	if e[1] == "Rolled" then
+		if e[2] and slots() > 0 then Controller.Item(e[2]) end
+	elseif e[2] and S.Saved.Slot ~= e[2] then
+		Controller.Slot(e[2])
+	end
 end
 function Controller.Aim(at)
 	if S then S.Aim = at end
@@ -850,6 +1432,53 @@ local function bind(on)
 	else
 		ContextActionService:UnbindAction("CastlePlace")
 	end
+end
+
+---------------------------------------------------------------- FROM ABOVE
+
+-- no jumping on a phone while one builds (the tick stands where that button is, and this hides it), nor while the camera is up
+local jumper = nil -- { humanoid, could it jump before }
+local function jumping(on)
+	if on and jumper then
+		pcall(function() jumper[1]:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumper[2]) end)
+		jumper = nil
+	elseif not on and not jumper then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		jumper = { hum, hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) ~= false }
+		pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) end)
+	end
+end
+
+local function feet() jumping(not S or not Camera.On() and UIS.PreferredInput ~= Enum.PreferredInput.Touch) end
+
+local function newView()
+	local cam = workspace.CurrentCamera
+	return View.Open(Mirror.State().Plan.Parts, sides(), { Fov = cam.FieldOfView, Aspect = cam.ViewportSize.X / math.max(cam.ViewportSize.Y, 1) })
+end
+
+local function count()
+	local n = 0
+	for _ in pairs(Mirror.State().Plan.Parts) do n += 1 end
+	return n
+end
+local function leave(now)
+	local v = Camera.Leave(now)
+	if v then lastView, lastCount = v, count() end
+end
+
+function Controller.View(up) -- nil: the other one
+	if up == nil then up = not (S and Camera.On()) end
+	if not (S and Mirror.State().Fight) then above = up end
+	if not S or up == Camera.On() then return end
+	if up then
+		Camera.Rise(S.Floor and S.Floor * LEVEL or nil)
+		Camera.Enter(lastView or newView())
+	else
+		leave()
+	end
+	feet()
+	ui.View(Camera.On())
 end
 
 ---------------------------------------------------------------- OPEN, CLOSE
@@ -877,34 +1506,45 @@ local function others(off)
 	end
 end
 
--- phones: the tick stands where the jump button is, so there is no jumping while one builds (which hides that button)
-local jumper = nil -- { humanoid, could it jump before }
-local function jumping(on)
-	if on and jumper then
-		pcall(function() jumper[1]:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumper[2]) end)
-		jumper = nil
-	elseif not on and not jumper then
-		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if not hum then return end
-		jumper = { hum, hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) ~= false }
-		pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) end)
-	end
-end
-
 function Controller.Open(shape)
 	if S or not Controller.On() or not canBuild() or not request then return end
 	Mirror.Listen()
 	S = { Turn = lastTurn, Hand = true, Open = os.clock() }
-	if UIS.PreferredInput == Enum.PreferredInput.Touch then
+	local thumbs = UIS.PreferredInput == Enum.PreferredInput.Touch
+	local first = next(Mirror.State().Plan.Parts) == nil
+	if first or math.abs(count() - lastCount) >= BUILD.View.Again then lastView = nil end
+	local v = lastView or newView()
+	if thumbs then
 		local vp = workspace.CurrentCamera.ViewportSize
 		S.Aim = Vector2.new(vp.X / 2, vp.Y * 0.42)
-		jumping(false)
 	end
 	player:SetAttribute("CastleBuilding", true)
 	others(true)
+	ui.Side("Parts")
 	ui.Show(true)
 	ui.Act(nil)
-	Controller.Hold(shape or lastShape)
+	ui.View(false)
+	fill()
+	Ghost.Sides(sides())
+	if above and not Mirror.State().Fight then
+		Controller.View(true)
+		-- (the camera is still on its way: the first ghost doesn't wait for it)
+		if thumbs then S.Aim, S.World = nil, first and Vector3.zero or v.Near end
+	end
+	feet()
+	if first then -- nothing stands yet: the first part hangs in the middle, across the way the monsters come
+		S.Turn = View.Quarter(v.Yaw)
+		if not thumbs then S.First = screenPoint() end
+	end
+	local back = lastSlot
+	for i = 1, SLOTS do if designs and designs[i] and not (back and designs[back]) then back = i end end
+	if first and not shape and back and not Mirror.State().Fight then -- (the castle you saved: one press and it goes up)
+		Controller.Side("Saved")
+		if not S.Saved.Slot then holdSlot(back) end
+	else
+		Controller.Hold(shape or first and "Wall" or lastShape)
+	end
+	if not designs then fetch() end
 	bind(true)
 	sfx("BuildOpen")
 	RunService:BindToRenderStep("CastleBuild", Enum.RenderPriority.Camera.Value + 2, step)
@@ -912,17 +1552,23 @@ end
 
 function Controller.Close()
 	if not S then return end
-	if S.Carry then dim(false) end
+	if S.Rolled then putAway() end
+	Fade.Set(nil)
+	leave(not canBuild())
+	closed = os.clock()
 	bind(false)
+	Hands.Clear()
+	ui.Names(nil)
 	Ghost.Clear()
 	table.clear(jobs)
+	for i, e in pairs(pictures) do if e.Plan and not e.Frame then pictures[i] = nil end end
 	S = nil
 	ui.Grips(nil, nil)
 	ui.Marks(nil)
 	ui.Words(nil)
 	ui.Show(false)
 	others(false)
-	jumping(true)
+	feet()
 	player:SetAttribute("CastleBuilding", nil)
 	sfx("BuildClose")
 end
@@ -939,7 +1585,25 @@ function Controller:Start()
 	ui = require(script.Parent.CastleBuildUI).Create({
 		Shape = Controller.Pick, Turn = Controller.Turn, Undo = function() Controller.Undo(true) end, Redo = function() Controller.Undo(false) end,
 		Done = Controller.Close, Floor = Controller.Floor, Place = Controller.Place, Act = Controller.Act, Grip = onGrip, Mark = Controller.Mark,
+		View = function() Controller.View() end, Over = over, Slot = Controller.Slot, Save = function() Controller.Save() end, Item = Controller.Item, Page = function() ui.Page() end,
+		Sell = function()
+			Controller.Close()
+			require(script.Parent.InventoryController).Toggle("Structure")
+		end,
 	})
+	RS.Remotes:WaitForChild("InventoryUpdate").OnClientEvent:Connect(function(list)
+		bag = type(list) == "table" and #list or 0
+		task.defer(fill) -- (BuildController has it by then)
+	end)
+	local left = 0 -- a saved castle goes up: each part clicks into its place
+	player:GetAttributeChangedSignal("CastleComing"):Connect(function()
+		local now = player:GetAttribute("CastleComing") or 0
+		if S and now == left - 1 then
+			sfx("AssembleLock", { Volume = now == 0 and 0.9 or 0.45, Speed = now == 0 and 0.8 or 0.95 + left % 5 * 0.05 })
+			if now == 0 then buzz("PlaceLock") end
+		end
+		left = now
+	end)
 	local right = nil -- a short right click puts away what you hold; a long one turns the camera as always
 	UIS.InputBegan:Connect(function(input, processed)
 		if not S or processed or UIS.PreferredInput == Enum.PreferredInput.Touch then return end
@@ -954,14 +1618,19 @@ function Controller:Start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			Controller.Release()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and right then
-			if os.clock() - right[1] < 0.25 and (UIS:GetMouseLocation() - right[2]).Magnitude < WORK.Pull then Controller.Hold(nil) end
+			if os.clock() - right[1] < 0.25 and (UIS:GetMouseLocation() - right[2]).Magnitude + (Camera.On() and Camera.Dragged() or 0) < WORK.Pull then Controller.Hold(nil) end
 			right = nil
 		end
 	end)
 	UIS.TouchTapInWorld:Connect(function(at, processed)
-		if not S or processed then return end
+		if not S or S.Saved or processed then return end
 		S.Aim = at + GuiService:GetGuiInset()
-		if S.Hand then
+		if S.Rolled then
+			if not S.Hand then return end
+			local m = pointedThing()
+			S.Aim = nil
+			chooseThing(m ~= S.Thing and m or nil)
+		elseif S.Hand then
 			local _, id = pointed()
 			S.Aim = nil
 			choose(id ~= S.Sel and id or nil)
@@ -969,8 +1638,17 @@ function Controller:Start()
 			S.From, S.Cache, S.Pull = nil, nil, nil
 		end
 	end)
+	if canBuild() then fetch() end
 	runState():GetAttributeChangedSignal("State"):Connect(function()
-		if S and not canBuild() then Controller.Close() end
+		if canBuild() then
+			if not designs then fetch() end
+			return
+		end
+		if S then Controller.Close() end
+		lastView = nil -- (the next castle is another one)
+	end)
+	runState():GetAttributeChangedSignal("SidesOpen"):Connect(function()
+		task.defer(function() if S then Ghost.Sides(sides()) end end)
 	end)
 	player.CharacterRemoving:Connect(Controller.Close)
 end

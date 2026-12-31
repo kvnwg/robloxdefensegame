@@ -4,11 +4,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
-local BarracksMath = require(ReplicatedStorage.Shared.Util.BarracksMath)
+local ItemStat = require(ReplicatedStorage.Shared.Util.ItemStat)
 local TurretPower = require(ReplicatedStorage.Shared.Util.TurretPower)
+local CastleTough = require(ReplicatedStorage.Shared.Util.CastleTough)
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
+local ItemPicture = require(script.Parent.ItemPicture)
 local BuildController = require(script.Parent.BuildController)
 
 -- Item panel: the bag's items of one kind, opened by the roll bar's TURRETS or STRUCTURES button
@@ -20,88 +22,8 @@ local BuildController = require(script.Parent.BuildController)
 
 local RP = require(ReplicatedStorage.Shared.Data.RollPresentation)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
-local ItemModels = require(ReplicatedStorage.Shared.Util.ItemModels)
 
 local BAG = UIData.Bag or {}
-local STRIP = { "BaseScript", "ParticleEmitter", "Light", "Beam", "Trail", "BillboardGui", "SurfaceGui", "Sound", "Fire", "Smoke", "Sparkles" }
-
--- Bounds of the parts you can see (the hitbox is invisible and smaller than the art)
-local function visualBounds(model)
-	local minV, maxV
-	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") and p.Transparency < 0.95 then
-			local cf, h = p.CFrame, p.Size * 0.5
-			local rx, ry, rz = cf.RightVector, cf.UpVector, cf.LookVector
-			local ext = Vector3.new(
-				math.abs(rx.X) * h.X + math.abs(ry.X) * h.Y + math.abs(rz.X) * h.Z,
-				math.abs(rx.Y) * h.X + math.abs(ry.Y) * h.Y + math.abs(rz.Y) * h.Z,
-				math.abs(rx.Z) * h.X + math.abs(ry.Z) * h.Y + math.abs(rz.Z) * h.Z
-			)
-			minV = minV and minV:Min(cf.Position - ext) or (cf.Position - ext)
-			maxV = maxV and maxV:Max(cf.Position + ext) or (cf.Position + ext)
-		end
-	end
-	if not minV then
-		local cf, size = model:GetBoundingBox()
-		return cf.Position, size
-	end
-	return (minV + maxV) * 0.5, maxV - minV
-end
-
--- One stripped model per item and mutation, cloned into each card's picture (building one is the slow part)
-local templates, templateCount = {}, 0
-local function template(item, mutation)
-	local key = item.Id .. "|" .. tostring(mutation or "")
-	local t = templates[key]
-	if t ~= nil then
-		return t or nil
-	end
-	local ok, model = pcall(ItemModels.Build, item, mutation)
-	if not ok or typeof(model) ~= "Instance" then
-		templates[key] = false
-		return nil
-	end
-	for _, d in ipairs(model:GetDescendants()) do
-		for _, cls in ipairs(STRIP) do
-			if d:IsA(cls) then
-				d:Destroy()
-				break
-			end
-		end
-	end
-	model:PivotTo(CFrame.new())
-	-- frame it by its outline as the camera sees it (a bounding sphere leaves long or winged turrets tiny)
-	local center, size = visualBounds(model)
-	local yaw, pitch = math.rad(BAG.Yaw or 215), math.rad(BAG.Pitch or 20)
-	local dir = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
-	local view = CFrame.lookAt(dir, Vector3.zero)
-	local half, maxR, maxU, maxF = size * 0.5, 0.25, 0.25, 0
-	for sx = -1, 1, 2 do
-		for sy = -1, 1, 2 do
-			for sz = -1, 1, 2 do
-				local c = Vector3.new(sx * half.X, sy * half.Y, sz * half.Z)
-				maxR = math.max(maxR, math.abs(c:Dot(view.RightVector)))
-				maxU = math.max(maxU, math.abs(c:Dot(view.UpVector)))
-				maxF = math.max(maxF, math.abs(c:Dot(view.LookVector)))
-			end
-		end
-	end
-	local card = BAG.Card or Vector2.new(150, 168)
-	local tanV = math.tan(math.rad((BAG.Fov or 34) * 0.5))
-	local tanH = tanV * (card.X - 8) / (BAG.Stage or 92)
-	t = { Model = model, Center = center, Dir = dir, Dist = math.max(maxR / tanH, maxU / tanV) * (BAG.Fit or 1.12) + maxF * (BAG.DepthMargin or 0.3) }
-	if templateCount >= (BAG.KeepModels or 160) then
-		for k, v in pairs(templates) do
-			if v then v.Model:Destroy() end
-			templates[k] = nil
-		end
-		templateCount = 0
-	end
-	templates[key] = t
-	templateCount += 1
-	return t
-end
-
 local InventoryController = {}
 
 local B = RP.Bar or {}
@@ -432,9 +354,13 @@ function InventoryController:Start()
 				end
 			end
 		end
+		local uids, total = {}, 0
 		for _, e in ipairs(items) do
 			local it = catalogItem(e)
-			if it and it.Category == kind then
+			if it and it.Category == kind and CastleTough.Replaced(it) then -- (with the castle on nobody places these: all unused)
+				table.insert(uids, e.Uid)
+				total += tonumber(e.SellValue) or 0
+			elseif it and it.Category == kind then
 				table.insert(list, { S = strength(it, e.Mutation, e.Trait), Entry = e })
 			end
 		end
@@ -443,7 +369,6 @@ function InventoryController:Start()
 			if a.S[2] ~= b.S[2] then return a.S[2] > b.S[2] end
 			return a.Placed == true and b.Placed ~= true -- on a tie, the placed one stays in the lineup
 		end)
-		local uids, total = {}, 0
 		for i, x in ipairs(list) do
 			if i > limit and x.Entry then
 				table.insert(uids, x.Entry.Uid)
@@ -536,69 +461,6 @@ function InventoryController:Start()
 		card.Check.Visible = isSel
 	end
 
-	-- the item's picture: a stage in the tier colour (darker towards the bottom), a soft light behind the model,
-	-- and the model in a ViewportFrame at a 3/4 angle
-	local function buildStage(card, it, mutation, tierColor)
-		local stage = UIKit.new("Frame", {
-			Name = "Stage", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, BAG.Stage or 92),
-			BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2,
-		}, card)
-		UIKit.corner(stage, math.max((TK.Radius.M or 10) - 3, 4))
-		local black = Color3.new(0, 0, 0)
-		local tint = (BAG.StageTint or {})[it.Rarity] or tierColor
-		if tint == "Rainbow" then
-			-- Infinite: a dark rainbow, shaded towards the bottom
-			UIKit.new("UIGradient", { Rotation = 20, Color = UIKit.rainbowSequence(0.02, 0.85, 0.75, 0.62) }, stage)
-			local shade = UIKit.new("Frame", {
-				Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = black, BorderSizePixel = 0, ZIndex = 2,
-			}, stage)
-			UIKit.new("UIGradient", {
-				Rotation = 90, Transparency = NumberSequence.new(0.85, BAG.RainbowShade or 0.3),
-			}, shade)
-		else
-			UIKit.new("UIGradient", {
-				Rotation = 90,
-				Color = ColorSequence.new(tint:Lerp(black, BAG.StageTop or 0.38), tint:Lerp(black, BAG.StageBottom or 0.8)),
-			}, stage)
-		end
-		local glowA = BAG.StageGlow or 0.55
-		if glowA > 0 then
-			for i, k in ipairs({ 1, 0.7, 0.42 }) do
-				local g = UIKit.new("Frame", {
-					Name = "Glow" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromScale(0.95 * k, 1.05 * k), BackgroundColor3 = tierColor:Lerp(Color3.new(1, 1, 1), 0.45),
-					BackgroundTransparency = 1 - glowA * (i == 1 and 0.22 or i == 2 and 0.28 or 0.36), BorderSizePixel = 0, ZIndex = 2,
-				}, stage)
-				UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, g)
-				UIKit.new("UIGradient", {
-					Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.4), NumberSequenceKeypoint.new(0.5, 0),
-						NumberSequenceKeypoint.new(0.65, 0.4), NumberSequenceKeypoint.new(1, 1),
-					}),
-				}, g)
-			end
-		end
-		local t = template(it, mutation)
-		if t then
-			local vf = UIKit.new("ViewportFrame", {
-				Name = "Picture", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3,
-				Ambient = BAG.Ambient or Color3.fromRGB(165, 165, 180), LightColor = BAG.LightColor or Color3.new(1, 1, 1),
-				LightDirection = BAG.LightDirection or Vector3.new(-1, -2, -0.6),
-			}, stage)
-			t.Model:Clone().Parent = vf
-			local cam = Instance.new("Camera")
-			cam.FieldOfView = BAG.Fov or 34
-			cam.CFrame = CFrame.lookAt(t.Center + t.Dir * t.Dist, t.Center)
-			cam.Parent = vf
-			vf.CurrentCamera = cam
-		else
-			UIKit.glossIcon(stage, it.Category == "Structure" and "Structure" or "Turret", {
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(56, 56), ZIndex = 3,
-			})
-		end
-		return stage
-	end
-
 	-- a small dark pill on the stage (mutation top-left, trait bottom-left)
 	local function chip(stage, text, color, bottom)
 		local c = UIKit.new("Frame", {
@@ -643,28 +505,6 @@ function InventoryController:Start()
 	-- its whole squad's damage a second (BarracksMath, the same number as its tag), axe arches / lightning fences /
 	-- braziers the damage of one chop / zap / burst ("PER CHOP"), other structures health
 	local STAT = BAG.Stat or {}
-	local function statOf(it, e)
-		local st = ItemStats.Compute(it, e.Mutation, e.Trait)
-		local n, unit
-		if it.Category == "Turret" then
-			n, unit = (st.Damage or 0) * (st.FireRate or 0), "DPS"
-		elseif it.Kind == "Spikes" and st.Damage then
-			n, unit = st.Damage, "SPIKE DPS"
-		elseif it.Kind == "LaunchPad" and st.Damage then -- (Data.Gadgets: the hit a thrown monster takes on landing)
-			n, unit = st.Damage, "LANDING HIT"
-		elseif it.Kind == "Barracks" and it.Barracks then
-			n, unit = BarracksMath.Squad(it, e.Mutation, e.Trait).SquadDps, "SQUAD DPS"
-		elseif it.TrapUnit and st.Damage then -- axe arches, lightning fences, braziers: one hit (Util.TrapRules)
-			n, unit = st.Damage, "PER " .. it.TrapUnit
-		elseif st.Health then
-			n, unit = st.Health, "HEALTH"
-		else
-			return nil
-		end
-		n = n >= 10 and math.floor(n + 0.5) or math.floor(n * 10 + 0.5) / 10
-		return NumberFormat.Short(n), unit
-	end
-
 	-- cards by Uid: a card is kept while its item, mutation, trait, price and the reroll button stay the same,
 	-- so a roll only adds the new card instead of redrawing every picture
 	local function signature(e)
@@ -704,7 +544,10 @@ function InventoryController:Start()
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
 			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. "\nTap to select for selling")
 
-		local stage = buildStage(card, it, e.Mutation, tierColor)
+		-- the item's picture on a stage in its tier's colour
+		local high = BAG.Stage or 92
+		local stage = ItemPicture.Stage(card, it, e.Mutation, { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, high),
+			Aspect = ((BAG.Card or Vector2.new(150, 168)).X - 8) / high })
 		priceChip(stage, tonumber(e.SellValue) or 0)
 		local mutText, mutColor = UIKit.mutationInfo(e.Mutation)
 		if mutText then
@@ -799,8 +642,8 @@ function InventoryController:Start()
 				}, pill)
 			end
 		end
-		local placeable = it.Category == "Turret" or it.Category == "Structure"
-		local stat, unit = statOf(it, e)
+		local placeable = it.Category == "Turret" or it.Category == "Structure" and not CastleTough.Replaced(it)
+		local stat, unit = ItemStat.Of(it, e.Mutation, e.Trait)
 		if stat then
 			-- a small caption (DPS / HEALTH) over a big number
 			local cap = UIKit.label(card, {

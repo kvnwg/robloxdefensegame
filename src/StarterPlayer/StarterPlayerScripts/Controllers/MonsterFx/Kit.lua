@@ -467,6 +467,14 @@ function Kit.Flat(pos: Vector3, y: number?): CFrame
 	return CFrame.new(pos.X, y or pos.Y, pos.Z) * CFrame.Angles(math.pi / 2, 0, 0)
 end
 
+-- Written only where it changed enough to see (u keeps what a ring has now).
+local function draw(u, a, r: number, inner: number, t: number)
+	if not u.R or math.abs(r - u.R) > 0.03 then u.R, a.Radius = r, r end
+	if not u.I or math.abs(inner - u.I) > 0.03 then u.I, a.InnerRadius = inner, inner end
+	if not u.T or math.abs(t - u.T) > 0.012 then u.T, a.Transparency = t, t end
+	if not u.On then u.On, a.Visible = true, true end
+end
+
 -- Rings running out from pos (from r0 to r1 studs) on the ground: layers = { { Delay, Width (nil = a filled disc that
 -- only shows while it leaves the centre), Color, T (transparency) } }. Fast out, easing at the edge, then a fade.
 -- With LowFx only the first layer.
@@ -497,15 +505,13 @@ function Kit.Shockwave(pos: Vector3, r0: number, r1: number, layers, seconds: nu
 				over = false
 			end
 			if lt < 0 or lt >= total then
-				h.Visible = false
+				if u.On then u.On, h.Visible = false, false end
 			else
 				local k = math.min(lt / seconds, 1)
 				local r = r0 + (r1 - r0) * (1 - (1 - k) ^ 2.2)
 				local f = math.clamp((lt - seconds) / math.max(fade, 1e-3), 0, 1)
-				h.Radius = math.max(r, 0.05)
-				h.InnerRadius = L.Width and math.max(0, r - L.Width * (1 - 0.45 * k)) or 0
-				h.Transparency = L.Width and (L.T + (1 - L.T) * f) or math.min(1, L.T + (1 - L.T) * k * 1.6)
-				h.Visible = true
+				draw(u, h, math.max(r, 0.05), L.Width and math.max(0, r - L.Width * (1 - 0.45 * k)) or 0,
+					L.Width and (L.T + (1 - L.T) * f) or math.min(1, L.T + (1 - L.T) * k * 1.6))
 			end
 		end
 		if over then
@@ -526,7 +532,7 @@ function Kit.Disc(pos: Vector3, radius: number, color: Color3, transparency: num
 	a.Color3 = color
 	a.Height = 0.12
 	a.CFrame = Kit.Flat(pos, pos.Y + 0.1 + math.random() * 0.04)
-	local t0 = Kit.Clock()
+	local t0, u = Kit.Clock(), {}
 	Kit.Anim(function(now)
 		local t = now - t0
 		if t >= seconds then
@@ -534,9 +540,8 @@ function Kit.Disc(pos: Vector3, radius: number, color: Color3, transparency: num
 			return true
 		end
 		local k = math.min(t / 0.12, 1)
-		a.Radius = radius * (0.35 + 0.65 * (1 - (1 - k) ^ 3))
-		a.Transparency = transparency + (1 - transparency) * math.clamp((t - seconds * 0.6) / (seconds * 0.4), 0, 1)
-		a.Visible = true
+		draw(u, a, radius * (0.35 + 0.65 * (1 - (1 - k) ^ 3)), 0,
+			transparency + (1 - transparency) * math.clamp((t - seconds * 0.6) / (seconds * 0.4), 0, 1))
 		return false
 	end)
 end
@@ -631,10 +636,17 @@ chunkStep = function(now: number, dt: number)
 			end
 			local fadeFrom = c.Life * 0.7
 			if age > fadeFrom then
-				c.P.Transparency = c.T + (1 - c.T) * (age - fadeFrom) / (c.Life - fadeFrom)
+				local step = math.floor(8 * (age - fadeFrom) / (c.Life - fadeFrom)) / 8 -- (written eight times, not in every frame)
+				if step ~= c.Faded then
+					c.Faded = step
+					c.P.Transparency = c.T + (1 - c.T) * step
+				end
 			end
-			table.insert(bulkParts, c.P)
-			table.insert(bulkCFs, CFrame.new(c.Pos) * c.Rot)
+			if not c.Put then -- (what lies still isn't moved again)
+				c.Put = c.Rest
+				table.insert(bulkParts, c.P)
+				table.insert(bulkCFs, CFrame.new(c.Pos) * c.Rot)
+			end
 			i += 1
 		end
 	end

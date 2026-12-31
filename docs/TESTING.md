@@ -1675,6 +1675,17 @@ Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `Ga
 8. Gamepad: R2 places, the d-pad picks floors and shapes.
 9. No MAN TURRET card or other prompt while building. Frame time with 60 parts, desktop and phone.
 10. How the snap, the drop and the sounds feel is for the user to judge.
+11. **First opening, nothing built:** the camera is above, a green wall hangs in the middle of the plaza, red arrows and a pin show where the monsters come from. Click: it stands.
+12. **Camera:** fly, turn, zoom, V down and up; the character stands still; DONE: the camera is over you as before. Start a wave while above and get hit: you are on foot again. A rare-pull cutscene while above.
+13. **Floors:** two storeys, floor 1: the upper one is see-through, you can point through it.
+14. **Toughness:** ADMIN > ITEMS a Rare, then a Legendary structure: the number climbs, the picture changes; roll one that is better: "CASTLE a -> b" under the roll slot.
+15. **ROLLED (key 8):** place, move and bag a ring and a bell. A rolled wall can't be placed; SELL UNUSED takes it.
+16. CONTINUE an old checkpoint with rolled walls and turrets on them: walls gone, turrets in the bag, rings where they stood.
+17. **Saved castles (key 9):** build a few parts, tap an empty card: its picture shows your castle. Take it down, tap the card, turn it, BUILD IT: it goes up part by part; what is beyond the castle size stays
+    white and follows after later waves. With other parts in its place it asks twice. Close the screen with a castle in the hand and open it again: no card is gold.
+18. **Bridge:** a tower of two rooms, point a bridge at its corner: it clicks on a step in, and you can walk out of the upper room onto it.
+19. **Two players** (Test > Clients and Servers), both with the screen open: each sees the other's ghost and name, moving smoothly; it goes when the other closes the screen, leaves, or the run ends.
+20. **Switch off again:** the TURRETS and STRUCTURES panels (pictures, numbers, SELL UNUSED), normal placing, dragging from the hotbar and MOVE are exactly as before (their code was moved).
 
 ### Castle step 1: the rules (2026-12-31, D39)
 Look: `docs/design-review/castle/step1.jpg`. It shows plain boxes on purpose.
@@ -1719,6 +1730,15 @@ Look: `docs/design-review/piloting/*.jpg`. Turrets from ADMIN > ITEMS.
 9. **Old and other new turrets** (no way of their own): E is first person exactly as before. The human cannonball too.
 10. How it feels (weight of the ball, timing of the toast, kicks, sounds, buzz) is for the user to judge.
 
+### Many turret shows at once (2026-12-31, D40)
+Look: `docs/design-review/castle/turrets/many-shows.jpg`, `many-shows-24.jpg`, `many-shows-phone.jpg`. Studio window in front (else it stops at 15 fps), wave 90 with AUTO WAVE, from ADMIN > ITEMS: Baby
+Volcano, Playtime, Haunted Organ, Star Bear, Moon Winch, Hornet Hive. Read RenderCPUFrameTime, PhysicsStepTimeMs, HeartbeatTimeMs (Stats) and TurretShowController (ScriptProfiler), not the frame time.
+1. The same fight with `TurretShow.Budget.Desktop` 900 and 100: the difference is what a moved part costs. Set 900 to what fits into about 3 ms, write it into `STUDIO.md`.
+2. The same in the phone emulator and on a real phone (500), and with Settings > Performance (400).
+3. Turn round fast in a fight: shows at the edge of the picture must be there at once (else `Eye.Wider` 1.12 -> 1.25). Shadows stay on the lane.
+4. The moon, the bear, the whale and the tower come one after another, never on the castle, never through turrets.
+5. Four players' turrets (24): walk away and back. You shouldn't see a show change.
+
 ### Piloting: the first four Rares (2026-12-31, D27)
 Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. **The Fisherman:** hold with the ring on somebody: he hangs on the line. Swing him over the thick of them, let go: he lands on the others, wider the longer he hung. Nobody there: an old boot. A boss only
@@ -1727,6 +1747,13 @@ Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*
 3. **Hornet Hive:** no button. Sweep the swarm over the lane: whoever it brushes gets a red bump and can't be stung again until it is gone.
 4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
 5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
+
+### Piloting: the other Commons and Uncommons (2026-12-31, D27)
+Look: `docs/design-review/piloting/goat-*.jpg`, `glove-*`, `trap-*`, `logs-*`, `popcorn-*`, `monkey-*`, `yoyo-*`, `coop-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. On each, in a fight, desktop and phone: one good move (the word comes up, the gauge rises), one bad one (funny, nothing lost), 3 seconds of nothing (it plays by itself at 1.5x), off with E.
+2. **Mousetrap:** place one and look away from it: all other turrets keep moving.
+3. **Log Roller** on a tower of two rooms and on the ground: the fourth log sends them off, from the tower much further.
+4. For the user to judge: how it feels, the sounds, whether the Yo-Yo's circles are comfortable with a thumb.
 
 ### New turrets: group 3b, second half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde

@@ -473,7 +473,19 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **Shared:** `Util.CastlePreview` (what would come or close with a part), `Util.CastleHistory` (40 steps of undo). **Server:** `CastleService` Move, Turn, Undo; `PlacementService:Hang/HangBack`
   (turrets keep their mounts when a part moves).
 - **Tests:** `tools/castle/screen_tests.luau` (also `touch`), `preview_tests.luau`; pictures `screen_shots.luau`, `screen.js`.
-- **Not yet:** rings, fences, arches, bells and barracks can't be placed from it, old checkpoints aren't converted, no designs, no building camera, no ghosts of other players. Keep the switch off.
+- **What was rolled:** the shelf's last card turns it over (PARTS / ROLLED): rings, fences, arches, bells and barracks are placed, moved and bagged from here (`BuildController.Begin` / `BeginMove` with a
+  `Screen`). Walls, barricades, rooms and platforms can't be placed any more (`Castle.Replaces`, the server refuses too) and leave a full bag first. **Toughness** (`Util.CastleTough`, `CastleToughUI`): the best
+  structure rolled in the run, top right with its picture, a tag on the STRUCTURES button, "CASTLE 5.37K -> 695K" under the roll slot when a roll beats it. Old checkpoints: rolled walls and rooms go, turrets on
+  them are in the bag, the best structure in it is the toughness (`CastleService:FromOld`).
+- **Camera** (`CastleCamera`, `Util.CastleView`, `CastleFade`): from above between waves, on foot in a fight (a hit brings you back), V changes; floors above the chosen one turn see-through (model attribute `Fade`).
+- **Moved out of `InventoryController`, used with the switch off too:** `Controllers.ItemPicture` (an item's picture on its card), `Util.ItemStat` (its one number).
+- **More tests:** `rolled_tests.luau`, `view_tests.luau` (both also `touch`).
+- **Saved castles:** the shelf's SAVED side, three cards with a picture (`CastlePicture`); BUILD IT puts one up part by part, turned by quarters, the rest follows as the castle size grows; what is in its way
+  comes down after a second tap. Kept in the profile (`CastleDesigns`, `Util.CastlePlan`); a shape a later version doesn't know is left out.
+- **Friends' ghosts:** `Controllers.CastleHands`, `Util.CastleHand` (what a player holds as a short text, player attribute `CastleHand`, `Remotes.CastleHand`), a colour and a name each, only while your own screen is open.
+- **Bridge at a room's corner:** clicks on a step further in, where the door fits (`Castle.Snap.NoDoor`).
+- **More tests:** `design_tests.luau`, `hands_tests.luau` (both also `touch`).
+- **Not yet:** the cube looks, styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
@@ -508,11 +520,30 @@ Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), film
   `-pAverage`, `-pPerfect`, films `pictures.sh pilot <Id>`.
 - **Known:** total damage of a perfect player is above 2.25x (Toaster up to 2.76x, Tube Man 2.66x the same turret with nobody on it); being brought down with the next eight.
 
+### Many turret shows at once (2026-12-31, in `src/`, not in Studio yet; D40)
+How, numbers and pictures: `castle/turrets/NOTE.md` "Many shows at once".
+- **Budget:** all shows on a client share `Data.TurretShow.Budget` (parts moved a frame: 900 desktop, 500 phone, 400 with Performance). `TurretFx.Director` makes other players' shows simpler first (fewer
+  loose cubes, posed every 2nd or 3rd frame), then your own (at most step 2); the one you pilot never. The old caps took whole parts of shows away; they are only a stop now.
+- **Seen or not:** `TurretFx.Eye` leaves alone what is out of the picture or moved less than about half a pixel. `MonsterFx.Kit` writes a ring only where it changed and doesn't move chunks that lie still.
+- **Turns:** Moon Winch, Star Bear, Land Whale and Playtime's tower ask for the lane (`Services.ActTurns`), wait at most 4 s and do smaller things meanwhile; no damage is lost. They stay off the castle with
+  `ActAim.Clear` / `Wall`. Not yet: Boss on a Leash, Tornado Jar, Pocket Black Hole.
+- **Measured outside Studio** (wave 90, 300 monsters): six turrets of one player 645 -> about 445 parts a frame, 24 turrets of four players 1,608 -> about 745. The scripts themselves take as long as before.
+- **Test:** `tools/turrets/crowd_of_shows.luau a|b [low|phone|full|cover] [seconds]`.
+
 ### Piloting: the first four Rares (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
 Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
 over the shoulder, the spot in the middle), `TurretFx.Heads`, `k:Label(text)` (the button's word changes). With a pilot the hive needs 10 kills or 150 stings for a new hornet.
-- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the cap of 2.25x total damage comes with the next lot of ways.
+- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the hive is still off (1.34x idle without a wall, 2.35x perfect on a 24-stud wall).
+
+### Piloting: the other Commons and Uncommons (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Rock Goat (hold for a run-up, the further the ring the bigger the boulder), Spring Glove (a line shows who you hit and where they fly), Giant Mousetrap (hold it open, let go before the cheese is gone), Log
+Roller (the fourth log sends them all rolling: TIMBER!), Popcorn Pot (keep the heat in the gold), Banana Monkey (he surfs from banana to banana), Giant Yo-Yo (a flail on a string), Chicken Coop (draw a line
+of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. Table of damage and critique: `docs/design-review/piloting/NOTE.md`.
+- **Total damage:** `Act.Pilot.Crowd` (the share paid for hitting many at once) makes the gauge true: about 1.5x idle, 2x average, at most about 2.25x perfect of the same turret with nobody on it. Measure
+  and set it with `bench.luau <Id> -pAll`.
+- **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
+- **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
 
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are

@@ -5,7 +5,11 @@
 -- are in Act.Pilot:
 --   Pointer  "Yaw" (where to, radians in the world), "Point" (a place on the ground, studs from its foot) or "Lever" (-1 to 1)
 --   Keys     { Move = "STEER", Button = "BURST", Hold = true? }   the words next to the keys (no Button: it has none)
+--   Crowd    the most it is paid for hitting many at once while it is played (TurretActRules Purse High, 1.25, for the others). A pilot hits more
+--            monsters than the turret does by itself; set so that it does what its gauge says: 1.5x to 2.25x of what it does with nobody
+--            on it (tools/turrets/bench.luau <Id> -pAll measures it and says what it should be)
 --   Seat     { X, Y, Z } where its pilot stands, studs from the turret's foot at scale 1 (X right, Z behind); turns with the gun
+--   Word     { X, Y }? where its words come up, shares of the screen (left out: over the gauge)
 local Piloting = {}
 
 -- the pilot's client tells the server where the pointer is (only while it moves)
@@ -51,6 +55,7 @@ Piloting.Hud = {
 	From = 1.5, To = 2.25,      -- the ends of the gauge
 	Bump = 1.18,                -- the number jumps as it goes up a good step
 	Word = 34, WordWide = 420, WordBig = 1.35, WordSeconds = 0.75, WordGap = 20,
+	Meter = { Wide = 18, High = 104, Needle = 5, Over = 5, Off = 30 }, -- a gauge that stands beside what you aim at: its needle sticks out Over, Off pixels beside
 	Key = 24, Text = 13, KeyGap = 14, KeysGap = 6,
 	Gap = 14, GapPhone = 8,     -- over the roll bar
 	Settle = 4, Settled = 0.55, -- seconds until the keys dim, and how much

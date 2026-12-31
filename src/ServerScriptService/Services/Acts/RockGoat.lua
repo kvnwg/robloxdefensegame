@@ -2,7 +2,13 @@
 -- rolls on, off walls, and every monster it rolls into takes half of what the boulder has left. It breaks on a boss.
 -- Shows: Butt(where it aims, seconds) as it winds up; Rock(from, seconds in the air, how high the arc goes, corners of the way
 -- it rolls (Util.ActPath), seconds it rolls); Thump(where, monsters hit) when it lands.
-local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+-- Piloted (Act.Pilot): the pilot turns him, holds to back up and lets go to butt. The run-up decides how far out the boulder lands and how
+-- big it is, so it is about letting go when the ring lies in front of the crowd: it rolls on away from the wall, through them.
+-- Shows: Back(in so many seconds) he backs up (nil: not after all); Run(how much of a run-up 0-1, then as Rock, the boulder's radius); Thump(where, hit, how far round);
+-- Rolled(monsters hit in all) when it is over: with nobody he sits down, dizzy.
+local RS = game:GetService("ReplicatedStorage")
+local ActPath = require(RS.Shared.Util.ActPath)
+local PilotMath = require(RS.Shared.Util.PilotMath)
 local V3 = Vector3.new
 local RockGoat = {}
 
@@ -32,7 +38,7 @@ end
 -- it gives every monster it meets half of what it has left; on a boss it breaks, and gives it all
 local function knock(t, rock, m)
 	rock.Hit[m] = true
-	t:Hurt(m, rock.Shot.Left * (m.Data.IsBoss and 1 or t.A.Keep), { Shot = rock.Shot, From = rock.At })
+	t:Hurt(m, rock.Shot.Left * (m.Data.IsBoss and 1 or rock.Keep or t.A.Keep), { Shot = rock.Shot, From = rock.At })
 end
 
 function RockGoat.Act(t)
@@ -44,14 +50,24 @@ function RockGoat.Act(t)
 	return t.A.Every
 end
 
+-- a pilot's boulder has come to rest
+local function rolled(t, rock)
+	local n, p = rock.Shot.N, rock.By
+	t:Show("Rolled", n)
+	if not p.Playing then return end
+	local P = t.A.Pilot
+	p:Score(n / math.clamp(rock.There, 1, P.Full), n > 0 and P.Score.Hit or P.Score.Miss)
+end
+
 function RockGoat.Step(t, now)
 	local A = t.A
 	for i = #t.Rocks, 1, -1 do
 		local rock = t.Rocks[i]
 		if now >= rock.Lands then
 			local k = rock.Roll > 0 and math.clamp((now - rock.Lands) / rock.Roll, 0, 1) or 1
-			rock.At = (ActPath.At(rock.Way, rock.Length * k * (2 - k))) + V3(0, A.Radius, 0)
-			local r = rock.Landed and A.Radius or A.Blast
+			local wide = rock.R or A.Radius
+			rock.At = (ActPath.At(rock.Way, rock.Length * k * (2 - k))) + V3(0, wide, 0)
+			local r = rock.Landed and wide or rock.Blast or A.Blast
 			local n = 0
 			for _, m in ipairs(t:Near(rock.At, r)) do
 				if not rock.Hit[m] then
@@ -61,13 +77,62 @@ function RockGoat.Step(t, now)
 			end
 			if not rock.Landed then
 				rock.Landed = true
-				t:Show("Thump", rock.At, n)
+				t:Show("Thump", rock.At, n, rock.Blast)
 			end
 			if now >= rock.Ends then
 				t:Done(rock.Shot)
 				table.remove(t.Rocks, i)
+				if rock.By then rolled(t, rock) end
 			end
 		end
+	end
+end
+
+---------------------------------------------------------------- piloted
+local Pilot = {}
+RockGoat.Pilot = Pilot
+
+local function run(t, p, held)
+	local A, P = t.A, t.A.Pilot
+	local u = math.clamp(held / P.RunUp, 0, 1)
+	local dir = PilotMath.Dir(p.X)
+	local muzzle = t:Aim(t.Foot + dir * 30)
+	local far = P.Near + (t.Range - P.Near) * u
+	local at = t:Ground(t.Foot.X + dir.X * far, t.Foot.Z + dir.Z * far)
+	local flat = V3(at.X - muzzle.X, 0, at.Z - muzzle.Z).Magnitude
+	local air = math.max(flat / A.FlySpeed, A.FlyMin)
+	local r = P.Radius + (P.RadiusMost - P.Radius) * u
+	local way = t:Path(at, dir, P.Roll + (P.RollMost - P.Roll) * u, r, A.Bounces)
+	local length = ActPath.Length(way)
+	local roll = 2 * length / A.RollSpeed
+	local lands = os.clock() + P.Charge + air
+	table.insert(t.Rocks, { Shot = t:Shot(t:Budget(p:Due(t))), Way = way, Length = length, Lands = lands, Ends = lands + roll, Roll = roll, Hit = {},
+		By = p, R = r, Blast = P.Blast + (P.BlastMost - P.Blast) * u, Keep = P.Keep, There = #t:Seen() })
+	t.Ready = os.clock() + P.Next
+	t:Show("Run", u, muzzle, air, 3 + flat * 0.12, way, roll, r)
+end
+
+function Pilot.Start(t)
+	t.Ready = 0
+end
+
+-- (pressed too soon after the last one: he begins to back up when the next boulder is there)
+function Pilot.Press(t, _, now)
+	t.Backs = math.max(now, t.Ready)
+	t:Show("Back", t.Backs - now)
+end
+
+function Pilot.Release(t, p, _, held)
+	held -= t.Backs - p.HeldAt
+	if held >= 0 then run(t, p, held) else t:Show("Back") end
+end
+
+function Pilot.Step(t, p, now)
+	local P = t.A.Pilot
+	t:Aim(t.Foot + PilotMath.Dir(p.X) * 30)
+	if p.Held and now - t.Backs >= P.RunUp + P.Wait then -- his legs give in: off he goes
+		p.Held = false
+		run(t, p, P.RunUp)
 	end
 end
 

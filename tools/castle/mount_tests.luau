@@ -730,7 +730,7 @@ do
 	e = table.clone(env)
 	for k, val in pairs({ PlacementRules = PR, ItemModels = ItemModels, ItemCatalog = ItemCatalog, BuildGhost = BuildGhost, P = GameConfig.Placement,
 		player = player, ui = { SetStatus = function(ok, text) status = (ok and "ok " or "no ") .. text end }, gridOn = true,
-		GRID = 2, SLOT_SNAP = 4, SLOT_MAGNET = M.SlotMagnet, SLOT_COLOR = roblox.Color3.new(1, 1, 0), RAY = function() return ray end,
+		GRID = 2, SLOT_SNAP = 4, SLOT_MAGNET = M.SlotMagnet, SLOT_COLOR = roblox.Color3.new(1, 1, 0),
 		placedFolder = function() return placedFolder end, clearDeckPreview = function() end, deckPreview = function() end,
 		-- the first hitbox a ray meets, else the ground
 		castRay = function(r, ignore)
@@ -750,7 +750,7 @@ do
 		end }) do e[k] = val end
 	local text = cut("-- the placed model a hit is on", "local function ringFor") .. cut("-- Free slots on placed rooms", "local SIDES = {")
 		.. cut("-- the structure a placed turret is mounted on (its ManHost", "function targetRay(s)")
-	local B = L.luau.load("local targetRay = RAY\n" .. partPositions(text) .. "\nreturn { lookAt = lookAt, evaluate = evaluate, freeSlots = freeSlots }",
+	local B = L.luau.load(partPositions(text) .. "\nreturn { lookAt = lookAt, evaluate = evaluate, freeSlots = freeSlots }",
 		{ debugName = "BuildController", environment = e })()
 
 	local function mine(m) m:SetAttribute("Owner", 7) return m end
@@ -761,7 +761,7 @@ do
 	local function point(se, from, at)
 		ray = { Origin = from, Direction = (at - from).Unit }
 		se.Slots = B.freeSlots(se.Item, se.Ignore)
-		se.Target, se.HitNormal, se.HitModel = B.lookAt(se)
+		se.Target, se.HitNormal, se.HitModel = B.lookAt(se, ray)
 		B.evaluate(se)
 	end
 	local function bracketAt(se)

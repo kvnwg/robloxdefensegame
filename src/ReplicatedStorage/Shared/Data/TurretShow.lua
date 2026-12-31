@@ -8,14 +8,39 @@ return {
 	FarHz = 15,
 	ThrowFar = 340,        -- things in the air are drawn up to here
 
-	LowShare = 0.4,        -- Settings > Performance: this much of every budget
-	MaxThrows = 60,        -- things flying or rolling at once, all turrets together (Low: x LowShare)
-	MaxCubes = 160,        -- single cubes (s:Cube) at once, all turrets together
+	-- What all shows together may move on one client (Controllers.TurretFx.Director).
+	Budget = {
+		Desktop = 900, Phone = 500, Low = 400, -- parts in a frame (Low: Settings > Performance, on any device)
+		Share = 0.92,         -- it hands out so much of that: what begins all of a sudden fits into the rest
+		-- What a show gives up, step by step, once that isn't enough: it is posed in every so many frames; this share of its loose cubes and
+		-- dust; its small movements in steps so much coarser than a pixel. Costs = about what is left of its cost (for reckoning only).
+		Levels = {
+			{ Every = 1, Cubes = 0.5, Coarse = 3, Costs = 0.8 },
+			{ Every = 2, Cubes = 0.35, Coarse = 3, Costs = 0.42 },
+			{ Every = 3, Cubes = 0.2, Coarse = 4, Costs = 0.28, Slow = 0.4 },
+		},
+		SlowFps = 40, SlowEvery = 2, -- under so many frames a second (most phones) nothing is posed less than every second one; Slow = what it costs then
+		OwnMost = 2,          -- your own turrets never go further than this
+		PerStud = 10, PerTier = 60, -- who is more important, of two players' turrets in view: nearer by so many points a stud, rarer by so many a tier
+		Every = 0.25,         -- seconds between two looks at who pays
+		Wait = 3, Calm = 2.5, -- seconds a show keeps what it began with at most; seconds it must fit before anybody gets more again
+		Memory = 0.6,         -- seconds in which a show that is over is forgotten (about)
+	},
+	-- What this player could see of it (Controllers.TurretFx.Eye): what moved less than so many pixels stays where it is; the picture is
+	-- reckoned so much wider than it is; nothing is closer to the eye than Nearest studs
+	Eye = { Pixels = 0.6, Wider = 1.12, Nearest = 4 },
+
+	LowShare = 0.4,        -- Settings > Performance: this much of the loose cubes
+	MaxThrows = 90,        -- things flying or rolling at once, all turrets together
+	OwnThrows = 25,        -- the last so many of them only for your own turrets
+	MaxCubes = 160,        -- single cubes (s:Cube) at once, all turrets together (Low: x LowShare)
 	MaxBeams = 40,         -- beams of light at once, all turrets together
 	SpareProps = 12,       -- thrown things of one kind kept for the next throw
-	MaxActors = 90,        -- helpers and other posed things (s:Actor) at once, all turrets together (Low: x LowShare)
+	MaxActors = 260,       -- helpers and other posed things (s:Actor) at once, all turrets together: only a stop for something gone wrong, a show
+	                       -- without its train is no show (what they cost is the Budget's matter)
+	OwnActors = 60,        -- the last so many of them only for your own turrets
 	SpareActors = 24,      -- of one kind kept
-	MaxRopes = 30,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
+	MaxRopes = 70,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
 
 	-- the whole picture for a moment (s:Lens, Controllers.TurretFx.Lens; Infinite only): seconds to fade in and out, seconds between
 	-- two of them, whichever turrets start them, and the cinema bars (behind the HUD), as a strip of film with holes
@@ -34,6 +59,10 @@ return {
 		Body = 5,                -- blocks one monster's echo is made of
 		Jump = 45,               -- studs from one picture to the next: farther than that it is another thing
 	},
+
+	-- The biggest shows take turns on the lane (Services.ActTurns): seconds one waits at most until the others are done, seconds between
+	-- two of them, seconds after which one that doesn't ask any more is forgotten
+	Turns = { Wait = 4, Gap = 0.2, Forget = 2.5 },
 
 	-- a boss of the game as a turret's animal (s:Pet; Controllers.TurretFx.Pets). At Size 1 it fits into Wide x High x Long studs.
 	Pets = {
