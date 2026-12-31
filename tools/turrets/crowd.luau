@@ -4,6 +4,7 @@
 --   local id, options = Crowd.Fight(W, "b", { Alive = 300 })
 --   step, R = Replay(W, id, options)
 --   Crowd.EYE[name] = where the camera stands, Crowd.AT = what it looks at (70 degrees wide)
+local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local V, CF = roblox.Vector3.new, roblox.CFrame.new
 
@@ -26,7 +27,8 @@ Crowd.List = {
 		{ 10, RIGHT, { "GraveDigger", "PartyCake", "GhostTrain", "CastleGiant", "PopcornPot", "SnowballRoller" } },
 	},
 }
-Crowd.EYE = { a = V(9, 19, 27), b = V(9, 24, 45) } -- 24 studs behind your own turrets, on the wall
+Crowd.EYE = { a = V(9, 19, 27), b = V(9, 24, 45), -- 24 studs behind your own turrets, on the wall
+	edge = V(9, 19, 13) } -- where you go to look at the lane: at the front of the wall, the camera 13 studs behind you
 Crowd.AT = V(0, 4, -28)
 Crowd.LANE = { a = 2, b = 3 }
 Crowd.HEALTH = 0.5 -- of each monster, in seconds of the strongest turret's DPS: a crowd that presses on, so every turret has work all the time
@@ -36,8 +38,9 @@ local function dps(W, id)
 	return st.Damage * st.FireRate
 end
 
+-- name = one of Crowd.EYE (EYE=edge in the environment comes first)
 function Crowd.Camera(W, name)
-	W.Camera.CFrame = roblox.CFrame.lookAt(Crowd.EYE[name], Crowd.AT)
+	W.Camera.CFrame = roblox.CFrame.lookAt(Crowd.EYE[process.env.EYE or name], Crowd.AT)
 	W.Camera.FieldOfView = 70
 end
 

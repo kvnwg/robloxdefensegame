@@ -882,8 +882,18 @@ do
 			end
 			step(1 / 60)
 		end)
-		local level = 0
-		for s in pairs(stages) do level = math.max(level, s.Duty.Level) end
+		local level, every = 0, 0
+		for s in pairs(stages) do
+			level = math.max(level, s.Duty.Level)
+			s.Duty.Own = false -- (somebody else's now)
+		end
+		run(3, function() step(1 / 60) end)
+		for s in pairs(stages) do every = math.max(every, s.Duty.Every) end
+		check("somebody else's is posed in every third frame then", every == 3, every)
+		for _ = 1, 120 do step(1 / 30) W.Step(1 / 30) end
+		every = 0
+		for s in pairs(stages) do every = math.max(every, s.Duty.Every) end
+		check("but on a phone with 30 frames a second in every second one", every == 2, every)
 		check("your own never go below their last step", level == B.OwnMost, level)
 		check("a cheap ball rolls where it hits", ball > 60 and worst < 1, string.format("%d looks, %.2f studs off", ball, worst))
 		R.Stop()
