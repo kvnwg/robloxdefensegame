@@ -1,6 +1,7 @@
 # Turret ideas (2026-12-31)
 User: "make turrets unique. they're all just electrionics, come up with genuinely interesting ideas, maybe evenc razy ideas. and
-therow them at me". Nothing here is built. The user picks first.
+therow them at me". The user (same day): "yes i love thjese ideas come up with more. replace all previous turrets with
+these ideas". All 24 go in, with 30 more below; the full list, the limits and the names are in `TURRET-BUILD.md`.
 
 **What is wrong today:** 88 turrets, but only 12 ways of shooting. The names promise fun things (Hornet Swarm Hive, Tesla Teapot,
 Boomerang Thrower, Frozen Time Clock, Kraken Cannon) and then they all fire a shot, a beam or a spark.
@@ -42,6 +43,20 @@ the map, and it changes how you play or build.
 22. **Shrink Lamp.** Makes monsters tiny. Then you run over them.
 23. **Haunted Organ.** Plays faster the closer they get; every note is a ghost that flies out of a pipe.
 24. **Hornet Hive.** Real hornets. They sting, come home, and the swarm grows with every kill until the wave ends.
+
+## Thirty more (25 to 54)
+25. **Log Roller** (the user's own idea). 26. **Rock Goat**: a goat that headbutts boulders off your wall. 27. **Boxing Glove**: a giant glove
+on a spring. 28. **Wobbly Tube Man**: slaps everything, on purpose or not. 29. **Giant Toaster**: burning toast. 30. **Giant Mousetrap**.
+31. **Popcorn Pot**: throws kernels, then the whole lane pops. 32. **Banana Monkey**. 33. **Giant Yo-Yo**: runs down your wall and back up.
+34. **Chicken Coop**: angry chickens; a fallen one leaves an egg that explodes. 35. **Paint Popper**: three of one colour together pop.
+36. **Hot Potato**: a bomb the monsters throw to each other. 37. **Garden Gnomes**: only move when nobody looks. 38. **Frog King**: eats,
+gets fat, belly-flops. 39. **Baby Volcano** in a flowerpot. 40. **Party Cake**: a candle for every wave, every candle a rocket.
+41. **Genie Lamp**: one wish a wave. 42. **Giant Bathtub**: a flood with a rubber duck in it. 43. **Snow Globe**: shakes a piece of the lane
+upside down. 44. **Tornado Jar**: whatever gets into it becomes part of it. 45. **Chess Master**: plays the lane like a board.
+46. **Pop-Up Book**: a new page every wave. 47. **Land Whale**: breaches out of the ground. 48. **Flying Saucer**: takes monsters, brings back
+cows. 49. **Star Bear**: a constellation that comes down. 50. **The Cursor**: a giant mouse pointer drags monsters to the bin.
+51. **Pocket Black Hole**: eats the lane, burps out a star. 52. **Playtime**: a giant child's hand plays with the monsters.
+53. **Instant Replay**: what your castle just did happens again. 54. **Boss on a Leash**: the last boss you beat fights for you.
 
 ## How they'd fit
 - Fewer, better: about 30 turrets that each do their own thing instead of 88 that shoot. Names we have that promise something get
