@@ -20,16 +20,16 @@
 +	{ Id = "Starsteel", Name = "Starsteel", Order = 13, Luck = 500000, Price = 36000000, Rebirths = 2, Rarity = "Epic", Description = "Forged from fallen stars." },
 +	{ Id = "Moonstone", Name = "Moonstone", Order = 14, Luck = 3000000, Price = 54000000, Rebirths = 2, Rarity = "Legendary", Description = "Glows under any sky." },
 +	{ Id = "Sunfire", Name = "Sunfire", Order = 15, Luck = 20000000, Price = 81000000, Rebirths = 2, Rarity = "Legendary", Description = "A captured ember of the sun." },
-+	{ Id = "Aurora", Name = "Aurora", Order = 16, Luck = 150000000, Price = 470000000, Rebirths = 3, Rarity = "Legendary", Description = "Ribbons of light tumble inside." },
-+	{ Id = "Eclipse", Name = "Eclipse", Order = 17, Luck = 1200000000, Price = 1600000000, Rebirths = 3, Rarity = "Mythic", Description = "Day and night in one cube." },
-+	{ Id = "Nebula", Name = "Nebula", Order = 18, Luck = 10000000000, Price = 5800000000, Rebirths = 3, Rarity = "Mythic", Description = "A cloud of cosmic dust." },
-+	{ Id = "Quasar", Name = "Quasar", Order = 19, Luck = 100000000000, Price = 23000000000, Rebirths = 3, Rarity = "Mythic", Description = "Blazing core of distant power." },
-+	{ Id = "Pulsar", Name = "Pulsar", Order = 20, Luck = 1500000000000, Price = 140000000000, Rebirths = 4, Rarity = "Divine", Description = "Spins faster than thought." },
-+	{ Id = "Singularity", Name = "Singularity", Order = 21, Luck = 25000000000000, Price = 730000000000, Rebirths = 4, Rarity = "Divine", Description = "Collapses odds into a point." },
-+	{ Id = "Chrono", Name = "Chrono", Order = 22, Luck = 500000000000000, Price = 4400000000000, Rebirths = 4, Rarity = "Celestial", Description = "Rolls before you throw it." },
-+	{ Id = "Astral", Name = "Astral", Order = 23, Luck = 1e+16, Price = 27000000000000, Rebirths = 4, Rarity = "Celestial", Description = "Carved from the astral plane." },
-+	{ Id = "Omniverse", Name = "Omniverse", Order = 24, Luck = 1e+17, Price = 64000000000000, Rebirths = 5, Rarity = "Cosmic", Description = "Every universe lands at once." },
-+	{ Id = "Infinity", Name = "Infinity", Order = 25, Luck = 1e+18, Price = 260000000000000, Rebirths = 5, Rarity = "Infinite", Description = "The die that cannot lose." },
++	{ Id = "Aurora", Name = "Aurora", Order = 16, Luck = 150000000, Price = 650000000, Rebirths = 3, Rarity = "Legendary", Description = "Ribbons of light tumble inside." },
++	{ Id = "Eclipse", Name = "Eclipse", Order = 17, Luck = 1200000000, Price = 3200000000, Rebirths = 3, Rarity = "Mythic", Description = "Day and night in one cube." },
++	{ Id = "Nebula", Name = "Nebula", Order = 18, Luck = 10000000000, Price = 11000000000, Rebirths = 3, Rarity = "Mythic", Description = "A cloud of cosmic dust." },
++	{ Id = "Quasar", Name = "Quasar", Order = 19, Luck = 100000000000, Price = 45000000000, Rebirths = 3, Rarity = "Mythic", Description = "Blazing core of distant power." },
++	{ Id = "Pulsar", Name = "Pulsar", Order = 20, Luck = 1500000000000, Price = 87000000000, Rebirths = 4, Rarity = "Divine", Description = "Spins faster than thought." },
++	{ Id = "Singularity", Name = "Singularity", Order = 21, Luck = 25000000000000, Price = 470000000000, Rebirths = 4, Rarity = "Divine", Description = "Collapses odds into a point." },
++	{ Id = "Chrono", Name = "Chrono", Order = 22, Luck = 500000000000000, Price = 2800000000000, Rebirths = 4, Rarity = "Celestial", Description = "Rolls before you throw it." },
++	{ Id = "Astral", Name = "Astral", Order = 23, Luck = 1e+16, Price = 17000000000000, Rebirths = 4, Rarity = "Celestial", Description = "Carved from the astral plane." },
++	{ Id = "Omniverse", Name = "Omniverse", Order = 24, Luck = 1e+17, Price = 140000000000000, Rebirths = 5, Rarity = "Cosmic", Description = "Every universe lands at once." },
++	{ Id = "Infinity", Name = "Infinity", Order = 25, Luck = 1e+18, Price = 850000000000000, Rebirths = 5, Rarity = "Infinite", Description = "The die that cannot lose." },
  }
  
  Dice.ById = {}
@@ -44,12 +44,12 @@
  
  	-- Building your own castle (user requests 2026-12-31; docs/design-review/castle/PROPOSAL.md, BUILD.md part F). false:
  	-- nothing of it runs, structures work as they always did. true: Services.CastleService builds, breaks and rebuilds
-@@ -537,7 +537,7 @@
+@@ -538,7 +538,7 @@
  		DamageTakenMult = 0.4,    -- enemies deal this fraction of their Damage to players
  		BossDamageTakenMult = 0.25, -- bosses deal this fraction of their Damage to players
  		FinalBossDamageTakenMult = 0.097, -- the last boss (wave WavesToClear) deals this fraction of its Damage to players instead: 2 hits kill you with no Health upgrades, in every world (WaveMath.PlayerHitMult; balance model, targets FinalBossHits)
 -		StructureDamageMult = 0.057, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
-+		StructureDamageMult = 0.033, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
++		StructureDamageMult = 0.032, -- a monster's hit on placed things = its Damage x the world's monster strength x this (WaveMath.StructureDamage; balance model)
  		MaxDamageReduction = 0.8, -- cap for damage reduction augments (Iron Skin)
  		ReachHeight = 12,         -- enemies reach players within this height difference
  		ReviveShieldSeconds = 4,  -- ForceField after a revive / Second Wind
@@ -61,8 +61,8 @@
  		-- smoothed, so the game's balance stays where it was
 -		Crowd = { Common = 1.3, Uncommon = 1.5, Rare = 1.7, Epic = 3, Legendary = 3, Mythic = 3.3, Divine = 4.5,
 -			Celestial = 4.7, Cosmic = 5, Infinite = 7 },
-+		Crowd = { Common = 2, Uncommon = 2.3, Rare = 2.6, Epic = 4.4, Legendary = 4.4, Mythic = 5, Divine = 5.6,
-+			Celestial = 6.3, Cosmic = 6.3, Infinite = 6.3 },
++		Crowd = { Common = 1.9, Uncommon = 2.2, Rare = 2.5, Epic = 4.1, Legendary = 4.2, Mythic = 4.9, Divine = 5.6,
++			Celestial = 6.2, Cosmic = 6.2, Infinite = 6.2 },
  		Soft = { Hold = 0.75, Move = 0.9 }, -- turrets that hold or move monsters (Act.Tags) hit softer
  	},
  
@@ -75,14 +75,14 @@
 -			HealthGrowthPerWave = 1.0518,
 -			HealthMult = 2.88, FinalBossMult = 0.153, -- monster strength (balance model, tools/balance)
 -			LateGrowthFrom = 25, LateGrowthPerWave = 1.1017, -- from wave 26 monsters grow this much a wave instead (balance model)
-+			HealthGrowthPerWave = 1.0876,
-+			HealthMult = 1.8, FinalBossMult = 0.427, -- monster strength (balance model, tools/balance)
-+			LateGrowthFrom = 25, LateGrowthPerWave = 1.0998, -- from wave 26 monsters grow this much a wave instead (balance model)
++			HealthGrowthPerWave = 1.0907,
++			HealthMult = 1.7, FinalBossMult = 0.446, -- monster strength (balance model, tools/balance)
++			LateGrowthFrom = 25, LateGrowthPerWave = 1.0986, -- from wave 26 monsters grow this much a wave instead (balance model)
  			SpawnInterval = 1.2, BreakSeconds = 5,
  			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
  			EnemySpeedMult = 1.6,       -- all enemy speeds x this (big map pacing)
 -			BossEvery = 10, BossHealthMult = 1.09,
-+			BossEvery = 10, BossHealthMult = 2.21,
++			BossEvery = 10, BossHealthMult = 2.15,
  			DamageGrowthPerWave = 1.025, -- enemy damage to Core/structures x1.025 per wave (~11x by wave 100)
  			MaxWaveSeconds = 60,        -- spawning stops after this long (the wave still ends only when every enemy is dead) (was 90; shorter downtime, user request 2026-12-14)
  		},
@@ -91,12 +91,12 @@
  			BaseEnemyCount = 6, CountPerWave = 1, MaxEnemyCount = 95,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 810, FinalBossMult = 1.08, -- monster strength (balance model, tools/balance)
-+			HealthMult = 895, FinalBossMult = 1.07, -- monster strength (balance model, tools/balance)
++			HealthMult = 924, FinalBossMult = 1.18, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 1.15, BreakSeconds = 5,
  			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
  			EnemySpeedMult = 1.62,
 -			BossEvery = 10, BossHealthMult = 0.277,
-+			BossEvery = 10, BossHealthMult = 0.984,
++			BossEvery = 10, BossHealthMult = 0.892,
  			DamageGrowthPerWave = 1.026,
  			MaxWaveSeconds = 60,
  		},
@@ -105,12 +105,12 @@
  			BaseEnemyCount = 7, CountPerWave = 1.05, MaxEnemyCount = 100,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 11600, FinalBossMult = 3.04, -- monster strength (balance model, tools/balance)
-+			HealthMult = 20000, FinalBossMult = 2.47, -- monster strength (balance model, tools/balance)
++			HealthMult = 20600, FinalBossMult = 2.42, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 1.1, BreakSeconds = 5,
  			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
  			EnemySpeedMult = 1.64,
 -			BossEvery = 10, BossHealthMult = 0.276,
-+			BossEvery = 10, BossHealthMult = 0.527,
++			BossEvery = 10, BossHealthMult = 0.538,
  			DamageGrowthPerWave = 1.026,
  			MaxWaveSeconds = 60,
  		},
@@ -119,12 +119,12 @@
  			BaseEnemyCount = 8, CountPerWave = 1.1, MaxEnemyCount = 105,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 30300, FinalBossMult = 3.08, -- monster strength (balance model, tools/balance)
-+			HealthMult = 46600, FinalBossMult = 4.85, -- monster strength (balance model, tools/balance)
++			HealthMult = 47800, FinalBossMult = 4.66, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 1.05, BreakSeconds = 5,
  			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
  			EnemySpeedMult = 1.66,
 -			BossEvery = 10, BossHealthMult = 0.113,
-+			BossEvery = 10, BossHealthMult = 0.278,
++			BossEvery = 10, BossHealthMult = 0.29,
  			DamageGrowthPerWave = 1.027,
  			MaxWaveSeconds = 60,
  		},
@@ -142,12 +142,12 @@
  			BaseEnemyCount = 9, CountPerWave = 1.15, MaxEnemyCount = 110,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 117000, FinalBossMult = 2.79, -- monster strength (balance model, tools/balance)
-+			HealthMult = 161000, FinalBossMult = 2.22, -- monster strength (balance model, tools/balance)
++			HealthMult = 164000, FinalBossMult = 2.09, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 1, BreakSeconds = 5,
  			MixFrom = 25, -- monster variety: casts change after this wave, health doesn't (WaveMath.MixScale)
  			EnemySpeedMult = 1.68,
 -			BossEvery = 10, BossHealthMult = 0.0836,
-+			BossEvery = 10, BossHealthMult = 0.633,
++			BossEvery = 10, BossHealthMult = 0.661,
  			DamageGrowthPerWave = 1.027,
  			MaxWaveSeconds = 60,
  		},
@@ -156,11 +156,11 @@
  			BaseEnemyCount = 10, CountPerWave = 1.2, MaxEnemyCount = 115,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 383000, FinalBossMult = 0.582, -- monster strength (balance model, tools/balance)
-+			HealthMult = 470000, FinalBossMult = 2.23, -- monster strength (balance model, tools/balance)
++			HealthMult = 480000, FinalBossMult = 2.2, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 0.95, BreakSeconds = 5,
  			EnemySpeedMult = 1.7,
 -			BossEvery = 10, BossHealthMult = 0.345,
-+			BossEvery = 10, BossHealthMult = 0.523,
++			BossEvery = 10, BossHealthMult = 0.516,
  			DamageGrowthPerWave = 1.028,
  			MaxWaveSeconds = 60,
  		},
@@ -169,11 +169,11 @@
  			BaseEnemyCount = 11, CountPerWave = 1.25, MaxEnemyCount = 120,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 2.64e+06, FinalBossMult = 2.52, -- monster strength (balance model, tools/balance)
-+			HealthMult = 2.95e+06, FinalBossMult = 2.28, -- monster strength (balance model, tools/balance)
++			HealthMult = 2.94e+06, FinalBossMult = 2.26, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 0.9, BreakSeconds = 5,
  			EnemySpeedMult = 1.72,
 -			BossEvery = 10, BossHealthMult = 0.167,
-+			BossEvery = 10, BossHealthMult = 0.563,
++			BossEvery = 10, BossHealthMult = 0.537,
  			DamageGrowthPerWave = 1.028,
  			MaxWaveSeconds = 60,
  		},
@@ -182,11 +182,11 @@
  			BaseEnemyCount = 12, CountPerWave = 1.3, MaxEnemyCount = 125,
  			HealthGrowthPerWave = 1.0500,
 -			HealthMult = 2.02e+07, FinalBossMult = 0.901, -- monster strength (balance model, tools/balance)
-+			HealthMult = 2.05e+07, FinalBossMult = 1.55, -- monster strength (balance model, tools/balance)
++			HealthMult = 1.99e+07, FinalBossMult = 1.68, -- monster strength (balance model, tools/balance)
  			SpawnInterval = 0.85, BreakSeconds = 5,
  			EnemySpeedMult = 1.75,
 -			BossEvery = 10, BossHealthMult = 0.138,
-+			BossEvery = 10, BossHealthMult = 0.631,
++			BossEvery = 10, BossHealthMult = 0.587,
  			DamageGrowthPerWave = 1.029,
  			MaxWaveSeconds = 60,
  		},
