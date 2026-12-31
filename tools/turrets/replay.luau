@@ -26,6 +26,7 @@ return function(W, id, o)
 	local stand = o.At or { 0, high, 3, 0 }
 	local obj = S.Turret1(id, { X = stand[1], Z = stand[3], Y = stand[2], Yaw = stand[4], Host = wall, Mutation = o.Mutation,
 		Entry = o.Waves and { ItemId = id, Mutation = o.Mutation, Act = { W = o.Waves } } or nil })
+	if o.Ask then assert(S.Acts:Ask(obj.Owner, obj.Id, o.Ask), id .. " doesn't take " .. o.Ask) end
 	for _, junk in ipairs(o.Junk or {}) do S.Acts:Junk(S.Player, junk) end
 	local item = obj.Item
 	local dps = item.Stats.Damage * item.Stats.FireRate

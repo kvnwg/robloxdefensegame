@@ -395,6 +395,16 @@ Audio.Sfx = {
 	DragonRoar   = { Id = id(9113980319), Volume = 0.8, Speed = 1, Pitch = 0.06, Gap = 0.3 },       -- crab roar: a squeak at first, later not
 	DragonIn     = { Id = id(137418155440140), Volume = 0.45, Speed = 1.5, Pitch = 0.08, Gap = 0.2 }, -- wind gust: it takes a breath
 	DragonFire   = { Id = id(9112823563), Volume = 0.8, Speed = 1, Pitch = 0.05, Gap = 0.2, Layer = "DragonIn" }, -- lava rumble: fire
+	WeatherTurn  = { Id = id(9116785204), Volume = 0.45, Speed = 1.3, Pitch = 0.05, Gap = 0.3 },    -- ratchet: the tray turns to another jar
+	WeatherCork  = { Id = id(72264591133889), Volume = 0.5, Speed = 0.8, Pitch = 0.08, Gap = 0.2 }, -- pop: a cork jumps
+	WeatherHail  = { Id = id(118987440163311), Volume = 0.4, Speed = 1.35, Pitch = 0.15, Gap = 0.06 }, -- glass shatter, quick: a lump of ice
+	WeatherSnow  = { Id = id(137418155440140), Volume = 0.45, Speed = 0.75, Pitch = 0.05, Gap = 0.4 }, -- wind gust, low: a blizzard
+	WeatherFreeze = { Id = id(9116394545), Volume = 0.45, Speed = 1.5, Pitch = 0.05, Gap = 0.4 },   -- magic glows, high: they freeze
+	WeatherThaw  = { Id = id(118987440163311), Volume = 0.3, Speed = 0.9, Pitch = 0.1, Gap = 0.12 }, -- glass shatter: out of the ice
+	WeatherBreath = { Id = id(137081214744553), Volume = 0.4, Speed = 0.55, Pitch = 0.05, Gap = 0.4 }, -- whoosh, slow: it breathes in
+	WeatherWind  = { Id = id(137418155440140), Volume = 0.75, Speed = 1.2, Pitch = 0.06, Gap = 0.4 }, -- wind gust: and out
+	WeatherBolt  = { Id = id(9114277757), Volume = 0.6, Speed = 0.75, Pitch = 0.1, Gap = 0.08, Layer = "WeatherBoom" }, -- Electric Zaps 12 (PSE), lower
+	WeatherBoom  = { Id = id(9043342211), Volume = 0.55, Speed = 1.4, Pitch = 0.1, Gap = 0.15 },    -- SUB BOOM, quick: thunder
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

@@ -211,7 +211,7 @@ if real then
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
-		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES),
+		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
 		Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED) })
 	onStep = function(t, dt)
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)

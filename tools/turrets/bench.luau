@@ -1,8 +1,9 @@
 --!nocheck
 -- bench.luau: what a new turret really does (docs/design-review/castle/TURRET-BUILD.md "Names both sides share"). Runs its real act
 -- through the real engine, EnemyService and Grit (harness.luau) against made-up hordes, and checks it against its number.
---   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v] [-s<seed>] [-w<wave>] [-g<waves>]    from the repo root; -v lists
---   its show messages; -w: another wave than 25 (Genie Lamp: another wish); -g20: it has stood twenty waves already (turrets that grow)
+--   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>]    from the repo root; -v lists
+--   its show messages; -w: another wave than 25 (Genie Lamp: another wish); -g20: it has stood twenty waves already (turrets that grow);
+--   -aSnow: what its player chose (Act.Ask: the Weather Jar)
 -- For wall heights 0, 8 and 24: 300 small monsters (health = 1.5 s of its DPS), 10 big ones (8x) and a boss walk in over
 -- 45 s; those that stand at the wall for 7 s have got through. Then a lone boss, a crowd far tougher than the turret, and a
 -- wave that is easy for it. A turret with Shy in its data (Garden Gnomes) fights its horde once more with a player looking on.
@@ -13,7 +14,7 @@ local H = require("./harness")
 local realClock = os.clock
 local DT = 1 / 30
 
-local bad, seed, waveNo, grown = 0, 1, 25, nil
+local bad, seed, waveNo, grown, answer = 0, 1, 25, nil, nil
 local function row(ok, fmt, ...)
 	if not ok then bad += 1 end
 	print((ok and "  ok    " or "  FAIL  ") .. fmt:format(...))
@@ -50,6 +51,7 @@ local function run(id, o)
 	local wall = W.Wall({ X = 0, Z = o.Height > 0 and 0 or 12, W = 60, H = math.max(o.Height, 8), D = 10 })
 	local obj = W.Turret1(id, { X = 0, Z = 0, Y = o.Height, Host = o.Height > 0 and wall or nil, Slot = o.Height > 0 and 1 or nil,
 		Entry = grown and { ItemId = id, Act = { W = grown } } or nil })
+	if answer then assert(W.Acts:Ask(obj.Owner, obj.Id, answer), id .. " doesn't take " .. answer) end
 	W.Step(DT)
 	local t = assert(W.Acts:Get(obj), "the engine has no act running for " .. id)
 	R.Due = t._purse * dps -- (the second of DPS a turret comes with)
@@ -221,12 +223,12 @@ end
 
 local ids, verbose = {}, false
 for _, a in ipairs(process.args) do
-	if a == "-v" then verbose = true elseif a:match("^%-s%d+$") then seed = tonumber(a:sub(3)) elseif a:match("^%-w%d+$") then waveNo = tonumber(a:sub(3)) elseif a:match("^%-g%d+$") then grown = tonumber(a:sub(3)) elseif a == "all" then
+	if a == "-v" then verbose = true elseif a:match("^%-s%d+$") then seed = tonumber(a:sub(3)) elseif a:match("^%-w%d+$") then waveNo = tonumber(a:sub(3)) elseif a:match("^%-g%d+$") then grown = tonumber(a:sub(3)) elseif a:match("^%-a%w+$") then answer = a:sub(3) elseif a == "all" then
 		for _, item in ipairs(H.World().Catalog.Everything) do if item.Act then table.insert(ids, 1, item.Id) end end
 	else table.insert(ids, a) end
 end
 if #ids == 0 then
-	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v] [-s<seed>] [-w<wave>] [-g<waves>]")
+	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v] [-s<seed>] [-w<wave>] [-g<waves>] [-a<answer>]")
 	process.exit(1)
 end
 for _, id in ipairs(ids) do check(id, verbose) end

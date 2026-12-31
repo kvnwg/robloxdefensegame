@@ -11,6 +11,7 @@
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
 #       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
 #       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
+#       ASK=Snow before it: what its player chose on its card (Weather Jar)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 #       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth) instead of the wall, where
 #         it stands (x,y,z,yaw) and more turrets (Id,x,y,z,yaw;...).  HERO="x,y,z,yaw": the player.  LANE=2 SPEED=6: a wider, slower horde

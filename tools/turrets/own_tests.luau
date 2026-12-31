@@ -190,5 +190,60 @@ section("DragonEgg", "from an egg to a dragon in the air", function()
 	clean(W, "dragon")
 end)
 
+section("WeatherJar", "you pick the weather", function()
+	local A = fresh().Catalog.Get("WeatherJar").Act
+	local W = fresh()
+	local obj = W.Turret1("WeatherJar", { Z = 3 })
+	steps(W, 0.1)
+	local seen = {}
+	for n = 26, 30 do -- nobody has said anything: another one every wave
+		W.RunState:SetAttribute("WaveLive", false)
+		steps(W, 0.1)
+		ok(state(obj, "Rest") == true, "it rests between waves")
+		W.RunState:SetAttribute("Wave", n)
+		W.RunState:SetAttribute("WaveLive", true)
+		steps(W, 0.1)
+		table.insert(seen, state(obj, "Weather"))
+	end
+	ok(table.concat(seen, " ") == "Snow Wind Thunder Hail Snow", "by itself: %s", table.concat(seen, " "))
+	ok(W.Acts:Ask(obj.Owner, obj.Id, "Wind") and state(obj, "Weather") == "Wind", "you say wind, it is wind at once")
+	ok(not W.Acts:Ask(obj.Owner, obj.Id, "Frogs") and state(obj, "Weather") == "Wind", "it hasn't got frogs")
+	ok(not W.Acts:Ask(obj.Owner, obj.Id, { 1 }) and not W.Acts:Ask(nil, obj.Id, "Snow"), "nonsense and strangers are refused")
+	W.RunState:SetAttribute("WaveLive", false)
+	steps(W, 0.1)
+	W.RunState:SetAttribute("Wave", 31)
+	W.RunState:SetAttribute("WaveLive", true)
+	steps(W, 0.1)
+	ok(state(obj, "Weather") == "Wind", "and stays what you said")
+	local entry = obj.Entry
+	W.Remove(obj)
+	local again = W.Turret1("WeatherJar", { X = 9, Z = 3, Entry = entry })
+	ok(state(again, "Weather") == "Wind", "moved, or a checkpoint later: still (%s)", tostring(state(again, "Weather")))
+	clean(W, "picking")
+
+	for _, o in ipairs(A.Ask.Options) do
+		local w = fresh()
+		local list = crowd(w, 40, w.DpsOf("WeatherJar") * 50)
+		local jar = w.Turret1("WeatherJar", { Z = 3 })
+		w.Acts:Ask(jar.Owner, jar.Id, o.Id)
+		local from, slow, most, far = {}, 0, 0, 0
+		for i, m in ipairs(list) do from[i] = m.Position end
+		steps(w, 20, function()
+			local held = 0
+			for _, m in ipairs(list) do
+				if m.Model:GetAttribute("HoldKind") == "Freeze" and (m.Model:GetAttribute("HoldUntil") or 0) > H.rbx.Clock() + 1e6 then held += 1 end
+			end
+			most = math.max(most, held)
+		end)
+		for i, m in ipairs(list) do far = math.max(far, from[i].Z - m.Position.Z) end
+		local share = lost(list) / 20 / w.DpsOf("WeatherJar")
+		ok(share > 0.75 and share < 1.25, "%s does %.2f of its DPS", o.Id, share)
+		ok((w.Said[o.Id] or 0) >= 6, "%s: %d times", o.Id, w.Said[o.Id] or 0)
+		if o.Id == "Snow" then ok(most >= 1 and most <= A.Freezes, "snow freezes %d at once", most) else ok(most == 0, "only snow freezes") end
+		if o.Id == "Wind" then ok(far > 6, "wind blows them back (%.0f studs)", far) else ok(far < 2, "%s leaves them where they are (%.0f)", o.Id, far) end
+		clean(w, o.Id)
+	end
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)
