@@ -52,6 +52,7 @@ local PANEL = { { 6, 4, 4 }, { 6, 3, 4 }, { 4, 4, 3 }, { 4, 3, 3 }, { 3, 4, 3 },
 ---------------------------------------------------------------- doors and windows
 -- how wide they are, the rows they reach over (the topmost one is an arch), and how much of the arch is open
 local OPEN = { Door = Data.Shapes.Room.Door, Window = Data.Shapes.Room.Window, Slim = { Width = 3, From = 4, To = 10, Arch = 1 } }
+CastleMasonry.Openings = OPEN
 
 -- an opening from u = a on -> its first and last cell, its rows, the first and last cell of the arch
 local function openingOf(f, kind: string, a: number) -- (f.Wide = a doorway wider than usual)
@@ -804,6 +805,25 @@ end
 
 CastleMasonry.Beams = { [24] = { 4, 9, 14, 19 }, [18] = { 5, 12 } } -- the cells along Z the ceiling's beams lie in, by its size
 
+-- A hatch that cuts beams has a cross beam on either side, from the beam before it to the one behind it, or to the wall:
+-- { { x, first z, last z } } (cells)
+function CastleMasonry.CrossBeams(nx: number, nz: number, list, round: boolean?)
+	local beams, spanned, out = CastleMasonry.Beams[nx], insideOf(nx, nz, round, 0), {}
+	for _, h in ipairs(list) do
+		local hits = false
+		for _, z in ipairs(beams) do hits = hits or (z >= h[2] and z < h[2] + HATCH) end
+		if hits then
+			local a, b = h[2], h[2] + HATCH - 1
+			while spanned(h[1], a - 1) and not table.find(beams, a - 1) do a -= 1 end
+			while spanned(h[1], b + 1) and not table.find(beams, b + 1) do b += 1 end
+			for _, x in ipairs({ h[1] - 1, h[1] + HATCH }) do
+				if spanned(x, h[2]) then table.insert(out, { x, a, b }) end
+			end
+		end
+	end
+	return out
+end
+
 function CastleMasonry.Ceiling(styleName: string, nx: number, nz: number, list, round: boolean?)
 	local L = new(styleName, "Ceiling" .. nx .. (round and "Round" or ""))
 	local y = P.Walk
@@ -833,18 +853,7 @@ function CastleMasonry.Ceiling(styleName: string, nx: number, nz: number, list, 
 			end
 		end
 	end
-	for _, h in ipairs(list) do -- (from the beam before the hatch to the one behind it, or to the wall)
-		local hits = false
-		for _, z in ipairs(beams) do hits = hits or (z >= h[2] and z < h[2] + HATCH) end
-		if hits then
-			local a, b = h[2], h[2] + HATCH - 1
-			while spanned(h[1], a - 1) and not table.find(beams, a - 1) do a -= 1 end
-			while spanned(h[1], b + 1) and not table.find(beams, b + 1) do b += 1 end
-			for _, x in ipairs({ h[1] - 1, h[1] + HATCH }) do
-				if spanned(x, h[2]) then L.stone("Beam", x, y - 1, a, x, y - 1, b, beam) end
-			end
-		end
-	end
+	for _, c in ipairs(CastleMasonry.CrossBeams(nx, nz, list, round)) do L.stone("Beam", c[1], y - 1, c[2], c[1], y - 1, c[3], beam) end
 	holes(L, y, list, inside, "FloorEdge", { Inset = 0.03, Out = UP, Shade = 1, Tint = 0 })
 	-- the ceiling, and the deck you walk on above it: boards, or flags two cubes deep
 	local random = Lay.Rng("Ceiling" .. styleName .. nx)

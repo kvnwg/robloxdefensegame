@@ -61,6 +61,9 @@ return {
 		-- with the arms and 5 to 5.5 high). A table in the middle: the way goes round it
 		Front = true, -- side 1 always counts as open
 		AllSides = false, -- true = every side counts as open (then nothing ever stands in the middle of a wall: no bed, no table)
+		Small = 6, -- a room not even this far from its middle to a wall: the ways may meet a little beside the middle
+		Flat = 7.8, -- the straight side of a round tower, as far as things go there (the round wall sets in beside it)
+		Passage = 5, -- a gate: this much stays free in the middle, all the way through
 		Hatch = { Size = 4.5, X = 1, Z = 1, Beam = 0.75 }, -- Beam = the short beam beside the hole, this wide. Hatch = true: the ladder's own corner, from the floor to the ceiling: this big, X and Z from -1 to 1 between the walls (1, 1 = the back corner on the right)
 	},
 	Window = { Width = 3, From = 2.25, To = 7.5 }, -- a closed wall has one in the middle, this high above the floor (when the room
@@ -95,6 +98,10 @@ return {
 		Top = { "HalfCake", "MugWithFace", "SleepyCat", "SkullCandle", "FruitBowl", "Teapot", "TinyTree", "SnowGlobe", { "JarOfFireflies", 3 }, "OpenTome" },
 	},
 
+	-- What the towers and the gate can be (Util.CastleFurniture.ThemeFor); a room can be all that isn't Special and has no Of
+	ThemesOf = {
+		TowerRound = { "Observatory", "Alchemy" }, TowerSquare = { "Library" }, Gate = { "Barracks" },
+	},
 	-- What a room can be. An entry = "Piece" or { "Piece", from tier, to tier } (1 = Common, 10 = Infinite). Hero: the one big thing you
 	-- know the room by; Key: what belongs to it; Fill: what may stand there too; Rug and Ceiling: one of them. Sets: what stands next to
 	-- each other when it is there ("Hero" = the room's big thing). Special = only for the room of that name

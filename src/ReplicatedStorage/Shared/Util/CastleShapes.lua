@@ -7,6 +7,7 @@
 --     Top = it rises above the part. Lift = the rows it can slide up (a gate's grate)
 --   CastleShapes.Place(entry, x, z) -> x, z          a point of the look (cells) -> of the part
 --   CastleShapes.Frames(shape) -> { [f] = frame }    the turned grids of a part (Util.CastleLay), nil when it has none
+--   CastleShapes.Openings(shape, style, variant, ways) -> its doorways and windows as seen from inside, for the furniture
 --   ways = what Util.CastleWays works out for a part (Cuts), and what lies beside it (Util.CastleSeams), in the part's own space:
 --     Doors = { { side, first cell } }, Up, Down = hatches { { x, z, Lean = } } (Lean: the side its ladder leans on, nil = it
 --     stands free), Rails, Covered, Free = where there are no battlements, Pointed = a roof,
@@ -528,6 +529,44 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 		if corners[1] then add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, 1, S.Cells[1], 0, true) end
 	end
 	return list
+end
+
+---------------------------------------------------------------- what a room's inside has
+-- The doorways and windows of each side as they are laid (above): Openings[side] = { Doors = { { middle, wide, Walled = } }, Windows =
+-- { { middle, wide, first row, last row } } }: cells from the side's middle, to the right as one sees it from INSIDE; Flat[side]
+-- = true: a round tower's straight sides
+function CastleShapes.Openings(shape: string, styleName: string, variant: number, ways)
+	local S = B.Shapes[shape]
+	local w, d = S.Cells[1], S.Cells[3]
+	local out, flats = {}, {}
+	for s = 1, 4 do
+		local n, at = (s == 1 or s == 3) and w or d, { Doors = {}, Windows = {} }
+		out[s] = at
+		local function add(list, u, wide, a, b) -- (from the left as seen from outside)
+			local e = { n / 2 - u - wide / 2, wide, a, b }
+			table.insert(list, e)
+			return e
+		end
+		if S.Ends and table.find(S.Ends, s) then continue end -- (a gate's passage is open there)
+		local doors = doorsOn(ways, s, w, d)
+		if S.Body == "Round" then
+			flats[s] = doors[1] ~= nil or joined(ways, s) or nil
+			local O = Masonry.Openings.Slim
+			if not flats[s] then add(at.Windows, (n - O.Width) / 2, O.Width, O.From, O.To) end
+			doors = { doors[1] }
+		elseif S.Gate then
+			local first = nil -- (it has one a side, an open one before a walled one)
+			for _, door in ipairs(doors) do if not first or first.Walled and not door.Walled then first = door end end
+			doors = { first }
+		else
+			local O = Masonry.Openings.Window
+			for _, b in ipairs(baysOf(styleName, n, doors, besideOn(ways, s, w, d), variant)) do
+				if b[1] == "Window" then add(at.Windows, b[3] + (b[2] - O.Width) // 2, O.Width, O.From, O.To) end
+			end
+		end
+		for _, door in ipairs(doors) do add(at.Doors, door[1], door.Wide or DOOR).Walled = door.Walled end
+	end
+	return out, S.Body == "Round" and flats or nil
 end
 
 -- the turned grids of a part: [f] = { X, Z, Yaw, Edge }
