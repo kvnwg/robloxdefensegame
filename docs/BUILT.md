@@ -466,21 +466,44 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
-### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` part B)
-A test only: ADMIN > TOOLS "Cube test". Walls and rooms made of 2-stud cubes that crumble where they are hit and build back up.
-- `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleParts`: the maths with no
-  Instances: `Cubes` (a look), `Boxes` (few blocks for the same look), `Core` (dark filling behind the joints), `Order` (what goes
-  first: near the hit, top before bottom, nothing left floating, the last row and what carries something go last), `Count` (cubes
-  for a health), `Rise` (the way back, from the ground up).
-- A part is a Model tagged `CastlePart` with a solid box and attributes (`Shape Style Seed Roof Health MaxHealth LastHit Carry`). The server
-  only sets those; `Controllers.CastleCubesController` draws it on each client: whole = one merged mesh
-  (`CastleCubes.Bake`, `GeometryService:UnionAsync` on the client, never seen in Studio yet) or 20 to 120 blocks while that isn't
-  ready; hit = single cubes from a pool (`Pool`, one BulkMoveTo a frame), falling and flying cubes by simple sums (`Movers`), dust and
-  sounds (`Fx`), numbers for the test (`Meter`). It stops when nothing changes.
+### New turrets, step 1: the engine and the first three (2026-12-31, in `src/`, not in Studio yet; D40, `docs/design-review/castle/TURRET-BUILD.md`)
+Switched off: `GameConfig.NewTurrets = false` (old turrets roll; `ItemCatalog.InGame` / `All` / `Everything`). A new turret is four small modules
+with the same name: `Shared.Turrets.<Id>` (data), `Shared.TurretModels.<Id>` (look), `Services.Acts.<Id>` (what it does), `Controllers.TurretShows.<Id>`
+(what you see). How to write one: TURRET-BUILD "Writing an act" and "Writing a model and a show".
+- **Damage** (`Data.TurretActRules`, `Util.TurretRules`): one DPS from the odds; `Services.TurretActs` pays every hit from the turret's purse (1 s of
+  DPS a second while monsters are in reach) and caps one hit at 1.5 s of DPS a monster (elite 3, boss 6). `Stats.Damage x FireRate` = the DPS, so cards,
+  hotbar and rankings read it like before; `DpsFactor` (model attribute) = growing or standing high.
+- **Grit** (`Data.Grit`, `Util.Grit`, in `EnemyService`): `Hold`, `Move`, `Take`, `Slow`, `Fling`, bells and hit stops all pay from one allowance per
+  monster. This changes the running game too: under steady fire monsters stop less than before, most in late waves.
+- **Shows:** `t:Show(name, ...)` goes to clients in batches (`Remotes.TurretShow`, unreliable); `Controllers.TurretShowController` runs the show with
+  pooled parts (`TurretFx.Stage`, `Pools`) and poses held monsters (`TurretFx.Held`: dance, slip, sleep, gone ...). `Util.ActPath` = the same path on both sides.
+- **Look by rarity:** `Util.TurretKit` builds the blocks and the foot (`Trim`: bare stone, painted band, gold corners from Epic, running lamps from
+  Mythic), size from `TurretActRules.Size`; `ShowByTier` limits how big a show may be. No crystals or halo on new turrets.
+- **Tests** (Lune, no Studio): `tools/turrets/act_tests.luau`, `grit_tests.luau`, `bench.luau all`, `model_tests.luau`, `show_tests.luau` (runs the real acts through the
+  real shows), `dps_table.luau`; pictures: `pictures.sh look|fight <Id>`.
+- For the switch: old entries of the rarest-pull leaderboard number items by their place in `ItemCatalog.All`; the balance model's `HitStopBoss` doesn't
+  know that bosses stop less.
+
+### Castle rework, step 0: parts made of cubes (2026-12-31, in `src/`, not in Studio yet; `docs/design-review/castle/BUILD.md` parts B and C)
+A test only: ADMIN > TOOLS "Cube test". Walls and hollow rooms made of 0.75-stud cubes (about 1,200 a wall, 1,600 to 2,100 a room; the first version
+had 152 and 326) that crumble where they are hit and build back up. Pictures: `castle/cubes-fine.jpg`.
+- `Data.CastleParts`: every number (shapes, 4 styles, timings, caps per quality, the test's layout). `Util.CastleMasonry`: the stones, beams,
+  windows, trims and insides of each style (Timber, Stone, Sandstone, Marble). `Util.CastleParts`: the maths with no Instances: a look's cubes
+  and stones, its sections, what goes first (near the hit, top before bottom, nothing left floating, the last row and what carries
+  something go last), cubes for a health, the way back from the ground up.
+- A part is a Model tagged `CastlePart` with solid boxes (a room's door is open) and attributes (`Shape Style Seed Roof Theme Tier Health MaxHealth
+  LastHit Carry`). The server only sets those; `Controllers.CastleCubesController` draws it on each client, section by section (`CastleCubes.Draw`):
+  whole = meshes baked in Studio (`tools/castle/bake_looks.luau` -> `ReplicatedStorage.CastleLooks`; 2 or 3 parts), else merged on the client
+  (`CastleCubes.Bake`), else rough boxes; a section that is hit = single cubes from a pool (`Pool`), falling and flying cubes by simple sums
+  (`Movers`), dust and sounds (`Fx`), numbers for the test (`Meter`). It stops when nothing changes. Body and roof are each always
+  all fine or all rough.
+- `CastleCubes.Decor`: puts furniture in rooms near the player from `Util.CastleFurniture` (BUILD part D); without that module rooms are empty.
 - `Services.CastleTest`: the test itself (RunManager DEBUG `CubeTest`).
-- Tests: `tools/castle/cube_tests.luau` (61,155 checks), `tools/castle/controller_sim.luau` (about 13,000); pictures with `render.js`.
-- For step 1: rooms you can walk in, blocking monsters, joining; the window where a wall joins a room; a part that moves is
-  redrawn from scratch (too dear for slow sinking in Swamp mud).
+- **After any change to `Data.CastleParts`, `Util.CastleMasonry` or `Util.CastleParts` bake again** (looks carry a print of the maths they came from).
+- Tests: `tools/castle/cube_tests.luau` (166,000 checks), `controller_sim.luau` (29,000); pictures with `export.luau` and `render.js`.
+- To watch in Studio: triangles (pointed roofs 12,000 to 14,300 by estimate), the size of the place file, the worst script time while five
+  parts break (4 to 10 ms in Lune), and a whole castle falling at once (about 9,000 rough boxes for a few seconds).
+- For step 1: blocking monsters, joining rooms; a part that moves is redrawn from scratch (too dear for slow sinking in Swamp mud).
 
 ## Progress
 

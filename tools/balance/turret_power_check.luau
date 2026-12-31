@@ -19,6 +19,6 @@ end
 table.sort(rows, function(a, b) return a.it.Chance < b.it.Chance end)
 print(("%-28s %-10s %-9s %9s %7s %9s  %s"):format("Turret", "Tier", "Role", "DPS", "Crowd", "Power", "Tag"))
 for _, r in ipairs(rows) do
-	print(("%-28s %-10s %-9s %9s %7.2f %9s  %s"):format(r.it.Name:sub(1, 28), r.it.Rarity, r.it.Role, NumberFormat.Short(r.dps),
+	print(("%-28s %-10s %-9s %9s %7.2f %9s  %s"):format(r.it.Name:sub(1, 28), r.it.Rarity, r.it.Role or "(new)", NumberFormat.Short(r.dps),
 		r.crowd, NumberFormat.Short(r.power), r.tag))
 end

@@ -1,0 +1,364 @@
+-- TurretFx Stage: the `s` a turret's show (Controllers.TurretShows.<Id>) works with, one for each placed turret of its kind.
+-- How to write a show: docs/design-review/castle/TURRET-BUILD.md, "Writing a model and a show".
+--
+--   s.Model, s.Item, s.A (= Item.Act), s.Own (your turret), s.Scale (its size, 1 = Common), s.Low (Settings > Performance)
+--   s.Look       what its rarity may do (Data.TurretActRules.ShowByTier); the calls below keep to it by themselves
+--   s.At         server time: of the message in a handler, of the frame in Step. Everything timed starts from it
+--   s.State      the values the act set with t:Set
+--   s.Groups.<Name>.CF   how a group of the model is posed, from its place at rest (about its pivot; lengths in studs of the
+--                placed turret: multiply yours by s.Scale). The Head turns to the aim by itself; CF comes on top of that
+--   s.Groups.<Name>.Size how big it is drawn (1 = as built; 0 hides it: a boulder that was just thrown)
+--   s:Put(group, cf)      the group is there in the world from now on (a ball that flies off its arm); s:Put(group) = back in place
+--   s:Play(name, seconds, fn(k, s), done)   fn every frame with k from 0 to 1, then done(s). A new one with that name replaces it
+--   s:Later(seconds, fn(s))
+--   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
+--   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
+--   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
+--                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:End(throw), s:Stick(throw, prop, off, size) = one more prop on it
+--   s:Cube(at, size, colour, seconds, o)    a cube of its own (Pools.Cube)
+--   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
+--   s:Dust(at, n, colour, size), s:Spark(at, n, colour, size)    soft puffs, bright sparks
+--   s:Ring(at, radius, seconds, colour, width)   a ring running out over the ground
+--   s:Spot(name, at, radius, colour, transparency)   a round of light on the ground that stays until s:Spot(name)
+--   s:Beam(name, from, to, width0, width1, colour, transparency)   the same for a beam of light; s:Beam(name) ends it
+--   s:Sound(name, at, { Volume, Speed }), s:Shake(strength 0-1, seconds, at), s:Screen() -> may it draw over the screen
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local Cfg = require(RS.Shared.Data.TurretShow)
+local Rules = require(RS.Shared.Data.TurretActRules)
+local Pools = require(script.Parent.Pools)
+local Kit = require(script.Parent.Parent.MonsterFx.Kit)
+
+local Stage = {}
+Stage.__index = Stage
+
+local player = Players.LocalPlayer
+local STATE = "Act_"
+
+---------------------------------------------------------------- the model's groups
+-- Every group of the model with its place at rest, outer ones first. The Head and the Barrel hang on the invisible parts that
+-- TurretAimController turns (YawPivot, PitchPivot); the others on their outer group or the hitbox.
+local function groupsOf(model, hitbox)
+	local byModel, list = {}, {}
+	local function add(m, outer)
+		for _, ch in ipairs(m:GetChildren()) do
+			if ch:IsA("Model") and ch:GetAttribute("Group") then
+				local pivot = hitbox:FindFirstChild("Pivot_" .. ch.Name)
+				if pivot then
+					local rest = hitbox.CFrame * pivot.CFrame
+					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, Parts = {}, Off = {}, World = rest }
+					g.Rel = (outer and outer.Rest or hitbox.CFrame):ToObjectSpace(rest)
+					if (ch.Name == "Head" and not outer) or (ch.Name == "Barrel" and outer and outer.Name == "Head") then g.Pivot = ch.PrimaryPart end
+					table.insert(list, g)
+					byModel[ch.Name] = g
+					add(ch, g)
+				end
+			end
+		end
+	end
+	add(model, nil)
+	for _, g in ipairs(list) do
+		for _, p in ipairs(g.Model:GetChildren()) do
+			if p:IsA("BasePart") and p ~= g.Pivot then
+				table.insert(g.Parts, p)
+				table.insert(g.Off, g.Rest:ToObjectSpace(p.CFrame))
+			end
+		end
+	end
+	return byModel, list
+end
+
+function Stage.new(model, item, show)
+	local hitbox = model.PrimaryPart
+	local s = setmetatable({
+		Model = model, Item = item, A = item.Act, Show = show, Hitbox = hitbox, Own = model:GetAttribute("Owner") == player.UserId,
+		Scale = item.ModelScale or 1, Look = Rules.ShowByTier[item.Rarity] or Rules.ShowByTier.Common, Low = Kit.Low(),
+		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, Beams = {}, Load = {}, Acc = 0,
+	}, Stage)
+	s.Groups, s.List = groupsOf(model, hitbox)
+	local lamps = {}
+	for _, p in ipairs(model:GetChildren()) do
+		if p.Name == "TierLamp" then lamps[p:GetAttribute("N") or #lamps + 1] = { Part = p, On = p.Color, Off = p.Color:Lerp(Color3.new(0, 0, 0), Cfg.Lamps.Dim) } end
+	end
+	if #lamps > 0 then s.Lamps = lamps end
+	for name, v in pairs(model:GetAttributes()) do
+		if string.sub(name, 1, #STATE) == STATE then s.State[string.sub(name, #STATE + 1)] = v end
+	end
+	return s
+end
+
+-- An attribute of the model changed (TurretShowController listens).
+function Stage:Changed(attribute: string)
+	if string.sub(attribute, 1, #STATE) ~= STATE then return end
+	local name = string.sub(attribute, #STATE + 1)
+	local v = self.Model:GetAttribute(attribute)
+	self.State[name] = v
+	local on = self.Show.OnSet and self.Show.OnSet[name]
+	if on then on(self, v) end
+end
+
+---------------------------------------------------------------- time
+function Stage:Play(name: string, seconds: number, fn, done)
+	self.Plays[name] = { T0 = self.At, D = math.max(seconds, 1e-3), Fn = fn, Done = done }
+end
+
+function Stage:Stop(name: string)
+	self.Plays[name] = nil
+end
+
+function Stage:Later(seconds: number, fn)
+	table.insert(self.Timers, { At = self.At + seconds, Fn = fn })
+end
+
+---------------------------------------------------------------- places
+function Stage:Put(group: string, cf: CFrame?)
+	self.Groups[group].To = cf
+end
+
+function Stage:Point(group: string?, x: number, y: number, z: number): Vector3
+	local hb = self.Hitbox
+	local rest = hb.CFrame * CFrame.new(x * self.Scale, y * self.Scale - hb.Size.Y / 2, z * self.Scale)
+	local g = group and self.Groups[group]
+	if not g then return rest.Position end
+	return (g.World * (hb.CFrame * self:RestOf(g)):ToObjectSpace(rest)).Position
+end
+
+function Stage:RestOf(g): CFrame
+	return g.Outer and self:RestOf(g.Outer) * g.Rel or g.Rel
+end
+
+function Stage:Ground(x: number, z: number): Vector3
+	local y0 = self.Hitbox.Position.Y
+	return Vector3.new(x, Kit.GroundY(x, z, y0) or y0 - self.Hitbox.Size.Y / 2, z)
+end
+
+function Stage:Floor(right: number, front: number): Vector3
+	local p = self.Hitbox.CFrame * Vector3.new(right, 0, -front)
+	return self:Ground(p.X, p.Z)
+end
+
+---------------------------------------------------------------- loose things
+-- how many of n more cubes its rarity allows for the next `life` seconds
+function Stage:Room(n: number, life: number): number
+	local now = Kit.Clock()
+	local used = 0
+	for i = #self.Load, 1, -1 do
+		local e = self.Load[i]
+		if e[1] <= now then table.remove(self.Load, i) else used += e[2] end
+	end
+	n = math.min(n, math.floor(self.Look.Cubes * (self.Low and Cfg.LowShare or 1)) - used)
+	if n <= 0 then return 0 end
+	table.insert(self.Load, { now + life, n })
+	return n
+end
+
+function Stage:Throw(prop: string, points, times, arcs, o)
+	o = o or {}
+	o.At = o.At or self.At
+	o.Mutation = self.Model:GetAttribute("Mutation")
+	o.Radius = o.Radius or 0.5
+	o.Studs = o.Studs or o.Radius * self.Scale
+	return Pools.Throw(self.Show.Props[prop], self.Item, points, times, arcs, o)
+end
+
+function Stage:Grow(throw, studs: number)
+	if throw then Pools.Grow(throw, studs) end
+end
+
+function Stage:End(throw)
+	if throw then Pools.End(throw) end
+end
+
+function Stage:Stick(throw, prop: string, off: CFrame, size: number?)
+	if throw then Pools.Stick(throw, self.Show.Props[prop], self.Item, off, (size or 1) * self.Scale) end
+end
+
+function Stage:Cube(at, size: number, colour: Color3, seconds: number, o)
+	if self:Room(1, seconds) < 1 then return nil end
+	return Pools.Cube(typeof(at) == "CFrame" and at or CFrame.new(at), size, colour, seconds, o)
+end
+
+function Stage:Burst(at: Vector3, colours, n: number, o)
+	o = o or {}
+	if not Kit.Visible(at, 10) then return end
+	local life = o.Life or 0.9
+	n = self:Room(n, life)
+	local each = math.ceil(n / #colours)
+	for i, c in ipairs(colours) do
+		local m = math.min(each, n - (i - 1) * each)
+		if m > 0 then
+			Kit.Chunks(at, m, { Speed = o.Speed or 16, Size = o.Size or 0.5, Up = o.Up, Life = life, Color = c, Ground = o.Ground, Spread = o.Spread })
+		end
+	end
+end
+
+function Stage:Dust(at: Vector3, n: number, colour: Color3, size: number?)
+	if Kit.Visible(at, 6) and Kit.Burst() then Kit.Emit("Dust", at, n, colour, size or 1) end
+end
+
+function Stage:Spark(at: Vector3, n: number, colour: Color3, size: number?)
+	if Kit.Visible(at, 6) and Kit.Burst() then Kit.Emit("Spark", at, n, colour, size or 1) end
+end
+
+function Stage:Ring(at: Vector3, radius: number, seconds: number, colour: Color3, width: number?)
+	if Kit.Visible(at, radius) then
+		Kit.Shockwave(at, radius * 0.15, radius, { { Width = width or 1, Color = colour, T = 0.2 } }, seconds, 0.2)
+	end
+end
+
+function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?, transparency: number?)
+	local a = self.Spots[name]
+	if not at then
+		if a then Kit.FreeRing(a) end
+		self.Spots[name] = nil
+		return
+	end
+	if not a then
+		a = Kit.Ring()
+		if not a then return end
+		a.Height = 0.16
+		self.Spots[name] = a
+	end
+	a.CFrame = Kit.Flat(at, at.Y + 0.14)
+	a.Radius = radius
+	a.Color3 = colour
+	a.Transparency = transparency or 0.5
+	a.Visible = true
+end
+
+function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1: number?, colour: Color3?, transparency: number?)
+	local b = self.Beams[name]
+	if not from then
+		if b then Pools.FreeBeam(b) end
+		self.Beams[name] = nil
+		return
+	end
+	if not b then
+		b = Pools.Beam()
+		if not b then return end
+		self.Beams[name] = b
+	end
+	b.A0.Position, b.A1.Position = from, to
+	local beam = b.Beam
+	if b.C ~= colour then
+		b.C = colour
+		beam.Color = ColorSequence.new(colour)
+	end
+	local t = transparency or 0.5
+	if b.T ~= t then -- (a new sequence only when it changed: round yours to a few steps)
+		b.T = t
+		beam.Transparency = NumberSequence.new(t, math.min(t + 0.36, 1)) -- (gone where it lands: a spot of light takes over)
+	end
+	beam.Width0, beam.Width1 = w0, w1
+	beam.Enabled = true
+end
+
+---------------------------------------------------------------- sound and camera
+function Stage:Sound(name: string, at: Vector3?, o)
+	at = at or self.Hitbox.Position
+	if not Kit.Near(at, self.Look.Reach) then return end
+	Kit.Sound(name, at, { Volume = (o and o.Volume or 1) * self.Look.Volume, Speed = o and o.Speed })
+end
+
+function Stage:Shake(strength: number, seconds: number, at: Vector3?)
+	if not self.Own or self.Look.Shake <= 0 then return end
+	Kit.Shake(at or self.Hitbox.Position, { Intensity = math.clamp(strength, 0, 1) * self.Look.Shake, Seconds = seconds, Range = self.Look.Reach })
+end
+
+function Stage:Screen(): boolean
+	return self.Look.Screen and self.Own and not self.Low
+end
+
+---------------------------------------------------------------- every frame
+-- What goes on whether it is seen or not: timers and plays.
+function Stage:Time(now: number)
+	self.At = now
+	for i = #self.Timers, 1, -1 do
+		local e = self.Timers[i]
+		if now >= e.At then
+			table.remove(self.Timers, i)
+			e.Fn(self)
+		end
+	end
+	for name, a in pairs(self.Plays) do
+		local k = (now - a.T0) / a.D
+		if k >= 1 then
+			self.Plays[name] = nil
+			a.Fn(1, self)
+			if a.Done then a.Done(self) end
+		else
+			a.Fn(math.max(k, 0), self)
+		end
+	end
+end
+
+-- Where every group is now; the parts of those that moved go on the frame's list.
+function Stage:Pose(parts, cframes)
+	local hb = self.Hitbox.CFrame
+	for _, g in ipairs(self.List) do
+		local world
+		if g.To then
+			world = g.To * g.CF
+		elseif g.Pivot then
+			world = g.Pivot.CFrame * g.CF
+			if g.Outer and g.Outer.CF ~= CFrame.identity then world = g.Outer.World * g.Outer.Pivot.CFrame:ToObjectSpace(world) end
+		else
+			world = (g.Outer and g.Outer.World or hb) * g.Rel * g.CF
+		end
+		g.World = world
+		local f, was = g.Size, g.Drawn
+		-- (part sizes are written in steps of 6%)
+		local resize = f ~= was and (f <= 0.02 or f == 1 or was <= 0.02 or math.abs(f - was) > 0.06 * was)
+		if world ~= g.Last or resize then
+			g.Last = world
+			if resize then
+				if not g.Built then
+					g.Built = {}
+					for i, p in ipairs(g.Parts) do g.Built[i] = p.Size end
+				end
+				if f > 0.02 then
+					for i, p in ipairs(g.Parts) do p.Size = g.Built[i] * f end
+				end
+				g.Drawn = f
+			end
+			local drawn = g.Drawn
+			for i, p in ipairs(g.Parts) do
+				local off = g.Off[i]
+				table.insert(parts, p)
+				table.insert(cframes, drawn <= 0.02 and Kit.FAR or drawn == 1 and world * off or world * CFrame.new(off.Position * drawn) * off.Rotation)
+			end
+		end
+	end
+	if self.Lamps then
+		local n = #self.Lamps
+		local on = math.floor(self.At * Cfg.Lamps.Hz) % n + 1
+		if on ~= self.LampOn then
+			for i, l in ipairs(self.Lamps) do
+				-- two of eight lit, running round
+				local lit = i == on or i == (on + math.floor(n / 2) - 1) % n + 1
+				if l.Lit ~= lit then
+					l.Lit = lit
+					l.Part.Color = lit and l.On or l.Off
+				end
+			end
+			self.LampOn = on
+		end
+	end
+end
+
+-- Puts its lights out (out of view, or gone); a Step that draws them lights them again.
+function Stage:Dark()
+	for name in pairs(table.clone(self.Spots)) do self:Spot(name) end
+	for name in pairs(table.clone(self.Beams)) do self:Beam(name) end
+end
+
+-- The turret went (moved, sold, destroyed). Things already in the air finish by themselves.
+function Stage:Clear()
+	self.Gone = true
+	if self.Show.Cleanup then self.Show.Cleanup(self) end
+	table.clear(self.Plays)
+	table.clear(self.Timers)
+	self:Dark()
+end
+
+return Stage

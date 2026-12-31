@@ -1,162 +1,277 @@
--- CastleCubes.Bake: whole castle parts as one mesh. Every cube of a look (Util.CastleParts.Cubes) and the dark filling
--- behind the joints are merged into one part, its windows into a second, with GeometryService:UnionAsync on this
--- player's machine; colours stay per cube. One look at a time, the cubes made over several frames. A look that can't be
--- merged stays "failed" and its parts are drawn in blocks.
---   Bake.Want(cubes) -> look or nil   the merged look when it is ready, else nil (and it gets in the queue)
---   Bake.Take(look) -> list of o      one copy (Pool.Wrap objects); place each at the part's CFrame * look.Off[k]
---   Bake.Give(look, list)             back; Bake.Cool() once a frame after the flush
---   Bake.Ready = function(cubes)      called when a look has become ready
---   Bake.Stats() -> ready, waiting, failed, copies in use
+-- CastleCubes.Bake: the meshes castle parts are drawn with. A part has one or two looks (its body, what is on top of it:
+-- Util.CastleParts, cubes.Looks), and a look is there as a whole and section by section. Where the meshes come from, best first:
+--   1. baked in Studio: ReplicatedStorage.CastleLooks.<look> with the parts Whole, WholeGlow, S<n>, G<n> (n = the section's
+--      number in its look; Glow and G = its windows), made by tools/castle/bake_looks.luau. The attribute Print says which
+--      version of the maths it was made from: if that isn't this one, it is left alone and the Output says so,
+--   2. merged on this player's machine, section by section, one after the other (GeometryService:UnionAsync),
+--   3. none: the look is drawn in rough boxes (CastleCubes.Draw), as it is until all of its sections are merged.
+--   Bake.Load(cubes, pause?)          finds the looks' meshes, or puts them in the queue to be merged
+--   Bake.Whole(cubes, look) -> list of templates or nil
+--   Bake.Section(cubes, k) -> the same for one section ({} = nothing in it shows)
+--   Bake.Detail(cubes, look) -> true when the look is there: as a whole, or all of its sections
+--   Bake.Piece(piece) -> the same for a piece of furniture (baked in ReplicatedStorage.CastleFurniture.<Look>)
+--   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * template.Off
+--   Bake.Give(template, o)            back
+--   Bake.Ready = function(name)       called when all of a look's sections have become ready
+--   Bake.PieceReady = function(look)  the same for a piece of furniture
+--   Bake.Forget()                     look again for all of them (the test's switch)
+--   Bake.Stats() -> looks ready, sections waiting, sections failed, copies in use
+-- workspace attribute CubeBake (the test's switch): nil = as above, "Merge" = as if nothing was baked, "Boxes" = no meshes.
 local GeometryService = game:GetService("GeometryService")
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local CastleParts = require(Shared:WaitForChild("Util"):WaitForChild("CastleParts"))
 local Pool = require(script.Parent:WaitForChild("Pool"))
 
-local Bake = { Ready = nil :: any }
+local Bake = { Ready = nil :: any, PieceReady = nil :: any }
+local B = Data.Bake
 
-local looks = {} -- [cubes] = { State = "wait" | "ready" | "failed", Parts = { template }, Off = { CFrame }, Free = { list } }
-local queue, running = {}, false
+local looks = {} -- [look name] = { Whole = { template }?, Sections = { [local number] = { template } } }
+local pieces = {} -- furniture: [Look] = { List = { template }? }
+local queue, running, round = {}, false, 0
 local ready, failed, used = 0, 0, 0
-local cooling = {}
 
-local function newPart(x, y, z, sx, sy, sz, color, neon)
+local function template(part: BasePart, off: CFrame)
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, true
+	return { Part = part, Off = off, Free = {} }
+end
+
+---------------------------------------------------------------- merging here
+local function newPart(b, neon: boolean)
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide = true, false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Material = neon and Pool.Glow or Pool.Plain
-	p.Color, p.Size, p.CFrame = color, Vector3.new(sx, sy, sz), CFrame.new(x, y, z)
+	p.Color, p.Size, p.CFrame = b[7], Vector3.new(b[4], b[5], b[6]), CFrame.new(b[1], b[2], b[3])
 	return p
 end
 
-local function merge(list)
-	local first = table.remove(list, 1)
-	local made
-	if #list == 0 then
-		made = first
-	else
-		local ok, res = pcall(function()
-			return GeometryService:UnionAsync(first, list, {
-				CollisionFidelity = Enum.CollisionFidelity.Box,
-				RenderFidelity = Enum.RenderFidelity.Precise,
-				SplitApart = false,
-			})
-		end)
-		first:Destroy()
-		for _, p in ipairs(list) do p:Destroy() end
-		made = ok and type(res) == "table" and res[1] or nil
-		if not made then return nil, tostring(res) end
-		made.UsePartColor = false
-	end
-	made.Name = "Whole"
-	made.Anchored, made.CanCollide, made.CanTouch, made.CanQuery, made.CastShadow = true, false, false, false, true
+-- boxes -> one part, or nil and why not
+local function merge(boxes, neon: boolean)
+	local first = newPart(boxes[1], neon)
+	if #boxes == 1 then return first end
+	local rest = {}
+	for i = 2, #boxes do rest[i - 1] = newPart(boxes[i], neon) end
+	local ok, res = pcall(function()
+		return GeometryService:UnionAsync(first, rest, {
+			CollisionFidelity = Enum.CollisionFidelity.Box,
+			RenderFidelity = (Enum.RenderFidelity :: any)[B.SectionFidelity],
+			SplitApart = false,
+		})
+	end)
+	first:Destroy()
+	for _, p in ipairs(rest) do p:Destroy() end
+	local made = ok and type(res) == "table" and res[1] or nil
+	if not made then return nil, tostring(res) end
+	made.UsePartColor = false
 	return made
 end
 
-local function bake(cubes, look)
-	local solid, glow = {}, {}
-	for i, c in ipairs(cubes) do
-		local x, y, z, sx, sy, sz = CastleParts.CubeFrame(cubes, i)
-		local neon = c.Role == "Window"
-		table.insert(neon and glow or solid, newPart(x, y, z, sx, sy, sz, CastleParts.Color(cubes.Style, c.Role, c.Shade, c.Tint), neon))
-		if i % Data.Bake.Chunk == 0 then task.wait() end
-	end
-	local dark = CastleParts.Color(cubes.Style, "Core", 1)
-	for _, b in ipairs(CastleParts.Core(cubes)) do
-		table.insert(solid, newPart(b[1], b[2], b[3], b[4], b[5], b[6], dark, false))
-	end
-	for _, list in ipairs({ solid, glow }) do
-		if #list > 0 then
-			local part, why = merge(list)
+-- solid and glowing boxes -> templates, or nil and why not
+local function mergeAll(solid, glow)
+	local list = {}
+	for n, boxes in ipairs({ solid, glow }) do
+		for first = 1, #boxes, B.Most do
+			local part, why = merge(table.move(boxes, first, math.min(first + B.Most - 1, #boxes), 1, {}), n == 2)
 			if not part then
-				for _, p in ipairs(look.Parts) do p:Destroy() end
-				if list == solid then for _, p in ipairs(glow) do p:Destroy() end end
-				table.clear(look.Parts)
-				return why
+				for _, t in ipairs(list) do t.Part:Destroy() end
+				return nil, why
 			end
-			table.insert(look.Parts, part)
-			table.insert(look.Off, part.CFrame)
-		end
-	end
-	return nil
-end
-
-local function work()
-	while #queue > 0 do
-		local cubes = table.remove(queue, 1)
-		local look = looks[cubes]
-		local ok, why = pcall(bake, cubes, look)
-		if ok and why == nil then
-			look.State = "ready"
-			ready += 1
-			if Bake.Ready then Bake.Ready(cubes) end
-		else
-			look.State = "failed"
-			failed += 1
-			if failed <= 3 then
-				warn(("[CastleCubes] couldn't merge %s %s: %s (drawn in blocks)"):format(cubes.Style, cubes.Shape, tostring(why)))
-			end
-		end
-		task.wait(Data.Bake.Gap)
-	end
-	running = false
-end
-
-function Bake.On(): boolean
-	local set = workspace:GetAttribute("CubeBake") -- the test's switch
-	if set ~= nil then return set == true end
-	return Data.Bake.Enabled
-end
-
-function Bake.Want(cubes)
-	if not Bake.On() then return nil end
-	local look = looks[cubes]
-	if not look then
-		look = { State = "wait", Parts = {}, Off = {}, Free = {} }
-		looks[cubes] = look
-		table.insert(queue, cubes)
-		if not running then
-			running = true
-			task.spawn(work)
-		end
-	end
-	return look.State == "ready" and look or nil
-end
-
-function Bake.Take(look)
-	used += 1
-	local list = table.remove(look.Free)
-	if not list then
-		list = {}
-		for k, part in ipairs(look.Parts) do
-			local copy = part:Clone()
-			copy.Parent = Pool.Folder()
-			list[k] = Pool.Wrap(copy)
+			table.insert(list, template(part, part.CFrame))
 		end
 	end
 	return list
 end
 
-function Bake.Give(look, list)
-	used -= 1
-	for _, o in ipairs(list) do Pool.Park(o) end
-	cooling[#cooling + 1] = { look, list }
-end
-
-function Bake.Cool()
-	for i = #cooling, 1, -1 do
-		table.insert(cooling[i][1].Free, cooling[i][2])
-		cooling[i] = nil
-	end
-end
-
-function Bake.Trim() -- copies nobody uses (the looks themselves are kept)
-	for _, look in pairs(looks) do
-		for _, list in ipairs(look.Free) do
-			for _, o in ipairs(list) do o.P:Destroy() end
+-- jobs: { Name, Boxes = function() -> solid, glow, Done = function(templates) }
+local function work(mine: number)
+	while #queue > 0 and round == mine do
+		local job = table.remove(queue, 1)
+		local ok, list, why = pcall(function() return mergeAll(job.Boxes()) end)
+		if round ~= mine then return end
+		if ok and list then
+			job.Done(list)
+		else
+			failed += 1
+			if failed <= 3 then
+				warn(("[CastleCubes] couldn't merge a piece of %s: %s (drawn in boxes)"):format(job.Name, tostring(ok and why or list)))
+			end
 		end
-		table.clear(look.Free)
+		task.wait(B.Gap)
 	end
+	running = false
+end
+
+local function line(job)
+	table.insert(queue, job)
+	if not running then
+		running = true
+		task.spawn(work, round)
+	end
+end
+
+---------------------------------------------------------------- what was baked in Studio
+local function fromStudio(cubes, l: number, name: string, pause)
+	local folder = ReplicatedStorage:FindFirstChild(B.Folder)
+	local baked = folder and folder:FindFirstChild(name)
+	if not baked then return nil end
+	if baked:GetAttribute("Print") ~= CastleParts.Print(cubes, l, pause) then
+		warn(("[CastleCubes] the baked look %s is out of date: run tools/castle/bake_looks.luau in Studio again"):format(name))
+		return nil
+	end
+	local function get(child: string)
+		local part = baked:FindFirstChild(child)
+		local off = part and part:GetAttribute("Off")
+		return part and typeof(off) == "CFrame" and template(part :: BasePart, off) or nil
+	end
+	local look = { Sections = {}, Left = 0 }
+	local whole = get("Whole")
+	if whole then look.Whole = { whole, get("WholeGlow") } end
+	for n = 1, #cubes.Looks[l].Sections do
+		local solid, glow = get("S" .. n), get("G" .. n)
+		if solid or glow then look.Sections[n] = solid and { solid, glow } or { glow } end
+	end
+	return look
+end
+
+function Bake.Load(cubes, pause: (() -> ())?)
+	for l, own in ipairs(cubes.Looks) do
+		if not looks[own.Name] then
+			local mode = workspace:GetAttribute("CubeBake")
+			local look = mode == nil and fromStudio(cubes, l, own.Name, pause) or nil
+			if pause then pause() end
+			look = look or { Sections = {}, Left = 0 }
+			looks[own.Name] = look
+			if mode == "Boxes" or not B.Merge then
+				look.Left = 1 -- (it will never be there)
+			else
+				for n in ipairs(own.Sections) do
+					if not look.Sections[n] then look.Left += 1 end -- (also what is missing of a baked look)
+				end
+				if look.Whole or look.Left == 0 then ready += 1 end
+				for n, k in ipairs(own.Sections) do
+					if not look.Sections[n] then
+						line({
+							Name = own.Name,
+							Boxes = function() return CastleParts.Mesh(cubes, l, k) end,
+							Done = function(list)
+								look.Sections[n] = list
+								look.Left -= 1
+								if look.Left > 0 then return end
+								if not look.Whole then ready += 1 end
+								if Bake.Ready then Bake.Ready(own.Name) end
+							end,
+						})
+					end
+				end
+			end
+		end
+	end
+end
+
+function Bake.Whole(cubes, l: number)
+	local look = looks[cubes.Looks[l].Name]
+	return look and look.Whole
+end
+
+function Bake.Section(cubes, k: number)
+	local section = cubes.Sections[k]
+	local look = looks[cubes.Looks[section.Look].Name]
+	return look and look.Sections[section.Local]
+end
+
+function Bake.Detail(cubes, l: number): boolean
+	local look = looks[cubes.Looks[l].Name]
+	return look ~= nil and (look.Whole ~= nil or look.Left == 0)
+end
+
+local function each(fn) -- every template there is
+	for _, look in pairs(looks) do
+		for _, t in ipairs(look.Whole or {}) do fn(t) end
+		for _, list in pairs(look.Sections) do
+			for _, t in ipairs(list) do fn(t) end
+		end
+	end
+	for _, own in pairs(pieces) do
+		for _, t in ipairs(own.List or {}) do fn(t) end
+	end
+end
+
+function Bake.Trim() -- copies nobody uses (the meshes themselves are kept)
+	each(function(t)
+		for _, o in ipairs(t.Free) do o.P:Destroy() end
+		table.clear(t.Free)
+	end)
+end
+
+-- a piece of furniture (Util.CastleFurniture.Piece): its templates, or nil while there are none
+function Bake.Piece(piece)
+	local name = piece.Look
+	local own = pieces[name or piece]
+	if not own then
+		own = {}
+		pieces[name or piece] = own
+		local mode = workspace:GetAttribute("CubeBake")
+		local folder = mode == nil and name and ReplicatedStorage:FindFirstChild(Data.Decor.Folder)
+		local baked = folder and folder:FindFirstChild(name)
+		if baked then
+			local list = {}
+			for _, p in ipairs(baked:IsA("BasePart") and { baked } or baked:GetChildren()) do
+				local off = p:GetAttribute("Off")
+				if p:IsA("BasePart") and typeof(off) == "CFrame" then table.insert(list, template(p, off)) end
+			end
+			if #list > 0 then own.List = list end
+		end
+		if not own.List and mode ~= "Boxes" and B.Merge then
+			line({
+				Name = tostring(name),
+				Boxes = function()
+					local solid, glow = {}, {}
+					for _, b in ipairs(piece.Boxes) do table.insert(b[8] and glow or solid, b) end
+					return solid, glow
+				end,
+				Done = function(list)
+					own.List = list
+					if Bake.PieceReady then Bake.PieceReady(name or piece) end
+				end,
+			})
+		end
+	end
+	return own.List
+end
+
+function Bake.Forget()
+	round += 1
+	running = false
+	Bake.Trim()
+	each(function(t) t.Over = true end)
+	table.clear(looks)
+	table.clear(pieces)
+	table.clear(queue)
+	ready, failed = 0, 0
+end
+
+---------------------------------------------------------------- copies
+function Bake.Take(t)
+	used += 1
+	local o = table.remove(t.Free)
+	if not o then
+		local copy = t.Part:Clone()
+		copy.Parent = Pool.Folder()
+		o = Pool.Wrap(copy)
+	end
+	return o
+end
+
+function Bake.Give(t, o)
+	used -= 1
+	if t.Over then
+		o.P:Destroy()
+		return
+	end
+	Pool.Park(o)
+	table.insert(t.Free, o)
 end
 
 function Bake.Stats()

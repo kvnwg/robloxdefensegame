@@ -14,6 +14,8 @@
 --   Quirks(item, stats?)          the turret's tags for the cards, the main one first:
 --                                 { Key, Label, Detail, Color (a UIKit colour name), Counted (the ranking counts it) }
 --   Tag(item, stats?)             the main tag's text with its crowd factor: "SPLASH x4.6", "CHAIN x3.2", "SINGLE"
+-- The new turrets (item.Act, Util.TurretRules): their DPS already is all the damage they do in a crowd, so Crowd is 1, the
+-- ranking is the DPS and their tags (Act.Tags) carry no factor.
 -- Overkill ricochets (Spill) are not counted: they only help while a shot kills its monster outright, which depends on
 -- how tough the monsters are (the balance model counts them per wave, with the monsters' health).
 local Data = script.Parent.Parent:WaitForChild("Data")
@@ -47,7 +49,7 @@ local function blastCount(splash)
 end
 
 function TurretPower.Crowd(item, st)
-	if type(item) ~= "table" or item.Category ~= "Turret" then return 1 end
+	if type(item) ~= "table" or item.Category ~= "Turret" or item.Act then return 1 end
 	st = statsOf(item, st)
 	local C = crowdData()
 	local cap = C.Cap or 25
@@ -83,6 +85,15 @@ end
 function TurretPower.Quirks(item, st)
 	local list = {}
 	if type(item) ~= "table" or item.Category ~= "Turret" then return list end
+	if item.Act then
+		for _, tag in ipairs(item.Act.Tags or {}) do
+			table.insert(list, { Key = tag.Key, Label = tag.Label, Detail = tag.Detail, Color = tag.Color or "Grey", Counted = false })
+		end
+		if item.Lob and #list > 0 and not item.Act.NoLobTag then -- D38
+			table.insert(list, { Key = "Lob", Label = "OVER WALLS", Detail = "Walls in the way don't stop it", Color = "Green", Counted = false })
+		end
+		return list
+	end
 	st = statsOf(item, st)
 	local splash = st.Splash or item.Splash or 0
 	local function add(key, label, detail, color, counted)

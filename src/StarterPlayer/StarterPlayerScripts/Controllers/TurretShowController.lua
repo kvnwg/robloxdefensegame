@@ -1,0 +1,138 @@
+-- TurretShowController: what the new turrets (items with an Act) look like while they work, on this client
+-- (docs/design-review/castle/TURRET-BUILD.md). The server decides and hits (Services.TurretActs); every kind of turret has a show
+-- here, Controllers.TurretShows.<Id>, that draws it with a stage `s` (TurretFx.Stage).
+--   * Moments: Remotes.TurretShow brings batches of { ShowId, name, args... }; the show's On[name](s, args...) plays it.
+--   * States: attributes Act_<Name> on the placed model -> s.State.<Name> and the show's OnSet[Name](s, value).
+--   * One loop: every show's Step(s, dt, now), the poses, everything in the air, and one BulkMoveTo for all of it.
+--   * Held monsters (dancing, slipping, gone): TurretFx.Held.
+-- A turret with an Act and no show still turns, throws nothing and gives no error. Numbers: Data.TurretShow, TurretActRules.ShowByTier.
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Cfg = require(RS.Shared.Data.TurretShow)
+local ItemCatalog = require(RS.Shared.Util.ItemCatalog)
+local Stage = require(script.Parent.TurretFx.Stage)
+local Pools = require(script.Parent.TurretFx.Pools)
+local Held = require(script.Parent.TurretFx.Held)
+local Kit = require(script.Parent.MonsterFx.Kit)
+
+local TurretShowController = {}
+
+local byModel, byId = {}, {} -- placed model -> stage; ShowId -> stage
+local conns = {}             -- placed model -> connections
+local NONE = {}              -- the show of a turret that has none
+
+local function showOf(id: string)
+	local module = script.Parent.TurretShows:FindFirstChild(id)
+	if not module then return NONE end
+	local ok, show = pcall(require, module)
+	if ok and type(show) == "table" then return show end
+	warn("[TurretShow] " .. id .. ": " .. tostring(show))
+	return NONE
+end
+
+-- One show's code can't stop the others: an error is written once per turret kind and handler.
+local told = {}
+local function run(what: string, s, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if ok then return end
+	local key = s.Item.Id .. " " .. what
+	if not told[key] then
+		told[key] = true
+		warn("[TurretShow] " .. key .. ": " .. tostring(err))
+	end
+end
+
+---------------------------------------------------------------- the turrets
+local function untrack(model)
+	local s = byModel[model]
+	if not s then return end
+	byModel[model] = nil
+	if s.Id and byId[s.Id] == s then byId[s.Id] = nil end
+	for _, c in ipairs(conns[model] or NONE) do c:Disconnect() end
+	conns[model] = nil
+	run("Cleanup", s, s.Clear, s)
+end
+
+local function track(model)
+	if byModel[model] or not model:IsA("Model") or not model:GetAttribute("Act") or not model.PrimaryPart then return end
+	local item = ItemCatalog.ById[model:GetAttribute("ItemId") or model.Name]
+	if not item or not item.Act then return end
+	local s = Stage.new(model, item, showOf(item.Id))
+	byModel[model] = s
+	local function id()
+		if s.Id and byId[s.Id] == s then byId[s.Id] = nil end
+		s.Id = model:GetAttribute("ShowId")
+		if s.Id then byId[s.Id] = s end
+	end
+	id()
+	conns[model] = {
+		model.AttributeChanged:Connect(function(name)
+			if name == "ShowId" then id() else run(name, s, s.Changed, s, name) end
+		end),
+	}
+	if s.Show.Setup then run("Setup", s, s.Show.Setup, s) end
+end
+
+---------------------------------------------------------------- messages
+-- The one place that knows how the server packs them: at = server time it was sent, list = { { ShowId, name, args... }, ... }.
+-- A turret this client hasn't got, or a name its show doesn't know, is skipped.
+function TurretShowController.Read(at: number, list)
+	for _, msg in ipairs(list) do
+		local s = byId[msg[1]]
+		local fn = s and s.Show.On and s.Show.On[msg[2]]
+		if fn then
+			s.At = at
+			run(msg[2], s, fn, s, table.unpack(msg, 3))
+		end
+	end
+end
+
+---------------------------------------------------------------- the loop
+local parts, cframes = {}, {}
+
+function TurretShowController.Step(dt: number)
+	local now = workspace:GetServerTimeNow()
+	table.clear(parts)
+	table.clear(cframes)
+	for model, s in pairs(byModel) do
+		local at = s.Hitbox.Position
+		s.Low = Kit.Low()
+		run("Play", s, s.Time, s, now)
+		if Kit.Near(at, Cfg.Far) and Kit.Seen(at, 30 * s.Scale) then
+			s.Acc += dt
+			if Kit.Near(at, Cfg.Near) or s.Acc >= 1 / Cfg.FarHz then
+				if s.Show.Step then run("Step", s, s.Show.Step, s, s.Acc, now) end
+				s.Acc = 0
+				s:Pose(parts, cframes)
+				s.Shown = true
+			end
+		elseif s.Shown then
+			s.Shown = false
+			s:Dark()
+		end
+	end
+	Pools.Step(now, dt, parts, cframes)
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+function TurretShowController:Start()
+	Held.Start()
+	task.spawn(function()
+		local folder = workspace:WaitForChild("Placed", math.huge)
+		folder.ChildAdded:Connect(function(m) task.defer(track, m) end)
+		folder.ChildRemoved:Connect(untrack)
+		while true do -- (and every 2 s, for models whose attributes came late)
+			for _, m in ipairs(folder:GetChildren()) do track(m) end
+			task.wait(2)
+		end
+	end)
+	task.spawn(function()
+		RS:WaitForChild("Remotes"):WaitForChild("TurretShow", math.huge).OnClientEvent:Connect(TurretShowController.Read)
+	end)
+	RunService.RenderStepped:Connect(TurretShowController.Step)
+end
+
+return TurretShowController
