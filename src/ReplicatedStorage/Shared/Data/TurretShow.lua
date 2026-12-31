@@ -22,7 +22,7 @@ return {
 	Lens = { In = 0.18, Out = 0.35, Gap = 7, Order = -10, BarColour = Color3.fromRGB(12, 11, 16), HoleColour = Color3.fromRGB(232, 222, 200),
 		-- a bone with a name on a chain that drops in from the top (look.Tag): where (share of the screen's width), how far down its
 		-- middle hangs (share of the height), seconds it falls and is pulled up again, degrees and speed it swings
-		Tag = { X = 0.32, Y = 0.34, In = 0.3, Out = 0.22, Swing = 15, Hz = 1.5, Calm = 2.4, Wide = 330, High = 104, Links = 6,
+		Tag = { X = 0.22, Y = 0.34, In = 0.3, Out = 0.22, Swing = 15, Hz = 1.5, Calm = 2.4, Wide = 330, High = 104, Links = 6,
 			Bone = Color3.fromRGB(255, 233, 178), Edge = Color3.fromRGB(58, 32, 20), Ink = Color3.fromRGB(74, 38, 22), Sub = Color3.fromRGB(196, 44, 52), Chain = Color3.fromRGB(240, 181, 69) } },
 
 	-- the last seconds again as light (s:Film, s:Replay, s:Echo; Controllers.TurretFx.Replay)

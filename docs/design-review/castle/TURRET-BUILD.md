@@ -61,7 +61,7 @@ Chance = 1 in N. H = holds monsters (stops, dances, slips), M = moves them, C = 
 | | PocketBlackHole | 10Sx | 8.26T | Squeezes everything round it, gets heavier, and burps out a star; who still lives is thrown out again | M |
 | | Playtime | 50Sx | 17T | A giant child's hand comes out of the sky and plays with the monsters | M |
 | | InstantReplay | 200Sx | 35.3T | What your castle did in the last seconds happens again as light, at its own DPS | |
-| | BossOnALeash | 700Sx | 62.1T | The last boss you beat, on a chain, on your side | S |
+| | BossOnALeash | 700Sx | 62.1T | The last boss you beat, on a chain, on your side; who the chain sweeps over trips | M S |
 
 DPS is without mutation, trait or boosts, written by `lune run tools/turrets/dps_table.luau doc`, which also checks that every
 rarer turret has more. As a picture: `turret-list.jpg`.
@@ -381,7 +381,8 @@ end
    `s:Shake` does nothing below Mythic, `s:Screen()` is true for Infinite only. Don't plan a Common show that needs more.
    Infinite only as well: `s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars })` changes the whole picture for a moment (drained, tinted, darker, cinema bars): fades in and
    out, one at a time, then none for `TurretShow.Lens.Gap` (7) seconds; it never touches the zoom, which the hit-stop and the cutscenes own.
-   `Strip = { Back, Speed }` beside `Bars`: the bars are a strip of film whose holes run back, then on.
+   `Strip = { Back, Speed }` beside `Bars`: the bars are a strip of film whose holes run back, then on. `Tag = { Name, Sub, Of }`: a name on a
+   bone that drops in on a chain, on the side of the screen where `Of` (a place in the world) isn't.
    Film (`TurretFx.Replay`): a show that calls `s:Film()` every Step has the last 3 seconds of every turret on this client filmed (what they throw, send out or
    reach with, and where the monsters were); `s:Replay(wait, window, seconds, look)` plays them again as blocks of light, `s:Echo(monster, ago, seconds, look)` lets one
    monster run its way again and into itself. `Act.Films = true`: the turret itself is never on it. On the server `Services.TurretFilm` keeps where they hit (`Keep`, `Cut`).
@@ -433,9 +434,16 @@ return Show
 
 8. Things that live longer than a throw: `s:Actor("Hen", size)` = one of `Show.Props` you pose yourself every Step (`a.CF`, `a.Size`, `a.Stretch` = a Vector3 for a sheet that is pulled open, `a.Groups.<Name>.CF`),
    `s:Free(a)` when it is over. `s:Rope("Line", points, w0, w1, colour)` = a line, a tongue or a trunk through points; `s:Rope("Line")` = gone.
+   `links = true` as its last argument: a chain, one link from each point to the next. `a.Clear = { At, R }` for what is bigger than a player and
+   walks or lands in the lane: whoever stands in it sees through it.
+   `s:Pet(enemyId)` = a boss of the game with its real model as your animal (`TurretFx.Pets`: where it stands, how it runs, sits and rears up;
+   `s:FreePet(p)`). It is nil until the server has sent that boss: `Services.BossPets.Of(player)` = the last boss they beat (kept in the save),
+   `.Show(id)` sends its model to everybody.
    `s:Carry(m, seconds, fn(k, t, h))` = where a monster that was taken is drawn meanwhile: the CFrame of its middle, nil = hidden (`h.Size` = how
    big it is). It lands by itself.
 9. Your own fields in `s` must not have the names of the stage's functions (`s.End`, `s.Point`, `s.Room` ...) or lists (`s.Plays`, `s.State` ...).
+   `s.Big` is `{ At, R }` and nothing else: where its big thing is when that isn't at the turret, so the show goes on while that is in view. In the
+   turret's `Act` these names mean something to the engine: Always, Ask, Bank, Copies, Every, Films, Full, Grow, Height, Lob, Rider, Shy, Tags.
 
 **Looking at it.** Pictures decide, not the code: look, write down what looks cheap, fix it, look again, at least twice.
 - `tools/turrets/pictures.sh look <Id> ...` draws it close by, beside a player at its real size, on a phone 45 studs away and on a
@@ -444,6 +452,7 @@ return Show
   monsters (kills), `BOSS=1` sends a lone boss (does what is too heavy look right?), `AWAY="1-2.5"` turns the player's back.
   `CAM="16,24,20"` stands somewhere else: look from behind the wall too, that is where the player stands. `WAVES=8`: it has stood so many waves.
   `WITH="GiantCat,14,12,0,0"` (Id,x,y,z,yaw) puts another turret beside it, `ASK=Snow` is what its player picked.
+  `STATE="Boss=TuskMatriarch"` sets one of its states (here: who is on the chain).
 - `tools/turrets/own_tests.luau <Id>`: what only this turret does (a second door that finds no room, an egg that is picked up). Add a section for
   yours when it does something no other turret does. `tools/turrets/planes.luau <Id>`: two colours in one plane (they flicker).
 - `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.

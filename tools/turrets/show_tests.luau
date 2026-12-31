@@ -604,6 +604,7 @@ do
 			end
 		end
 	end
+	print(n .. " bosses can be pets")
 	check("every boss can be a pet (" .. n .. ")", n > 40 and #bad == 0, table.concat(bad, " "))
 	check("a boss this client hasn't got: none", Pets.New("NoSuchBoss") == nil)
 	-- one after the other on one chain, each in the middle of everything
