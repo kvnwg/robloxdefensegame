@@ -466,6 +466,18 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 3b, first half (2026-12-31, in `src/`, not in Studio yet; D40)
+HauntedOrgan, TornadoJar (Divine), ChessMaster, RewindClock, PopUpBook (Celestial); pictures and critique: `castle/turrets/group-3b.jpg`, `group-3b-2.jpg`,
+`group-3b-3.jpg`, `NOTE.md`. Bench: 0.84 to 1.17 of their DPS on hordes, 0.52 to 0.69 against a lone boss.
+- **Shows as big as the lane, laid on the ground:** the chess board (64 x 64 studs), the clock's dial (56 across), the book (52 x 44, `TurretFx.PopUpPages`: six pages, one a wave
+  by the wave's number). They move when the crowd is somewhere else. At most 156 parts move in a frame (Ghost Train 206).
+- **Tornado Jar takes in what others leave:** burning monsters make it burn, soaked ones a waterspout, snowballs a blizzard, logs whirl along (looks and marks; it is paid from its
+  own DPS). It finds logs and snowballs through `TurretActs:Get`.
+- **Rewind Clock:** every 12 ticks those on the dial walk back the way they came, up to 24 studs, at most 30 at once, paid from Grit's Move; not bosses.
+- Tools: `tools/turrets/planes.luau <Id ...>` finds two colours in one plane (flicker), `pair_tests.luau` runs two turrets together; `turret_tests` fails when an act's own
+  field has the name of an engine call.
+- Genie Lamp: the fist has a gold cuff and a fading arm of smoke.
+
 ### New turrets, the first 19 seen from the wall (2026-12-31, in `src/`, not in Studio yet; D40)
 The player stands behind the turrets, so every new one is also looked at from there (`CAM="20,24,34" tools/turrets/pictures.sh fight <Id>`); before and after:
 `castle/turrets/from-the-wall.jpg`. Eight had a blank or odd back; the shows of Spring Glove, Tube Man, Snowball Roller and Giant Yo-Yo went through the wall at close

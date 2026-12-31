@@ -1681,6 +1681,22 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 3b, first half (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b.jpg`, `group-3b-2.jpg`, `group-3b-3.jpg`. On a wall about 8 studs up, HEALTH slider so high that
+a horde lives for 20 seconds. Do each once on flat ground and once where the lane is hilly.
+1. Cards: Haunted Organ 2.02B DPS, Tornado Jar 3.2B (Divine), Chess Master 12.3B, Rewind Clock 22.8B, Pop-Up Book 83.2B (Celestial).
+2. **Haunted Organ:** notes fly out as ghosts and glide through the crowd, over walls; faster the closer they come; every tune ends with a choir down the lane.
+3. **Tornado Jar:** the tornado wanders among them, lifts at most 6 and drops them on the ground again (never into a wall or building), and goes home when nobody is left. With a
+   Baby Volcano, Giant Bathtub, Snowball Roller or Log Roller beside it, it takes in the fire, water, snow and logs.
+4. **Chess Master:** the board lies on the ground without flicker or holes in hills; the men move by the rules, walls stop rook and queen, every tenth move is checkmate.
+5. **Rewind Clock:** the hands hit who stands in their way; on the hour those on the dial walk backwards (legs too), then on again. Bosses stay. Three clocks at once: the horde still
+   reaches the walls (Grit).
+6. **Pop-Up Book:** another page every wave: shark, pirate ship, knight, volcano, dinosaur, wolf. It is laid again when the crowd is somewhere else.
+7. From the wall behind each one, desktop and phone: you still see the crowd. Player and other turrets on the board, dial or book: nothing sticks through them badly.
+8. Sell or move each in the middle of its show: board, dial, book, tornado and ghosts are gone. Man each (E), roof, wall side, checkpoint and CONTINUE.
+9. All five at once against 300 monsters: frame time against the same wave with five old turrets, desktop and phone, and with Settings > Performance.
+10. **Sounds were picked by name only:** the user judges.
+
 ### New turrets: group 2a (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-2a.jpg`, `group-2a-2.jpg`, `group-2a-3.jpg`. On a wall about 8 studs up, HEALTH slider so
 high that a horde lives for 20 seconds.
