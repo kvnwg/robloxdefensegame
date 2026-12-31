@@ -110,7 +110,8 @@ function Way.Step(k, dt)
 	local P, CAM, my, s = k.P, k.P.Camera, k.My, k.S
 	local w = riding(k)
 	local dives = s.Jump and s.Jump.High > 8 and s.Rider
-	local on = w ~= nil and k.Now > w.Lip or dives ~= nil and dives ~= false
+	my.Way = s.Wave and s.Wave.Way or my.Way
+	local on = my.Way ~= nil and (w ~= nil and k.Now > w.Lip or dives ~= nil and dives ~= false) -- (no way: it dives from a wave that was over before you got on)
 	if on ~= my.On then
 		my.On, my.Eye = on, nil
 		k:Cut(on and 0.4 or 0.45)
@@ -131,8 +132,7 @@ function Way.Step(k, dt)
 
 	s:Beam("Bank-1")
 	s:Beam("Bank1")
-	local _, dir = ActPath.At(s.Wave and s.Wave.Way or my.Way, 1)
-	my.Way = s.Wave and s.Wave.Way or my.Way
+	local _, dir = ActPath.At(my.Way, 1)
 	-- your look slides the duck; it doesn't wander off further than the end of the crest
 	local most, off = math.rad(P.Steer), PilotMath.Wrap(k.Yaw - PilotMath.Yaw(dir))
 	if math.abs(off) > most then k.Yaw = PilotMath.Wrap(PilotMath.Yaw(dir) + math.clamp(off, -most, most)) end
