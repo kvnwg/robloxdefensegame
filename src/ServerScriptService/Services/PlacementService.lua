@@ -1238,12 +1238,13 @@ end
 function PlacementService:SightChanged() sightChanged() end
 function PlacementService:MovePlayersOut(cf: CFrame, size: Vector3, skip) movePlayersOut(cf, size, skip or {}) end
 -- a turret on the ground where a castle part is built up again: onto what stands there now (its top is at height y),
--- else beside it, else into the bag, unhurt
-function PlacementService:PutOn(ch, y: number)
+-- else beside it, else into the bag, unhurt (over: it is moved to that spot first)
+function PlacementService:PutOn(ch, y: number, over: Vector3?)
 	local d = recordOf(ch)
 	ch.Model:SetAttribute("Replaced", true)
 	self:Remove(ch, false)
-	d.CFrame += Vector3.new(0, y - (d.CFrame.Y - d.Size.Y / 2), 0)
+	local from = d.CFrame.Position
+	d.CFrame += Vector3.new(over and over.X - from.X or 0, y - (from.Y - d.Size.Y / 2), over and over.Z - from.Z or 0)
 	d.Gentle = true
 	return self:DropTurret(d)
 end
