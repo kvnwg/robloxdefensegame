@@ -633,7 +633,7 @@ local function gateSurge(isBoss)
 	local low = lowFx()
 	for _, gate in ipairs(gates:GetChildren()) do
 		local portal = gate:FindFirstChild("Portal", true)
-		if portal and portal:IsA("BasePart") then
+		if portal and portal:IsA("BasePart") and not gate:GetAttribute("Closed") then -- (dark: a side that isn't open yet)
 			local color = isBoss and G.BossColor or portal.Color
 			local em = portal:FindFirstChildOfClass("ParticleEmitter")
 			local light = portal:FindFirstChildOfClass("PointLight")

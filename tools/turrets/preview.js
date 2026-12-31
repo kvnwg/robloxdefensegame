@@ -173,6 +173,10 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
     }
   };
   if (!f.frames[0].cam) look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));
+  if (S.night) { // (about the light of the Grasslands' night)
+    scene.background = new THREE.Color('#16204a'); scene.fog.color.set(0x24305e); sun.color.set(0xa9bcff); sun.intensity = 1.1;
+    scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(0x8fa4ff); o.groundColor.set(0x31406a); o.intensity = 2; } });
+  }
 }
 
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));

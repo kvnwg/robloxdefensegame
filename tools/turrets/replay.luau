@@ -9,7 +9,7 @@
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
 --     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
 --     With = { { Id, x, y, z, yaw }, ... } (more turrets of the player), Speed = the monsters', Lane = how wide they come,
---     Next = 4 (so often, in seconds, the next wave starts),
+--     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight),
 --     Pilot = true (the player is on it, Services.PilotService listens: cockpit.luau) or "Average" (a robot on the server's side pilots it: what
 --       somebody else sees), Lag = 0.05 (seconds a message is on its way, here and there) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
@@ -34,6 +34,7 @@ return function(W, id, o)
 	local high = o.Height or 9
 	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60) })
 	local s3 = S.V3
+	if o.Night then S.RunState:SetAttribute("IsNight", true) end
 	S.StartTurrets()
 	local tower = o.Tower or { -18, 18, high, 0, 6 }
 	local wall = tower[3] > 0 and S.Wall({ X = (tower[1] + tower[2]) / 2, Z = tower[4] + tower[5] / 2, W = tower[2] - tower[1], H = tower[3], D = tower[5] }) or nil
@@ -75,6 +76,17 @@ return function(W, id, o)
 		return list
 	end
 	local lag, wire = o.Lag or 0, {}
+	local stands -- (what it stands on, as this client has it: a plain wall. The pictures draw their own.)
+	if wall and o.Pilot then
+		local hb, list = W.New("Part"), W.Shared("Util", "ItemCatalog").Everything
+		stands = W.New("Model")
+		for _, it in ipairs(list) do if it.Kind == "Wall" and not it.Fortress then stands:SetAttribute("ItemId", it.Id) break end end
+		for k, v in pairs({ Category = "Structure", Kind = "Wall", PlacedId = "Wall1" }) do stands:SetAttribute(k, v) end
+		hb.Size, hb.Transparency, hb.Parent = V3(tower[2] - tower[1], tower[3], tower[5]), 1, stands
+		hb.CFrame = CF((tower[1] + tower[2]) / 2, tower[3] / 2, tower[4] + tower[5] / 2)
+		stands.PrimaryPart, stands.Parent = hb, W.Workspace.Placed
+		model:SetAttribute("ManHost", "Wall1")
+	end
 	W.Boxes = wall and { { tower[1], tower[2], 0, tower[3], tower[4], tower[4] + tower[5] } } or {}
 	if o.Pilot then
 		R.Robot = Robot.On(S, obj, o.Pilot == true and "Idle" or o.Pilot, { Lag = lag, Seed = o.Seed })
@@ -129,6 +141,7 @@ return function(W, id, o)
 		S.rbx.OnSend, W.OnServer = nil, nil
 		if R.Robot then R.Robot.Off() end
 		model:Destroy()
+		if stands then stands:Destroy() end
 		for _, e in ipairs(others) do e[2]:Destroy() end
 		for _, e in ipairs(mobs) do e.M:Destroy() end
 		for _, e in ipairs(dead) do e.M:Destroy() end

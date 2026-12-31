@@ -127,8 +127,8 @@ function Cockpit.Open(W, o)
 		local r = W.New("RemoteEvent")
 		r.Name, r.Parent = name, I.Remotes
 	end
-	local pg = W.New("PlayerGui")
-	pg.Name, pg.Parent = "PlayerGui", W.Player
+	local pg = W.Player.PlayerGui
+	pg.Name = "PlayerGui"
 	W.PlayerGui = pg
 	-- the roll bar at the foot of the screen: only where it is counts
 	local bar = W.Shared("Data", "RollPresentation").Bar

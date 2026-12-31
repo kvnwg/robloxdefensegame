@@ -68,6 +68,9 @@ for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan" }) do
 	run(0.6)
 	ok((cam.CFrame.Position - own.Position).Magnitude > 3, "the camera is the pilot's")
 	ok(R.Model.PrimaryPart.LocalTransparencyModifier == 0 and named("PilotUI") ~= nil, "you see the turret and the pilot's screen")
+	local wall
+	for _, m in ipairs(W.Workspace.Placed:GetChildren()) do if m:GetAttribute("PlacedId") == "Wall1" then wall = m.PrimaryPart end end
+	ok(wall.LocalTransparencyModifier > 0.5, "the wall it stands on is see-through")
 	local hud = Cockpit.Gui(W)
 	local texts = {}
 	local function walk(e) if e.t and (e.tt or 0) < 1 then table.insert(texts, e.t) end for _, k in ipairs(e.kids) do walk(k) end end
@@ -112,6 +115,7 @@ for _, id in ipairs({ "SnowballRoller", "GiantToaster", "TubeMan" }) do
 	G.Off(R)
 	run(1.2)
 	ok((cam.CFrame.Position - (G.Root.CFrame.Position + Vector3.new(0, 6.5, 12))).Magnitude < 0.1 and cam.FieldOfView == 70, "your own camera is back")
+	ok(wall.LocalTransparencyModifier == 0, "the wall is solid again")
 	ok(UIS.MouseBehavior == Enum.MouseBehavior.Default and UIS.MouseIconEnabled ~= false and G.Jumps, "mouse and jumping too")
 	ok(next(G.Binds) == nil and G.Buffs.Manning == nil, "no key and no buff left")
 	ok(me.CameraMode == Enum.CameraMode.Classic and me.CameraMaxZoomDistance == 128 and me.CameraMinZoomDistance == 0.5, "zoom as before")

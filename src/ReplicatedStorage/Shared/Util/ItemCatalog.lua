@@ -3,8 +3,10 @@
 -- (Data.TurretDesigns: ModelScale, Design), fortress grids and spiked-ring stats (GameConfig.Placement.Fortress /
 -- GameConfig.Spikes) and builds per-world roll pools.
 -- New turrets (Shared.Turrets, one module each, with an Act instead of a Role): their numbers come from Util.TurretRules.
--- ById knows every item; All (the pools, the Index, the museum, collection counts) only what is in the game now (InGame:
--- GameConfig.NewTurrets decides between the old turrets and the new ones); Everything has the rest too (admin).
+-- GameConfig.NewTurrets decides between the old turrets and the new ones. All (the pools, the Index, the museum, collection
+-- counts) has only what is in the game now (InGame). ById / Get and Everything (admin) also know the new turrets before
+-- the switch. After it the old ones are only in Old: everything treats their ids like any removed item (saves lose them,
+-- ProgressionService:MigrateRemovedItems), and StandIn says what one standing in a checkpoint becomes.
 -- Group: what the player sees the item as ("Turret" or "Structure"; the old mines were removed 2026-12-14, and
 -- Data.Traps holds structures: axe arches, lightning fences, flame braziers).
 
@@ -146,6 +148,7 @@ end
 ItemCatalog.ById = {}
 ItemCatalog.All = {}
 ItemCatalog.Everything = {}
+ItemCatalog.Old = {} -- [id] = an old turret, once GameConfig.NewTurrets is on
 
 -- Can this item be rolled and collected now? The old turrets or the new ones, never both.
 function ItemCatalog.InGame(item): boolean
@@ -172,6 +175,10 @@ for _, list in ipairs(lists) do
 		item.Rarity = rarity.Id
 		if item.Act then TurretRules.Apply(item, rarity) elseif item.Category == "Turret" then applyRole(item, rarity) end
 		item.Group = item.Category
+		if item.Category == "Turret" and not ItemCatalog.InGame(item) and not item.Act then
+			ItemCatalog.Old[item.Id] = item
+			continue
+		end
 		if item.Category == "Structure" then
 			applyFortress(item, rarity)
 			applySpikes(item, rarity)
@@ -202,6 +209,21 @@ function ItemCatalog.PoolForWorld(world: number)
 	end
 	poolCache[world] = pool
 	return pool
+end
+
+-- What an old turret that stands in a checkpoint becomes when its run goes on after the switch: the turret of that world
+-- with the nearest odds (so about as strong). nil for any other id.
+function ItemCatalog.StandIn(id: string, world: number?)
+	local old = ItemCatalog.Old[id]
+	if not old then return nil end
+	local best, least
+	for _, item in ipairs(ItemCatalog.PoolForWorld(world or 0)) do
+		if item.Category == "Turret" then
+			local off = math.abs(math.log(item.Chance / old.Chance))
+			if not least or off < least then best, least = item, off end
+		end
+	end
+	return best
 end
 
 -- Display name of an item's group (bag tabs, cards)

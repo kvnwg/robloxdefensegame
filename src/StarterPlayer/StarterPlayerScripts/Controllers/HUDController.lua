@@ -6,7 +6,8 @@
 --     co-op), enemies, day / night; between waves the START strip at its foot, in a wave the wave clock there:
 --     2026-12-19, m:ss and a draining bar, red from 0:30), the boss bar (a pair's names joined
 --     with a gold "&"; glowing hot while a boss is enraged), the twist tag of a twist wave (its name in its colour,
---     monster variety 2026-12-18, Data.MonsterFx.Hud) and WeatherController's hazard pill
+--     monster variety 2026-12-18, Data.MonsterFx.Hud), WaveGambleController's JUMP chip and WeatherController's
+--     hazard pill
 --   * top-right: dark "Claim" pill (calendar + count badge = DailyClaimable + ProgressClaimable) that opens
 --     Daily Rewards (or Quests when only quests are waiting), and a round gear for Settings
 --   * right side: featured offer (spinning ray burst, tilted "OP!" tag, price / TEST) cycling through
@@ -31,6 +32,7 @@ local Monetization = require(ReplicatedStorage.Shared.Data.Monetization)
 local Worlds = require(ReplicatedStorage.Shared.Data.Worlds)
 local WaveTwists = require(ReplicatedStorage.Shared.Data.WaveTwists)
 local MonsterFx = require(ReplicatedStorage.Shared.Data.MonsterFx)
+local WaveGambleRules = require(ReplicatedStorage.Shared.Util.WaveGambleRules)
 local UIKit = require(script.Parent.UIKit)
 
 local HUDController = {}
@@ -615,7 +617,9 @@ function HUDController:Start()
 		local underMenu = player:GetAttribute("MenuOpen") == true and UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		autoBtn.Visible = inRun
 		paintAuto()
+		-- (GambleHold: a lost jump of the wave gamble plays out first, then the break opens)
 		local between = inRun and state == "Intermission" and runState:GetAttribute("AugmentPick") ~= true
+			and runState:GetAttribute("GambleHold") ~= true
 		local timed = inRun and state == "Wave" and clockInfo() ~= nil -- (the wave clock, 2026-12-19)
 		local mode = nil
 		if not underMenu then
@@ -627,8 +631,7 @@ function HUDController:Start()
 			countFill.Visible, countAt = false, nil
 			return
 		end
-		-- (WaveShown: the wave gamble holds the old wave while its coin is in the air, WaveGambleController)
-		local nextWave = (tonumber(player:GetAttribute("WaveShown")) or tonumber(runState:GetAttribute("Wave")) or 0) + 1
+		local nextWave = WaveGambleRules.NextWave(runState) -- (the wave gamble: the wave jumped to)
 		local at = tonumber(runState:GetAttribute("NextWaveAt")) or 0
 		local need = tonumber(runState:GetAttribute("WaveReadyNeed")) or 1
 		local ready = tonumber(runState:GetAttribute("WaveReady")) or 0
@@ -1149,8 +1152,8 @@ function HUDController:Start()
 
 	---------------------------------------------------------------- run-state logic
 	local lastBossWave = false
-	-- the wave gamble's coin: your max health grows with the wave, so the bar keeps the numbers it had when the coin
-	-- went up until the card shows the new wave (WaveShown cleared), at most HOLD_HP_MAX seconds
+	-- the wave gamble: your max health grows with the wave, so the bar keeps the numbers it had while the card counts to
+	-- another wave (WaveShown set), at most HOLD_HP_MAX seconds
 	local heldHp, heldAt = nil, 0
 	local HOLD_HP_MAX = 6
 	local function refresh()
@@ -1166,8 +1169,9 @@ function HUDController:Start()
 		tray.Visible = not hidden
 		if not lobby then clearGuide() end
 
-		-- the wave gamble's coin: the old wave until it lands, then it counts to the new one (WaveGambleController)
-		local wave = tonumber(player:GetAttribute("WaveShown")) or num("Wave")
+		-- the wave gamble: the wave jumped to (or gone back to) shows in the break before it; WaveGambleController counts
+		-- the number there (WaveShown)
+		local wave = tonumber(player:GetAttribute("WaveShown")) or WaveGambleRules.ShownWave(runState)
 		waveLabel.Text = "WAVE " .. NumberFormat.Commas(wave)
 		local bossName0 = runState:GetAttribute("BossName") or ""
 		local bossWave = (bossName0 ~= "" and active) or (wave > 0 and wave % 10 == 0 and state == "Wave")
@@ -1247,7 +1251,8 @@ function HUDController:Start()
 		enemies.Visible = not show
 	end
 
-	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "PlayersAlive", "PlayersInRun", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth", "BossEnraged", "Twist" }) do
+	for _, name in ipairs({ "Mode", "State", "Wave", "WorldName", "PlayersAlive", "PlayersInRun", "EnemiesAlive", "IsNight", "BossName", "BossHealth", "BossMaxHealth", "BossEnraged", "Twist",
+		"GambleWave", "GambleStep", "GambleHold" }) do
 		runState:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal("HudHidden"):Connect(refresh)

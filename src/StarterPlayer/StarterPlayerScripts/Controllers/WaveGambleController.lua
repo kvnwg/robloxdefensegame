@@ -1,20 +1,23 @@
--- WaveGambleController: the GAMBLE chip (user request 2026-12-19, "allow them to gamble levels foward. they can jump
--- forward 5 levels, but if they lose they go back ten levels. and there's a 5 minute cooldown on the gamble";
--- docs/design-review/wave-gamble/PLAN.md). A slim sub-card under the wave card (HUD.TopStack), shown in a solo run's
--- break when the server would take a flip (Util.WaveGambleRules: the same rules Services.WaveGamble checks):
---   Ready     [coin] GAMBLE ............ [ +5  50/50  -10 ]   the stakes (clamped near the last wave)
---   Armed     the first tap: gold, "TAP AGAIN TO FLIP" over "50/50: +5 waves or -10 waves", a bar runs out over
---             GameConfig.WaveGamble.ConfirmSeconds; a second tap in that time flips (like SELL UNUSED)
---   Flipping  the coin is tossed and spins (a green +5 face, a red -10 face, a tick each half turn); the two outcome
---             lines light up in turn with it; it slows down and lands on the server's answer
---   Result    green "+5 WAVES" or red "-10 WAVES"; the wave card's number then counts to the new wave
---   Cooldown  grey, m:ss until the gamble is ready again (player attribute GambleReadyAt, server time); a tap shakes no
--- Hidden in the lobby, in co-op, during a wave, the augment pick and the First Round Buff hold, before FromWave, when
--- no wave is left to win, in the last LateSeconds of an AUTO WAVE countdown, and on touch while a menu is open.
--- While the coin is in the air the HUD keeps showing the old wave (player attribute WaveShown, read by HUDController
--- for WAVE N and START WAVE N), so the card doesn't give the result away before the coin lands.
+-- WaveGambleController: the JUMP chip of the wave gamble (user requests 2026-12-19, "allow them to gamble levels foward.
+-- they can jump forward 5 levels, but if they lose they go back ten levels. and there's a 5 minute cooldown on the
+-- gamble", and 2026-12-31, "wait no that was neber the gamble. it was always, u jump ahead 5 levels, and if u lose then
+-- u go back 10."; docs/design-review/wave-gamble/PLAN.md). A slim sub-card under the wave card (HUD.TopStack), shown in
+-- a solo run's break when the server would take a jump (Util.WaveGambleRules: the rules Services.WaveGamble checks):
+--   Ready     [>>] JUMP TO WAVE 25 over "LOSE: BACK TO 10": the real numbers, also near the last wave
+--   Armed     the first tap: gold, "TAP AGAIN TO JUMP" over the stakes, a bar runs out over GameConfig.WaveGamble.
+--             ConfirmSeconds; a second tap in that time jumps (like SELL UNUSED)
+--   On        the jump is on, in the break before the wave and in the wave: the chip folds into a small tag,
+--             "LOSE: BACK TO 10". The wave card's number counts to the wave jumped to, START WAVE names it
+--   Won       green "WAVE 25 BEATEN", the card washes green and its number punches
+--   Lost      red "BACK TO WAVE 10", the mark turns round, the card washes red and its number counts back
+--   Cooldown  one grey line with m:ss until the next jump (player attribute GambleReadyAt, server time); a tap shakes no
+-- Hidden in the lobby, in co-op, in a wave that wasn't jumped to, during the augment pick and the First Round Buff hold,
+-- before FromWave, too close to the last wave, in the last LateSeconds of an AUTO WAVE countdown, and on touch while a
+-- menu is open.
+-- The HUD's number is RunState's (WaveGambleRules.ShownWave); while this script counts it to another wave it holds the
+-- player attribute WaveShown, which HUDController reads first.
 -- No toasts or banners (D34): refusals shake the chip with the error sound. Server: Services.WaveGamble
--- (Remotes.WaveGamble). Tuning: Data.UI.WaveGamble; the rules: GameConfig.WaveGamble.
+-- (Remotes.WaveGamble; RunState Gamble*). Tuning: Data.UI.WaveGamble; the rules: GameConfig.WaveGamble.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,10 +32,9 @@ local WaveGambleController = {}
 
 local player = Players.LocalPlayer
 local CFG = UIData.WaveGamble
-local F, M, X, W = CFG.Flip, CFG.Motion, CFG.Texts, CFG.Well
+local M, X, K, TAG = CFG.Motion, CFG.Texts, CFG.Mark, CFG.Tag
 local C = UIKit.T.Color
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
-local MINUS = X.Minus or "-"
 local TEXT_Z = 4
 
 local function sfx(name)
@@ -55,12 +57,6 @@ local function serverNow()
 	return workspace:GetServerTimeNow()
 end
 
--- "1 wave", "5 waves" ("5 WAVES")
-local function waves(n, upper)
-	local s = n == 1 and "1 wave" or (n .. " waves")
-	return upper and string.upper(s) or s
-end
-
 -- a button's label stroke: its colour's dark shade (UIKit.button)
 local function ink(color)
 	return color:Lerp(BLACK, 0.62)
@@ -72,6 +68,10 @@ function WaveGambleController:Start()
 	local pg = player:WaitForChild("PlayerGui")
 	player:SetAttribute("WaveShown", nil)
 
+	local function num(name)
+		return math.floor(tonumber(runState:GetAttribute(name)) or 0)
+	end
+
 	---------------------------------------------------------------- the chip
 	-- it waits in its own gui until the HUD's top-left stack exists (as WeatherController's hazard pill)
 	local gui = Instance.new("ScreenGui")
@@ -79,11 +79,11 @@ function WaveGambleController:Start()
 	gui.ResetOnSpawn = false
 	gui.Parent = pg
 	local holder = UIKit.new("Frame", {
-		Name = "WaveGamble", LayoutOrder = CFG.LayoutOrder or 3, Size = UDim2.fromOffset(CFG.Width, CFG.Height),
+		Name = "WaveGamble", LayoutOrder = CFG.LayoutOrder or 4, Size = UDim2.fromOffset(CFG.Width, CFG.Height),
 		BackgroundTransparency = 1, Visible = false,
 	}, gui)
 	local inStack = false
-	local pop = UIKit.new("UIScale", { Name = "Pop" }, holder) -- a cell of the stack's list: it grows from its centre
+	local pop = UIKit.new("UIScale", { Name = "Pop" }, holder) -- a cell of the stack's list: it grows from its corner
 	-- the shakes move this frame: the chip's button has press feedback, which re-anchors it (never move the button)
 	local shaker = UIKit.new("Frame", { Name = "Shaker", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, holder)
 	local body = UIKit.new("TextButton", {
@@ -96,116 +96,86 @@ function WaveGambleController:Start()
 	UIKit.checker(body, { Cell = 10, Color = WHITE, Transparency = CFG.Studs, Radius = CFG.Radius, ZIndex = 2 })
 	UIKit.pressFx(body)
 
-	-- charcoal like the wave card (nil), or a saturated bevelled colour (Armed gold, Result green / red)
+	-- a flat colour (nil), or bevelled with a darker lip
+	local function bevelColor(color)
+		local lip = CFG.Lip or 0.16
+		local dark = color:Lerp(BLACK, 0.32)
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, color:Lerp(WHITE, 0.22)), ColorSequenceKeypoint.new(0.45, color),
+			ColorSequenceKeypoint.new(1 - lip - 0.001, color), ColorSequenceKeypoint.new(1 - lip, dark),
+			ColorSequenceKeypoint.new(1, dark),
+		})
+	end
+	-- charcoal like the wave card (nil), or a saturated bevelled colour (Armed gold, won green, lost red)
 	local function paint(color)
-		if color then
-			local lip = CFG.Lip or 0.16
-			local top, dark = color:Lerp(WHITE, 0.22), color:Lerp(BLACK, 0.32)
-			bevel.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.45, color),
-				ColorSequenceKeypoint.new(1 - lip - 0.001, color), ColorSequenceKeypoint.new(1 - lip, dark),
-				ColorSequenceKeypoint.new(1, dark),
-			})
-			bevel.Enabled = true
-			body.BackgroundColor3 = WHITE
-			body.BackgroundTransparency = 0
-		else
-			bevel.Enabled = false
-			body.BackgroundColor3 = C.Panel
-			body.BackgroundTransparency = CFG.Transparency
+		bevel.Enabled = color ~= nil
+		if color then bevel.Color = bevelColor(color) end
+		body.BackgroundColor3 = color and WHITE or C.Panel
+		body.BackgroundTransparency = color and 0 or CFG.Transparency
+	end
+
+	-- the skip mark (built from frames: the icon set has none): a small tile with two chevrons
+	local mark = UIKit.new("Frame", {
+		Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, K.X, 0.5, 0),
+		Size = UDim2.fromOffset(K.Size, K.Size), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 5,
+	}, body)
+	UIKit.corner(mark, K.Radius)
+	UIKit.stroke(mark, 2, C.Ink)
+	local markBevel = UIKit.new("UIGradient", { Name = "Bevel", Rotation = 90 }, mark)
+	local arrows = UIKit.new("Frame", {
+		Name = "Arrows", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1, ZIndex = 6,
+	}, mark)
+	local bars = {}
+	for i = 0, 1 do
+		local tip = 0.5 + K.Gap * (i - 0.5) + K.Bar * 0.3 -- each chevron's point, as a share of the tile
+		local d = K.Bar * 0.3536 -- half a bar at 45 degrees, across and down
+		for _, up in ipairs({ -1, 1 }) do
+			local bar = UIKit.new("Frame", {
+				Name = "Bar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(tip - d, 0.5 + up * d),
+				Size = UDim2.fromScale(K.Bar + K.Thick * 0.5, K.Thick), Rotation = -45 * up, BorderSizePixel = 0, ZIndex = 6,
+			}, arrows)
+			UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, bar)
+			table.insert(bars, bar)
 		end
 	end
-
-	-- the coin (built from frames: the icon set has no coin to flip). At rest a gold coin with a twinkling star; in the
-	-- air a green +5 face and a red -10 face; grey while the gamble waits.
-	local coinSlot = UIKit.new("Frame", {
-		Name = "CoinSlot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, CFG.CoinX + CFG.Coin / 2, 0.5, 0), Size = UDim2.fromOffset(CFG.Coin, CFG.Coin), ZIndex = 6,
-	}, body)
-	local coin = UIKit.new("Frame", {
-		Name = "Coin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(CFG.Coin, CFG.Coin), BackgroundColor3 = C.Gold, BorderSizePixel = 0, ZIndex = 6,
-	}, coinSlot)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, coin)
-	UIKit.stroke(coin, 2, C.Ink)
-	UIKit.new("UIGradient", { Name = "Shine", Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(196, 196, 196)) }, coin)
-	local ring = UIKit.new("Frame", {
-		Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.66, 0.66), BackgroundTransparency = 1, ZIndex = 7,
-	}, coin)
-	UIKit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
-	local ringStroke = UIKit.new("UIStroke", { Thickness = 1.5, Color = C.GoldDeep, Transparency = 0.3 }, ring)
-	local star = UIKit.sparkle(coin, {
-		Position = UDim2.fromScale(0.5, 0.5), Size = math.floor(CFG.Coin * 0.6), Color = WHITE, ZIndex = 8,
-	})
-	local face = UIKit.label(coin, {
-		Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.86, 0.56), Max = 22, Text = "", Visible = false, ZIndex = 8,
-	})
-
-	-- one line (Ready, Cooldown): the title, and the well at the right end
-	local title = UIKit.label(body, {
-		Name = "Title", Position = UDim2.fromOffset(CFG.TextX, 0),
-		Size = UDim2.new(1, -(CFG.TextX + W.Width + W.Inset + 6), 1, 0), Max = CFG.TitleSize, Text = X.Title,
-		TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = TEXT_Z,
-	})
-	local well = UIKit.new("Frame", {
-		Name = "Well", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -W.Inset, 0.5, 0),
-		Size = UDim2.new(0, W.Width, 1, -2 * W.Inset), BackgroundColor3 = C.Well, BorderSizePixel = 0, ZIndex = 3,
-	}, body)
-	UIKit.corner(well, UIKit.T.Radius.S)
-	local stakes = UIKit.new("Frame", { Name = "Stakes", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, well)
-	UIKit.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, W.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
-	}, stakes)
-	local function stakeLabel(name, order, size, color, small)
-		return UIKit.label(stakes, {
-			Name = name, LayoutOrder = order, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X,
-			TextScaled = false, TextSize = size, Max = size, TextColor3 = color, Body = small, ZIndex = TEXT_Z,
-		})
+	local function paintMark(color, arrowColor)
+		markBevel.Color = bevelColor(color)
+		for _, b in ipairs(bars) do b.BackgroundColor3 = arrowColor end
 	end
-	local upText = stakeLabel("Up", 1, W.StakeSize, C.Green, false)
-	local oddsText = stakeLabel("Odds", 2, W.OddsSize, C.TextFaint, true)
-	local downText = stakeLabel("Down", 3, W.StakeSize, C.Red, false)
-	local clock = UIKit.label(well, {
-		Name = "Clock", Size = UDim2.fromScale(1, 1), TextScaled = false, TextSize = W.StakeSize, Max = W.StakeSize,
-		TextColor3 = C.TextDim, Visible = false, ZIndex = TEXT_Z,
-	})
 
-	-- two lines (Armed: the ask and the stakes in words; Flipping: the two outcomes) and the result
-	local function lineLabel(name, anchorY, y)
+	-- one or two lines beside the mark (place() lays them out for each state)
+	local function text(name, size)
 		return UIKit.label(body, {
-			Name = name, AnchorPoint = Vector2.new(0, anchorY), Position = UDim2.new(0, CFG.TextX, 0.5, y),
-			Size = UDim2.new(1, -(CFG.TextX + 8), 0, CFG.LineSize + 3), Max = CFG.LineSize, Text = "",
-			TextXAlignment = Enum.TextXAlignment.Left, Visible = false, ZIndex = TEXT_Z,
+			Name = name, AnchorPoint = Vector2.new(0, 0.5), Max = size, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = TEXT_Z,
 		})
 	end
-	local line1 = lineLabel("Line1", 1, 0)
-	local line2 = lineLabel("Line2", 0, 2)
-	local big = UIKit.label(body, {
-		Name = "Big", Position = UDim2.fromOffset(CFG.TextX, 0), Size = UDim2.new(1, -(CFG.TextX + 8), 1, -4),
-		Max = CFG.BigSize, Text = "", TextXAlignment = Enum.TextXAlignment.Left, Visible = false, ZIndex = TEXT_Z,
-	})
-	local bigStroke = big:FindFirstChild("TextStroke")
-	local function styleLine(l, size, font, color, stroke)
-		l.FontFace = font
+	local line1 = text("Line1", CFG.TitleSize)
+	local line2 = text("Line2", CFG.SubSize)
+	line2.RichText = true
+	local function place(l, size, x, y, right, color, stroke)
+		l.Position = UDim2.new(0, x, 0.5, y)
+		l.Size = UDim2.new(1, -(x + right), 0, size + 4)
 		l.TextColor3 = color
-		l.TextTransparency = 0
-		l.Size = UDim2.new(1, -(CFG.TextX + 8), 0, size + 3)
 		local c = l:FindFirstChildOfClass("UITextSizeConstraint")
 		if c then c.MaxTextSize = size end
 		local st = l:FindFirstChild("TextStroke")
-		if st then
-			st.Enabled = stroke ~= nil
-			if stroke then st.Color = stroke end
-		end
+		if st then st.Color = stroke or C.Ink end
 	end
+	local well = UIKit.new("Frame", {
+		Name = "Well", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -CFG.Clock.Inset, 0.5, 0),
+		Size = UDim2.new(0, CFG.Clock.Width, 1, -2 * CFG.Clock.Inset), BackgroundColor3 = C.Well, BorderSizePixel = 0, ZIndex = 3,
+	}, body)
+	UIKit.corner(well, UIKit.T.Radius.S)
+	local clock = UIKit.label(well, {
+		Name = "Clock", Size = UDim2.fromScale(1, 1), TextScaled = false, TextSize = CFG.Clock.TextSize, Max = CFG.Clock.TextSize,
+		TextColor3 = C.TextDim, ZIndex = TEXT_Z,
+	})
 
 	-- the bar that runs out while the chip waits for the second tap
 	local drain = UIKit.new("Frame", {
-		Name = "Drain", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, CFG.Radius, 1, -3),
-		Size = UDim2.new(1, -2 * CFG.Radius, 0, CFG.Drain), BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45,
+		Name = "Drain", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, CFG.Radius, 1, -2),
+		Size = UDim2.new(1, -2 * CFG.Radius, 0, CFG.Drain), BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35,
 		BorderSizePixel = 0, Visible = false, ZIndex = 5,
 	}, body)
 	UIKit.corner(drain, CFG.Drain)
@@ -221,27 +191,27 @@ function WaveGambleController:Start()
 	local pads = { hitPad("PadTop", 1, 0), hitPad("PadBottom", 0, 1) }
 
 	---------------------------------------------------------------- states
-	local state = "Hidden" -- Hidden | Ready | Armed | Flipping | Result | Cooldown
+	local state = "Hidden" -- Hidden | Ready | Armed | Asking | On | Won | Lost | Cooldown
 	local shown = false
-	local popToken, flipToken, tickToken = 0, 0, 0
-	local armedUntil = 0
-	local spinConn = nil
+	local popToken, askToken, countToken = 0, 0, 0
+	local armedUntil, momentUntil = 0, 0
+	local jumpWave = 0 -- the wave jumped to, kept for the moment after it (RunState GambleWave is 0 by then)
 	local shaking = false
+	local TAGS = { On = true, Won = true, Lost = true }
 
 	local function readyAt()
 		return tonumber(player:GetAttribute("GambleReadyAt")) or 0
 	end
-	local function stakesNow()
-		return Rules.Stakes(tonumber(runState:GetAttribute("Wave")) or 0)
-	end
-	local function tall(s)
-		return s == "Armed" or s == "Flipping" or s == "Result"
-	end
-	local function setHeight(instant)
-		for _, p in ipairs(pads) do p.Visible = onTouch() end
+	local function setSize(instant)
 		local touch = onTouch()
-		local h = tall(state) and (touch and CFG.TouchTallHeight or CFG.TallHeight) or (touch and CFG.TouchHeight or CFG.Height)
-		local size = UDim2.fromOffset(CFG.Width, h)
+		for _, p in ipairs(pads) do p.Visible = touch and (state == "Ready" or state == "Armed") end
+		local w, h = CFG.Width, touch and CFG.TouchHeight or CFG.Height
+		if TAGS[state] then
+			w, h = TAG.Width, touch and TAG.TouchHeight or TAG.Height
+		elseif state == "Cooldown" then
+			h = touch and CFG.TouchWaitHeight or CFG.WaitHeight
+		end
+		local size = UDim2.fromOffset(w, h)
 		if holder.Size == size then return end
 		if instant or not shown then
 			holder.Size = size
@@ -282,54 +252,70 @@ function WaveGambleController:Start()
 			shaking = false
 		end)
 	end
-	local function coinRest(grey)
-		coin.Size = UDim2.fromOffset(CFG.Coin, CFG.Coin)
-		coin.Position = UDim2.fromScale(0.5, 0.5)
-		coin.BackgroundColor3 = grey and C.Neutral or C.Gold
-		ringStroke.Color = grey and C.NeutralDeep or C.GoldDeep
-		star.Visible = not grey
-		face.Visible = false
-	end
-	local function stopSpin()
-		if spinConn then
-			spinConn:Disconnect()
-			spinConn = nil
-		end
-	end
 
-	-- The HUD's wave number: held at the old wave while the coin is in the air (WaveShown), then counted to the new one.
-	local function waveLabel()
+	---------------------------------------------------------------- the wave card
+	local function waveCard()
 		local hud = pg:FindFirstChild("HUD")
 		local stack = hud and hud:FindFirstChild("TopStack")
-		local card = stack and stack:FindFirstChild("TopPanel")
-		local row = card and card:FindFirstChild("WaveRow")
-		return row and row:FindFirstChild("WaveLabel")
+		return stack and stack:FindFirstChild("TopPanel")
 	end
 	local function releaseWave()
-		tickToken += 1
+		countToken += 1
 		if player:GetAttribute("WaveShown") ~= nil then player:SetAttribute("WaveShown", nil) end
 	end
-	local function tickWave(from, to)
-		tickToken += 1
-		local token = tickToken
+	-- The card's number counts from one wave to another, then shows RunState's again and punches. A wave that starts
+	-- meanwhile shows its real number at once (the State listener below).
+	local function countWave(from, to)
+		countToken += 1
+		local token = countToken
 		local n = math.abs(to - from)
 		local step = to > from and 1 or -1
+		player:SetAttribute("WaveShown", from)
 		task.spawn(function()
-			task.wait(M.TickDelay)
+			task.wait(M.CountDelay)
 			for i = 1, n - 1 do
-				if token ~= tickToken then return end
-				-- START WAVE pressed while the coin was in the air: the wave is on, its real number shows at once
-				if runState:GetAttribute("State") ~= "Intermission" then break end
+				if token ~= countToken then return end
 				player:SetAttribute("WaveShown", from + step * i)
-				task.wait(M.Tick / math.max(1, n))
+				task.wait(M.Count / math.max(1, n))
 			end
-			if token ~= tickToken then return end
-			player:SetAttribute("WaveShown", nil) -- the HUD shows RunState Wave: the new wave
-			local l = waveLabel()
+			if token ~= countToken then return end
+			player:SetAttribute("WaveShown", nil)
+			local card = waveCard()
+			local row = card and card:FindFirstChild("WaveRow")
+			local l = row and row:FindFirstChild("WaveLabel")
 			if l then UIKit.punch(l, M.Punch, 0.3) end
 		end)
 	end
+	-- won or lost: the card itself takes the colour for a moment. Its background is tinted (nothing lies over the
+	-- number and the health), and a line just inside its edge glows a little longer (the card clips what is outside it).
+	local washTween = nil
+	local function washCard(color)
+		local card = waveCard()
+		if not card then return end
+		local old = card:FindFirstChild("JumpEdge")
+		if old then old:Destroy() end
+		if washTween then washTween:Cancel() end
+		card.BackgroundColor3 = color:Lerp(C.Panel, CFG.Wash.Mix)
+		washTween = TweenService:Create(card, TweenInfo.new(CFG.Wash.Seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ BackgroundColor3 = C.Panel })
+		washTween:Play()
+		local e = CFG.Wash.Edge
+		local edge = UIKit.new("Frame", {
+			Name = "JumpEdge", Position = UDim2.fromOffset(e, e), Size = UDim2.new(1, -2 * e, 1, -2 * e), BackgroundTransparency = 1,
+			Active = false, ZIndex = 2,
+		}, card)
+		UIKit.corner(edge, UIData.Hud.WaveCard.Radius - e)
+		local line = UIKit.stroke(edge, e, color)
+		TweenService:Create(line, TweenInfo.new(CFG.Wash.EdgeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Transparency = 1 }):Play()
+		task.delay(CFG.Wash.EdgeSeconds, function() edge:Destroy() end)
+	end
 
+	---------------------------------------------------------------- the look of a state
+	local BACK_HEX = CFG.Back:ToHex()
+	local function loseText(back)
+		return ('%s<font color="#%s">%s</font>'):format(X.Lose, BACK_HEX, X.Back:format(back))
+	end
 	local function armedText()
 		local i = UserInputService.PreferredInput
 		if i == Enum.PreferredInput.Touch then return X.Armed.Touch end
@@ -337,28 +323,51 @@ function WaveGambleController:Start()
 		return X.Armed.Mouse
 	end
 	local function texts()
-		local up, down = stakesNow()
-		upText.Text = "+" .. up
-		oddsText.Text = Rules.Odds()
-		downText.Text = MINUS .. down
-		if state == "Armed" then
-			line1.Text = armedText()
-			line2.Text = X.Line:format(Rules.Odds(), waves(up), MINUS, waves(down))
+		if state == "Ready" or state == "Armed" or state == "Asking" then
+			local to, back = Rules.Stakes(num("Wave"))
+			if state == "Ready" then
+				line1.Text, line2.Text = X.Ready:format(to), loseText(back)
+			else
+				line1.Text, line2.Text = armedText(), X.ArmedLose:format(to, back)
+			end
+		elseif state == "On" then
+			line2.Text = loseText(num("GambleBack"))
+		elseif state == "Won" then
+			line1.Text = X.Won:format(jumpWave)
+		elseif state == "Lost" then
+			line1.Text = X.Lost:format(num("GambleBack"))
 		elseif state == "Cooldown" then
+			line1.Text = X.Wait
 			clock.Text = Rules.Clock(readyAt() - serverNow())
 		end
 	end
 
-	-- the look of a state (Result: landed() fills it in)
+	-- A line that comes back waits a frame: Roblox draws a label whose text changes in the frame it is shown with its
+	-- old text (seen in Studio 2026-12-31: a loss showed the last win's words for one frame).
+	local function show(l, on)
+		l:SetAttribute("Wanted", on)
+		if not on then
+			l.Visible = false
+		elseif not l.Visible then
+			task.spawn(function()
+				RunService.Heartbeat:Wait()
+				l.Visible = l:GetAttribute("Wanted") == true
+			end)
+		end
+	end
+
 	local function apply(s)
 		state = s
-		setHeight()
-		local isTall = tall(s)
-		title.Visible = not isTall
-		well.Visible = not isTall
-		line1.Visible = s == "Armed" or s == "Flipping"
-		line2.Visible = s == "Armed" or s == "Flipping"
-		big.Visible = s == "Result"
+		setSize()
+		local tag = TAGS[s] == true
+		local size = tag and TAG.Mark or K.Size
+		if s == "Cooldown" then size = TAG.Mark end
+		mark.Size = UDim2.fromOffset(size, size)
+		mark.Position = UDim2.new(0, tag and TAG.MarkX or K.X, 0.5, 0)
+		if s ~= "Lost" then arrows.Rotation = 0 end
+		well.Visible = s == "Cooldown"
+		show(line1, s ~= "On")
+		show(line2, s == "On" or s == "Ready" or s == "Armed" or s == "Asking")
 		drain.Visible = s == "Armed"
 		if s ~= "Armed" and drainTween then
 			drainTween:Cancel()
@@ -366,184 +375,59 @@ function WaveGambleController:Start()
 		end
 		if s == "Ready" or s == "Hidden" then
 			paint(nil)
-			coinRest(false)
-			title.TextColor3 = C.Gold
-			stakes.Visible, clock.Visible = true, false
+			paintMark(C.Gold, C.Ink)
+			place(line1, CFG.TitleSize, CFG.TextX, -7, 8, C.Gold)
+			place(line2, CFG.SubSize, CFG.TextX, 10, 8, C.TextDim)
+		elseif s == "Armed" or s == "Asking" then
+			paint(C.Gold)
+			paintMark(C.Ink, C.Gold)
+			place(line1, CFG.TitleSize, CFG.TextX, -8, 8, WHITE, ink(C.Gold))
+			place(line2, CFG.SubSize, CFG.TextX, 8, 8, WHITE, ink(C.Gold))
 		elseif s == "Cooldown" then
 			paint(nil)
-			coinRest(true)
-			title.TextColor3 = C.TextFaint
-			stakes.Visible, clock.Visible = false, true
-		elseif s == "Armed" then
-			paint(C.Gold)
-			coinRest(false)
-			styleLine(line1, CFG.LineSize, UIKit.Fonts.Display, WHITE, ink(C.Gold))
-			styleLine(line2, CFG.SubSize, UIKit.Fonts.Body, C.Ink, nil)
-		elseif s == "Flipping" then
+			paintMark(C.Neutral, C.Well)
+			place(line1, CFG.WaitSize, CFG.TextX - 6, 0, CFG.Clock.Width + 12, C.TextFaint)
+		elseif s == "On" then
 			paint(nil)
-			styleLine(line1, CFG.LineSize, UIKit.Fonts.Display, C.Green, C.Ink)
-			styleLine(line2, CFG.LineSize, UIKit.Fonts.Display, C.Red, C.Ink)
+			paintMark(C.Gold, C.Ink)
+			place(line2, TAG.TextSize, TAG.TextX, 0, 8, WHITE)
+		else -- Won, Lost
+			local color = s == "Won" and C.Green or C.Red
+			paint(color)
+			paintMark(C.Ink, WHITE)
+			place(line1, TAG.TextSize, TAG.TextX, -1, 8, WHITE, ink(color))
 		end
+		texts()
 	end
 
 	local evaluate -- (below)
 
-	-- a flip the server refused, or no answer: the coin drops back, the chip shakes no
+	-- the server refused, or didn't answer: the chip shakes no
 	local function refused()
-		stopSpin()
-		flipToken += 1
-		releaseWave()
-		apply("Ready")
+		askToken += 1
+		if state == "Asking" then apply("Ready") end
 		shake(M.Shake)
 		sfx(CFG.Sounds.Deny)
 		evaluate()
 	end
 
-	-- the run is gone mid-flip (lobby, game over): everything back at once
-	local function abort()
-		flipToken += 1
-		stopSpin()
-		releaseWave()
-		apply("Hidden")
-		setShown(false)
-	end
-
-	-- the coin at h half turns (even = the +5 face up), lifted by `lift` (0..1); returns whether +5 shows
-	local function drawCoin(h, lift, up, down)
-		local w = math.abs(math.cos(math.pi * h))
-		local front = math.floor(h + 0.5) % 2 == 0
-		local size = CFG.Coin * (1 + (F.Peak - 1) * lift)
-		coin.Size = UDim2.fromOffset(math.max(2, size * w), size)
-		coin.Position = UDim2.new(0.5, 0, 0.5, -F.Rise * lift)
-		local col, deep = front and C.Green or C.Red, front and C.GreenDeep or C.RedDeep
-		coin.BackgroundColor3 = col:Lerp(deep, (1 - w) * 0.6) -- darker as it turns edge-on
-		ringStroke.Color = deep
-		face.Text = front and ("+" .. up) or (MINUS .. down)
-		face.Visible = w > F.FaceFrom
-		line1.TextTransparency = front and 0 or F.Dim
-		line2.TextTransparency = front and F.Dim or 0
-		return front
-	end
-
-	local function resultText(res, up, down)
-		local won = res.Won == true
-		local shift = math.abs(math.floor(tonumber(res.Shift) or (won and up or -down)))
-		return won and X.Win:format(waves(shift, true)) or X.Lose:format(MINUS, waves(shift, true)), shift
-	end
-
-	local function landed(res, from, up, down)
-		stopSpin()
-		local won = res.Won == true
-		local text, shift = resultText(res, up, down)
-		state = "Result"
-		setHeight()
-		title.Visible, well.Visible, line1.Visible, line2.Visible, drain.Visible = false, false, false, false, false
-		-- the coin lands with a squash and shows the face it landed on
-		local base = CFG.Coin
-		coin.Position = UDim2.fromScale(0.5, 0.5)
-		coin.Size = UDim2.fromOffset(base * F.Squash[1], base * F.Squash[2])
-		TweenService:Create(coin, TweenInfo.new(F.SquashSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Size = UDim2.fromOffset(base, base) }):Play()
-		coin.BackgroundColor3 = won and C.Green or C.Red
-		ringStroke.Color = won and C.GreenDeep or C.RedDeep
-		face.Text = won and ("+" .. shift) or (MINUS .. shift)
-		face.Visible = true
-		-- the chip takes the result's colour, with the result in words
-		local color = won and C.Green or C.Red
-		paint(color)
-		big.Text = text
-		big.TextColor3 = WHITE
-		if bigStroke then bigStroke.Color = ink(color) end
-		big.Visible = true
-		bump(1.08)
-		if won then
-			sfx(CFG.Sounds.Win)
-		else
-			sfx(CFG.Sounds.Lose)
-			buzz(CFG.Haptics.Lose)
-			shake(M.LossShake)
-		end
-		-- then the card's number counts to the new wave (the server's numbers)
-		local to = tonumber(res.To) or (from + (won and shift or -shift))
-		tickWave(tonumber(res.From) or from, to)
-		local token = flipToken
-		task.delay(M.Result, function()
-			if token ~= flipToken or state ~= "Result" then return end
-			apply("Ready")
-			evaluate() -- the countdown (or hidden, if the wave has started)
-		end)
-	end
-
-	local function flip()
+	local function ask()
 		local remote = remotes:FindFirstChild("WaveGamble")
+		apply("Asking")
 		if not remote or Rules.Why(Rules.Context(runState, #Players:GetPlayers(), serverNow())) then
 			refused()
 			return
 		end
-		flipToken += 1
-		local token = flipToken
-		local from = tonumber(runState:GetAttribute("Wave")) or 0
-		local up, down = stakesNow()
-		apply("Flipping")
-		line1.Text = X.Win:format(waves(up, true))
-		line2.Text = X.Lose:format(MINUS, waves(down, true))
-		star.Visible = false
-		player:SetAttribute("WaveShown", from) -- the card and START WAVE keep the old wave until the coin lands
-		sfx(CFG.Sounds.Toss)
-		buzz(CFG.Haptics.Toss)
-		local answer = nil
+		askToken += 1
+		local token = askToken
 		task.spawn(function()
-			local ok, res = pcall(remote.InvokeServer, remote, "Flip")
-			if token ~= flipToken then return end
-			answer = (ok and type(res) == "table") and res or { Ok = false, Reason = "Error" }
+			local ok, res = pcall(remote.InvokeServer, remote, "Jump")
+			if token ~= askToken then return end
+			if not (ok and type(res) == "table" and res.Ok) then refused() end
+			-- (taken: RunState GambleStep "Jumped" does the rest)
 		end)
-		local t0 = os.clock()
-		local land = nil -- { T, H, To, D }: the slow-down to the answer's face
-		local lastFront = true
-		stopSpin()
-		spinConn = RunService.RenderStepped:Connect(function()
-			if token ~= flipToken then
-				stopSpin()
-				return
-			end
-			local t = os.clock() - t0
-			local h = F.Speed * t
-			if not land then
-				if answer and t >= F.MinSpin then
-					if not answer.Ok then
-						refused()
-						return
-					end
-					-- slow down from full speed (quadratic ease-out, so the speed carries on smoothly) and stop on a
-					-- whole half turn of the right face: even = +5 up (won), odd = -10 up
-					local want = answer.Won and 0 or 1
-					local stop = math.floor(h + F.Speed * F.Decel / 2)
-					if stop % 2 ~= want then stop += 1 end
-					if stop < h + 1 then stop += 2 end
-					land = { T = t, H = h, To = stop, D = 2 * (stop - h) / F.Speed }
-					-- the result's words go in now, while the label is hidden: a label shown in the same frame its
-					-- text changes drew the old text for one frame (a loss showed the last win's "+5 WAVES" in red)
-					big.Text = (resultText(answer, up, down))
-				elseif t > F.MaxWait then
-					refused()
-					return
-				end
-			end
-			local lift = t < F.Up and 1 - (1 - t / F.Up) ^ 2 or 1
-			if land then
-				local u = math.clamp((t - land.T) / land.D, 0, 1)
-				h = land.H + (land.To - land.H) * (1 - (1 - u) ^ 2)
-				local left = land.T + land.D - t
-				if left < F.Drop then lift = math.min(lift, (math.max(0, left) / F.Drop) ^ 2) end
-			end
-			local front = drawCoin(h, lift, up, down)
-			if front ~= lastFront then
-				lastFront = front
-				sfx(CFG.Sounds.Tick)
-			end
-			if land and t >= land.T + land.D then
-				landed(answer, from, up, down)
-			end
+		task.delay(CFG.MaxWait, function()
+			if token == askToken and state == "Asking" then refused() end
 		end)
 	end
 
@@ -551,7 +435,6 @@ function WaveGambleController:Start()
 		apply("Armed")
 		local seconds = tonumber(Rules.Config().ConfirmSeconds) or 4
 		armedUntil = os.clock() + seconds
-		texts()
 		drain.Size = UDim2.new(1, -2 * CFG.Radius, 0, CFG.Drain)
 		drainTween = TweenService:Create(drain, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, CFG.Drain) })
 		drainTween:Play()
@@ -559,37 +442,83 @@ function WaveGambleController:Start()
 	end
 
 	evaluate = function()
-		if state == "Flipping" or state == "Result" then
-			-- a flip on its way plays out; it stops at once only when the run is gone
-			local st = runState:GetAttribute("State")
-			if runState:GetAttribute("Mode") ~= "Run" or (st ~= "Intermission" and st ~= "Wave") then abort() end
-			return
-		end
-		local why = Rules.Why(Rules.Context(runState, #Players:GetPlayers(), serverNow()))
-		if why or not inStack or (onTouch() and player:GetAttribute("MenuOpen") == true) then
-			if state ~= "Hidden" then apply("Hidden") end
-			setShown(false)
-			return
-		end
+		local st = runState:GetAttribute("State")
+		local inRun = runState:GetAttribute("Mode") == "Run" and (st == "Intermission" or st == "Wave")
 		local want
-		if readyAt() > serverNow() then
+		if not inRun or not inStack or (onTouch() and player:GetAttribute("MenuOpen") == true) then
+			want = "Hidden"
+		elseif (state == "Won" or state == "Lost") and os.clock() < momentUntil then
+			want = state
+		elseif num("GambleWave") > 0 then
+			want = "On"
+		elseif Rules.Why(Rules.Context(runState, #Players:GetPlayers(), serverNow())) then
+			want = "Hidden"
+		elseif state == "Asking" then
+			want = "Asking"
+		elseif readyAt() > serverNow() then
 			want = "Cooldown"
 		elseif state == "Armed" and os.clock() <= armedUntil then
 			want = "Armed"
 		else
 			want = "Ready"
 		end
-		if want ~= state then apply(want) end
-		texts()
+		if not inRun then releaseWave() end
+		-- (hiding keeps the last look while the chip tucks away)
+		if want == "Hidden" then
+			state = "Hidden"
+			setShown(false)
+			return
+		end
+		if want ~= state then apply(want) else texts() end
 		setShown(true)
 	end
 
+	-- what the server says happened (RunState GambleStep; GambleAt changes with every step)
+	local function onStep()
+		local step = runState:GetAttribute("GambleStep")
+		askToken += 1 -- (an answer still on its way has nothing left to say)
+		if step == "Jumped" then
+			jumpWave = num("GambleWave")
+			evaluate()
+			countWave(num("Wave"), jumpWave)
+			bump(1.08)
+			sfx(CFG.Sounds.Jump)
+			buzz(CFG.Haptics.Jump)
+		elseif (step == "Beat" or step == "Lost") and jumpWave > 0 then
+			local won = step == "Beat"
+			local back = num("GambleBack")
+			momentUntil = os.clock() + (won and M.Won or M.Lost)
+			if inStack then apply(won and "Won" or "Lost") end
+			evaluate()
+			bump(1.1)
+			washCard(won and C.Green or C.Red)
+			if won then
+				releaseWave()
+				local card = waveCard()
+				local row = card and card:FindFirstChild("WaveRow")
+				local l = row and row:FindFirstChild("WaveLabel")
+				if l then UIKit.punch(l, M.Punch, 0.3) end
+				sfx(CFG.Sounds.Win)
+			else
+				countWave(jumpWave, back)
+				TweenService:Create(arrows, TweenInfo.new(M.Turn, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 180 }):Play()
+				shake(M.LossShake)
+				sfx(CFG.Sounds.Lose)
+				buzz(CFG.Haptics.Lose)
+			end
+			jumpWave = 0
+		else
+			jumpWave = 0
+			evaluate()
+		end
+	end
+
 	local function tap()
-		UIKit.hideTooltip(body) -- (the hover tip would cover the armed chip's stakes line and the coin)
+		UIKit.hideTooltip(body) -- (the hover tip would cover the armed chip's stakes line)
 		if state == "Ready" then
 			arm()
 		elseif state == "Armed" then
-			if os.clock() <= armedUntil then flip() else arm() end
+			if os.clock() <= armedUntil then ask() else arm() end
 		elseif state == "Cooldown" then
 			shake(M.Shake)
 			sfx(CFG.Sounds.Deny)
@@ -608,23 +537,31 @@ function WaveGambleController:Start()
 	end
 	UIKit.tooltip(body, function()
 		if state == "Cooldown" then
-			return X.TipCooldown:format(Rules.Clock(readyAt() - serverNow()))
+			return X.TipWait:format(Rules.Clock(readyAt() - serverNow()))
+		elseif state == "On" then
+			return X.TipOn:format(num("GambleWave"), num("GambleBack"))
 		end
-		local up, down = stakesNow()
-		return X.Tip:format(Rules.Odds(), waves(up), waves(down), Rules.Clock(tonumber(Rules.Config().CooldownSeconds) or 300))
+		local to, back = Rules.Stakes(num("Wave"))
+		return X.Tip:format(to, back, Rules.Clock(tonumber(Rules.Config().CooldownSeconds) or 300))
 	end)
 
 	---------------------------------------------------------------- wiring
+	jumpWave = num("GambleWave")
 	task.spawn(function()
 		local stack = pg:WaitForChild("HUD"):WaitForChild("TopStack")
 		holder.Parent = stack
 		inStack = true
 		evaluate()
 	end)
-	for _, name in ipairs({ "Mode", "State", "Wave", "IsCoop", "AugmentPick", "BuffHold", "NextWaveAt" }) do
-		runState:GetAttributeChangedSignal(name):Connect(evaluate)
+	for _, name in ipairs({ "Mode", "State", "Wave", "IsCoop", "AugmentPick", "BuffHold", "NextWaveAt", "GambleWave", "GambleHold" }) do
+		runState:GetAttributeChangedSignal(name):Connect(function()
+			-- a jump that has just been won or lost: onStep (GambleAt, written last) shows how, not the bare break
+			if state == "On" and num("GambleWave") == 0 and jumpWave > 0 then return end
+			evaluate()
+		end)
 	end
-	-- a wave that starts (or a run that ends) shows its real number at once, even mid-flip
+	runState:GetAttributeChangedSignal("GambleAt"):Connect(onStep)
+	-- a wave that starts (or a run that ends) shows its real number at once, also in the middle of a count
 	runState:GetAttributeChangedSignal("State"):Connect(function()
 		if runState:GetAttribute("State") ~= "Intermission" then releaseWave() end
 	end)
@@ -634,10 +571,10 @@ function WaveGambleController:Start()
 	Players.PlayerAdded:Connect(evaluate)
 	Players.PlayerRemoving:Connect(function() task.defer(evaluate) end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		setHeight(true)
+		setSize(true)
 		evaluate()
 	end)
-	-- the countdown, the end of the second-tap window and the AUTO WAVE countdown's last seconds
+	-- the countdown, the end of the second-tap window and of the won / lost moment, the AUTO WAVE countdown's last seconds
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt

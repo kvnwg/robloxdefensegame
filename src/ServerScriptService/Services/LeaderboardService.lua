@@ -6,8 +6,8 @@
 -- show this server's players only.
 -- Output for clients: ReplicatedStorage.Leaderboards attributes <BoardId> = JSON list of
 --   { Rank, UserId, Name, Value, Text, Sub, Tier }, plus UpdatedAt (server time).
--- RarestPull values are integers: floor(log10(N) * 1000) * 1000 + item slot (items sorted by Id),
--- so the item can be named again from the stored value.
+-- RarestPull values are integers: floor(log10(N) * 1000) * 1000 + a number from the item's Id (Util.PullCode), so the
+-- item can be named again from the stored value, whatever else joins or leaves the game.
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -17,8 +17,10 @@ local HttpService = game:GetService("HttpService")
 local Data = RS:WaitForChild("Shared"):WaitForChild("Data")
 local Util = RS.Shared:WaitForChild("Util")
 local Lobby = require(Data:WaitForChild("Lobby"))
+local Rarities = require(Data:WaitForChild("Rarities"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local NumberFormat = require(Util:WaitForChild("NumberFormat"))
+local PullCode = require(Util:WaitForChild("PullCode"))
 
 local DataService = require(script.Parent.DataService)
 
@@ -32,18 +34,6 @@ local written = {}    -- [userId] = { [boardId] = value }
 local names = {}      -- [userId] = display name
 local dirty = false
 
--- stable item slots for the rarest-pull encoding
-local slotOf, idOfSlot = {}, {}
-do
-	local ids = {}
-	for _, it in ipairs(ItemCatalog.All) do table.insert(ids, it.Id) end
-	table.sort(ids)
-	for i, id in ipairs(ids) do
-		slotOf[id] = i
-		idOfSlot[i] = id
-	end
-end
-
 local function valueFor(boardId, data)
 	local stats = data.Stats or {}
 	if boardId == "HighestWave" then
@@ -51,18 +41,15 @@ local function valueFor(boardId, data)
 	elseif boardId == "Rebirths" then
 		return math.floor(tonumber(data.Rebirths) or 0)
 	elseif boardId == "RarestPull" then
-		local n = tonumber(stats.RarestPullN) or 0
-		if n < 1 then return 0 end
-		return math.floor(math.log10(n) * 1000) * 1000 + (slotOf[stats.RarestPullId or ""] or 0)
+		return PullCode.Encode(stats.RarestPullId, stats.RarestPullN)
 	end
 	return 0
 end
 
 local function describe(boardId, value)
 	if boardId == "RarestPull" then
-		local item = ItemCatalog.ById[idOfSlot[value % 1000] or ""]
-		local n = item and item.Chance or 10 ^ (math.floor(value / 1000) / 1000)
-		return NumberFormat.Odds(n), item and item.Name or "Unknown item", item and item.Rarity or nil
+		local item, n = PullCode.Decode(value, ItemCatalog.All)
+		return NumberFormat.Odds(n), item and item.Name or nil, Rarities.FromChance(n).Id
 	elseif boardId == "HighestWave" then
 		return "Wave " .. tostring(value), nil, nil
 	end
@@ -126,7 +113,7 @@ local function readBoard(b)
 		if v > 0 then
 			local e = byId[p.UserId]
 			if e then
-				e.Value = math.max(e.Value, v)
+				e.Value = v -- (lower than the stored one when an item that left the game was their rarest pull)
 			else
 				e = { UserId = p.UserId, Value = v }
 				byId[p.UserId] = e

@@ -234,6 +234,8 @@ remote.Name, remote.Parent = "TurretShow", remotes
 W.Remote = remote
 local player = new("Player")
 player.UserId = 7
+player.PlayerGui = new("Folder") -- (shows that draw over the screen: TurretFx.Crayon)
+player.PlayerGui.Parent = player
 W.Player = player
 local render, beat = Signal(), Signal()
 

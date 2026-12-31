@@ -988,6 +988,32 @@ rounds in our light. Take the most care with what only Studio can show: being sh
 watching), monsters made small by the Shrink Lamp, the big glass globe over a horde, the Ghost Train's frame time, the Pinball Cannon's damage numbers, and the chess board, the
 clock's dial and the open book on real ground with hills. The other 14 are being written; don't build any of them in Studio.
 
+## Part 28: five more new turrets (added 2026-12-31, after Parts 22 to 27 are done)
+Same FIXES lines as Part 24. **Castle Giant, Two Doors** (Divine), **Dragon Egg, Weather Jar** (Celestial), **Copycat** (Cosmic). Look: `docs/design-review/castle/turrets/group-3a.jpg` to
+`group-3a-4.jpg`. **Sync:** what changed in `src/` between `5daa2a0` and `3814d63`: `git diff --name-status 5daa2a0 3814d63 -- src`, in one go with the game stopped, then
+`verify_export.py`. New: the server makes the RemoteFunction `TurretAsk`; `Controllers.TurretFx.Copies`. `NewTurrets` stays false. The same commit brings
+the preparation for the switch from the old turrets to the new ones (`castle/SWITCH.md`; new ModuleScript `Shared.Util.PullCode`): with the switch off nothing you can see changes, so
+just check that the lobby's rarest-pull board, the Index and a CONTINUE work as before.
+**Check:** TESTING "New turrets: group 3a, first half", desktop and phone, filmed, at least two critique rounds in our light. Take the most care with what only Studio can show:
+placing the second door (mouse, finger, gamepad), the four weather buttons on a phone, the painted copy beside a real turret, the giant's face on a real tower, and the dragon
+circling the castle (ADMIN > TOOLS "Turrets +10 waves old" makes it grow). Write the result in `STUDIO.md` and go on to the next part, if there is one.
+
+## Part 29: the wave gamble is a fight, and monsters start from one side (added 2026-12-31, after Part 28)
+FIXES lines: "wait no that was neber the gamble. it was always, u jump ahead 5 levels, and if u lose then u go back 10." and "right now the monsters just rush in from 4 different poihnts
+on the map ...", "sure we cna do that". Rules: CLAUDE.md D37 and D41. Look (drawings): `docs/design-review/wave-gamble/fight.jpg`, `docs/design-review/wave-sides/sides.jpg`.
+**Sync:** `git diff --name-status 3814d63 edebd5a -- src`, in one go with the game stopped, then `verify_export.py`. New scripts: `Shared.Util.SideRules`, `Services.SpawnSides`,
+`Controllers.SideMarkerController`. Old checkpoints without sides must still load.
+**Check:** TESTING "Wave gamble: a fight, not a coin" and "Monsters from one side", desktop and phone, day and night, at least two critique rounds on the chip, the pin, the pillar of
+light and the opening of a side. Measure frame times with a whole wave on one lane (waves 25 and 50). Waves 1 to 25 are easier than before with the old turrets; that is known, don't
+change numbers for it: the new balance comes with the new turrets.
+
+## Part 30: five more new turrets (added 2026-12-31, after Part 29)
+Same FIXES lines as Part 24. **Moon Winch, Land Whale, Flying Saucer, Star Bear** (Cosmic), **Playtime** (Infinite). Look: `docs/design-review/castle/turrets/group-3b-4.jpg` to
+`group-3b-6.jpg`. **Sync:** `git diff --name-status edebd5a d551d35 -- src`, in one go with the game stopped, then `verify_export.py`. New besides the turrets' own files:
+`Controllers.TurretFx.Crayon`. `NewTurrets` stays false.
+**Check:** TESTING "New turrets: group 3b, second half", desktop and phone, day and night, filmed, at least two critique rounds. Take the most care with what only Studio can show: the
+child's face and the piece of night far out against the real hills and fog in worlds 1 to 5, the crayon frame, and the frame times.
+
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 

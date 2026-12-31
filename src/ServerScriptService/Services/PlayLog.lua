@@ -54,8 +54,9 @@
 --                   when the wave had no clock: an admin switched it off)
 --   time_up         1 when the wave clock ran out, else 0. With "end" GameOver the run was lost to it; with "end"
 --                   empty only stuck monsters were left: they were removed and the wave counted as cleared
---   gamble          the wave gamble that moved the run in the break before this wave (Services.WaveGamble): "+5" (won,
---                   the wave number jumped ahead) or "-10" (lost, it went back); ";"-joined if there were more; else empty
+--   gamble          the wave gamble (Services.WaveGamble), on the row of the wave jumped to: "beat" or "lost"; "jumped"
+--                   when neither happened (an admin jumped away, the run was stopped); empty on every other wave. After
+--                   "lost" the next row is GameConfig.WaveGamble.Back waves before the wave it was pressed after
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -90,6 +91,7 @@ local RUN_HEADER = "run,world,players,coop,first_wave,last_wave,end,minutes,admi
 local TIER = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L", Mythic = "M", Divine = "D",
 	Celestial = "Ce", Cosmic = "Co", Infinite = "I" }
 local ENDS = { GameOver = true, Cleared = true, Idle = true }
+local GAMBLE_MARKS = { Jumped = "jumped", Beat = "beat", Lost = "lost", Void = "jumped" } -- RunState GambleStep
 local WRITE_DELAY = 0.25 -- the wave-clear Coins are paid just after the clear; the row waits for them
 
 local run = nil       -- this run: { No, Clock, Server, Index, Count, Ended, Result, FirstWave, LastWave, Used }
@@ -630,12 +632,12 @@ function PlayLog:Init()
 		end
 	end)
 	RunState:GetAttributeChangedSignal("IsNight"):Connect(function() safe(nightChanged) end)
-	-- the wave gamble (Services.WaveGamble) moved the run: the open rows (the wave after this break) note it
+	-- the wave gamble (Services.WaveGamble): the press marks the open rows, the wave's end says how it went (RunManager
+	-- settles the jump just before the wave closes, and the rows are written a moment later)
 	RunState:GetAttributeChangedSignal("GambleAt"):Connect(function()
-		local shift = math.floor(tonumber(RunState:GetAttribute("GambleShift")) or 0)
-		for _, r in pairs(rows) do
-			r.Gamble = (r.Gamble and r.Gamble .. ";" or "") .. ("%+d"):format(shift)
-		end
+		local mark = GAMBLE_MARKS[tostring(RunState:GetAttribute("GambleStep"))]
+		if not mark then return end
+		for _, r in pairs(rows) do r.Gamble = mark end
 	end)
 	RunState:GetAttributeChangedSignal("State"):Connect(function()
 		local st = RunState:GetAttribute("State")

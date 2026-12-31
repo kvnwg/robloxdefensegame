@@ -9,8 +9,9 @@
 #       MOBS=40 GAP=0.1 FROM=-60: how many monsters, seconds between two, the Z they come from.  WAVE=2, SEED=3, NEXT=4 (seconds until the next wave)
 #       STATE="Die=Ruby": a state of its show that only a real player's profile gives (Dice Thrower)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
-#       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
+#       JUNK="RockGoat,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
 #       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
+#       NIGHT=1 before it: by night
 #       ASK=Snow before it: what its player chose on its card (Weather Jar)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 #       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth) instead of the wall, where
@@ -63,5 +64,5 @@ pilot)
 		frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_${as}_f$(printf %04d $i).jpg"); done
 		join "$OUT/${id}_pilot$end.jpg" ${ACROSS:-2} "${frames[@]}"
 	done ;;
-*) sed -n 2,24p "$0" ;;
+*) sed -n 2,25p "$0" ;;
 esac

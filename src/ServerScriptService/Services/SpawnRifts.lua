@@ -2,7 +2,9 @@
 -- instead of all the way at the edges of the map"). Enemies now start GameConfig.Hunt.SpawnDistance studs from the map
 -- centre along each gate's route (EnemyService trims the route); a rift marks each start so the spawn reads as
 -- intentional. Colours come from the nearest gate's portal (each world styles its own gates), so the rift matches.
+-- Only open sides have one (Services.SpawnSides, user request 2026-12-31); a pillar of light shows it over the hills.
 --   SpawnRifts.Place(spawnPart, groundPos)  create or move the rift for that spawn
+--   SpawnRifts.Remove(spawnPart)            take it away (a side an admin wave jump closes)
 --   SpawnRifts.Burst(spawnPart)             a puff of sparks when an enemy comes out
 --   SpawnRifts.Clear()                      remove them all (run over / map swap)
 -- Look tunables: GameConfig.Hunt.Rift.
@@ -125,6 +127,27 @@ local function build(spawnPart, pos)
 	light.Brightness = CFG.LightBrightness or 2
 	light.Shadows = false
 	light.Parent = glow
+	-- the pillar of light: seen from the plaza, 240 studs away, where the rift itself is a flat spot on the ground
+	local K = CFG.Column
+	if K then
+		local foot, top = Instance.new("Attachment"), Instance.new("Attachment")
+		foot.Name, top.Name = "ColumnFoot", "ColumnTop"
+		foot.Parent, top.Parent = hole, hole
+		foot.WorldPosition, top.WorldPosition = pos + Vector3.new(0, 0.3, 0), pos + Vector3.new(0, K.Height, 0)
+		for name, look in pairs({ Column = { K.Width, K.Transparency, edge }, ColumnCore = { K.CoreWidth, K.CoreTransparency, core } }) do
+			local b = Instance.new("Beam")
+			b.Name = name
+			b.Attachment0, b.Attachment1 = foot, top
+			b.FaceCamera = true
+			b.Width0, b.Width1 = look[1], look[1] * 0.6
+			b.Color = ColorSequence.new(look[3], edge)
+			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, look[2]),
+				NumberSequenceKeypoint.new(0.5, look[2] + (1 - look[2]) * 0.4), NumberSequenceKeypoint.new(1, 1) })
+			b.LightEmission, b.LightInfluence = 1, 0
+			b.Segments = 1
+			b.Parent = hole
+		end
+	end
 	m.PrimaryPart = hole
 	m.Parent = getFolder()
 	return { Model = m, Burst = burst }
@@ -147,6 +170,12 @@ end
 function SpawnRifts.Burst(spawnPart)
 	local r = rifts[spawnPart]
 	if r and r.Burst.Parent then r.Burst:Emit(CFG.BurstCount or 14) end
+end
+
+function SpawnRifts.Remove(spawnPart)
+	local r = rifts[spawnPart]
+	rifts[spawnPart] = nil
+	if r and r.Model then r.Model:Destroy() end
 end
 
 function SpawnRifts.Clear()

@@ -221,7 +221,8 @@ end
 
 -- Enemies start GameConfig.Hunt.SpawnDistance studs from the map centre, partway along the gate route (user request
 -- 2026-12-14: spawn closer, not at the map edges). The route is cut where it first comes that close; a rift
--- (SpawnRifts) marks the spot. Routes that start closer than that are kept whole.
+-- (SpawnRifts) marks the spot while its side is open (Services.SpawnSides). Routes that start closer than that are kept
+-- whole.
 local function trimPath(points, flying)
 	local D = GameConfig.Hunt.SpawnDistance
 	if not D or #points < 2 then return points end
@@ -247,9 +248,6 @@ local function getPath(spawnPart, flying)
 		local full = flying and flyingPath(spawnPart) or computePath(spawnPart)
 		pathCache[key] = trimPath(full, flying)
 	end
-	if not flying and GameConfig.Hunt.SpawnDistance then
-		SpawnRifts.Place(spawnPart, pathCache[key][1]) -- no-op when it is already there
-	end
 	return pathCache[key]
 end
 
@@ -259,18 +257,19 @@ end
 
 function EnemyService:PrecomputePaths()
 	table.clear(groundCache) -- a new run (maybe a new map): heights are measured again
-	SpawnRifts.Clear() -- a new run (maybe a new map): fresh rifts in this world's gate colours
+	SpawnRifts.Clear() -- a new run (maybe a new map): Services.SpawnSides places the open sides' rifts after this
 	for _, sp in ipairs(self:GetSpawns()) do
 		getPath(sp, false)
 		getPath(sp, true)
 	end
 end
 
--- For tests/tools: the cached ground route for a spawn.
+-- The cached route for a spawn: Services.SpawnSides puts the rift where the ground route starts (tests and tools use it too).
 function EnemyService:GetRoute(spawnPart, flying)
 	return getPath(spawnPart, flying)
 end
 
+-- every side of the map, open or not (the open ones: Services.SpawnSides:Open())
 function EnemyService:GetSpawns()
 	return workspace.Map.EnemySpawns:GetChildren()
 end
