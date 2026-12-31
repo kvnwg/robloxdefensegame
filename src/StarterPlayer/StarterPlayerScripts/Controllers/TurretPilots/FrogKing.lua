@@ -172,9 +172,9 @@ function Way.Step(k, dt)
 			local to = J.Want and J.Want.To or reach(k, J.X, J.Z, P.Far)
 			local left = math.max(J.Lands - now, 0) / P.Air
 			local open = now >= J.Lands - P.Sharp * 1.5
-			s:Spot("Aim", to, k.A.Flop, J.Want and C.Gold or PINK, J.Want and 0.05 or 0.2, k.A.Flop - 0.45 * far)
+			s:Spot("Aim", to, k.A.Flop, J.Want and C.Gold or PINK, J.Want and 0.05 or 0.2, k.A.Flop - 0.45 * far, true)
 			local r = 2 + (k.A.Flop - 1) * left
-			s:Spot("Time", J.To, r + 0.5, open and C.Gold or WHITE, open and 0.05 or 0.3, r)
+			s:Spot("Time", J.To, r + 0.5, open and C.Gold or WHITE, open and 0.05 or 0.3, r, true)
 		else
 			s:Spot("Aim")
 			s:Spot("Time")
@@ -184,10 +184,10 @@ function Way.Step(k, dt)
 		k:Label(full and P.Jump or nil)
 		if full then
 			local to = reach(k, 0, 0, k.A.Leap)
-			s:Spot("Aim", to, k.A.Flop, C.Gold, 0.15, k.A.Flop - 0.5 * far)
+			s:Spot("Aim", to, k.A.Flop, C.Gold, 0.15, k.A.Flop - 0.5 * far, true)
 		else
 			got = nearest(k, k.Foot.X + k.X, k.Foot.Z + k.Y)
-			s:Spot("Aim", k.Spot, P.Sticky, got and PINK or WHITE, got and 0.05 or 0.4, P.Sticky - 0.32 * far)
+			s:Spot("Aim", k.Spot, P.Sticky, got and PINK or WHITE, got and 0.05 or 0.4, P.Sticky - 0.32 * far, true)
 		end
 		if free then k:Aim(k.Spot) end
 	end

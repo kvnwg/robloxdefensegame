@@ -40,8 +40,8 @@
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
 --   s:Dust(at, n, colour, size), s:Spark(at, n, colour, size)    soft puffs, bright sparks
 --   s:Ring(at, radius, seconds, colour, width)   a ring running out over the ground
---   s:Spot(name, at, radius, colour, transparency, hole)   a round of light on the ground that stays until s:Spot(name); hole = the
---                     radius of the hole in its middle (a ring)
+--   s:Spot(name, at, radius, colour, transparency, hole, over)   a round of light on the ground that stays until s:Spot(name); hole = the
+--                     radius of the hole in its middle (a ring); over = drawn over the feet that stand in it (what a pilot aims with)
 --   s:Beam(name, from, to, width0, width1, colour, transparency)   the same for a beam of light; s:Beam(name) ends it
 --   s:Sound(name, at, { Volume, Speed }), s:Shake(strength 0-1, seconds, at), s:Screen() -> may it draw over the screen
 --   s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars, Tag })   the whole picture looks different for a moment (TurretFx.Lens; Infinite only)
@@ -294,10 +294,13 @@ function Stage:Ring(at: Vector3, radius: number, seconds: number, colour: Color3
 	end
 end
 
-function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?, transparency: number?, hole: number?)
+function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?, transparency: number?, hole: number?, over: boolean?)
 	local a = self.Spots[name]
 	if not at then
-		if a then Kit.FreeRing(a) end
+		if a then
+			a.AlwaysOnTop = false
+			Kit.FreeRing(a)
+		end
 		self.Spots[name] = nil
 		return
 	end
@@ -311,6 +314,7 @@ function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?
 	a.Radius, a.InnerRadius = radius, hole or 0
 	a.Color3 = colour
 	a.Transparency = transparency or 0.5
+	a.AlwaysOnTop = over == true
 	a.Visible = true
 end
 

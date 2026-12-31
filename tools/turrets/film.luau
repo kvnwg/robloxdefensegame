@@ -289,7 +289,7 @@ local function shot()
 	for _, d in ipairs(W.Workspace:GetDescendants()) do
 		if d.ClassName == "CylinderHandleAdornment" and d.Visible then
 			local p = d.CFrame.Position
-			table.insert(rings, { p.X, p.Y, p.Z, d.Radius, d.InnerRadius or 0, d.Color3:ToHex(), d.Transparency })
+			table.insert(rings, { p.X, p.Y, p.Z, d.Radius, d.InnerRadius or 0, d.Color3:ToHex(), d.Transparency, d.AlwaysOnTop == true })
 		elseif d.ClassName == "Beam" and d.Enabled then
 			local a, b = d.Attachment0.CFrame.Position, d.Attachment1.CFrame.Position
 			table.insert(beams, { { a.X, a.Y, a.Z }, { b.X, b.Y, b.Z }, d.Width0, d.Width1, d.Color.Keypoints[1].Value:ToHex(), d.Transparency.Keypoints[1].Value, d.Transparency.Keypoints[2].Value })

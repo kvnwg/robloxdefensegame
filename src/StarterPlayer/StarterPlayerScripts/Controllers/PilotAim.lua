@@ -2,8 +2,20 @@
 -- shoulder and the spot in the middle of the picture (Look), or a picture that stands still and a cursor on the ground (Glide). Act.Pilot.Camera: Back, Up, Side = studs from the turret's foot at scale 1.
 local RS = game:GetService("ReplicatedStorage")
 local PilotMath = require(RS.Shared.Util.PilotMath)
+local Shared = require(RS.Shared.Data.Piloting).Camera
 
 local PilotAim = {}
+
+-- Act.Pilot.Camera, on a phone with its Small over it: there the menu tiles, the round button and GET OFF leave less of the picture free
+function PilotAim.Cam(k)
+	local CAM = k.P.Camera
+	if not CAM.Small or workspace.CurrentCamera.ViewportSize.Y >= Shared.SmallScreen then return CAM end
+	if not k.SmallCam then
+		k.SmallCam = table.clone(CAM)
+		for name, v in pairs(CAM.Small) do k.SmallCam[name] = v end
+	end
+	return k.SmallCam
+end
 
 -- where on the ground a look from `eye` lands, never past the turret's range
 function PilotAim.Ground(k, eye: Vector3, look: Vector3): Vector3
@@ -20,7 +32,7 @@ end
 
 -- the eye behind and over the turret (more = studs further back and up) looking along k.Yaw and k.Pitch; sets k.Spot and the pointer.
 function PilotAim.Look(k, more: number?): CFrame
-	local CAM = k.P.Camera
+	local CAM = PilotAim.Cam(k)
 	local dir = PilotMath.Dir(k.Yaw)
 	more = more or 0
 	local eye = k.Foot - dir * (CAM.Back * k.Scale + more) + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale)
@@ -35,7 +47,7 @@ end
 -- studs for a radian of your hand, across and away from you. Camera: Back, Up, Side; Loose = degrees it lets the thing wander off the middle,
 -- Turn = how quickly it comes along then; See = it looks so much of the way out to it. k.Glide = { X, Z (studs from the foot), Look, Far }.
 function PilotAim.Glide(k, dt: number): CFrame
-	local CAM, G = k.P.Camera, k.Glide
+	local CAM, G = PilotAim.Cam(k), k.Glide
 	if not G then
 		local dir = PilotMath.Dir(k.Yaw)
 		G = { X = dir.X * k.Range * 0.45, Z = dir.Z * k.Range * 0.45, Look = k.Yaw, Far = k.Range * 0.45 }
