@@ -505,3 +505,7 @@ place). What isn't baked is merged on the player's machine while it goes up, and
 are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing), `controller_sim.luau film out.json` (the pictures of a fight).
 **Pictures:** `shapes_export`, `castles_export`, `sketch_export`, each gives a file for `render.js`.
 **In Studio:** sync the files, run `tools/castle/bake_looks.luau` until it says "all baked", save the place; ADMIN TOOLS "Castle: ring", "Castle: eight sides", "Castle: summit".
+
+## Part I: turrets and castle work together (behind `GameConfig.Combos = false`)
+Plan, names, numbers and what is built: `COMBOS.md` (part 10). Step 1, the coats on monsters and what sets them off, needs no castle. The
+special rooms come next and need both switches.

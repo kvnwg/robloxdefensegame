@@ -183,12 +183,13 @@ Combos.Looks = {
 		{ On = "Body", At = { -0.55, -1, -1 }, Off = { 0, -0.16, 0 }, Size = { 0.2, 0.5, 0.2 }, Colour = WATER, Clear = 0.15 },
 		{ On = "Body", At = { 0.8, -1, -0.4 }, Off = { 0, -0.1, 0 }, Size = { 0.16, 0.34, 0.16 }, Colour = WATER, Clear = 0.15, Fine = true },
 	} },
-	-- charred, two tongues of fire on its head and one on its shoulder (its fire: TurretFx.Held)
+	-- charred, fire all over its head: tongues of different height, none in the middle, and one on its shoulder (its fire: TurretFx.Held)
 	Burning = { Tint = rgb(52, 20, 12), Mix = 0.58, Cubes = {
-		{ On = "Head", At = { 0, 1, 0 }, Off = { 0, 0.08, 0 }, Size = { 0.1, 0.24, 0.1 }, Wide = 0.8, Long = 0.75, Colour = rgb(255, 88, 24), Glow = true },
-		{ On = "Head", At = { -0.35, 1, 0.1 }, Off = { 0, 0.56, 0 }, Size = { 0.52, 0.9, 0.52 }, Turn = { 0, 20, 7 }, Colour = rgb(255, 148, 36), Glow = true },
-		{ On = "Head", At = { -0.35, 1, 0.1 }, Off = { -0.12, 1.12, 0 }, Size = { 0.28, 0.5, 0.28 }, Turn = { 0, 35, 12 }, Colour = rgb(255, 222, 92), Glow = true },
-		{ On = "Head", At = { 0.5, 1, -0.2 }, Off = { 0, 0.36, 0 }, Size = { 0.36, 0.5, 0.36 }, Turn = { 6, 40, -10 }, Colour = rgb(255, 190, 62), Glow = true, Fine = true },
+		{ On = "Head", At = { -0.55, 1, 0.15 }, Off = { 0, 0.42, 0 }, Size = { 0.62, 1, 0.66 }, Turn = { 0, 14, 5 }, Colour = rgb(255, 98, 26), Glow = true },
+		{ On = "Head", At = { -0.6, 1, 0.1 }, Off = { -0.06, 1.12, 0 }, Size = { 0.34, 0.66, 0.36 }, Turn = { 0, 40, 10 }, Colour = rgb(255, 196, 66), Glow = true },
+		{ On = "Head", At = { 0.35, 1, -0.35 }, Off = { 0, 0.2, 0 }, Size = { 0.6, 0.62, 0.56 }, Turn = { 4, -20, -6 }, Colour = rgb(255, 142, 34), Glow = true },
+		{ On = "Head", At = { 0.45, 1, -0.3 }, Off = { 0.05, 0.62, 0 }, Size = { 0.28, 0.4, 0.28 }, Turn = { 0, 30, -14 }, Colour = rgb(255, 222, 92), Glow = true, Fine = true },
+		{ On = "Head", At = { 0.8, 0.4, 0.6 }, Off = { 0.08, 0.1, 0 }, Size = { 0.4, 0.7, 0.4 }, Turn = { 0, 10, -12 }, Colour = rgb(255, 84, 22), Glow = true, Fine = true },
 		{ On = "Body", At = { -1, 1, 0 }, Off = { -0.05, 0.14, 0 }, Size = { 0.42, 0.5, 0.42 }, Colour = rgb(255, 104, 28), Glow = true },
 	} },
 }
