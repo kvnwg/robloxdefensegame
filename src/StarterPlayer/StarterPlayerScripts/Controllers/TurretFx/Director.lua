@@ -3,9 +3,10 @@
 -- cheaper, step by step (Budget.Levels), until it fits: other players' turrets before yours, far and out of the way ones before near
 -- ones, common ones before rare ones. The turret you pilot (its model's attribute MannedBy) never does.
 --   Cheaper is: fewer loose cubes and puffs of dust, small movements in coarser steps, and the whole show moved in every second or
---   third frame only (never the third one on a client with few frames a second). Never: a show or a part of it that is missing, or anything that is late or elsewhere: messages and timers come in
---   their frame, what flies or rolls (Pools) and the rings that run out are moved in every one, and a warning (s:Spot) is always drawn
---   from the server's clock.
+--   third frame only (never the third one on a client with few frames a second).
+--   Never: a show or a part of it that is missing, or anything that is late or elsewhere: messages and timers come in their frame,
+--   what flies or rolls (Pools) and the rings that run out are moved in every one, and a warning (s:Spot) is always drawn from the
+--   server's clock.
 --   A show keeps what it began with until its next one (or Budget.Wait seconds), and comes back up only after Budget.Calm seconds.
 -- Every stage has a Duty (Director.New): Own, Level, Rest (not posed in this frame), Coarse, Cubes (see Levels), Moved (parts, this frame),
 -- Live (one of its actors is close and in the picture).
