@@ -152,6 +152,67 @@ function Brains.BabyVolcano(W, obj, how, rng)
 	end
 end
 
+-- lays its coins from the thickest of them to the mouth, one after another, waits until they are in and bites
+function Brains.HungryChest(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local down, nextAt, x, z, most, mostAt, aimed = false, 0, 0, -30, 0, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		local P = t and t.Item.Act.Pilot
+		if not t then return nil end
+		local M, list = t.Maw, t:Seen()
+		if down then
+			down = false
+			return { X = x, Y = z, Down = false }
+		end
+		if #list == 0 then most = 0 return nil end
+		if not M then
+			x, z = thick(list, 10)
+			x, z = x - t.Foot.X, z - t.Foot.Z
+			return { X = x + rng:NextNumber(), Y = z, Down = false }
+		end
+		if now < M.Open or now < nextAt then return { X = x, Y = z, Down = false } end
+		local n = #t:Near(M.At, t.A.Bite)
+		if n > most or #M.Coins == 0 then most, mostAt = n, now end
+		local laid = #M.Coins
+		local c = laid >= P.Coins and (n >= P.Good or n > 0 and (now - mostAt > (perfect and 0.4 or 0.2) or n < most - 2) or now > M.Coins[laid].Down + 3)
+		if aimed then -- (the ring is there: now)
+			if now < aimed then return { X = x, Y = z, Down = false } end
+			aimed, down = nil, true
+			nextAt = now + (perfect and 0.05 or 0.25)
+		elseif laid < P.Coins then
+			-- from the crowd to the mouth
+			-- (those it looks at first; a trail has one direction)
+			local aside, front = {}, 0
+			for _, m in ipairs(list) do
+				local yaw = math.atan2(-(m.Position.X - M.At.X), -(m.Position.Z - M.At.Z))
+				if math.cos(yaw - M.Yaw) < 0.6 then aside[m] = true else front += 1 end
+			end
+			local cx, cz = thick(list, 12, (laid > 0 or front > #list / 5) and front > 0 and aside or nil)
+			local wx, wz = cx - t.Foot.X, cz - t.Foot.Z
+			if laid == 0 and math.cos(math.atan2(-wx, -wz) - M.Yaw) < 0.75 then -- (it lies where I point)
+				local w = 38 / math.sqrt(wx * wx + wz * wz + 1)
+				x, z = wx * w, wz * w
+				return { X = x, Y = z, Down = false }
+			end
+			local dx, dz = cx - M.At.X, cz - M.At.Z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d < 6 then dx, dz, d = -math.sin(M.Yaw) * 30, -math.cos(M.Yaw) * 30, 30 end
+			local step = math.clamp(d / (P.Coins + 0.6), t.A.Bite + 2, P.Lure.R - 2)
+			local far = math.max(math.min(d, step * (P.Coins - laid)), t.A.Bite + 2)
+			local off = perfect and 0 or 9
+			x = M.At.X + dx / d * far - t.Foot.X + off * (rng:NextNumber() - 0.5)
+			z = M.At.Z + dz / d * far - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+			aimed = now + (perfect and 0.17 or 0.25)
+		elseif c then
+			most = 0
+			nextAt = now + 0.2
+			down = true
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Brains.GiantToaster(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, look, down, till = nil, nil, 0, false, 0

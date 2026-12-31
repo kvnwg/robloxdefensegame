@@ -33,10 +33,11 @@ return {
 		-- it up, and out it comes, where the ring is: the more air, the more lava over the wider ring.
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "PAT" },
+			Crowd = 1.24,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 1.5, Y = 0, Z = 3.6 }, -- behind its back
 			Word = { X = 0.3, Y = 0.5 },
-			Face = 98,            -- degrees it looks away from the ring: you see its face, and its back is to your hand
-			Pat = 0.094, Leak = 0.15, -- air for a pat, and what leaks out in a second
+			Face = 88,            -- degrees it looks away from the ring: you see its face, and its back is to your hand
+			Pat = 0.125, Leak = 0.15, -- air for a pat, and what leaks out in a second
 			Quick = 6.7,          -- pats a second a hand can do
 			Stop = 0.34, Late = 0.12, -- seconds without a pat: it burps (and what the server waits longer: a pat may be on its way)
 			Pause = 0.4,          -- seconds after a burp in which pats do nothing
@@ -50,7 +51,7 @@ return {
 			Hic = 0.25,           -- less air than this is only a hiccup: it doesn't count
 			Score = 0.34,
 			Glide = { 26, 40 },
-			Camera = { Back = 9, Up = 11.5, Side = -8, Low = -89, High = 89, Fov = 62, Turn = 1.6, Loose = 12, See = 0.9 },
+			Camera = { Back = 9, Up = 11.5, Side = -8, Low = -89, High = 89, Fov = 52, Turn = 1.6, Loose = 12, See = 0.9 },
 		},
 	},
 }

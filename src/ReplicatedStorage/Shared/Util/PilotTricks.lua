@@ -1,6 +1,6 @@
 -- PilotTricks: what the turrets of Legendary rank and up do while they are piloted (Util.PilotMath and PilotMoves have what several ways share):
--- the cat after the laser dot, the baby that has to burp. The server and the pilot's own client both run these, so what the pilot sees at once is what the server finds
--- a moment later. Pure maths, studs from the turret's foot; numbers: the turret's Act.Pilot.
+-- the cat after the laser dot, the baby that has to burp, the trail of coins into a mouth. The server and the pilot's own client both run
+-- these, so what the pilot sees at once is what the server finds a moment later. Pure maths, studs from the turret's foot; numbers: the turret's Act.Pilot.
 local PilotMath = require(script.Parent.PilotMath)
 local PilotTricks = {}
 local BIT = 1 / 60 -- (longer steps are cut up: the same at 30 and at 60 frames a second)
@@ -162,6 +162,26 @@ end
 -- studs round the ring's middle where the lumps of so much air come down (and P.Splash more that they hit)
 function PilotTricks.GasWide(air: number, P): number
 	return P.Around * air
+end
+
+---------------------------------------------------------------- the hungry chest
+-- What a press does with so many coins lying in the lane and the ring dx, dz from the middle of the mouth. true: it bites; false: one more coin.
+function PilotTricks.Bite(coins: number, inside: number, dx: number, dz: number, P): boolean
+	return coins >= P.Coins or inside > 0 and dx * dx + dz * dz <= P.Pull * P.Pull
+end
+
+-- Where somebody at x, z goes: to the nearest coin (or into the mouth M.At) that is no further than P.Lure.R from them and lies nearer to the
+-- mouth than they are; nil: they don't care. M.Coins = { { X, Z, Down }, ... }
+function PilotTricks.Trail(x: number, z: number, M, now: number, P): (number?, number?)
+	local mx, mz = M.At.X, M.At.Z
+	local mine = math.sqrt((x - mx) ^ 2 + (z - mz) ^ 2)
+	local bx, bz, best = nil, nil, P.Lure.R
+	if mine <= best then return mx, mz end
+	for _, c in ipairs(M.Coins) do
+		local d = math.sqrt((x - c.X) ^ 2 + (z - c.Z) ^ 2)
+		if now >= c.Down and d < best and math.sqrt((c.X - mx) ^ 2 + (c.Z - mz) ^ 2) < mine - 1.5 then bx, bz, best = c.X, c.Z, d end
+	end
+	return bx, bz
 end
 
 return PilotTricks
