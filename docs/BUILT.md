@@ -560,6 +560,12 @@ of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. 
 - **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
 - **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
 
+### Piloting: Giant Cat, Baby Volcano, Hungry Chest (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+The cat runs after your laser dot and pounces when you hold it still; you pat the volcano's back until it burps over the ring; you sit in the chest's mouth, throw three coins as a trail and bite. Rules shared by
+server and client in `Util.PilotTricks` (Cat, Gas, Bite, Trail); big show parts in `TurretFx.CatRun` and `TurretFx.ChestMaw`; numbers in `Act.Pilot` of each turret (`Patience`: seconds of waiting that still count as
+playing, only the chest has it). 18 of 54 have their way now.
+- **Total damage** (`bench -pAll`): idle about 1.5x, average 1.9 to 2.1x, perfect 2.0 to 2.2x. The chest hardly rewards perfect hands (2.13 against 2.09).
+
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are
 built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone boss; nobody gone with health left.

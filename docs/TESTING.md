@@ -1756,6 +1756,14 @@ Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*
 4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
 5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
 
+### Piloting the cat, the volcano and the chest (2026-12-31, D27, D40)
+Look: `docs/design-review/piloting/cat-*.jpg`, `volcano-*`, `chest-*`. In a wave of 30 or more; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Giant Cat: circle the dot, then hold it still in the crowd: she wiggles, pounces and lies on them. Along your own wall she never runs into it.
+2. Baby Volcano: click fast: the cracks climb, the ring turns gold, it burps on the ring. Slow clicks only give hiccups. On a phone: fun or tiring?
+3. Hungry Chest: throw three coins from far to near: monsters follow them in, the teeth turn gold, BITE, whoever lives is spat out. Point far to one side: the mouth comes up there. Is the view from the mouth
+   comfortable for more than a minute?
+4. A second player watches each; frame time with 60 to 110 moving parts; every new sound by ear.
+
 ### Piloting: the other Commons and Uncommons (2026-12-31, D27)
 Look: `docs/design-review/piloting/goat-*.jpg`, `glove-*`, `trap-*`, `logs-*`, `popcorn-*`, `monkey-*`, `yoyo-*`, `coop-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. On each, in a fight, desktop and phone: one good move (the word comes up, the gauge rises), one bad one (funny, nothing lost), 3 seconds of nothing (it plays by itself at 1.5x), off with E.

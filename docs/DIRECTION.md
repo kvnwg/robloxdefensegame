@@ -80,9 +80,9 @@ The same for all of them:
 | The Monster Flinger | Grab one, whirl it round, let go when it points at the others |
 | Human Cannonball | You are the shot. Steer a little in the air and slam where you land |
 | Disco Ball | You're the DJ: tap on the beat. Eight in a row and everybody dances |
-| Giant Cat | You hold the laser pointer. The cat goes for the dot |
-| Baby Volcano | Pat its back, fast. The more pats, the bigger the burp, and you choose where it lands |
-| Hungry Chest | Throw coins to lay a trail to its mouth, then slam the lid |
+| Giant Cat | You hold the laser pointer. The cat goes for the dot; hold it still and she pounces (built) |
+| Baby Volcano | Pat its back, fast. The more pats, the bigger the burp, and you choose where it lands (built) |
+| Hungry Chest | You sit in its mouth: throw three coins to lay a trail over its tongue, then bite when it is full (built) |
 | Pinball Cannon | Two flippers at the foot of your wall, left and right. Don't let the ball past |
 | Party Cake | Sweep over monsters to mark them, one for each candle. Let go: a rocket each |
 | Dice Thrower | One nudge: tap just as it lands to tip it onto a better side |
