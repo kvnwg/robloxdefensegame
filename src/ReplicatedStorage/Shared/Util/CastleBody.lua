@@ -80,9 +80,9 @@ function CastleBody.Item(shape, style)
 			Castle = shape, Round = S.Body == "Round" or nil, Sight = sight(S), Style = look.Style, Color = look.Color, Stats = {},
 		}
 		if S.Body == "Slant" then
-			-- to monsters it reaches into the corners at its two ends, so that none squeezes past them
+			-- to monsters it reaches half way into the corners at its two ends, so that none squeezes past them
 			local _, long, thick = slant(S)
-			items[id].Solids = { { X = 0, Z = 0, W = long + (S.Band[2] - S.Band[1]) / 2 * math.sqrt(2) * CUBE, D = thick } }
+			items[id].Solids = { { X = 0, Z = 0, W = long + (S.Band[2] - S.Band[1]) / 4 * math.sqrt(2) * CUBE, D = thick } }
 		end
 	end
 	return items[id]

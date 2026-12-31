@@ -69,6 +69,7 @@ env.workspace = {
 		return list
 	end,
 }
+env.os = setmetatable({ clock = function() return W.time or os.clock() end }, { __index = os }) -- (W.time: the tests' own clock)
 env.RaycastParams = { new = function() return {} end }
 env.OverlapParams = env.RaycastParams
 env.Random = { new = function(seed)
@@ -83,7 +84,7 @@ W.State = signals({ Name = "RunState" })
 W.State:SetAttribute("State", "Intermission")
 W.State:SetAttribute("WaveLive", false)
 W.Players = {}
-W.Remotes = { FindFirstChild = function() return nil end }
+W.Remotes = { FindFirstChild = function() return nil end, WaitForChild = function(s, n) return s[n] end }
 setmetatable(W.Remotes, { __index = function() return { FireClient = function() end, FireAllClients = function() end } end })
 local RS = {
 	Shared = shared,
@@ -94,6 +95,7 @@ local guid = 0
 local services = {
 	ReplicatedStorage = RS,
 	Players = {
+		PlayerRemoving = { Connect = function() end }, PlayerAdded = { Connect = function() end },
 		GetPlayers = function() return W.Players end,
 		GetPlayerByUserId = function(_, id) for _, p in ipairs(W.Players) do if p.UserId == id then return p end end end,
 	},
@@ -144,6 +146,7 @@ function W.item(tier)
 end
 
 local bags = {}
+W.saves = {} -- [UserId] = profile
 W.bags = bags
 local uid = 0
 local RunPlayer = {
@@ -163,12 +166,14 @@ local RunPlayer = {
 }
 local quiet = setmetatable({}, { __index = function() return function() end end })
 local fakes = {
-	EnemyService = quiet, RunPlayerService = RunPlayer, AugmentService = { Mult = function() return 1 end },
+	EnemyService = setmetatable({}, getmetatable(quiet)), RunPlayerService = RunPlayer, AugmentService = { Mult = function() return 1 end },
+	DataService = { GetData = function(_, p) return W.saves[p.UserId] end },
 	LuckService = { PlaceLimits = function() return 99, 99 end, WaveSlots = function() return 0 end, WavesCleared = function() return 0 end }, RateLimit = function() return true end,
 }
 W.fakes = fakes
 local real = {}
-local function service(name, fix)
+-- raw = true: its source as it is (no .Position / .WorldCFrame changed)
+local function service(name, fix, raw)
 	local e = table.clone(env)
 	e.script = { Parent = setmetatable({}, { __index = function(_, k)
 		if k == "WaitForChild" then return function(s, n) return s[n] end end
@@ -178,16 +183,22 @@ local function service(name, fix)
 	e.TEST_FOLDER = placed
 	e.Instance = { new = function(class)
 		if class == "RemoteFunction" then return {} end
+		if class == "BindableEvent" then return { Event = { Connect = function() end }, Fire = function() end } end
 		return roblox.Instance.new(class)
 	end }
-	local src = partPositions(L.fs.readFile("src/ServerScriptService/Services/" .. name .. ".lua"))
+	local src = L.fs.readFile("src/ServerScriptService/Services/" .. name .. ".lua")
+	if not raw then src = partPositions(src) end
 	if fix then src = fix(src) end
 	real[name] = L.luau.load(src, { debugName = name, environment = e })()
 	return real[name]
 end
+W.service = service
 W.PS = service("PlacementService", function(text)
 	local out, n = string.gsub(text, "\nlocal folder\n", "\nlocal folder = TEST_FOLDER\n", 1)
 	assert(n == 1, "PlacementService: no 'local folder' line")
+	-- (its Init isn't run here: the providers it gives to EnemyService)
+	out, n = string.gsub(out, "\nreturn PlacementService%s*$", "\nPlacementService.TestProvider, PlacementService.TestSolids = provider, solidProvider\nreturn PlacementService\n", 1)
+	assert(n == 1, "PlacementService: no 'return PlacementService' line")
 	return out
 end)
 W.CS = service("CastleService", function(text) -- (workspace is a table here)
@@ -204,10 +215,17 @@ W.CS:Init()
 function W.Player(id, x, y, z)
 	local p = signals({ UserId = id, Name = "p" .. id, Parent = true })
 	bags[p] = { Inventory = {} }
-	local root = { CFrame = roblox.CFrame.new(x or 0, y or 3, z or 90), Size = V3(2, 2, 1) }
+	W.saves[id] = W.saves[id] or { CastleDesigns = {} }
+	local root = setmetatable({ CFrame = roblox.CFrame.new(x or 0, y or 3, z or 90), Size = V3(2, 2, 1) }, { __index = function(t, k)
+		return k == "Position" and t.CFrame.Position or nil
+	end })
+	function root:IsDescendantOf() return self.Parent ~= nil end
 	local ch = { Root = root }
+	local hum = { Health = 100, MaxHealth = 100, HipHeight = 2, Hits = 0 }
+	function hum:TakeDamage() self.Hits += 1 end
+	ch.Humanoid, root.Parent = hum, ch
 	function ch:FindFirstChild(n) return n == "HumanoidRootPart" and root or nil end
-	function ch:FindFirstChildOfClass() return { Health = 100, HipHeight = 2 } end
+	function ch:FindFirstChildOfClass() return hum end
 	function ch:GetPivot() return root.CFrame end
 	function ch:PivotTo(cf) root.CFrame = cf end
 	p.Character = ch

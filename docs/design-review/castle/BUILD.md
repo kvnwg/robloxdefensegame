@@ -260,3 +260,30 @@ today. RunState shows `CastleSize`, `CastleUsed`, `CastleTough`.
   switch on it has to count a castle instead: parts a side (size / open sides), health = Tough x share, whole at the start of every
   wave. The numbers above are first guesses and deliberately low.
 
+
+**8. Where monsters go** (`Util.CastleNav`, `Services.CastleHunt`; numbers `Castle.Nav`; tests `nav_tests.luau`, `hunt_tests.luau`,
+`hunt_bench.luau`). "So you choose where the fight happens" (PROPOSAL rule 6):
+- **The walls don't close:** round the castle and in through the opening, nothing is broken. A way more than 360 studs longer
+  than breaking a gate (720 for a wall) counts as closed, so a maze doesn't hold them for ever.
+- **They close:** to the gate, from every side of the map, wherever the player is in or on the castle. With several gates to the
+  nearest. Once a gate is down they go in there and not round to the next front door.
+- **No gate:** to the weakest wall in the way, on the side they come from.
+- **They are in** (or nothing closes): at the player; one who stands on a wall or in a tower: at that part.
+- A monster that has started on a part stays on it until it is gone; the ones behind it wait. The walls next to a gate are left
+  alone however big the crowd is.
+- Nobody hits, or goes for, something behind a castle wall: a player, a soldier, a bell, a bait. A turret on the ground that plugs
+  a hole is an obstacle like a wall.
+- **Flyers** rise over the castle and reach every roof (today's reach stops at 12 studs; that hasn't changed without a castle). Under
+  a roof one is safe until that roof is gone. **Ghosts** pass through, **leapers** jump one storey, **burrowers** come up behind the
+  wall, **bombers** run at the nearest part, as they do today. A ploughing boss stops at a castle wall.
+- **How:** one map of the ground (steps of 2.25 studs, 115 studs round the middle) and one field for every place monsters are after
+  and size of monster, shared by all of them. The map is worked out again only when what stands changes, a field when a player has
+  moved to another place, both a little every frame (`Work`); until they are ready the old ones serve. No path requests inside
+  the 115 studs. It doesn't matter which sides are open (D41): the field leads in from anywhere.
+
+Tested with the real EnemyService, PlacementService and CastleService: walks through 60 generated castles against a slow search cube
+by cube (where there is a way nothing is broken, where there is none something is), 30 sieges until the player's own part is down
+(5.8 parts on average with 40 parts built), 154 monsters of two sizes round 14 castles (all of them get to work, none in a wall).
+**Cost with 300 monsters and 60 parts** (Lune, compiled, its vectors are plain tables, a busy machine): the monsters' own step 5.3 to
+6 ms a frame at the walls against 4.6 without a castle, the ways 0.01 ms while nothing changes, 0.3 ms on average (at most 2) in the
+second after a part has gone, 0.2 to 0.4 while a player runs about in the open. The true figures only Studio can show.

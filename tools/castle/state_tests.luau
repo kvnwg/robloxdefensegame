@@ -168,7 +168,8 @@ for _, shape in ipairs(B.Order) do
 				end
 				if S.Body == "Round" then far = math.max(math.sqrt(l.X * l.X + l.Z * l.Z) - hs.X / 2, 0) end
 				if G.Outer(shape, cx, cz) then
-					check(far < 1.6, function() return ("%s turn %d: cube %d, %d lies %.2f outside what monsters bump into"):format(shape, turn, cx, cz, far) end)
+					check(far < (S.Body == "Slant" and 2.5 or 1.6), function() -- (the tips of a slanted wall stick out a little)
+						 return ("%s turn %d: cube %d, %d lies %.2f outside what monsters bump into"):format(shape, turn, cx, cz, far) end)
 				end
 			end
 		end

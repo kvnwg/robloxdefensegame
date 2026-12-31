@@ -34,6 +34,7 @@ return {
 		Stumps = 8, SightEvery = 0.5,
 		BuildInFight = true, -- new parts may go up during a wave too, where the castle's size has room and nothing broken lies
 		KeepSlack = 1, -- studs a turret may stand into the place kept free before a doorway or over a ladder
+		Designs = 3, DesignEvery = 0.12, -- saved castles a player has; seconds between two parts of one that is being put up
 		HitHeight = 3, -- studs above a monster's feet: where its hits take the cubes out
 		Tick = 0.1, -- seconds between two reports of the parts' health to the players
 		RequestGap = 0.08, -- seconds between two of a player's building requests
@@ -50,11 +51,12 @@ return {
 			Radius = 115, Gate = 360, Wall = 720, Weak = 40, Other = 700, Yard = 4, Up = 6, Place = 3, GateEnd = 1, Big = 2.6,
 			Look = 27, Start = 7, Slack = 0.8,
 			-- the server's side: seconds between two looks of a monster, of a player's place, and the least between two new
-			-- fields for a player who runs; spots worked on a frame (a whole field has about 8,000)
-			Every = 0.25, PlaceEvery = 0.25, FieldEvery = 0.6, Work = 900, Forget = 3,
+			-- fields for a player who runs; work done a frame (new ways take about 45,000: 0.4 s)
+			Every = 0.25, PlaceEvery = 0.25, FieldEvery = 0.6, Work = 1800, Forget = 3,
 			-- a monster that couldn't move Jam studs for JamSeconds hits whatever it stands at
-			Jam = 2, JamSeconds = 2.5,
+			Jam = 2, JamSeconds = 2.5, There = 12, -- (There: studs from a player in the open that count as being with them)
 			Keep = 4, -- studs beyond its reach a monster may be pushed off before it lets go of a part
+			FlyAhead = 6, FlyUp = 40, FlyDown = 20, -- flyers over a castle: studs they look ahead, studs a second up and down
 			Direct = 25, -- a player this near on open ground is walked straight at
 		},
 	},

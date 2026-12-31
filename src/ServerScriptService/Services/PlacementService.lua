@@ -2377,7 +2377,7 @@ local provider = {
 		local g = state.Ground
 		local best, bestScore = nil, math.huge
 		for _, obj in pairs(placed) do
-			if obj.Blocker and not shielded(obj) then -- a turret inside a standing spiked ring can't be reached
+			if obj.Blocker and not obj.Castle and not shielded(obj) then -- (castle parts: CastleHunt) a turret inside a standing spiked ring can't be reached
 				local d = distance(obj, g)
 				if d <= state.Radius + 0.75 then
 					if d < bestScore then best, bestScore = obj, d end
@@ -2422,14 +2422,16 @@ local solidProvider = {
 		if now - solidAt < SOLID_EVERY then return solidList end
 		solidAt = now
 		solidList = {}
+		local castle = {} -- parts of a castle, at the end of the list from solidList.Castle on
 		for _, obj in pairs(placed) do
 			if obj.Blocker and not obj.Dead and obj.Model and obj.Model.Parent then
 				local cf = obj.CFrame
-				local room = obj.Kind == "Room" or obj.Cells ~= nil
+				local room = not obj.Castle and (obj.Kind == "Room" or obj.Cells ~= nil)
+				local list = obj.Castle and castle or solidList
 				local function add(bcf, hx, hz)
-					table.insert(solidList, {
+					table.insert(list, {
 						CF = bcf, X = bcf.X, Z = bcf.Z, HX = hx, HZ = hz, Reach = math.sqrt(hx * hx + hz * hz),
-						Obj = obj, Room = room,
+						Obj = obj, Room = room, Castle = obj.Castle,
 					})
 				end
 				if obj.Cells then
@@ -2440,11 +2442,16 @@ local solidProvider = {
 					for _, b in ipairs(obj.Item.Solids) do add(cf * CFrame.new(b.X, 0, b.Z), b.W / 2, b.D / 2) end
 				elseif obj.Item.Round then
 					local r = obj.Size.X / 2
-					table.insert(solidList, { CF = cf, X = cf.X, Z = cf.Z, HX = r, HZ = r, Reach = r, Round = true, Obj = obj, Room = false })
+					table.insert(list, { CF = cf, X = cf.X, Z = cf.Z, HX = r, HZ = r, Reach = r, Round = true, Obj = obj, Room = false, Castle = obj.Castle })
 				else
 					add(cf, obj.Size.X / 2, obj.Size.Z / 2)
 				end
 			end
+		end
+		if #castle > 0 then
+			local n = #solidList
+			for i, b in ipairs(castle) do solidList[n + i] = b end
+			solidList.Castle = n + 1
 		end
 		return solidList
 	end,
