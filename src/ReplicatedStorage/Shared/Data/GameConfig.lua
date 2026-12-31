@@ -23,7 +23,8 @@ return {
 		-- Where a part goes when you point (Util.CastleJoin.Spot): it clicks onto a part within Range studs of the pointer. Among
 		-- the spots near it the best is the nearest, where touching a part more (up to 3), lying in the middle of a side or flush
 		-- with its corner, and standing the way it was turned count as this many studs nearer.
-		Snap = { Range = 14, Touch = 2, Line = 1.5, Turned = 6 },
+		-- On: a wall or a bridge that goes on from another one's end, in one line with it.
+		Snap = { Range = 14, Touch = 2, Line = 1.5, Turned = 6, On = 4 },
 		-- Castle size: how many parts a castle may have. Start, 1 more for every Every waves cleared in the run, at most Max.
 		Size = { Start = 12, Every = 2, Max = 60 },
 		-- Toughness: how much a wall can take (other shapes: x their Health in Data.CastleParts.Build). Start until the first

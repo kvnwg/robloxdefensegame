@@ -55,6 +55,8 @@ return {
 		In = 0.45, Out = 0.35, -- seconds it takes to go up and to come back
 		Before = 6, -- phone: the first ghost hangs so many studs before the castle
 		Clear = 3, -- studs it stays before a hill
+		Again = 4, -- opened again it is where one left it, unless the castle has so many parts more or fewer by now
+		Through = 4, -- a part the camera is this close to (studs) or inside of turns see-through and isn't pointed at
 	},
 	Fade = { Above = 0.88, Carry = 0.72, Seconds = 0.15 }, -- how see-through: what is over the floor one builds on; what is being carried away
 	-- where the monsters come from: arrows of flat red blocks on the ground, one behind the other, running in from the edge of the build area
@@ -84,7 +86,7 @@ return {
 	},
 	Words = { Size = 22, TouchSize = 17, Each = 0.045, Grow = 0.16, Gap = 0.36, Up = 26 }, -- a line at the part: its words come one after the other
 	Mark = { Size = 44, Apart = 52 }, -- a way that can be tapped; so far apart on the screen, whatever the camera does
-	Handle = { Size = 58, Below = 74, Finger = 78 }, -- phone: the grip under the ghost; the ghost stands this far over the finger
+	Handle = { Size = 58, Gap = 6, Finger = 78 }, -- phone: the grip, this far under the ghost; the ghost stands this far over the finger
 	-- pictures of small squares, white with an ink edge (the icon pack has none of these)
 	Glyphs = {
 		Undo = { "..#.......", ".##.......", "########..", ".##....##.", "..#.....##", "........##", "........##", ".......##.", "..######.." },

@@ -109,6 +109,17 @@ check("the wall is still there", at and math.abs(at.X) < 5)
 if touch then C.Press("Tick") else C.PointAt(size.X / 2, size.Y * 0.5) C.Step(0.2) C.Click() end
 C.Step(0.5)
 check("one press and it stands", S.CS:State() and next(S.CS:State().Plan.Parts) ~= nil)
+if touch then
+	at = spot("Good")
+	check("the next one hangs on at its right end", at and math.abs(math.abs(at.X) - 18) < 3 and math.abs(at.Z) < 1, at)
+	C.Press("Tick")
+	C.Step(0.6)
+	at = spot("Good")
+	check("the tick alone builds a row", at and math.abs(math.abs(at.X) - 36) < 5 and math.abs(at.Z) < 1, at)
+	S.CS:Undo(C.Me)
+	S.flush()
+	C.Step(0.5)
+end
 
 ---------------------------------------------------------------- it flies, turns, zooms
 local function mid() return (cam.CFrame.Position + cam.CFrame.LookVector * 1).Unit end
@@ -279,6 +290,25 @@ C.Step(0.1)
 Screen.Close()
 C.Step(0.4)
 check("closed: whole again", #faded() == 0)
+-- flown right into the tower
+Screen.Open()
+C.Step(0.6)
+do
+	local tx, ty, tz = Grid.Centre({ Shape = "TowerSquare", X = 12, Z = 20, Level = 0, Turn = 0 })
+	local to = V3(tx, ty, tz)
+	local v = { X = 0, Y = 4, Z = 0, Yaw = 0, Pitch = 0, Zoom = 14, Want = 14, VX = 0, VZ = 0 }
+	v.X, v.Y, v.Z = tx, ty, tz - 14
+	Screen.View(false)
+	C.Step(0.6)
+	Camera.Enter(v)
+	C.Step(1)
+	check("the camera is in it", near(cam.CFrame.Position, to, 3), cam.CFrame.Position)
+	list = faded()
+	check("what the camera has flown into is see-through", #list == 1 and list[1]:GetAttribute("Shape") == "TowerSquare", #list)
+	Screen.Close()
+	C.Step(0.6)
+	check("and whole again after", #faded() == 0)
+end
 for _, m in ipairs(W.Workspace.Placed:GetChildren()) do for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 0 then check("no part stays see-through", false, m.Name) end end end
 C.Step(0.5)
 check("no warnings", #W.Warns == 0, W.Warns[1])

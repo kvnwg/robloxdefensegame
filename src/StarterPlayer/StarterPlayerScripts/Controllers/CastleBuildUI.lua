@@ -625,11 +625,12 @@ function CastleBuildUI.Create(on)
 		TweenService:Create(s, T.Motion.Open, { Scale = 1 }):Play()
 	end
 
-	function ui.Grips(move, pull)
+	function ui.Grips(move, pull, beside) -- (beside: where the first one goes when there is no room for it under the ghost)
 		moveGrip.Visible, pullGrip.Visible = move ~= nil, pull ~= nil
 		if move then -- (never over the shelf and the name on it, never off the screen)
 			local vp, r = gui.AbsoluteSize, HANDLE.Size / 2 + SP.XS
 			local low = rest[shelf][2] - (SH.Up + 30) * k - r
+			if beside and move.Y > low + 4 then move = beside end
 			move = Vector2.new(math.clamp(move.X, r, vp.X - r), math.clamp(move.Y, r, low))
 			if pull then pull = Vector2.new(math.clamp(pull.X, r, vp.X - r), math.clamp(pull.Y, r, low)) end
 		end

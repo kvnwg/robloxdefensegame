@@ -62,7 +62,7 @@ local S = nil -- while the screen is open: { Shape, Turn, Floor, Look, Sel, Carr
 local lastShape, lastTurn = "Wall", 0
 local look = { Style = B.Styles[1], Roof = B.Roofs[1] } -- what new parts look like
 local above = true -- how one likes to build between waves
-local lastView = nil -- where the camera was over this castle
+local lastView, lastCount = nil, 0 -- where the camera was over this castle, and how many parts it had
 local closed = 0 -- when the screen was closed
 local request
 
@@ -160,7 +160,7 @@ local function pointed(skip)
 	local parts = Mirror.State().Plan.Parts
 	for _, m in ipairs(workspace.Placed:GetChildren()) do
 		local id = m:GetAttribute("CastleId")
-		local over = id and S.Floor and parts[id] and parts[id].Level > S.Floor
+		local over = id and (S.Near and S.Near[id] or S.Floor and parts[id] and parts[id].Level > S.Floor)
 		if id and not over and not (skip and skip[id]) then table.insert(list, m) end
 	end
 	rayParams.FilterDescendantsInstances = list
@@ -191,6 +191,18 @@ end
 
 ---------------------------------------------------------------- WHAT IS IN YOUR HAND
 
+-- phone: where the grip hangs: under a box, clear of it; and to its left, for when the shelf is in the way there
+local function under(cf, size)
+	local mid = toScreen(cf.Position)
+	local low, left, off = -math.huge, math.huge, HANDLE.Gap + HANDLE.Size / 2
+	for i = 0, 7 do
+		local p = toScreen(cf * Vector3.new((i % 2 - 0.5) * size.X, (i // 4 - 0.5) * size.Y, (i // 2 % 2 - 0.5) * size.Z))
+		left = math.min(left, p.X)
+		if i < 4 then low = math.max(low, p.Y) end
+	end
+	return Vector2.new(mid.X, low + off), Vector2.new(left - off, mid.Y)
+end
+
 local function riders(id)
 	local set = { [id] = true }
 	for _, i in ipairs(Graph.With(Mirror.State().Plan, id)) do set[i] = true end
@@ -206,16 +218,27 @@ local function modelsOf(set)
 	return list
 end
 
--- see-through: what is being moved, where it stands; and what is over the floor one builds on, with what hangs on it
+-- see-through: what is being moved, where it stands; what is over the floor one builds on; what the camera has flown into. And what hangs on it
 local function fade()
 	local with, floor = S.Carry and S.Carry.With, S.Floor
-	if not with and not floor then return Fade.Set(nil) end
 	local parts, want = Mirror.State().Plan.Parts, {}
+	S.Near = nil
+	if Camera.On() then
+		local at, by = workspace.CurrentCamera.CFrame.Position, BUILD.View.Through
+		for id, p in pairs(parts) do
+			local x0, y0, z0, x1, y1, z1 = Grid.Box(p)
+			if at.X > x0 - by and at.X < x1 + by and at.Y > y0 - by and at.Y < y1 + by and at.Z > z0 - by and at.Z < z1 + by then
+				S.Near = S.Near or {}
+				S.Near[id] = true
+			end
+		end
+	end
+	if not with and not floor and not S.Near then return Fade.Set(nil) end
 	for _, m in ipairs(workspace.Placed:GetChildren()) do
 		local id = m:GetAttribute("CastleId") or tonumber(string.match(m:GetAttribute("ManHost") or "", "^Castle(%d+)$"))
 		if id and with and with[id] then
 			want[m] = BUILD.Fade.Carry
-		elseif id and floor and parts[id] and parts[id].Level > floor then
+		elseif id and (S.Near and S.Near[id] or floor and parts[id] and parts[id].Level > floor) then
 			want[m] = BUILD.Fade.Above
 		end
 	end
@@ -360,6 +383,22 @@ local function nope(why)
 	if why then say(why) end
 end
 
+-- phone: the next one hangs beside the one just placed, the way the last two went (else to the right), so that the tick alone builds on
+local function axis(d)
+	if math.abs(d.X) > math.abs(d.Z) then return Vector3.new(math.sign(d.X), 0, 0) end
+	return Vector3.new(0, 0, d.Z < 0 and -1 or 1)
+end
+local function onward(part)
+	local cf, size = Body.Hitbox(part)
+	local at = cf.Position
+	local function long(d) return math.abs(d:Dot(cf.RightVector)) * size.X + math.abs(d:Dot(cf.LookVector)) * size.Z end
+	local dir = axis(workspace.CurrentCamera.CFrame.RightVector)
+	local went = S.Put and at - S.Put
+	if went and went.Magnitude > 1 and (went - axis(went) * long(axis(went))).Magnitude < 1 then dir = axis(went) end
+	S.Put = at
+	S.World, S.Aim = Vector3.new(at.X, at.Y - size.Y / 2, at.Z) + dir * long(dir), nil
+end
+
 function Controller.Place()
 	if not S then return end
 	if S.Rolled then return task.spawn(Build.Confirm) end
@@ -395,6 +434,7 @@ function Controller.Place()
 		end
 	end)
 	nothing()
+	if ui.IsTouch() and not carry then onward(drop[#drop].Part) end
 	S.LastRow = nil
 	S.Quiet = { os.clock() + WORK.Quiet, screenPoint() }
 	if carry then ui.Hold(nil) end
@@ -942,7 +982,7 @@ local function step(dt)
 	local health = hum and hum.Health or 0
 	if st.Fight and Camera.On() and health < (S.Health or 0) - 0.5 then Controller.View(false) end -- (something bites you: back to yourself)
 	S.Health = health
-	if (S.Floor or S.Carry) and os.clock() > (S.Faded or 0) then -- (parts come and go, turrets are hung up)
+	if (S.Floor or S.Carry or S.Near or Camera.On()) and os.clock() > (S.Faded or 0) then -- (parts come and go, turrets are hung up)
 		S.Faded = os.clock() + 0.1
 		fade()
 	end
@@ -1001,13 +1041,14 @@ local function step(dt)
 			S.TickSig = tostring(good)
 			ui.Tick(good)
 		end
-		local move, pull
+		local move, pull, beside
 		local _, target = Build.Preview()
 		if S.Rolled and target then
-			move = toScreen(target.Position) + Vector2.new(0, HANDLE.Below)
+			local item = Build.Preview()
+			move, beside = under(target, item.Footprint)
 		elseif R then
 			local x, y, z = Grid.Centre(R.Row[1])
-			move = toScreen(Vector3.new(x, y - LEVEL / 2, z)) + Vector2.new(0, HANDLE.Below * 0.6)
+			move, beside = under(Body.Hitbox(R.Row[1]))
 			if S.Shape and Preview.Lines[S.Shape] then
 				local last = R.Row[#R.Row]
 				local lx, ly, lz = Grid.Centre(last)
@@ -1025,7 +1066,7 @@ local function step(dt)
 				if (pull - move).Magnitude < HANDLE.Size * 1.15 then pull = move + (pull - move).Unit * HANDLE.Size * 1.15 end
 			end
 		end
-		ui.Grips(move, pull)
+		ui.Grips(move, pull, beside)
 	else
 		ui.Grips(nil, nil)
 	end
@@ -1140,6 +1181,16 @@ local function newView()
 	return View.Open(Mirror.State().Plan.Parts, sides(), { Fov = cam.FieldOfView, Aspect = cam.ViewportSize.X / math.max(cam.ViewportSize.Y, 1) })
 end
 
+local function count()
+	local n = 0
+	for _ in pairs(Mirror.State().Plan.Parts) do n += 1 end
+	return n
+end
+local function leave(now)
+	local v = Camera.Leave(now)
+	if v then lastView, lastCount = v, count() end
+end
+
 function Controller.View(up) -- nil: the other one
 	if up == nil then up = not (S and Camera.On()) end
 	if not (S and Mirror.State().Fight) then above = up end
@@ -1148,7 +1199,7 @@ function Controller.View(up) -- nil: the other one
 		Camera.Rise(S.Floor and S.Floor * LEVEL or nil)
 		Camera.Enter(lastView or newView())
 	else
-		lastView = Camera.Leave()
+		leave()
 	end
 	feet()
 	ui.View(Camera.On())
@@ -1185,7 +1236,7 @@ function Controller.Open(shape)
 	S = { Turn = lastTurn, Hand = true, Open = os.clock() }
 	local thumbs = UIS.PreferredInput == Enum.PreferredInput.Touch
 	local first = next(Mirror.State().Plan.Parts) == nil
-	if first then lastView = nil end
+	if first or math.abs(count() - lastCount) >= BUILD.View.Again then lastView = nil end
 	local v = lastView or newView()
 	if thumbs then
 		local vp = workspace.CurrentCamera.ViewportSize
@@ -1219,7 +1270,7 @@ function Controller.Close()
 	if not S then return end
 	if S.Rolled then putAway() end
 	Fade.Set(nil)
-	lastView = Camera.Leave(not canBuild()) or lastView
+	leave(not canBuild())
 	closed = os.clock()
 	bind(false)
 	Ghost.Clear()
