@@ -90,6 +90,10 @@ local LOOK = {
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
 	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
+	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
+	FrogKing = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	HumanCannonball = function() return W.BodyRoot and W.BodyRoot.CFrame.Position end, -- (you)
 	BananaMonkey = function(k) local g = k.S.Groups.Monkey return k.S.Surf and g.To and g.To.Position end,
 }
 
@@ -197,7 +201,9 @@ end
 
 ---------------------------------------------------------------- one without a way
 do
-	print("JunkCannon: first person as before")
+	print("JunkCannon without its way: first person as before")
+	local way = W.Controllers:FindFirstChild("TurretPilots"):FindFirstChild("JunkCannon")
+	way.Name = "Nobody"
 	local R, run = start("JunkCannon", { Pilot = false })
 	run(1)
 	G.On(R)
@@ -211,6 +217,7 @@ do
 	ok(W.Player.CameraMode == Enum.CameraMode.Classic and next(G.Binds) == nil, "and off")
 	quiet("JunkCannon", R)
 	R.Stop()
+	way.Name = "JunkCannon"
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
@@ -333,6 +340,18 @@ if table.find(WAYS, "HumanCannonball") then
 	for _ = 1, 16 do both() end
 	ok(not Fx.Flying(me) and (root.CFrame.Position - home.Position).Magnitude < 3, "none for 0.6 s: it never happened")
 	W.OnServer = send
+	-- the server fires you before your own barrel is ready here (a click a little too soon): that flight is yours all the same
+	for _ = 1, 60 do both() end
+	k.My.Ready = k.Now + 0.45
+	words = #P.Words
+	P.Button(true)
+	both()
+	P.Button(false)
+	ok(not Fx.Flying(me), "not ready yet here")
+	for _ = 1, 12 do both() end
+	ok(Fx.Of(me) ~= nil and k.My.Ride == Fx.Of(me), "but there: you fly, and it is yours")
+	for _ = 1, 170 do both() end
+	ok(#P.Words > words and not Fx.Flying(me), "with a word at the end, and back in it")
 	-- got off in the air: it is over on your screen as soon as the server lets go of you
 	for _ = 1, 40 do both() end
 	P.Button(true)

@@ -36,7 +36,8 @@ return {
 			Flip = 0.32,          -- seconds a somersault takes
 			Stay = 0.3, Flat = 0.62, -- seconds on the ground: on your feet, and on your belly
 			Back = 0.62, Hop = 7, -- seconds on the rope, and studs high
-			Load = 0.12,          -- seconds in the barrel before it can fire again
+			Load = 0.12,          -- seconds in the barrel before it can fire again...
+			Early = 0.3,          -- ...and a click so many seconds too soon is kept until then
 			Toss = { 2, 1.5, 1.1, 0.45 }, -- a landing on your feet makes them jump: studs aside, studs high, so much higher for every somersault, seconds
 			Score = { Weight = 0.5, Aim = 0.45, Belly = 0.3 }, -- how much a landing counts; how much of that is where; how much of that is left on your belly
 			Glide = { 26, 40 },   -- studs the pointer goes for a radian of your hand: across, and away from you

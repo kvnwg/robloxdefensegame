@@ -51,7 +51,10 @@ end
 local Pilot = {}
 HumanCannonball.Pilot = Pilot
 
-function Pilot.Start(t) t.Air = t.Air or { Ready = 0 } end
+function Pilot.Start(t)
+	t.Air = t.Air or { Ready = 0 }
+	t.Air.Want = nil -- (when a click came too soon)
+end
 
 -- how good a place it is: how many are in reach of it, out of the most one could have had
 local function found(t, spot: Vector3): number
@@ -85,10 +88,11 @@ end
 function Pilot.Press(t, p, now)
 	local air, P = t.Air, t.A.Pilot
 	if air.Trip then
-		air.Trip:Flip()
+		if not air.Trip:Flip() then air.Want = now end
 		return
 	end
-	if now < air.Ready then return end
+	if now < air.Ready then air.Want = now return end
+	air.Want = nil
 	local far = math.sqrt(p.X * p.X + p.Y * p.Y)
 	local s = RideMath.Lasts(far, t.Range, P.Air)
 	local function over()
@@ -110,8 +114,12 @@ function Pilot.Press(t, p, now)
 	end
 end
 
-function Pilot.Step(t, p, _, dt)
-	local at = t:Ground(t.Foot.X + p.X, t.Foot.Z + p.Y)
+function Pilot.Step(t, p, now, dt)
+	local at, air = t:Ground(t.Foot.X + p.X, t.Foot.Z + p.Y), t.Air
+	if air.Want and not air.Trip and now >= air.Ready then
+		if now - air.Want < t.A.Pilot.Early then Pilot.Press(t, p, now) end
+		air.Want = nil
+	end
 	if t.Air.Trip then t.Air.Trip:Steer(at, dt) else t:Aim(at) end
 end
 

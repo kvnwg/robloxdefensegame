@@ -15,7 +15,7 @@ local FLIPS = { "FLIP!", "DOUBLE!", "TRIPLE!", "QUADRUPLE!" }
 local Way = { On = {} }
 
 function Way.Start(k)
-	-- Ride = the flight I began, Ready = when the barrel can fire again, Air = how far the camera is out there with me (0 to 1), Eye = where it was
+	-- Ride = the flight I began, Ready = when the barrel can fire again, Want = when I clicked too soon, Air = how far the camera is out there with me (0 to 1), Eye = where it was
 	k.Glide = nil
 	k.My = { Ready = k.Now + 0.1, Air = 0 }
 end
@@ -48,13 +48,16 @@ function Way.Press(k)
 		return
 	end
 	if mine() or k.Now < my.Ready then
+		my.Want = k.Now
 		k:Sound("RollTick", { Volume = 0.4 })
 		return
 	end
+	my.Want = nil
 	local far = math.sqrt(k.X * k.X + k.Y * k.Y)
 	local s = RideMath.Lasts(far, k.Range, P.Air)
 	my.Ride = HumanShotFx.Mine(s, RideMath.Lasts(far, k.Range, P.High), k.Spot, P.Flip)
 	if not my.Ride then return end
+	my.Shown = true
 	my.Land = { X = k.Spot.X, Z = k.Spot.Z }
 	my.Down, my.Home = false, false
 	k:Aim(k.Spot)
@@ -66,7 +69,7 @@ function Way.Press(k)
 end
 
 ---------------------------------------------------------------- what the server says
-function Way.On.Boom(k) return k.My.Ride ~= nil end
+function Way.On.Boom(k) return k.My.Ride ~= nil and k.My.Shown end
 function Way.On.Slam(k) return k.My.Down end
 function Way.On.Home() return true end -- (I plopped into it myself)
 
@@ -98,7 +101,18 @@ function Way.Step(k, dt)
 	local P, my, s, now = k.P, k.My, k.S, k.Now
 	local CAM = PilotAim.Cam(k)
 	local cf = PilotAim.Glide(k, dt)
+	if my.Want and not mine() and now >= my.Ready then
+		if now - my.Want < P.Early then Way.Press(k) end
+		my.Want = nil
+	end
 	local r, up = mine(), my.Ride and my.Ride.Up or 3
+	if r and r.Flips and not r.Seat and not my.Ride then -- (the server was quicker than I thought: that one is mine as well)
+		r.Mine, r.Flips = true, table.clone(r.Flips)
+		my.Ride, my.Land, my.Down, my.Home, my.Want, my.Shown, up = r, { X = r.To.X, Z = r.To.Z }, nil, nil, nil, nil, r.Up
+		k:Kick(-5, 0, 2.2)
+		k:Buzz("Burst")
+		k:Label("FLIP")
+	end
 	if r ~= my.Ride then r = nil end
 	if r and not r.Seat then
 		if now < r.At + r.S then

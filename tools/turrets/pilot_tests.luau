@@ -199,9 +199,10 @@ for _, id in ipairs(WAYS) do
 	ok(acts > before, "(this test would see its own act: %d)", acts)
 	acts = 0
 	local hands = Robot.Hands(W, W.Player, Robot.Brain(W, t, "Perfect", 3), 0.06)
-	local most, least = 0, 9
+	local most, least, began = 0, 9, false
 	steps(W, 20, function(dt) -- (monsters come in no fixed order here: it isn't the same game twice)
 		hands(W.Clock(), dt)
+		if not began then began, acts = t.Model:GetAttribute("Piloting") == true, 0 end -- (until the first press is there it goes on by itself)
 		keep()
 		local b = buff(W, t)
 		most, least = math.max(most, b), math.min(least, b)
@@ -353,6 +354,7 @@ print("the others")
 do
 	local W = world("JunkCannon")
 	local t = W.T
+	t.Item.Act.Pilot = nil -- (as it was before it had a way of its own)
 	crowd(W, 12)
 	ok(mount(W, t), "on a turret without a way")
 	ok(W.Pilots:Of(W.Player) == nil and t.Model:GetAttribute("PilotSkill") == nil, "it has a gunner, no pilot")
@@ -1591,6 +1593,20 @@ if table.find(WAYS, "HumanCannonball") then
 	while W.Clock() < from + 6 do tap(math.random(), -30) end
 	ok(count("Boom") <= 6 / (P.Air[1] + P.Stay + P.Back) + 1 and count("Boom") >= 2, "hammered: one trip after the other (%d in 6 s)", count("Boom"))
 	ok(count("Cough") == 0, "and it never coughs without a reason")
+	-- one click just before they are back in it: kept, and off they go; one long before: not
+	for _, early in ipairs({ 0.1, 0.5 }) do
+		steps(W, 3, function() at(math.random(), -30) end)
+		tap(0, -30)
+		local trip = act.Air.Trip
+		while act.Air.Trip and not (trip.Phase == "Back" and trip.At + trip.S - (W.Clock() + 1e6) < early) do
+			at(math.random(), -30)
+			steps(W, DT)
+		end
+		table.clear(got)
+		tap(0.2, -30)
+		steps(W, 1, function() at(math.random(), -30) end)
+		ok(count("Boom") == (early < P.Early and 1 or 0), "a click %.1f s too soon: %d shots", early, count("Boom"))
+	end
 	-- hands off: the dummy goes, never the pilot
 	table.clear(got)
 	steps(W, 9)
