@@ -100,5 +100,60 @@ section("CastleGiant", "two arms wake the tower", function()
 	clean(W, "castle giant, no tower")
 end)
 
+section("TwoDoors", "the second door", function()
+	local W = fresh()
+	local dps = W.DpsOf("TwoDoors")
+	local wall = W.Wall({ X = 0, Z = 3, W = 30, H = 12, D = 6 })
+	local shed = W.Wall({ X = 20, Z = -30, W = 10, H = 8, D = 10 })
+	local at = { Z = 3, Y = 12, Host = wall, Slot = 1 }
+	local obj = W.Turret1("TwoDoors", at)
+	local me = obj.Owner
+	steps(W, 0.5)
+	local door = state(obj, "Door")
+	ok(door and door.Y < 1 and door.Z < -8, "it stands in front of the wall by itself (%s)", tostring(door))
+	ok(W.Acts:Ask(me, obj.Id, { X = -12, Z = -40 }) and state(obj, "Door").X == -12, "the player says where")
+	local good, why = W.Acts:Ask(me, obj.Id, { X = 0, Z = -90 })
+	ok(not good and why == obj.Item.Act.Ask.Far, "not too far away (%s)", tostring(why))
+	good, why = W.Acts:Ask(me, obj.Id, { X = 20, Z = -30 })
+	ok(not good and why == obj.Item.Act.Ask.In, "not in a building (%s)", tostring(why))
+	ok(not W.Acts:Ask({}, obj.Id, { X = 0, Z = -30 }), "nobody else's")
+	for _, bad in ipairs({ { X = 0 / 0, Z = 0 }, { X = "a" }, 5, "x", { X = math.huge, Z = 0 } }) do ok(not W.Acts:Ask(me, obj.Id, bad), "nonsense") end
+	ok(not W.Acts:Ask(me, "nobody", { X = 0, Z = -30 }), "of a turret that is gone")
+	ok(state(obj, "Door").X == -12, "and it still stands where it was")
+	-- moved: the door stays; moved far away: it comes along
+	local entry = obj.Entry
+	W.Remove(obj)
+	obj = W.Turret1("TwoDoors", { X = 6, Z = 3, Y = 12, Host = wall, Slot = 1, Entry = entry })
+	steps(W, 0.2)
+	ok(state(obj, "Door").X == -12, "the turret moved a little: the door stays")
+	entry = obj.Entry
+	W.Remove(obj)
+	obj = W.Turret1("TwoDoors", { X = 100, Z = 40, Entry = entry })
+	steps(W, 0.2)
+	ok((state(obj, "Door") - V3(100, 0, 40)).Magnitude < 60, "far away: it comes along (%s)", tostring(state(obj, "Door")))
+	W.Remove(obj)
+	-- both doors work
+	W = fresh()
+	obj = W.Turret1("TwoDoors", { Z = 3 })
+	W.Shed = shed
+	local list = crowd(W, 30, dps * 1e4)
+	local blue = {}
+	W.Acts.WatchShow = nil
+	local t = W.Acts:Get(obj)
+	local show = t.Show
+	t.Show = function(self, name, ...)
+		if name == "Lick" then table.insert(blue, (...)) end
+		return show(self, name, ...)
+	end
+	steps(W, 20)
+	local n = 0
+	for _, b in ipairs(blue) do if b then n += 1 end end
+	ok(#blue >= 6 and math.abs(n - #blue / 2) <= 1, "they take turns (%d of %d)", n, #blue)
+	W.Remove(obj)
+	steps(W, 2.5)
+	for _, m in ipairs(list) do ok(not m.Gone, "nobody stays inside") end
+	clean(W, "two doors")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)

@@ -380,6 +380,13 @@ Audio.Sfx = {
 	GiantWake    = { Id = id(9112823563), Volume = 0.8, Speed = 0.8, Gap = 1, Layer = "GiantRoar" }, -- lava rumble, low: the tower wakes up
 	GiantRoar    = { Id = id(9113980319), Volume = 0.7, Speed = 0.6, Pitch = 0.04, Gap = 0.5 },      -- Giant Crab Monster Roar Growl 1 (PSE), low: ROAR
 	GiantClap    = { Id = id(118395612976324), Volume = 0.8, Speed = 0.7, Gap = 0.3, Layer = "GiantPunch" }, -- Cannon Blast, low: two hands as big as houses
+	DoorOpen     = { Id = id(9125626478), Volume = 0.55, Speed = 0.9, Pitch = 0.1, Gap = 0.1 },     -- lever clunk: the latch, and it flies open
+	DoorCarpet   = { Id = id(137081214744553), Volume = 0.6, Speed = 0.9, Pitch = 0.08, Gap = 0.1 }, -- whoosh: the carpet shoots out
+	DoorBite     = { Id = id(9119912427), Volume = 0.5, Speed = 1.3, Pitch = 0.1, Gap = 0.1 },      -- Table Impact Drop (PSE), quick: got them
+	DoorSlam     = { Id = id(9113225986), Volume = 0.8, Speed = 0.9, Pitch = 0.06, Gap = 0.1 },     -- Axe Impact Thuddy Hits (PSE): SLAM
+	DoorSpit     = { Id = id(15675055424), Volume = 0.7, Speed = 0.5, Pitch = 0.06, Gap = 0.1, Layer = "DoorOpen" }, -- cute pop, low: bleurgh
+	DoorHeap     = { Id = id(1837830640), Volume = 0.65, Speed = 1.25, Pitch = 0.06, Gap = 0.1, Layer = "GiantStones" }, -- BOOM-Mid Boom 04 (APM): furniture lands
+	DoorPiano    = { Id = id(9125819208), Volume = 0.5, Speed = 0.6, Pitch = 0.05, Gap = 0.2 },     -- metal clang, low: all the strings at once
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
