@@ -1,0 +1,221 @@
+--!nocheck
+-- bench.luau: what a new turret really does (docs/design-review/castle/TURRET-BUILD.md "Names both sides share"). Runs its real act
+-- through the real engine, EnemyService and Grit (harness.luau) against made-up hordes, and checks it against its number.
+--   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v]       from the repo root; -v lists its show messages
+-- For wall heights 0, 8 and 24: 300 small monsters (health = 1.5 s of its DPS), 10 big ones (8x) and a boss walk in over
+-- 45 s; those that stand at the wall for 7 s have got through. Then a lone boss, a crowd far tougher than the turret, and a
+-- wave that is easy for it.
+-- Limits: real DPS 0.75 to 1.25 of its number (lone boss at least 0.4); one hit at most 1.5 / 3 / 6 s of its DPS (small / elite /
+-- boss); never a monster gone with health left; something to see at least every 2 s; no errors.
+local process = require("@lune/process")
+local H = require("./harness")
+local realClock = os.clock
+local DT = 1 / 30
+
+local bad = 0
+local function row(ok, fmt, ...)
+	if not ok then bad += 1 end
+	print((ok and "  ok    " or "  FAIL  ") .. fmt:format(...))
+end
+
+-- One run. o = { Height, Kind = "Horde" | "Boss" | "Tough", Seconds, Seed } -> what was measured
+local function run(id, o)
+	local W = H.World({ Wave = 25, Seed = o.Seed or 1, Player = H.rbx.Vector3.new(0, 3, 60) })
+	local V3 = W.V3
+	W.StartTurrets()
+	local item = assert(W.Catalog.Get(id), "no turret " .. id)
+	assert(item.Act, id .. " is not one of the new turrets")
+	local dps = item.Stats.Damage * item.Stats.FireRate
+	local act = W.req("ServerScriptService/Services/Acts/" .. id)
+	local R = { Dps = dps, Real = 0, Reach = 0, Hard = { Normal = 0, Elite = 0, Boss = 0 }, Vanished = 0, Kills = 0, Through = 0, Hits = 0,
+		Idle = 0, Due = 0, Held = 0, Alive = 0, MostHeld = 0, Moved = 0, Cost = 0, Shows = {}, Bytes = 0, Fewest = math.huge, Early = 0 }
+
+	-- its own code's time (the damage it does included)
+	local raw = {}
+	for _, k in ipairs({ "Act", "Step" }) do
+		local fn = act[k]
+		if fn then
+			raw[k] = fn
+			act[k] = function(...)
+				local t0 = realClock()
+				local out = fn(...)
+				R.Cost += realClock() - t0
+				return out
+			end
+		end
+	end
+
+	-- the castle: a wall with the turret on it (height 0: it stands on the ground in front of one)
+	local wall = W.Wall({ X = 0, Z = o.Height > 0 and 0 or 12, W = 60, H = math.max(o.Height, 8), D = 10 })
+	local obj = W.Turret1(id, { X = 0, Z = 0, Y = o.Height, Host = o.Height > 0 and wall or nil, Slot = o.Height > 0 and 1 or nil })
+	W.Step(DT)
+	local t = assert(W.Acts:Get(obj), "the engine has no act running for " .. id)
+	R.Due = t._purse * dps -- (the second of DPS a turret comes with)
+
+	-- every hit, as EnemyService gets it
+	local hitsOn, lastSeen = {}, nil
+	local damage, move = W.Enemy.Damage, W.Enemy.Move
+	function W.Enemy:Damage(m, amount, source)
+		local before = m.Health
+		local mine = source and source.Taker == obj
+		local a, b = damage(self, m, amount, source)
+		if mine and m.Health < before then
+			local s = amount / (dps * (obj.Model:GetAttribute("DpsFactor") or 1))
+			local kind = m.Data.IsBoss and "Boss" or m.Elite and "Elite" or "Normal"
+			R.Hard[kind] = math.max(R.Hard[kind], s)
+			R.Real += before - math.max(m.Health, 0)
+			R.Hits += 1
+			hitsOn[m] = (hitsOn[m] or 0) + 1
+			lastSeen = W.Clock()
+			if m.Health <= 0 then
+				R.Kills += 1
+				R.Fewest = math.min(R.Fewest, hitsOn[m])
+				-- dead after fewer hits than its health is worth?
+				if hitsOn[m] < math.floor(m.MaxHealth / (dps * (obj.Model:GetAttribute("DpsFactor") or 1)) / W.req("ReplicatedStorage/Shared/Util/TurretRules").Cap(m.Data.IsBoss, m.Elite ~= nil) + 1e-6) then R.Early += 1 end
+			end
+		end
+		return a, b
+	end
+	function W.Enemy:Move(...)
+		local studs, secs = move(self, ...)
+		R.Moved += studs or 0
+		return studs, secs
+	end
+	W.Acts.WatchShow = function(_, name, size)
+		R.Shows[name] = (R.Shows[name] or 0) + 1
+		R.Bytes += size
+		lastSeen = W.Clock()
+	end
+
+	-- the monsters
+	local plan = {}
+	if o.Kind == "Horde" then
+		for i = 1, 300 do table.insert(plan, { At = (i - 1) * 0.15, Health = dps * 1.5 }) end
+		for i = 1, 10 do table.insert(plan, { At = i * 4, Health = dps * 12, Size = 2, Elite = i % 2 == 0 and "Armored" or nil }) end
+		table.insert(plan, { At = 20, Health = dps * 40, Size = 4, Boss = true, Speed = 9 })
+	elseif o.Kind == "Boss" then
+		table.insert(plan, { At = 0, Health = dps * 1e6, Size = 4, Boss = true, Speed = 9 })
+	elseif o.Kind == "Easy" then
+		for i = 1, 300 do table.insert(plan, { At = (i - 1) * 0.15, Health = dps * 0.1 }) end
+	else
+		for i = 1, 80 do table.insert(plan, { At = (i - 1) * 0.1, Health = dps * 20 }) end
+	end
+	table.sort(plan, function(a, b) return a.At < b.At end)
+
+	local start, at, known, stood = W.Clock(), 1, {}, {}
+	local gone = {}
+	while W.Clock() - start < o.Seconds do
+		local now = W.Clock() - start
+		while plan[at] and plan[at].At <= now do
+			local p = plan[at]
+			at += 1
+			local m = W.Spawn({ Health = p.Health, Size = p.Size, Boss = p.Boss, Elite = p.Elite, Speed = p.Speed,
+				Offset = V3((at * 37 % 21) - 10, 0, 0) })
+			known[m] = true
+		end
+		W.Step(DT)
+		local alive = 0
+		for m in pairs(known) do
+			if not W.Enemy:IsAlive(m) then
+				if m.Health > 0 then R.Vanished += 1 end
+				known[m] = nil
+			else
+				alive += 1
+				if m.Gone then
+					gone[m] = (gone[m] or 0) + DT
+					if gone[m] > 2.2 then R.Vanished += 1 gone[m] = -1e9 end
+				else
+					gone[m] = nil
+				end
+				if m.Held then R.Held += DT end
+				if m.Ground.Z > -14 and (o.Kind == "Horde" or o.Kind == "Easy") then
+					stood[m] = (stood[m] or 0) + DT
+					if stood[m] > (m.Data.IsBoss and 20 or 7) then
+						R.Through += 1
+						known[m] = nil
+						W.Enemy:Despawn(m)
+					end
+				end
+			end
+		end
+		R.Alive += alive * DT
+		R.MostHeld = math.max(R.MostHeld, (W.Enemy:HeldCount()))
+		if #t._list > 0 then
+			R.Reach += DT
+			R.Due += t.Dps * DT
+			lastSeen = lastSeen or W.Clock()
+			R.Idle = math.max(R.Idle, W.Clock() - lastSeen)
+		else
+			lastSeen = nil
+		end
+		if at > #plan and next(known) == nil then break end
+	end
+	R.Time = W.Clock() - start
+	R.Problems, R.Lost, R.Factor = W.Problems(), t._lost or 0, obj.Model:GetAttribute("DpsFactor") or 1
+	R.Share = R.Real / math.max(R.Due, 1e-9) -- of its DPS of the moment (height, grown: the number its tag shows)
+	R.Card = R.Real / math.max(R.Reach, DT) / dps -- of the number on its card
+	R.Height = t.Height
+	for k, fn in pairs(raw) do act[k] = fn end
+	return R
+end
+
+local function short(n)
+	for _, u in ipairs({ { 1e24, "Sp" }, { 1e21, "Sx" }, { 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }) do
+		if n >= u[1] then return ("%.3g%s"):format(n / u[1], u[2]) end
+	end
+	return ("%.4g"):format(n)
+end
+
+local function problems(R)
+	for _, p in ipairs(R.Problems) do row(false, "error: %s", p) end
+end
+
+local function check(id, verbose)
+	local t0 = realClock()
+	local head
+	for _, h in ipairs({ 0, 8, 24 }) do
+		local R = run(id, { Kind = "Horde", Height = h, Seconds = 100 })
+		if not head then
+			head = true
+			print(("%s: %s DPS"):format(id, short(R.Dps)))
+		end
+		row(R.Share >= 0.75 and R.Share <= 1.25, "wall %2d: does %.2f of its DPS%s over %d s with monsters in reach; %d killed, %d got through",
+			h, R.Share, R.Factor ~= 1 and (" of the moment (x%.2f up there: %.2f of its card)"):format(R.Factor, R.Card) or "", R.Reach, R.Kills, R.Through)
+		row(R.Hard.Normal <= 1.5 + 1e-6 and R.Hard.Elite <= 3 + 1e-6 and R.Hard.Boss <= 6 + 1e-6,
+			"         hardest hit %.2f s of DPS (elite %.2f, boss %.2f), %.1f hits a second", R.Hard.Normal, R.Hard.Elite, R.Hard.Boss, R.Hits / math.max(R.Reach, 1))
+		row(R.Vanished == 0 and R.Early == 0, "         %d gone with health left", R.Vanished + R.Early)
+		row(R.Idle <= 2, "         longest time with nothing to see %.1f s", R.Idle)
+		row(R.Lost == 0, "         shows %.1f a second, %d bytes a second, %d over the limit", (function() local n = 0 for _, k in pairs(R.Shows) do n += k end return n / R.Time end)(), R.Bytes / R.Time, R.Lost)
+		print(("        held %.1f%% of the monsters' time (at most %d at once), moved %d studs in all; its code %.2f ms a second"):format(
+			100 * R.Held / math.max(R.Alive, 1e-6), R.MostHeld, R.Moved, 1000 * R.Cost / R.Time))
+		if verbose then for name, n in pairs(R.Shows) do print(("        show %s x%d"):format(name, n)) end end
+		problems(R)
+	end
+	local B = run(id, { Kind = "Boss", Height = 8, Seconds = 45 })
+	row(B.Share >= 0.4 and B.Share <= 1.25, "lone boss: %.2f of its DPS, hardest hit %.2f s, longest pause %.1f s", B.Share, B.Hard.Boss, B.Idle)
+	problems(B)
+	local T = run(id, { Kind = "Tough", Height = 8, Seconds = 60 })
+	row(T.Vanished == 0 and T.Early == 0 and T.Hard.Normal <= 1.5 + 1e-6,
+		"far tougher monsters (20 s of its DPS each): none gone with health left, %d killed%s, hardest hit %.2f s", T.Kills,
+		T.Kills > 0 and (", with at least %d hits each"):format(T.Fewest) or "", T.Hard.Normal)
+	row(T.Share <= 1.25, "         does %.2f of its DPS to them", T.Share)
+	problems(T)
+	local E = run(id, { Kind = "Easy", Height = 8, Seconds = 100 })
+	print(("        an easy wave (300 monsters worth 0.1 s of its DPS each): kills %d, the last after %d s"):format(E.Kills, E.Time))
+	problems(E)
+	print(("        (%.0f s to run)"):format(realClock() - t0))
+end
+
+local ids, verbose = {}, false
+for _, a in ipairs(process.args) do
+	if a == "-v" then verbose = true elseif a == "all" then
+		for _, item in ipairs(H.World().Catalog.Everything) do if item.Act then table.insert(ids, 1, item.Id) end end
+	else table.insert(ids, a) end
+end
+if #ids == 0 then
+	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v]")
+	process.exit(1)
+end
+for _, id in ipairs(ids) do check(id, verbose) end
+print(bad == 0 and "all good" or (bad .. " checks failed"))
+process.exit(bad == 0 and 0 or 1)

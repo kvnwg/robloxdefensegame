@@ -4,7 +4,7 @@
 -- ground, one lane), pathfinding (straight lines), placed structures (boxes, with the real Util.TurretSight), players
 -- (one, who can't die), augments, luck and weather (none).
 --   local H = require("./harness")
---   local W = H.World({ Wave = 25, Seed = 1, Player = Vector3 })   a fresh server
+--   local W = H.World({ Wave = 25, Seed = 1, Player = Vector3, Turrets = { test-only items }, GameConfig = { changes } })   a fresh server
 --   W.Enemy, W.Turret, W.Acts, W.Place, W.Catalog, W.req("ReplicatedStorage/Shared/Util/Grit"), W.V3
 --   W.Step(dt)                     one frame
 --   W.Spawn({ Health, Speed, Size, Boss, Elite, Flying, At, ... }) -> state
@@ -248,13 +248,15 @@ function H.World(o)
 		local s = item.ModelScale or 1
 		local size = V3(4 * s, 5 * s, 4 * s)
 		local model = make("Model", id, workspace)
-		return add({ Id = "t" .. nextId, Model = model, Item = item, Entry = { ItemId = id, Mutation = t.Mutation, Trait = t.Trait }, Stats = stats,
+		return add({ Id = "t" .. nextId, Model = model, Item = item, Entry = t.Entry or { ItemId = id, Mutation = t.Mutation, Trait = t.Trait }, Stats = stats,
 			Category = "Turret", Kind = "Turret", Owner = player, Size = size, Children = {}, Host = t.Host, Mount = t.Mount, Slot = t.Slot,
 			CFrame = CFrame.new(t.X or 0, (t.Y or 0) + size.Y / 2, t.Z or 0) * CFrame.Angles(0, math.rad(t.Yaw or 0), 0),
 			Health = stats.Health or 1, MaxHealth = stats.Health or 1, Kills = 0, RunStat = { Damage = 0, Kills = 0 } })
 	end
 
 	-- the services under test
+	for k, v in pairs(o.GameConfig or {}) do W.req("ReplicatedStorage/Shared/Data/GameConfig")[k] = v end
+	for _, item in ipairs(o.Turrets or {}) do W.Module("ReplicatedStorage/Shared/Turrets", item.Id, item) end
 	W.Catalog = W.req("ReplicatedStorage/Shared/Util/ItemCatalog")
 	local Enemy = W.req("ServerScriptService/Services/EnemyService")
 	W.Enemy = Enemy

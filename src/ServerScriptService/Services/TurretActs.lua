@@ -283,6 +283,7 @@ end
 
 -- Hits one monster with `seconds` of the turret's DPS, paid from the purse (or opts.Shot). It gets less when the purse has
 -- less, and never more than the hit limit (the rest goes back). Returns the seconds paid and whether it died.
+-- A monster that needed less leaves the rest in the shot, or it hops on (D8 Spill).
 -- opts = { Shot, Kind ("Fire", "Lightning", ... Data.TurretActRules Kinds), Single (a front shield blocks part of it), From }
 function T:Hurt(m, seconds: number, opts): (number, boolean)
 	local taken = m.Gone and m.Gone.By == self.Obj and EnemyService:IsAlive(m)
@@ -303,7 +304,10 @@ function T:Hurt(m, seconds: number, opts): (number, boolean)
 	local at = m.Position
 	local cut, killed, over = strike(self, m, there * f, opts)
 	if cut > 0 then pay(-cut / f) end
-	if over > 0 then hop(self, at, over, { [m] = true }, opts) end
+	if over > 0 then
+		-- what it didn't need: a boulder keeps it and rolls on with it; anything else hops to the next monster
+		if shot then pay(-over / f) else hop(self, at, over, { [m] = true }, opts) end
+	end
 	return there - cut / f, killed
 end
 
@@ -543,7 +547,10 @@ function T:Show(name: string, ...)
 	local now = os.clock()
 	if now - self._showAt >= 1 then self._showAt, self._shows = now, 0 end
 	self._seenAt = now
-	if self._shows >= SHOW.PerTurret then return end
+	if self._shows >= SHOW.PerTurret then
+		self._lost = (self._lost or 0) + 1 -- (the bench reports it)
+		return
+	end
 	self._shows += 1
 	local msg, args = { self.ShowId, name }, table.pack(...)
 	local size = 11 + #name + 5
@@ -627,6 +634,13 @@ function T:_look(now)
 	self._lookAt = now
 end
 
+-- A wave starts for it: once for each wave, also when it is moved in the middle of one.
+local function startWave(t, n)
+	t.Waves += 1
+	t._wave = n
+	if t._act.WaveStart then safe(t, "WaveStart", t._act.WaveStart, t, n) end
+end
+
 local nextShowId = 0
 local function add(obj)
 	local folder = script.Parent:FindFirstChild("Acts")
@@ -652,19 +666,18 @@ local function add(obj)
 	live[obj] = t
 	t:_look(now)
 	local saved = type(obj.Entry) == "table" and type(obj.Entry.Act) == "table" and obj.Entry.Act or nil
-	if saved then t.Waves = tonumber(saved.W) or 0 end
+	if saved then t.Waves, t._wave = tonumber(saved.W) or 0, tonumber(saved.N) end
 	if act.Start then safe(t, "Start", act.Start, t) end
 	if saved and type(saved.S) == "table" and act.Load then safe(t, "Load", act.Load, t, saved.S) end
-	if act.WaveStart and RunState:GetAttribute("WaveLive") == true then
-		safe(t, "WaveStart", act.WaveStart, t, tonumber(RunState:GetAttribute("Wave")) or 1) -- (placed in the middle of a wave)
-	end
+	local n = tonumber(RunState:GetAttribute("Wave")) or 1
+	if RunState:GetAttribute("WaveLive") == true and t._wave ~= n then startWave(t, n) end -- (placed in the middle of a wave)
 end
 
 -- What a turret keeps when it is moved, falls or is in a checkpoint (its entry's Act; picking it up starts it again)
 local function save(t)
 	local S = t._act.Save and safe(t, "Save", t._act.Save, t) or nil
 	if type(t.Obj.Entry) == "table" and (t._act.Save or t.Waves > 0) then
-		t.Obj.Entry.Act = { W = t.Waves, S = type(S) == "table" and S or nil }
+		t.Obj.Entry.Act = { W = t.Waves, N = t._wave, S = type(S) == "table" and S or nil }
 	end
 end
 
@@ -736,10 +749,10 @@ local function wave()
 	for _, t in pairs(live) do
 		if on then
 			t._purse = t._bank * PURSE.StartShare
-			t.Waves += 1
+			startWave(t, n)
+		elseif t._act.WaveEnd then
+			safe(t, "WaveEnd", t._act.WaveEnd, t, n)
 		end
-		local fn = on and t._act.WaveStart or not on and t._act.WaveEnd
-		if fn then safe(t, on and "WaveStart" or "WaveEnd", fn, t, n) end
 		save(t)
 	end
 end

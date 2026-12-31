@@ -1,5 +1,5 @@
 -- Rock Goat (Shared.Turrets.RockGoat): lowers its head, butts a boulder in an arc into the crowd; it lands with a thump, then
--- rolls on, off walls, and every monster it rolls into takes half of what the boulder has left.
+-- rolls on, off walls, and every monster it rolls into takes half of what the boulder has left. It breaks on a boss.
 -- Shows: Butt(where it aims, seconds) as it winds up; Rock(from, seconds in the air, how high the arc goes, corners of the way
 -- it rolls (Util.ActPath), seconds it rolls); Thump(where, monsters hit) when it lands.
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
@@ -29,10 +29,10 @@ local function throw(t, target, aim)
 	t:Show("Rock", muzzle, air, 3 + flat.Magnitude * 0.12, way, roll)
 end
 
--- it gives every monster it meets half of what it has left
+-- it gives every monster it meets half of what it has left; on a boss it breaks, and gives it all
 local function knock(t, rock, m)
 	rock.Hit[m] = true
-	t:Hurt(m, rock.Shot.Left * t.A.Keep, { Shot = rock.Shot, From = rock.At })
+	t:Hurt(m, rock.Shot.Left * (m.Data.IsBoss and 1 or t.A.Keep), { Shot = rock.Shot, From = rock.At })
 end
 
 function RockGoat.Act(t)

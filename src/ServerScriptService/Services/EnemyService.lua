@@ -543,11 +543,11 @@ end
 -- the wave, and comes back where it was when the time is over (onBack(state) then), whatever happens to the one that took
 -- it (Release brings it back early). While it is away nothing can target or hurt it but `by`, the placed turret that took
 -- it (source.Taker). Attributes for clients: HoldKind "Gone", HoldUntil and GoneKind = `kind`. Returns the seconds it is
--- gone, or 0: bosses and Tanks are never taken, nor one in the air, underground or with no grit left.
+-- gone, or 0: bosses and Tanks are never taken, nor one in the air, underground, with no grit left or only just back.
 function EnemyService:Take(state, kind: string, seconds: number, by, onBack): number
 	if not enemies[state.Model] or state.Burrowed or state.Knock or state.Gone or state.Frozen or not (seconds > 0) then return 0 end
 	local now = os.clock()
-	if state.Data.IsBoss or state.NoStop or state.NoFling or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
+	if state.Data.IsBoss or state.NoStop or state.NoFling or now < (state.NextTake or 0) or (not state.Held and heldCount >= Grit.MaxHeld(count)) then
 		shrug(state, now)
 		return 0
 	end
@@ -575,7 +575,7 @@ end
 -- A taken monster is back on the lane, where it was (a structure placed there meanwhile pushes it out: pushOut).
 local function comeBack(state, now)
 	local gone = state.Gone
-	state.Gone = nil
+	state.Gone, state.NextTake = nil, now + (TurretActRules.Hit.TakeAgain or 0)
 	if not enemies[state.Model] then return end
 	targetable[state.Model] = state
 	state.HoldUntil = math.min(state.HoldUntil or now, now)

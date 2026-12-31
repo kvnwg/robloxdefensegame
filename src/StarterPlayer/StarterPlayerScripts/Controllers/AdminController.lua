@@ -406,7 +406,7 @@ local function buildItems(page)
 	local c1 = card(page, 1, nil, nil)
 	local l1 = line(c1, 1)
 	local kindW = 128
-	local search = input(l1, 1, UDim2.new(1, -(kindW * 3 + GAP * 3 + SLACK), 0, H), "Search " .. #ItemCatalog.All .. " items")
+	local search = input(l1, 1, UDim2.new(1, -(kindW * 3 + GAP * 3 + SLACK), 0, H), "Search " .. #ItemCatalog.Everything .. " items")
 	local kindBtns = {}
 	local rebuild
 	for i, k in ipairs(KINDS) do

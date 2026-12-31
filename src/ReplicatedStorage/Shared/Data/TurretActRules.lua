@@ -28,8 +28,9 @@ return {
 
 	-- No instant kills: one hit never does more than this many seconds of the turret's DPS to one monster, whatever it looks
 	-- like (eaten, crushed, dropped, in the bin). Only running out of health kills. A monster that was taken away (eaten,
-	-- lifted, abducted) and has health left comes back out, hurt, within MaxGone seconds; that time is paid from its Grit.
-	Hit = { Normal = 1.5, Elite = 3, Boss = 6, MaxGone = 2 },
+	-- lifted, abducted) and has health left comes back out, hurt, within MaxGone seconds; that time is paid from its Grit, and
+	-- nothing takes it again for TakeAgain seconds.
+	Hit = { Normal = 1.5, Elite = 3, Boss = 6, MaxGone = 2, TakeAgain = 3 },
 
 	-- Growers (Act.Grow): share of the DPS they start with and the most they can reach; the card shows the DPS of the moment
 	-- (model attribute DpsFactor). "Higher = harder" (Act.Height) is the same: From on the ground, To from Height studs up.
