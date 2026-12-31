@@ -422,6 +422,14 @@ Audio.Sfx = {
 	MoonLand     = { Id = id(1837830640), Volume = 1, Speed = 0.55, Gap = 0.5, Layer = "MoonQuake" }, -- BOOM-Mid Boom 04 (APM), very low: the moon is down
 	MoonQuake    = { Id = id(9125484526), Volume = 0.9, Speed = 0.7, Gap = 0.5, Layer = "GlobeFall" }, -- Deep Hits Big Reverberant Booms (PSE), low
 	MoonHome     = { Id = id(137418155440140), Volume = 0.6, Speed = 0.6, Gap = 0.5 },               -- WX_Wind_Gust_Strong_02, very low: and off home
+	WhaleSong    = { Id = id(6875748361), Volume = 0.4, Speed = 0.62, Pitch = 0.08, Gap = 3 },       -- Viking War Horn, slow: it sings
+	WhaleDive    = { Id = id(9125640290), Volume = 0.8, Speed = 0.5, Pitch = 0.08, Gap = 0.3 },      -- Magic Poofs (PSE), very low: under it goes
+	WhaleBlow    = { Id = id(137418155440140), Volume = 0.6, Speed = 1.9, Pitch = 0.1, Gap = 0.2 },  -- WX_Wind_Gust_Strong_02, very fast: it blows
+	WhaleRumble  = { Id = id(1837834264), Volume = 0.7, Speed = 2.6, Gap = 0.5 },                    -- REVERSE HARD STOP-Noise Build 03 (APM), fast: the ground swells
+	WhaleLeap    = { Id = id(137418155440140), Volume = 1, Speed = 0.95, Gap = 0.4, Layer = "WhaleCall" }, -- WX_Wind_Gust_Strong_02: out it comes
+	WhaleCall    = { Id = id(6875748361), Volume = 0.55, Speed = 0.9, Gap = 0.5 },                   -- Viking War Horn, a little slow: wheee
+	WhaleFlop    = { Id = id(1837830640), Volume = 1, Speed = 0.68, Gap = 0.4, Layer = "WhaleWash" }, -- BOOM-Mid Boom 04 (APM), low: flat on its belly
+	WhaleWash    = { Id = id(137418155440140), Volume = 0.9, Speed = 0.75, Gap = 0.4, Layer = "FrogSplat" }, -- WX_Wind_Gust_Strong_02, low: and what it throws up
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
