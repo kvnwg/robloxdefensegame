@@ -30,11 +30,11 @@ local SCENES = {
 	-- all four in one small castle
 	Four = {
 		Parts = {
-			{ "Room", -4, 0, 0, 0, "Marble", nil, "MarbleFortress" }, { "TowerSquare", 4, 1, 0, 0, "Marble", nil, "StoneKeep" }, { "Room", -12, 0, 0, 0, "Marble", nil, "ClayBrickWall" },
-			{ "TowerRound", -20, 0, 0, 0, "Marble" }, { "TowerRound", -20, 0, 1, 0, "Marble", "Pointed", "LogHut" }, { "Wall", 10, 2, 0, 0, "Marble" }, { "Room", -12, 0, 1, 0, "Marble" },
+			{ "TowerSquare", -3, 0, 0, 0, "Marble", nil, "StoneKeep" }, { "Room", 3, 0, 0, 0, "Marble", nil, "MarbleFortress" }, { "Room", -11, 0, 0, 0, "Marble", nil, "ClayBrickWall" },
+			{ "TowerRound", -19, 0, 0, 0, "Marble" }, { "TowerRound", -19, 0, 1, 0, "Marble", "Pointed", "LogHut" }, { "Wall", 11, 0, 0, 0, "Marble" }, { "Room", -11, 0, 1, 0, "Marble" },
 		},
-		Turrets = { { "RockGoat", 1, -4, -4 }, { "LogRoller", 6, 0, 0 }, { "PopcornPot", 7, -3, -4 }, { "ChickenCoop", 1, 4, -4 } },
-		View = { cam = { 34, 30, -62 }, at = { -8, 11, -4 }, fov = 46 },
+		Turrets = { { "LogRoller", 7, 5, -4 }, { "RockGoat", 2, 4, -4 }, { "PopcornPot", 7, -4, -4 }, { "ChickenCoop", 6, 0, 0 } },
+		View = { cam = { 28, 30, -71 }, at = { 1, 11.5, -8 }, fov = 46 },
 	},
 }
 

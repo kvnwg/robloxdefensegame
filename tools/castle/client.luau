@@ -481,7 +481,12 @@ function C.Shot()
 		local id, body = m:GetAttribute("CastleId"), W.Shared("Util", "CastleBody")
 		local part = C.Mirror.State().Plan.Parts[id]
 		if not part then return end
-		local at, list = body.Cells(part), table.clone(W.Shared("Util", "CastleSketch").Of(part.Shape, m:GetAttribute("Style"), S.CS:Ways().Cuts[id]))
+		local at, cuts = body.Cells(part), S.CS:Ways().Cuts[id]
+		if cuts.Pointed and not string.match(m:GetAttribute("Seams") or "", "P$") then -- (it makes way for the turret in the hand)
+			cuts = table.clone(cuts)
+			cuts.Pointed = nil
+		end
+		local list = table.clone(W.Shared("Util", "CastleSketch").Of(part.Shape, m:GetAttribute("Style"), cuts))
 		local kind = W.Shared("Util", "RoomRules").KindOf({ Room = m:GetAttribute("Room") })
 		if kind then
 			local spots = {}

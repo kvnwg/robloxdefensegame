@@ -640,19 +640,22 @@ local function castle()
 	return GameConfig.Castle.On and require(script.Parent.CastleBuildController) or nil
 end
 
--- a pointed roof would hide the turret in your hand (it goes when one stands there): see-through as long as it is over it
-local roofed = nil
+-- A pointed roof would hide the turret in your hand, and makes way for it once it stands there: it is off already while you hold one over it
+-- (on this screen only: what its cubes are drawn by, Util.CastleSeams, without the roof)
+local roofed = nil -- { Model, Was, Now, Carry }
 local function open(host)
-	local m = host and host:GetAttribute("Roof") == "Pointed" and host or nil
-	if m == roofed then return end
-	roofed = m
-	local c = castle()
-	if not c or c.IsOpen() then return end -- (its screen has its own)
-	local Fade = require(script.Parent.CastleFade)
-	Fade.Set(m and { [m] = require(RS.Shared.Data.CastleBuild).Fade.Carry } or nil)
-	RunService:BindToRenderStep("BuildFade", Enum.RenderPriority.Camera.Value + 2, function(dt)
-		if not Fade.Step(dt) then RunService:UnbindFromRenderStep("BuildFade") end
-	end)
+	local r = roofed
+	if r and r.Model == host and host:GetAttribute("Seams") == r.Now then return end
+	if r then
+		roofed = nil
+		-- (something stands on it by now: the server has taken the roof off for good)
+		if r.Model:GetAttribute("Seams") == r.Now and r.Model:GetAttribute("Carry") == r.Carry then r.Model:SetAttribute("Seams", r.Was) end
+	end
+	local was = host and host:GetAttribute("Seams")
+	local now = type(was) == "string" and string.match(was, "^(.-);?P$")
+	if not now then return end
+	roofed = { Model = host, Was = was, Now = now, Carry = host:GetAttribute("Carry") }
+	host:SetAttribute("Seams", now)
 end
 
 -- the turret in your hand hangs at cf now (on = the castle part it hangs on): what it would work with there. nil: nowhere

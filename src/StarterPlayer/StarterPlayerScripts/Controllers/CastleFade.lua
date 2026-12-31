@@ -1,7 +1,7 @@
 -- CastleFade: models of the castle (and what is mounted on them) see-through on this screen, for the build screen (helper, no Start; docs/
 -- design-review/castle/BUILD.md part G): the storeys over the floor one builds on, what is being carried away.
 --   Set(list?)   { [Model] = 0..1 how see-through }: these and no others; nil: none
---   Step(dt)     every frame; they come and go in Data.CastleBuild.Fade.Seconds; true: there is something to do still
+--   Step(dt)     every frame; they come and go in Data.CastleBuild.Fade.Seconds
 -- A model gets the attribute Fade (nil when it is whole again) for whoever draws it in cubes, and its parts LocalTransparencyModifier.
 local RS = game:GetService("ReplicatedStorage")
 local FADE = require(RS:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("CastleBuild")).Fade
@@ -42,7 +42,6 @@ function CastleFade.Step(dt)
 			list[m] = nil
 		end
 	end
-	return next(list) ~= nil
 end
 
 return CastleFade

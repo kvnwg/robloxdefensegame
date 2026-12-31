@@ -230,6 +230,40 @@ check("on the grass: none", Links.Count() == 0)
 B.Stop()
 C.Step(0.3)
 check("put away: none", Links.Count() == 0)
+-- a pointed roof makes way for it
+do
+	local tower = build("Room", 20, 4, 0, { Roof = "Pointed" })
+	C.Step(0.3)
+	local function roof()
+		for _, m in ipairs(W.Workspace.Placed:GetChildren()) do
+			if m:GetAttribute("CastleId") == tower then return string.match(m:GetAttribute("Seams") or "", "P$") ~= nil end
+		end
+	end
+	check("it has its roof", roof() == true)
+	B.Begin(S.bags[C.Me].Inventory[1])
+	C.Look(V3(70, 45, -52), V3(50, 4, 14))
+	C.Point(V3(54, 12.1, 18))
+	C.Step(0.5)
+	check("a turret held over it: the roof is off", roof() == false)
+	C.Point(V3(50, 0, -20))
+	C.Step(0.5)
+	check("not over it any more: on again", roof() == true)
+	C.Point(V3(54, 12.1, 18))
+	C.Step(0.5)
+	if touch then -- (its PLACE button is in another script)
+		S.PS:Place(C.Me, S.bags[C.Me].Inventory[1].Uid, { HostId = "Castle" .. tower, Mount = { Face = "Top", U = 0, V = 0 } })
+		S.flush()
+	else
+		C.Click()
+	end
+	C.Step(0.5)
+	local stands = 0
+	for _, o in pairs(S.PS:GetAll()) do if o.Item.Category == "Turret" then stands += 1 end end
+	B.Stop()
+	C.Step(0.5)
+	check("it stands there", stands == 1, stands)
+	check("and the roof stays off", roof() == false)
+end
 local left = 0
 for _, p in ipairs(W.Workspace:FindFirstChild("CastleLinks") and W.Workspace.CastleLinks:GetChildren() or {}) do left += 1 end
 check("no cube is left", left == 0, left)
