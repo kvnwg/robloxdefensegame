@@ -534,7 +534,16 @@ How, numbers and pictures: `castle/turrets/NOTE.md` "Many shows at once".
 The Fisherman (hook one, swing it, drop it on the others), Jack-in-the-Box (turn his handle in circles, POP), Hornet Hive (the swarm is your cursor), The Frog King (tongue, then JUMP and bounce).
 Films and critique: `docs/design-review/piloting/NOTE.md` "The Rares". New: `Util.PilotMoves` (something that goes after your pointer, the same on server and client), `Controllers.PilotAim` (camera
 over the shoulder, the spot in the middle), `TurretFx.Heads`, `k:Label(text)` (the button's word changes). With a pilot the hive needs 10 kills or 150 stings for a new hornet.
-- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the cap of 2.25x total damage comes with the next lot of ways.
+- **Known:** on phones Jack's box lies partly under the menu tiles and the POP button (being fixed); the hive is still off (1.34x idle without a wall, 2.35x perfect on a 24-stud wall).
+
+### Piloting: the other Commons and Uncommons (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Rock Goat (hold for a run-up, the further the ring the bigger the boulder), Spring Glove (a line shows who you hit and where they fly), Giant Mousetrap (hold it open, let go before the cheese is gone), Log
+Roller (the fourth log sends them all rolling: TIMBER!), Popcorn Pot (keep the heat in the gold), Banana Monkey (he surfs from banana to banana), Giant Yo-Yo (a flail on a string), Chicken Coop (draw a line
+of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. Table of damage and critique: `docs/design-review/piloting/NOTE.md`.
+- **Total damage:** `Act.Pilot.Crowd` (the share paid for hitting many at once) makes the gauge true: about 1.5x idle, 2x average, at most about 2.25x perfect of the same turret with nobody on it. Measure
+  and set it with `bench.luau <Id> -pAll`.
+- **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
+- **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
 
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are

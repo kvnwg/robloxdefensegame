@@ -1748,6 +1748,13 @@ Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*
 4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
 5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
 
+### Piloting: the other Commons and Uncommons (2026-12-31, D27)
+Look: `docs/design-review/piloting/goat-*.jpg`, `glove-*`, `trap-*`, `logs-*`, `popcorn-*`, `monkey-*`, `yoyo-*`, `coop-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. On each, in a fight, desktop and phone: one good move (the word comes up, the gauge rises), one bad one (funny, nothing lost), 3 seconds of nothing (it plays by itself at 1.5x), off with E.
+2. **Mousetrap:** place one and look away from it: all other turrets keep moving.
+3. **Log Roller** on a tower of two rooms and on the ground: the fourth log sends them off, from the tower much further.
+4. For the user to judge: how it feels, the sounds, whether the Yo-Yo's circles are comfortable with a thumb.
+
 ### New turrets: group 3b, second half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde
 lives for 20 seconds, by day and by night.
