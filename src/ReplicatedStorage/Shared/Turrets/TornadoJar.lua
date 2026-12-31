@@ -40,7 +40,7 @@ return {
 		-- Each whirls along in it. With three in it, it is twice the storm: the next time it goes through the thick of them everything flies out
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "SWING IT" },
-			Crowd = 1.22,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.2,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 2.9, Y = 0, Z = 1.6 },
 			Speed = 30, Gain = 0.42, Soft = 9, -- studs a second; seconds until it has that (and until it has turned round); slower over the last studs
 			Leash = 24,            -- your hand is never farther ahead of it than so many studs
@@ -57,7 +57,7 @@ return {
 			Burst = 15,            -- studs: as far as what flies out of it hits
 			Grace = 2,             -- seconds the gust waits, so that it comes with that
 			Share = 0.55, Most = 14, -- as good as it gets: so much of everybody in reach caught on the way to a thing, or so many (twice as many when all flies out)...
-			Quick = 2,             -- ...and there within so many seconds
+			Quick = 1.4, Slow = 3.6, -- ...and there within so many seconds; so many: too late to count
 			Score = { Pick = 0.15, Burst = 0.3 }, -- how much each counts
 			Glide = { 44, 60 },    -- studs your hand moves it for a radian, across and away from you
 			Word = { X = 0.74, Y = 0.24 },

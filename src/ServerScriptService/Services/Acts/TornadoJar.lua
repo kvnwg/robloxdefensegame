@@ -219,7 +219,7 @@ local Pilot = {}
 TornadoJar.Pilot = Pilot
 
 -- t.Storm = { X, Z, Vx, Vz = where it is (studs from the foot) and how fast it goes, From = it is out from then on, Load = { letters }, Full = since when,
---   Thing = { Kind, X, Z, Till }, Next = when there is another, Got = { [monster] = true } caught since the last one, N = how many, Saved = seconds for
+--   Thing = { Kind, X, Z, Till }, Next = when there is another, In = { [monster] = when it was in it last }, Got = { [monster] = true } caught since the last one, N = how many, Saved = seconds for
 --   the great hit, Beat, Tell, Said, Look, Thick = { X, Z, N } the thickest place, looked up now and then }
 function Pilot.Start(t, p)
 	local now, A = os.clock(), t.A
@@ -233,7 +233,7 @@ function Pilot.Start(t, p)
 		t.At, t.Gusted = t:Ground(edge.X, edge.Z), now
 		t:Show("Out", t.At, A.Out)
 	end
-	t.Storm = { X = t.At.X - t.Foot.X, Z = t.At.Z - t.Foot.Z, Vx = 0, Vz = 0, From = now + (fresh and A.Out or 0), Load = {}, Next = 0, Got = {}, N = 0, Saved = 0,
+	t.Storm = { X = t.At.X - t.Foot.X, Z = t.At.Z - t.Foot.Z, Vx = 0, Vz = 0, From = now + (fresh and A.Out or 0), Load = {}, Next = 0, In = {}, Got = {}, N = 0, Saved = 0,
 		Beat = 0, Tell = 0, Took = 0, Look = 0, Thick = nil }
 	p:Due(t)
 end
@@ -316,6 +316,11 @@ function Pilot.Step(t, p, now, dt)
 			local save = math.clamp(P.SaveMost - F.Saved, 0, due * P.Save)
 			F.Saved += save
 			local shot = t:Shot(due - save)
+			-- (as by itself: whoever was in it within a second counts as hit by the same one)
+			local n = 0
+			for _, m in ipairs(list) do F.In[m] = now end
+			for m, at0 in pairs(F.In) do if now - at0 < 1 then n += 1 else F.In[m] = nil end end
+			shot.Of = n
 			whirl(t, at, list, shot.Total, shot, now)
 			t:Done(shot)
 			for _, m in ipairs(list) do
@@ -331,7 +336,7 @@ function Pilot.Step(t, p, now, dt)
 	if thing then
 		if (thing.X - F.X) ^ 2 + (thing.Z - F.Z) ^ 2 <= P.Pick ^ 2 then
 			F.Thing, F.Next = nil, now + P.Next
-			local quick = math.clamp((thing.Till - now) / (P.Lost - P.Quick), 0, 1)
+			local quick = math.clamp((P.Slow - P.Lost + thing.Till - now) / (P.Slow - P.Quick), 0, 1)
 			p:Score(math.min(F.N / math.clamp(#t:Seen() * P.Share, 1, P.Most), 1) ^ 2 * quick, P.Score.Pick)
 			t:Show("Pick", thing.Kind, F.N)
 			F.Got, F.N = {}, 0
