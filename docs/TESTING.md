@@ -1663,6 +1663,19 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### Castle step 1: the rules (2026-12-31, D39)
+Look: `docs/design-review/castle/step1.jpg`. It shows plain boxes on purpose.
+1. **Switch off** (`GameConfig.Castle.On = false`, as it comes): walls, rooms, fortresses, rings, turrets on them, checkpoints and monsters are exactly as before.
+2. Set `Castle.On = true` for this test only. Solo run, in a break ADMIN > TOOLS > Castle: ring. Walk in through the gate, up its ladder, along the wall through the towers and over the bridge to
+   the keep's top: never stuck, the camera behaves, ladders work (desktop and phone).
+3. Start a wave: monsters go in through the open gate; close the ring (no gate way) and they break the gate, never the wall beside it. Turrets on top shoot over a stump.
+4. TOOLS "Break structure" on a tower's ground floor: the upper floor comes down one storey with its turrets and players, and both are back where they were when the wave ends.
+5. A part with a sliver of health left still holds the monsters over its whole width.
+6. Eight sides, then leave and CONTINUE from the checkpoint: castle and turrets are back.
+7. Frame time with 60 parts and 300 monsters at the walls (ScriptProfiler: EnemyService, CastleHunt), and in the second after a part goes.
+8. Two test clients: both build, each only changes their own parts.
+9. Set `Castle.On` back to false.
+
 ### New turrets: group 3a, second half, the four last Infinites (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a-5.jpg` to `-7.jpg`. HEALTH slider so high that a horde lives for 20 seconds, by day and by night.
 1. Cards: The Cursor 4T DPS, Pocket Black Hole 8.26T, Instant Replay 35.3T, Boss on a Leash 55.9T.
