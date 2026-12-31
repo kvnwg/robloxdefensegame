@@ -36,6 +36,7 @@ return {
 			Pointer = "Point", Keys = { Move = "ROUND AND ROUND", Button = "POP" },
 			Crowd = 0.95,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = -3.3, Y = 0, Z = 0.8 }, -- on the other side of the box: the handle is yours
+			Word = { X = 0.7, Y = 0.6 },  -- where the words come up (the box is on the left, the crowd in the middle)
 			Studs = 5,            -- a turn is so far on the line to the server (Util.PilotMoves Round)
 			Eighths = 6,          -- eighths of the tune in a turn: a whole tune is 6 turns
 			Fast = 2.8,           -- turns a second at most, however fast the hand is
