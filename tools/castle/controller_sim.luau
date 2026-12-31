@@ -10,12 +10,12 @@
 -- On the way: every standing cube you can see is drawn once, in its place and its colour, whatever draws it (so nothing moves
 -- or changes when a section switches), no cube that has gone is, no part is moved twice in one BulkMoveTo, nothing is moved
 -- after it was destroyed, and nothing runs once nothing changes.
--- The times it prints are the controller's own in Lune with plain-Luau vectors (tools/anim/luau_math.luau), no engine
+-- The times it prints are the controller's own in Lune with plain-Luau vectors (tools/castle/plain_math.luau), no engine
 -- work in them: a guide, not the number the script profiler will show.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
-local L = luau.load(fs.readFile("tools/anim/luau_math.luau"), { debugName = "luau_math" })()
+local L = luau.load(fs.readFile("tools/castle/plain_math.luau"), { debugName = "plain_math" })()
 local Vector3, CFrame = L.Vector3, L.CFrame
 local M_V, M_C = getmetatable(Vector3.new(0, 0, 0)), getmetatable(CFrame.new(0, 0, 0))
 do -- what the castle code uses and that file doesn't have

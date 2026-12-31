@@ -514,7 +514,7 @@ end
 
 ---------------------------------------------------------------- how long it takes
 print("time per call, plain-Luau vectors (Lune, no native code)")
-local L = require("@lune/luau").load(require("@lune/fs").readFile("tools/anim/luau_math.luau"))()
+local L = require("@lune/luau").load(require("@lune/fs").readFile("tools/castle/plain_math.luau"))()
 local LIMIT = 3 -- ms
 for _, l in ipairs({ { "Wall", "Stone", 1, "Battlements" }, { "Room", "Timber", 1, "Flat" }, { "Room", "Sandstone", 1, "Pointed" } }) do
 	-- a look nobody needed yet: how long in all, and the longest stretch between two pauses (best of a few runs)

@@ -1,7 +1,7 @@
 --!nocheck
 -- load.luau: loads Data.CastleParts, Util.CastleMasonry and Util.CastleParts (src/) outside Studio, for the tests and the
 -- pictures in this folder. Run those from the repo root.
---   load(vector3?) -> CastleParts, Data, Masonry      vector3 = plain Luau Vector3 (tools/anim/luau_math.luau) for timing
+--   load(vector3?) -> CastleParts, Data, Masonry      vector3 = plain Luau Vector3 (tools/castle/plain_math.luau) for timing
 --   module(path, need, vector3?) -> one more module of src/: need[name] = what its require of <...>.name gives
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
