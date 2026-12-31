@@ -295,6 +295,12 @@ Audio.Sfx = {
 	TubSquash    = { Id = id(1837830640), Volume = 0.6, Speed = 1.4, Gap = 0.2, Layer = "TubSqueak" }, -- BOOM-Mid Boom 04 (APM), fast: a very big duck comes down
 	TubSqueak    = { Id = id(72264591133889), Volume = 0.6, Speed = 0.7, Gap = 0.2 },                -- ui-pop-sound, low: and squeaks
 	TubPlop      = { Id = id(15675055424), Volume = 0.5, Speed = 0.6, Gap = 0.3 },                   -- Roblox_UI_Cute_Pop, low: plop, back in the tub
+	ShrinkClick  = { Id = id(15675032796), Volume = 0.6, Speed = 0.7, Gap = 0.3 },                   -- Roblox_UI_Small_Click, low: the lamp goes on, or off
+	ShrinkZap    = { Id = id(120147902163457), Volume = 0.34, Speed = 0.6, Pitch = 0.08, Gap = 0.12, Layer = "ShrinkDown" }, -- Retro Pew, slowed: a shrink ray
+	ShrinkDown   = { Id = id(9116394545), Volume = 1.2, Speed = 1.7, Pitch = 0.1, Gap = 0.2 },       -- Magic Glows chiming hits (PSE), fast: down to nothing
+	ShrinkPop    = { Id = id(15675055424), Volume = 0.3, Speed = 1.6, Pitch = 0.2, Gap = 0.08 },     -- Roblox_UI_Cute_Pop, high: one is small
+	ShrinkSqueak = { Id = id(72264591133889), Volume = 0.6, Speed = 2.1, Pitch = 0.2, Gap = 0.05, Pool = 5 }, -- ui-pop-sound, very high: squeak, underfoot
+	ShrinkFizz   = { Id = id(9125640290), Volume = 0.14, Speed = 1.7, Pitch = 0.2, Gap = 0.35 },     -- Magic Poofs (PSE), fast, soft: the light burns
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
