@@ -19,6 +19,8 @@
 --  * Plan: which update a monster gets this tick, from how far it is from the camera, whether the camera sees it and
 --    its rank among the near ones in view. EnemyAnimController runs the same rules inline (keep them in step), and
 --    also updates a monster at once when its hit stop ends between its updates or it moves while held in one.
+--  * EnemyAnimController also runs StallFor, Step, DoubleShare, Turn and OnTick inline (2026-12-19: they run for every
+--    monster update, and the calls cost more than the rules): a change here goes there too.
 -- Every function takes the walk's numbers as Config(Data.Fx.MonsterWalk), made once (nil = the defaults): Observe, Step
 -- and the rest run for every monster update, so they read numbers that are already checked.
 local MonsterGait = {}
@@ -192,9 +194,10 @@ end
 
 -- Is tick n (a count that goes up by 1 a tick, plus the monster's own offset) one of the updates of a monster that
 -- updates every div-th tick? A whole div: every div-th tick (n % div == 0); between, as evenly as it goes (2.5: ticks
--- 3 and 5 of every 5); div <= 1: every tick.
+-- 3 and 5 of every 5); div <= 1: every tick. n % div < 1 is floor(n / div) ~= floor((n - 1) / div) (a multiple of div
+-- lies in (n - 1, n]) without the two floors; EnemyAnimController writes it inline.
 function MonsterGait.OnTick(n: number, div: number): boolean
-	return div <= 1 or math.floor(n / div) ~= math.floor((n - 1) / div)
+	return n % div < 1
 end
 
 return MonsterGait

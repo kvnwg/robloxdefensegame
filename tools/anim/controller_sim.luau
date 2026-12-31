@@ -9,6 +9,12 @@
 --   ... --timing                                            time only: skip the leg measurements (they make garbage,
 --                                                           and collecting it lands in the controller's time); run it a
 --                                                           few times and compare the lowest us/frame
+--   ... --repeat 5                                          run each scenario 5 times (old and new in turn) and show the
+--                                                           lowest us/frame and est ms/s
+--   ... --new <file>                                        "new" is that file instead of the controller in src/
+--                                                           (--old takes a file too)
+--   ... --only 6,7,8                                        those scenarios only (numbered from 1 as listed below)
+--   ... --timing --stub-cframe                              time with CFrames that cost about what Roblox's do (below)
 -- What it models (none of it is Studio; it is a fair stand-in):
 --   * 300 monsters of the wave-40 cast (goblins, boars, bats, slimes, beetles, bears, rats, shamans, sappers) with the
 --     joints their kits give them, walking in from rifts 240 studs out along the four lanes, at Grasslands speeds
@@ -21,27 +27,88 @@
 --     the edge of the immunity, as in the game). Bears are Tanks (never stopped).
 --   * The client runs at 60 frames a second (15 in one scenario); the camera stands behind the player at the plaza
 --     looking up one lane.
+--   * Studio scenarios (6-9, added 2026-12-19 for the profiler's "+25-33%"): 33 frames a second, as Studio ran. Under
+--     60 fps a tick (1/30 s) comes every 2nd frame, so 16.5 ticks a second, and the MinSeenHz raise (MonsterGait.SeenCap)
+--     puts the MidDiv and FarDiv tiers on every 2.75th tick instead of every 4th: the 60 fps scenarios never show it.
+--     6: lane view, 110 alive (many walking in 150-400 studs up the lane: the far band); 7: camera 50 studs up over the
+--     plaza (all it sees within Radius); 8: 300 monsters jostling 5-45 studs round the player (a third standing, the
+--     rest drifting 0.3-3 studs/s, those within 9 studs swinging at the player once a second), no turret; 9: camera 70
+--     studs up (monsters 150-200 studs out in view as well).
 -- Counts: Transform writes a second (each makes the physics step re-place the parts the joint carries), monsters
 -- updated a second, and among monsters moving on screen within 400 studs: the share whose legs (wings for flyers, the
 -- hop for hoppers) didn't visibly move in the last 0.25 s ("gliding"), and how fast the legs appear to step against
 -- how fast they should; among monsters standing on screen (a hit stop, the base): the share whose legs still step
 -- ("inplace"); how often a stop this client made is let go because the monster kept moving (slip/s; "bad" = while
 -- the server held it still); and the controller's own time in this Lune run (us/frame), and a second's worth of it
--- with each joint write costing Roblox's 0.4 us (est ms/s). Vector3 and CFrame are plain Luau here
--- (tools/anim/luau_math.luau; --lune-math for Lune's own, which cost 10-20 times Roblox's), so the time is a fair
--- guide to old against new, not the number the script profiler will show.
+-- with each joint write costing Roblox's 0.4 us and each attribute read 0.3 us (est ms/s).
+-- Costs here against Roblox's: Vector3 is Luau's native vector, as in Roblox; CFrame is plain Luau
+-- (tools/anim/luau_math.luau), which does the whole maths in Luau at several times Roblox's cost (--stub-cframe for
+-- ones that do no maths, about Roblox's cost; --lune-math for Lune's own, 10-20 times Roblox's). Luau code itself runs
+-- a little slower than in Roblox: the stand-in globals need a custom environment, where math.sin and the like are
+-- ordinary calls, not Roblox's fast built-in ones. So the time is a guide to old against new (compare both CFrame
+-- modes), not the number the script profiler will show.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
-if not table.find(process.args, "--lune-math") then
-	-- plain-Luau Vector3 and CFrame (tools/anim/luau_math.luau): closer to Roblox's costs than Lune's userdata
+local mag = function(v) return v.Magnitude end
+local dot = function(a, b) return a:Dot(b) end
+local NATIVE = not table.find(process.args, "--lune-math")
+if NATIVE then
+	-- native-vector Vector3 and plain-Luau CFrame (tools/anim/luau_math.luau): closer to Roblox's costs than Lune's
+	-- userdata
 	local L = luau.load(fs.readFile("tools/anim/luau_math.luau"), { debugName = "luau_math" })()
-	CFrame, Vector3 = L.CFrame, L.Vector3
+	CFrame, Vector3, mag, dot = L.CFrame, L.Vector3, L.mag, L.dot
+end
+-- A native vector has no .Magnitude or :Dot here (Lune freezes its metatable): a controller's `(...).Magnitude`,
+-- `Vector3.new(...).Magnitude` and `(...):Dot(...)` become vector.magnitude / vector.dot, a native call as in Roblox.
+local function nativeSource(src)
+	if not NATIVE then
+		return src
+	end
+	src = src:gsub("Vector3%.new(%b())%.Magnitude", "vector.magnitude(Vector3.new%1)")
+	src = src:gsub("(%b())%.Magnitude", "vector.magnitude%1")
+	src = src:gsub("(%b()):Dot(%b())", function(a, b)
+		return "vector.dot(" .. a .. ", " .. b:sub(2, -2) .. ")"
+	end)
+	return src
+end
+-- Roblox runs every script in a safe environment, where math.sin and the like are fast built-in calls. Here the code
+-- runs in a custom environment (for the stand-in game, workspace and clock), where each global is a table lookup
+-- through metatables and no call is a fast one: that charged both controllers about 3x for every math call (measured
+-- 2026-12-19: math.sin + math.abs 0.25 us against 0.08 us), so the number of math calls outweighed everything else.
+-- Each loaded source gets the globals code uses as locals, looked up once at load (0.15 us: closer, still a bit slow).
+local GLOBALS = { "math", "os", "table", "string", "ipairs", "pairs", "next", "type", "select", "tostring", "tonumber",
+	"setmetatable", "getmetatable", "rawget", "rawset", "pcall", "error", "assert", "CFrame", "Vector3", "vector",
+	"workspace", "game", "script", "task", "require" }
+local GLOBALS_LINE = "local " .. table.concat(GLOBALS, ", ") .. " = " .. table.concat(GLOBALS, ", ") .. "; "
+local function fastGlobals(src)
+	return GLOBALS_LINE .. src -- in front of the first line (code or a comment), so error line numbers stay right
+end
+-- --stub-cframe (timing only): the controllers get CFrames that do no maths, each made with one small allocation, about
+-- what a Roblox CFrame costs (a native call and a userdata). tools/anim/luau_math.luau's CFrames do the whole maths in
+-- Luau, several times Roblox's cost, which overcharges code that makes many (the old controller makes one or more for
+-- every joint write). The two bracket Roblox: compare old against new with both.
+local StubCF
+local stubMade = 0 -- CFrames the stubs made (est ms/s charges each CFRAME_US)
+do
+	local mt = {}
+	local function make()
+		stubMade += 1
+		return setmetatable({}, mt)
+	end
+	mt.__mul = make
+	mt.__add = make
+	StubCF = { new = make, Angles = make, fromOrientation = make, identity = make() }
 end
 -- what a joint write costs in Roblox (measured 2026-12-15) on top of this mock's, for the estimate column
 local WRITE_US = 0.4
+-- ... an attribute read (GetAttribute; ~0.3 us, measured in Studio for EnemyAnimController's attribute cache), and with
+-- --stub-cframe a CFrame made (a native call and a new userdata: taken as 0.2 us, between a Vector3 and a property
+-- write; not measured)
+local ATTR_US = 0.3
+local CFRAME_US = 0.2
 
 local CONTROLLER = "src/StarterPlayer/StarterPlayerScripts/Controllers/EnemyAnimController.lua"
 
@@ -126,15 +193,15 @@ local LANES = { math.rad(3), math.rad(92), math.rad(182), math.rad(266) }
 ------------------------------------------------------------------------------------------ one run
 local function run(source, label, scenario)
 	local R = rng(scenario.Seed or 11)
-	local sim = { now = 0, writes = 0, c1 = 0, updates = 0, releases = 0, falseReleases = 0 }
+	local sim = { now = 0, writes = 0, c1 = 0, updates = 0, releases = 0, falseReleases = 0, attrs = 0 }
 	-- shared modules
 	local function loadModule(path, env)
-		return luau.load(fs.readFile(path), { debugName = path, environment = env })()
+		return luau.load(fastGlobals(fs.readFile(path)), { debugName = path, environment = env })()
 	end
 	local baseEnv = {
-		CFrame = CFrame, Vector3 = Vector3, Color3 = roblox.Color3, ColorSequence = roblox.ColorSequence,
-		ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, NumberSequence = roblox.NumberSequence,
-		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, NumberRange = roblox.NumberRange, Enum = roblox.Enum,
+		CFrame = STUB_CF and StubCF or CFrame, Vector3 = Vector3,
+		Color3 = roblox.Color3, ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
+		NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, NumberRange = roblox.NumberRange, Enum = roblox.Enum,
 		UDim2 = roblox.UDim2, Vector2 = roblox.Vector2,
 	}
 	setmetatable(baseEnv, { __index = _G })
@@ -229,19 +296,28 @@ local function run(source, label, scenario)
 			error("require of an unknown module")
 		end,
 		task = { spawn = function(f, ...) f(...) end, defer = function(f, ...) f(...) end },
-		os = setmetatable({ clock = function() return sim.now end }, { __index = os }),
-		math = setmetatable({ random = function(a, b)
-			local u = R()
-			if a and b then return a + math.floor(u * (b - a + 1)) end
-			return u
-		end }, { __index = math }),
+		-- plain copies with the sim's clock and dice (a metatable hop on every math call charged both controllers)
+		os = (function()
+			local o = table.clone(os)
+			o.clock = function() return sim.now end
+			return o
+		end)(),
+		math = (function()
+			local m = table.clone(math)
+			m.random = function(a, b)
+				local u = R()
+				if a and b then return a + math.floor(u * (b - a + 1)) end
+				return u
+			end
+			return m
+		end)(),
 		Instance = { new = function() return {} end },
 	}, { __index = baseEnv })
 	-- Lune's luau.load swaps a custom environment's metatable for its own globals: copy the Roblox types in
 	for k, v in pairs(baseEnv) do
 		if rawget(env, k) == nil then rawset(env, k, v) end
 	end
-	local controller = luau.load(source, { debugName = label, environment = env })()
+	local controller = luau.load(fastGlobals(nativeSource(source)), { debugName = label, environment = env })()
 
 	-- monsters
 	local totalW = 0
@@ -296,7 +372,7 @@ local function run(source, label, scenario)
 		m.Model = setmetatable({}, { __index = function(_, k)
 			if k == "IsA" then return function(_, c) return c == "Model" end end
 			if k == "WaitForChild" then return function(_, n) return n == "Root" and root or n == "Body" and body or nil end end
-			if k == "GetAttribute" then return function(_, n) return attrs[n] end end
+			if k == "GetAttribute" then return function(_, n) sim.attrs += 1; return attrs[n] end end
 			if k == "GetAttributeChangedSignal" then
 				return function(_, n) sigs[n] = sigs[n] or Signal(); return sigs[n] end
 			end
@@ -314,6 +390,17 @@ local function run(source, label, scenario)
 		serverOf[m.Model] = m
 		m.Lane = LANES[(i % #LANES) + 1]
 		m.Side = (R() - 0.5) * 30
+		if scenario.Crowd then
+			-- a crowd round the player: one monster per ~20 square studs from 5 to 45 studs out (the crowd keeps ~4 studs
+			-- between neighbours), each jostled about its spot
+			local a, d = R() * math.pi * 2, math.sqrt(25 + R() * (45 * 45 - 25))
+			local p0 = scenario.Player or Vector3.new(0, 3, 20)
+			m.Home = Vector3.new(p0.X + math.cos(a) * d, 2, p0.Z + math.sin(a) * d)
+			m.HomeDist = d
+			m.Off = Vector3.new(0, 0, 0)
+			m.Vel = Vector3.new(0, 0, 0)
+			m.NextAttack = R()
+		end
 		m.R = scenario.Spawn and scenario.Spawn(R, i) or (60 + R() * 180)
 		m.DieAt = scenario.DieAt and scenario.DieAt(R) or (40 + R() * 160)
 		m.Speed = kind[5] * WORLD_SPEED
@@ -325,6 +412,9 @@ local function run(source, label, scenario)
 		return m
 	end
 	local function place(m)
+		if m.Home then
+			return m.Home + m.Off
+		end
 		local s, c = math.sin(m.Lane), math.cos(m.Lane)
 		return Vector3.new(s * m.R + c * m.Side, 2, -c * m.R + s * m.Side)
 	end
@@ -349,7 +439,7 @@ local function run(source, label, scenario)
 	local serverT, frame, lastAt = 0, 0, 0
 	local seconds, warm = scenario.Seconds or 12, 3
 	local stats = { Frames = 0, Cpu = 0, Moving = 0, Glide = 0, Standing = 0, InPlace = 0, Cad = { 0, 0, 0 }, CadN = 0, Why = {} }
-	local writes0, updates0, c10
+	local writes0, updates0, c10, attrs0, made0
 	local function legSignal(m)
 		local st = m.Legs.State
 		local t = st.T
@@ -371,6 +461,32 @@ local function run(source, label, scenario)
 			lastAt = at
 			for _, m in ipairs(monsters) do
 				local sv = m.Server
+				if m.Home then
+					-- the crowd (no turret left): pushed about by its neighbours (Horde.Separation) while it presses in. Some
+					-- stand pinned for a while, the others drift up to 3 studs/s and turn every third of a second or so
+					-- (never more than 1.5 studs from their spot); the ones within reach of the player swing once a
+					-- second (HitAt).
+					if R() < 3 * serverDt then
+						if R() < 0.3 then
+							m.Vel = Vector3.new(0, 0, 0)
+						else
+							local a, v = R() * math.pi * 2, 0.3 + R() * 2.7
+							m.Vel = Vector3.new(math.cos(a) * v, 0, math.sin(a) * v)
+						end
+					end
+					local off = m.Off + m.Vel * serverDt
+					if off.X * off.X + off.Z * off.Z > 1.5 * 1.5 then
+						m.Vel = -m.Vel
+						off = m.Off
+					end
+					m.Off = off
+					if m.HomeDist <= 9 and serverT >= m.NextAttack then
+						m.NextAttack = serverT + 1
+						table.insert(m.Queue, { At = at, HitAt = serverT })
+					end
+					table.insert(m.Queue, { At = at, Pos = place(m) })
+					continue
+				end
 				-- turrets: every monster within 120 studs of the centre is hit 10 times a second
 				if m.R <= 120 and serverT >= m.NextHit then
 					m.NextHit = serverT + 0.1
@@ -386,7 +502,7 @@ local function run(source, label, scenario)
 				local standing = scenario.StandAt and m.R <= scenario.StandAt
 				if serverT >= sv.StopUntil and not standing then
 					local p = place(m)
-					local dPlayer = (Vector3.new(p.X, player.Y, p.Z) - player).Magnitude
+					local dPlayer = mag(Vector3.new(p.X, player.Y, p.Z) - player)
 					local v = m.Speed * ((rushOn and dPlayer > 100) and 2 or 1)
 					m.R -= v * serverDt
 				end
@@ -397,7 +513,7 @@ local function run(source, label, scenario)
 					table.insert(m.Queue, { At = at, Pos = place(m), Jump = true })
 				else
 					local p = place(m)
-					local far = (Vector3.new(p.X, player.Y, p.Z) - player).Magnitude > 150
+					local far = mag(Vector3.new(p.X, player.Y, p.Z) - player) > 150
 					if not far or (frame + m.Slot) % 2 == 0 then
 						table.insert(m.Queue, { At = at, Pos = p })
 					end
@@ -410,7 +526,9 @@ local function run(source, label, scenario)
 			local keep = {}
 			for _, u in ipairs(q) do
 				if u.At <= sim.now then
-					if u.Hit then
+					if u.HitAt then
+						m.SetAttr("HitAt", u.HitAt)
+					elseif u.Hit then
 						local c = client[m.Model]
 						local su, iu = Rules.TryStop(HitReactData, sim.now, c.ImmuneUntil, false, c.NoStop)
 						if su then c.StopUntil, c.ImmuneUntil, c.StopAt = su, iu, sim.now end
@@ -426,6 +544,7 @@ local function run(source, label, scenario)
 		end
 		if sim.now >= warm and not writes0 then
 			writes0, updates0, c10 = sim.writes, poseCalls, sim.c1
+			attrs0, made0 = sim.attrs, stubMade
 		end
 		local cpu0 = os.clock()
 		heartbeat:Fire(clientDt)
@@ -440,27 +559,27 @@ local function run(source, label, scenario)
 				table.insert(tr, { T = sim.now, P = m.Shown, S = legSignal(m) })
 				while #tr > 0 and tr[1].T < sim.now - 1 do table.remove(tr, 1) end
 				local off = m.Shown - camPos
-				local dist = off.Magnitude
-				local seen = off:Dot(look) > dist * cosView
+				local dist = mag(off)
+				local seen = dot(off, look) > dist * cosView
 				if seen and dist <= 400 and #tr > 10 and tr[1].T <= sim.now - 0.95 then
 					-- moving on screen: covered 3+ studs/s over the last 0.25 s (not a respawn jump)
 					local back
 					for k = #tr, 1, -1 do
 						if tr[k].T <= sim.now - 0.25 then back = tr[k] break end
 					end
-					local moved = back and (m.Shown - back.P).Magnitude or 0
+					local moved = back and mag(m.Shown - back.P) or 0
 					local recent
 					for k = #tr, 1, -1 do
 						if tr[k].T <= sim.now - 0.1 then recent = tr[k] break end
 					end
-					local movedNow = recent and (m.Shown - recent.P).Magnitude or 0
+					local movedNow = recent and mag(m.Shown - recent.P) or 0
 					-- standing on screen (moved under 0.05 studs in the last 0.15 s): do its legs still step? (a leg crossing
 					-- its middle; legs easing back to rest don't cross it)
 					local back2
 					for k = #tr, 1, -1 do
 						if tr[k].T <= sim.now - 0.15 then back2 = tr[k] break end
 					end
-					if back2 and (m.Shown - back2.P).Magnitude < 0.05 and (m.Legs.Axis == "X" or m.Legs.Axis == "Y") then
+					if back2 and mag(m.Shown - back2.P) < 0.05 and (m.Legs.Axis == "X" or m.Legs.Axis == "Y") then
 						stats.Standing += 1
 						local pos, neg = false, false
 						for k = #tr, 1, -1 do
@@ -496,7 +615,7 @@ local function run(source, label, scenario)
 							end
 						end
 						local apparent = cross / 2 / (tr[#tr].T - tr[1].T)
-						local speed = (m.Shown - tr[1].P).Magnitude / (tr[#tr].T - tr[1].T)
+						local speed = mag(m.Shown - tr[1].P) / (tr[#tr].T - tr[1].T)
 						local stride = m.Kind[6] * math.max(m.Kind[4], 0.5) ^ 0.75
 						local want = m.Legs.Axis == "Z" and 12 / (2 * math.pi) or speed / stride * (m.Legs.Axis == "Y" and 2 or 1)
 						if want > 0.5 and speed < 120 then
@@ -530,7 +649,8 @@ local function run(source, label, scenario)
 		CpuFrame = stats.Frames > 0 and stats.Cpu / stats.Frames * 1e6 or 0,
 		CpuSecond = stats.Cpu / span * 1e3,
 		-- the same with each joint write costing what it costs in Roblox
-		EstSecond = stats.Cpu / span * 1e3 + (sim.writes - writes0) / span * WRITE_US * 1e-3,
+		EstSecond = stats.Cpu / span * 1e3 + ((sim.writes - writes0) * WRITE_US + (sim.attrs - attrs0) * ATTR_US
+			+ (stubMade - made0) * CFRAME_US) / span * 1e-3,
 	}
 end
 
@@ -546,17 +666,34 @@ local SCENARIOS = {
 		Camera = CFrame.lookAt(Vector3.new(0, 12, 20), Vector3.new(60, 0, 80)),
 	} },
 	{ "Studio's 15 fps", { Fps = 15 } },
+	-- The three setups the script profiler measured on 2026-12-19 (Studio held 31-37 fps: the controller ticks on every
+	-- 2nd frame then, ~16 ticks a second, where the MinSeenHz cap shortens the MidDiv and FarDiv tiers). The base view
+	-- twice: how high Studio's camera stood isn't known, and from 70 up monsters 150-200 studs out come into view.
+	{ "Studio lane: 33 fps, 110 alive, camera looking up a lane", { Fps = 33, Count = 110 } },
+	{ "Studio base view, low: 33 fps, 110 alive, camera 50 up looking down at the plaza", {
+		-- every monster it sees is within Radius (the far ones are out of view)
+		Fps = 33, Count = 110, Camera = CFrame.lookAt(Vector3.new(0, 50, 1), Vector3.new(0, 0, 0)),
+	} },
+	{ "Studio crowd: 33 fps, 300 jostling round the player, no turret, lane view", { Fps = 33, Crowd = true } },
+	{ "Studio base view, high: 33 fps, 110 alive, camera 70 up (sees 150-200 studs out)", {
+		Fps = 33, Count = 110, Camera = CFrame.lookAt(Vector3.new(0, 70, 1), Vector3.new(0, 0, 0)),
+	} },
 }
 
 local oldRev = argValue("--old")
 WHY = table.find(process.args, "--why") ~= nil
 TIMING = table.find(process.args, "--timing") ~= nil
-local sources = { { "new", fs.readFile(CONTROLLER) } }
-if oldRev then
+STUB_CF = table.find(process.args, "--stub-cframe") ~= nil
+assert(TIMING or not STUB_CF, "--stub-cframe needs --timing (the legs can't be measured on CFrames that do no maths)")
+local sources = { { "new", fs.readFile(argValue("--new") or CONTROLLER) } }
+if oldRev and fs.isFile(oldRev) then
+	table.insert(sources, 1, { "old file", fs.readFile(oldRev) })
+elseif oldRev then
 	local res = (process.exec or process.spawn)("git", { "show", oldRev .. ":" .. CONTROLLER })
 	assert(res.ok, "git show failed: " .. tostring(res.stderr))
 	table.insert(sources, 1, { "old " .. oldRev, res.stdout })
 end
+local only = argValue("--only")
 
 local overrides = argValue("--set")
 if overrides then
@@ -570,17 +707,37 @@ if overrides then
 	print("MonsterWalk overrides (new controller): " .. overrides)
 end
 
+local REPEAT = math.max(1, tonumber(argValue("--repeat")) or 1)
 local bad = 0
-print(string.format("%-74s %-12s %9s %9s %8s %14s %7s %8s %8s %11s %9s %9s", "scenario", "controller", "writes/s", "updates/s",
+print(string.format("%-80s %-12s %9s %9s %8s %14s %7s %8s %8s %11s %9s %9s", "scenario", "controller", "writes/s", "updates/s",
 	"gliding", "inplace (n)", "legs<.2", "legs.2-.5", "legs>.5", "slip/s(bad)", "us/frame", "est ms/s"))
-for _, sc in ipairs(SCENARIOS) do
-	for _, src in ipairs(sources) do
-		local ok, res = pcall(run, src[2], src[1], sc[2])
+for si, sc in ipairs(SCENARIOS) do
+	if only and not string.find("," .. only .. ",", "," .. si .. ",", 1, true) then
+		continue
+	end
+	local results = {}
+	for rep = 1, REPEAT do
+		for k, src in ipairs(sources) do
+			local ok, res = pcall(run, src[2], src[1], sc[2])
+			if not ok then
+				results[k] = { false, res }
+			elseif results[k] == nil then
+				results[k] = { true, res }
+			elseif results[k][1] then
+				-- the lowest time of the runs (the other numbers are the same every run: the sim is seeded)
+				local best = results[k][2]
+				best.CpuFrame = math.min(best.CpuFrame, res.CpuFrame)
+				best.EstSecond = math.min(best.EstSecond, res.EstSecond)
+			end
+		end
+	end
+	for k, src in ipairs(sources) do
+		local ok, res = results[k][1], results[k][2]
 		if not ok then
 			print("ERROR", src[1], sc[1], res)
 			bad += 1
 		else
-			print(string.format("%-74s %-12s %9.0f %9.0f %7.1f%% %6.1f%% %6d %6.1f%% %8.1f%% %7.1f%% %6.1f(%3.1f) %9.0f %9.1f", sc[1],
+			print(string.format("%-80s %-12s %9.0f %9.0f %7.1f%% %6.1f%% %6d %6.1f%% %8.1f%% %7.1f%% %6.1f(%3.1f) %9.0f %9.1f", sc[1],
 				res.Label, res.Writes, res.Updates, res.Glide * 100, res.InPlace * 100, res.StandingN, res.Slow * 100,
 				res.Mid * 100, res.Good * 100, res.Releases, res.FalseReleases, res.CpuFrame, res.EstSecond))
 			if WHY then
