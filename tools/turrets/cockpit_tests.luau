@@ -65,6 +65,7 @@ end
 -- (as hud.js draws them, measured in Studio). What you have to look at mustn't be under them.
 local PHONE, TILES = { X = 844, Y = 390 }, { 66, 74, 168, 176 }
 local ROUND = { { 60, 328, 42 }, { 784, 334, 37 } }
+local GAUGE = { 333, 238, 513, 292 } -- the gauge and the key line under it
 local function onPhone(p)
 	local cam = W.Camera
 	local at = cam.CFrame:PointToObjectSpace(p)
@@ -77,6 +78,7 @@ local function covered(p)
 	if not x or x < 0 or y < 0 or x > PHONE.X or y > PHONE.Y then return "off the screen" end
 	if x > TILES[1] and x < TILES[3] and y > TILES[2] and y < TILES[4] then return "under the tiles" end
 	for _, r in ipairs(ROUND) do if (x - r[1]) ^ 2 + (y - r[2]) ^ 2 < r[3] ^ 2 then return "under a round button" end end
+	if x > GAUGE[1] and x < GAUGE[3] and y > GAUGE[2] and y < GAUGE[4] then return "under the gauge" end
 	return nil
 end
 -- what that is, besides every ring its way draws on the ground
@@ -86,6 +88,7 @@ local LOOK = {
 	GiantToaster = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	TubeMan = function(k) return k.S:Point(nil, 0, 6, 0) end,
 	RockGoat = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	WantedPoster = function(k) local b = k.S.Bandit return b and b.Hat and b.Hat.CF and b.Hat.CF.Position end,
 	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,

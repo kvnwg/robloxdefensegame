@@ -561,6 +561,39 @@ function Brains.ChickenCoop(W, obj, how, rng)
 	end
 end
 
+-- the bandit in the crowd: a perfect one sees it at once, an average one looks for a while; meanwhile both shoot into the thick of it
+function Brains.WantedPoster(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local look, x, z, mask, seeAt, nextAt, upAt = 0, nil, nil, nil, 0, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local b = t.Mask
+		if b and b ~= mask then
+			mask = b
+			seeAt = now + (perfect and 0.5 or 1.2 + 2.2 * rng:NextNumber())
+		end
+		if b and now >= seeAt then
+			local p = b.M.Position
+			if not x or math.abs(x - p.X) + math.abs(z - p.Z) > 2 then
+				x, z = p.X, p.Z -- (the hand is there, the finger a moment later)
+				nextAt = math.max(nextAt, now + (perfect and 0.05 or 0.15))
+			else
+				x, z = p.X, p.Z
+			end
+		elseif now >= look then
+			look = now + (perfect and 0.2 or 0.5)
+			local bx, bz = thick(t:Seen(), 8)
+			if bx then x, z = bx + (perfect and 0 or 4 * (rng:NextNumber() - 0.5)), bz + (perfect and 0 or 4 * (rng:NextNumber() - 0.5)) end
+		end
+		if not x then return nil end
+		if now >= nextAt and #t:Seen() > 0 then
+			nextAt, upAt = now + (perfect and 0.22 or 0.35 + 0.3 * rng:NextNumber()), now + 0.08
+		end
+		return { X = x - t.Foot.X, Y = z - t.Foot.Z, Down = now < upAt }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

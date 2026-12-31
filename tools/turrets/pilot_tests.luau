@@ -1052,6 +1052,63 @@ if table.find(WAYS, "SpringGlove") then
 	clean(W, "glove")
 end
 
+if table.find(WAYS, "WantedPoster") then
+	print("find the bandit")
+	local W = world("WantedPoster")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local mobs = crowd(W, 16, 1e12, V3(0, 0, -30))
+	local boss = W.Spawn({ Boss = true, Health = 1e12, Speed = 0.001, At = V3(0, 0, -30) })
+	steps(W, 0.5)
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function count(name) local c = 0 for _, e in ipairs(got) do if e[1] == name then c += 1 end end return c end
+	local function last(name) for i = #got, 1, -1 do if got[i][1] == name then return got[i] end end end
+	local n = 0
+	local function look(x, z) n += 1 send(W, "ManPilot", W.Player, n, x - act.Foot.X + n % 2, z - act.Foot.Z) end
+	local function shoot(x, z)
+		look(x, z)
+		n += 1 send(W, "ManButton", W.Player, true, n, x - act.Foot.X, z - act.Foot.Z)
+		n += 1 send(W, "ManButton", W.Player, false, n, x - act.Foot.X, z - act.Foot.Z, 0.02)
+	end
+	look(0, -30)
+	steps(W, 1.2, function() look(0, -30) end)
+	ok(act.Mask ~= nil and count("Mask") == 1 and last("Mask")[2] == act.Mask.M.Model, "somebody has put a mask on, and everybody sees who")
+	ok(act.Mask and act.Mask.M ~= boss, "not the boss")
+	-- too slow: it shoots his hat off; that costs you nothing but what you had won
+	steps(W, P.Draws + 0.1, function() look(0, -30) end)
+	ok(count("Drew") == 1, "after %.1f s it shoots first", P.Draws)
+	ok(buff(W, t) >= 1.5 - 1e-3, "and you do no less than before (%.2f)", buff(W, t))
+	-- the next one, shot at once
+	steps(W, P.Again + 0.4, function() look(0, -30) end)
+	local bandit = act.Mask and act.Mask.M
+	ok(bandit ~= nil and last("Mask")[2] == bandit.Model, "then somebody else has")
+	if bandit then
+		table.clear(got)
+		shoot(bandit.Position.X + 1, bandit.Position.Z)
+		steps(W, 0.1)
+		local g = last("Gotcha")
+		ok(g and #g[2] == P.Bullets and g[2][1] == bandit.Model and g[2][2] == bandit.Model, "shot: %d bullets, the first two for the bandit", g and #g[2] or 0)
+		ok(g and g[3] < 2, "it knows how quick you were (%.2f s)", g and g[3] or -1)
+		steps(W, 1)
+		ok(W.Pilots:Of(W.Player).Skill > 0.4, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+		ok(bandit.Health < 1e12, "both bullets hit")
+	end
+	-- a finger that never stops
+	table.clear(got)
+	local from = W.Clock()
+	for i = 1, 60 do if i % 2 == 0 then shoot(0, 40) end W.Step(DT) end -- (behind him: nobody there)
+	local most = (W.Clock() - from) / (P.Every * 0.8) + 1
+	ok(count("Shot") <= most and count("Shot") >= 5, "hammered it shoots %d times in 2 s", count("Shot"))
+	ok(last("Shot") and #last("Shot")[3] == 1 and math.abs(last("Shot")[3][1].Z - 40) < 1.5, "at nobody: into the ground")
+	ok(act.Saved <= P.Most + 1e-6, "and puts no more than %g seconds aside (%.1f)", P.Most, act.Saved)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Mask == nil, "nobody on it: no mask")
+	clean(W, "wanted")
+end
+
 if table.find(WAYS, "Mousetrap") then
 	print("greed")
 	local W = world("Mousetrap")

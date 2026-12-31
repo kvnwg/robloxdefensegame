@@ -1,6 +1,6 @@
 -- Wanted Poster (Mythic): a gold-framed poster as tall as a house, WANTED over a monster's mugshot, and beside it the sheriff: big
 -- hat, bigger moustache, a golden revolver in each hand.
--- Groups: Mug (the face on the poster) > Look (its eyes). Head (the sheriff turns on his heels) > Hat, ArmL, ArmR (about the
+-- Groups: Board (the poster; whoever plays the sheriff looks from where it stands and doesn't see it) > Mug (the face on it) > Look (its eyes). Head (the sheriff turns on his heels) > Hat, ArmL, ArmR (about the
 --   shoulder; each with its gun: at rest they point ahead).
 return function(k)
 	local C = k.C
@@ -14,14 +14,15 @@ return function(k)
 
 	-- the poster, nailed up a little askew
 	local X, Z = -0.15, 1.3
-	k:Mirror(function(s) k:Box(nil, "Post", s * 0.1, 3.35, 1.62 + s * 0.12, 0.42, 6.1, 0.3, C.Wood, { rz = s * 29 }) end) -- (two crossed beams behind it)
+	k:Group("Board", nil, -0.15, 0.72, 1.3)
+	k:Mirror(function(s) k:Box("Board", "Post", s * 0.1, 3.35, 1.62 + s * 0.12, 0.42, 6.1, 0.3, C.Wood, { rz = s * 29 }) end) -- (two crossed beams behind it)
 	k:Tilt(X, 4.3, Z, 0, 0, 3)
-	k:Box(nil, "Frame", X, 4.35, Z, 3.5, 4.5, 0.24, GOLD)
-	k:Box(nil, "Paper", X, 4.35, Z - 0.01, 3.14, 4.14, 0.32, PAPER) -- (through the frame: from behind it is paper too)
+	k:Box("Board", "Frame", X, 4.35, Z, 3.5, 4.5, 0.24, GOLD)
+	k:Box("Board", "Paper", X, 4.35, Z - 0.01, 3.14, 4.14, 0.32, PAPER) -- (through the frame: from behind it is paper too)
 	-- WANTED: one dark bar, the paper shows between the letters and through them
 	local y, z = 5.9, Z - 0.19
-	k:Box(nil, "Letters", X, y, z, 2.84, 0.74, 0.06, INK)
-	local function gap(x, up, w, h) k:Box(nil, "Gap", X + x, y + up, z - 0.02, w, h, 0.06, PAPER) end
+	k:Box("Board", "Letters", X, y, z, 2.84, 0.74, 0.06, INK)
+	local function gap(x, up, w, h) k:Box("Board", "Gap", X + x, y + up, z - 0.02, w, h, 0.06, PAPER) end
 	local cell = 0.48
 	for i = 1, 5 do gap((i - 3) * cell, 0, 0.09, 0.78) end
 	local function at(i) return -((i - 3.5) * cell) end -- (seen from the front, +X is on the left)
@@ -32,7 +33,7 @@ return function(k)
 	for _, s in ipairs({ 1, -1 }) do gap(at(5) - 0.09, s * 0.14, 0.23, 0.12) end       -- E
 	gap(at(6) + 0.02, 0, 0.14, 0.4)                                                    -- D
 	-- the mugshot
-	k:Group("Mug", nil, X + 0.6, 4.25, z)
+	k:Group("Mug", "Board", X + 0.6, 4.25, z)
 	k:Box("Mug", "Ears", X + 0.6, 4.5, z + 0.02, 2.2, 0.34, 0.1, GOB)
 	k:Box("Mug", "Face", X + 0.6, 4.25, z - 0.03, 1.5, 1.4, 0.16, GOB)
 	k:Box("Mug", "Teeth", X + 0.6, 3.85, z - 0.12, 0.8, 0.2, 0.06, C.White)

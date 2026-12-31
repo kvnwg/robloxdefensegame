@@ -22,11 +22,12 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Jack-in-the-Box | `jack-desktop.jpg` | `jack-phone.jpg` | `jack-others.jpg` |
 | Hornet Hive | `hive-desktop.jpg` | `hive-phone.jpg` | `hive-others.jpg` |
 | The Frog King | `frog-desktop.jpg` | `frog-phone.jpg` | `frog-others.jpg` |
+| Wanted Poster | `wanted-desktop.jpg` | `wanted-phone.jpg` | `wanted-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
-Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7).
+Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2).
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -51,6 +52,12 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7).
 **Round 4** (after a look by somebody else)
 - The pilot still covered the tube man when he leaned over, and "IN THE SWING!" lay on his body. The pilot stands 8.5 studs to the side now,
   still on the wall, and the word comes up on the free side (`Act.Pilot.Word`).
+
+**Round 5: what you play is free, and the crowd fills the picture** (after a look by somebody else; all ways at once)
+- The gauge and the key line lay across what you play with (the mouse, the pot), and the crowd was small under a lot of empty grass. The usual views are
+  tilted and zoomed now so that the turret's foot stands just over the gauge and the crowd round the place you look at reaches up to the top
+  (`PilotKit` `_fill`, `Data.Piloting.Camera.Fill`; a way says where it looks in `k.Far`). Words come up left of the turret unless a way says otherwise.
+- The phone check of `cockpit_tests.luau` counts the gauge too: what you play with mustn't lie under it.
 
 **Rock Goat**
 - Round 1: half the picture was sky, the goat stood on the ring he aims with, the pilot in front of the crowd. The camera is 5 studs higher and
@@ -185,3 +192,22 @@ is then; twice at most. So it is quick clicks, then one big aim, then two on the
 - **Round 2:** he took up a good third of the picture and the ring was lost between the feet of the crowd: the camera is further off and further to
   the side, and the pointer says who it will be. He was full too seldom (13 bites, now 10).
 - Open: whoever walks right at the wall is behind him.
+
+# The Mythics and Divines
+Being on one of these should feel like an event. Films as above.
+
+| | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Wanted Poster | 1 | 1.48 / 1.48 / 1.48 | 1.76 / 1.94 / 2.01 | 2.22 / 2.26 / 2.24 |
+
+## Wanted Poster: find the bandit
+Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
+other shots have put aside. Every click is a shot, so you never wait. The longer you look, the more it gives itself away (its hat jumps, then it
+reaches for its gun). After 4 seconds it shoots the sheriff's hat off.
+- **Round 1:** seen from behind the poster: a brown cross of beams in the middle and a crowd too small to look for anybody in it. -> The camera stands where the
+  poster is, over the sheriff's shoulder; its pilot doesn't see the poster (it is a group of its own now), everybody else does.
+- **Round 2:** his hat took up a third of the picture, smoke from the guns another; a bandit right under the wall couldn't be aimed at. -> Further back, no smoke
+  for the pilot, and you can look down further.
+- **Round 3:** the sign over the one with the bounty (the wave's WANTED, ten times the Coins) looked like the thing to find. -> Half as big for the pilot, without
+  its red ground. "TOO SLOW!" lay on his bald head: words come up right of him.
+- Open: in a dense crowd a big one can stand in front of the bandit. Its hat shows sooner or later, that is the game.

@@ -94,6 +94,11 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | Chicken Coop | drawing with a pen | moves a ring over the ground, the picture stands still | hold: a line of corn along your ring, ten heaps at most; let go: four hens tear along it and leave an egg at every heap; the next press sets the eggs off one after another and already draws the next line | many of them in the eggs: BOOM!, from 22 on SCRAMBLED! | nobody there: OMELETTE | they go off by themselves after 1.9 s |
 | Giant Mousetrap | greed: one more, or now? | moves a ring over the ground | hold: the trap leaps there and lies open, a ring of cheese round it; let go: SNAP | they stop to nibble (from their Grit), a number over the trap counts them, and the more there are the sooner the cheese is gone | nobody on it: JUST CHEESE | the cheese is gone: it snaps by itself on whoever is still there |
 
+## The Mythics and Divines
+| | Feeling | Pointer | Button | Good | Funny | By itself |
+|---|---|---|---|---|---|---|
+| Wanted Poster | Where's Wally with a gun: the quick draw | looks over the sheriff's shoulder into the crowd | a tap: a shot | somebody in the crowd has put on a black hat and a mask: shoot that one first, the sooner the better: both guns go off, with all your other shots put aside. QUICK DRAW!, three in a row SHERIFF! | too late: it shoots his hat off, he stands there bald: TOO SLOW! | - (its hat jumps after 1.3 s, a red ring after 2.7) |
+
 ## Tests and pictures
 - `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.
 - `tools/turrets/cockpit_tests.luau`: the pilot's side with the game's own ManningController, against the real server over a 50 ms line:
