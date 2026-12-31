@@ -100,7 +100,7 @@ local function pose(a, parts, cframes)
 end
 
 ---------------------------------------------------------------- ropes
--- r.P = points of the world, r.W0 to r.W1 thick, r.C its colour. One block a piece, a little over its ends so no gap shows.
+-- r.P = points of the world, r.W0 to r.W1 thick, r.C its colour, r.Glow: a line of light. One block a piece, a little over its ends so no gap shows.
 local ropes, spareRopes, ropeCount = {}, {}, 0
 
 function Actors.Rope()
@@ -136,6 +136,8 @@ local function poseRope(r, parts, cframes)
 			r.Parts[i] = p
 		end
 		if r.C and p.Color ~= r.C then p.Color = r.C end
+		local mat = r.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		if p.Material ~= mat then p.Material = mat end
 		local was, want = p.Size, long + w * 0.6
 		if math.abs(was.Z - want) > math.max(0.05 * want, 0.04) or math.abs(was.X - w) > 0.05 * w then p.Size = Vector3.new(w, w, want) end
 		table.insert(parts, p)
