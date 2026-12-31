@@ -17,6 +17,12 @@ local Robot = require("./robot")
 local realClock = os.clock
 local DT = 1 / 30
 
+-- What is on the move in plain sight without a message for every bit of its way (the message that sent it off said where to): that is something to
+-- see as well. Only what everybody sees moving all the time belongs here.
+local MOVING = {
+	PinballCannon = function(t) return t.Pin ~= nil and #t.Pin.Balls > 0 end, -- (a ball rolls up the lane, or down it to the flippers)
+}
+
 local bad, seed, waveNo, grown, answer, beside, pilot = 0, 1, 25, nil, nil, nil, nil
 local function row(ok, fmt, ...)
 	if not ok then bad += 1 end
@@ -172,7 +178,7 @@ local function run(id, o)
 				R.Skill += x * DT
 				R.MaxBuff, R.MinBuff = math.max(R.MaxBuff or x, x), math.min(R.MinBuff or x, x)
 			end
-			lastSeen = lastSeen or W.Clock()
+			if not lastSeen or MOVING[id] and MOVING[id](t) then lastSeen = W.Clock() end
 			R.Idle = math.max(R.Idle, W.Clock() - lastSeen)
 		else
 			lastSeen = nil
