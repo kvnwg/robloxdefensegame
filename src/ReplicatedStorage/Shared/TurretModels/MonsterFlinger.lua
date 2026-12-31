@@ -33,7 +33,7 @@ return function(k)
 
 	k:Group("Skull", "Head", 0, 4.3, 0)
 	k:Box("Skull", "Skull", 0, 5.05, -0.35, 2.3, 1.9, 1.9, HIDE)
-	k:Box("Skull", "Forehead", 0, 5.55, -1.32, 1.4, 0.8, 0.24, HIDE3)
+	k:Box("Skull", "Forehead", 0, 5.58, -1.3, 1.06, 0.8, 0.24, HIDE3)
 	k:Mirror(function(s)
 		k:Box("Skull", "Eye", s * 0.78, 5.1, -1.33, 0.56, 0.62, 0.1, C.White)
 		k:Box("Skull", "Pupil", s * 0.72, 5.05, -1.4, 0.3, 0.38, 0.08, C.Ink)

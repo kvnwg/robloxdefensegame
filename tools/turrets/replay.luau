@@ -85,10 +85,13 @@ return function(W, id, o)
 		S.Step(dt)
 		for i = #mobs, 1, -1 do
 			local e = mobs[i]
-			local p = e.S.Model.PrimaryPart.CFrame
-			local look = p.LookVector
-			W.Go(e.M, V3(p.X, p.Y - e.High, p.Z), math.atan2(-look.X, -look.Z))
-			sync(e.S.Model, e.M, MONSTER)
+			local root = e.S.Model.PrimaryPart
+			local p = root and root.CFrame -- (none any more: it died and its body is gone)
+			if p then
+				local look = p.LookVector
+				W.Go(e.M, V3(p.X, p.Y - e.High, p.Z), math.atan2(-look.X, -look.Z))
+				sync(e.S.Model, e.M, MONSTER)
+			end
 			if not S.Enemy:IsAlive(e.S) then
 				R.Killed += 1
 				table.remove(mobs, i)
