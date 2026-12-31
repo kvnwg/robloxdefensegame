@@ -14,25 +14,28 @@ local SKY = 34         -- studs up in the air where it forms
 local STAY = 0.3       -- seconds the fist stays down
 local ANVIL = 1.5      -- of the anvil (its prop is 4.6 long)
 local LIE = 1          -- seconds an anvil lies there
+local WRIST = { { 7.2, 0.3 }, { 6, -0.9 }, { 4.9, 0.7 }, { 3.7, -0.5 }, { 2.4, 0.6 } } -- of the fist: puffs of smoke, how wide and how far aside
+local PLUM = Color3.fromHex("a8336f")
 local MINE = { Fist = 0.17, Anvils = 0.44, You = 0.5 }  -- how big the wish over his head is
 local PROP = { Fist = "Fist", Anvils = "Anvil", You = "You" }
 local ARMS = { { "ArmL", "ForeL", -1 }, { "ArmR", "ForeR", 1 } }
 
 local Show = { On = {}, OnSet = {}, Props = {} }
 
-function Show.Props.Fist(k) -- a punch straight down: knuckles below, the fingers curled up in front, a wrist of smoke
-	k:Box(nil, "FistBack", 0, 3.7, 0.5, 9.6, 6.2, 6.2, ROSE)
+function Show.Props.Fist(k) -- a punch straight down: knuckles below, the fingers curled up in front, a cuff, a wrist of smoke
+	k:Box(nil, "Palm", 0, 3.4, -0.3, 9, 4.8, 5.4, PLUM) -- (dark, between the fingers: that makes it a hand from every side)
+	k:Box(nil, "FistBack", 0, 5.1, 1.7, 9.8, 4, 3.8, ROSE)
 	for i = 0, 3 do
-		local x, h = -3.66 + i * 2.44, i % 3 == 0 and 4.5 or 5.1
-		k:Box(nil, "Knuckle", x, 1.3 - h * 0.12, -0.9, 2.2, 2.9, 5.6, i % 2 == 0 and ROSE or BLUSH)
-		k:Box(nil, "Finger", x, h / 2 + 0.6, -3.3, 2.2, h, 2.4, i % 2 == 0 and BLUSH or ROSE)
+		local x, h = -3.75 + i * 2.5, i % 3 == 0 and 4.6 or 5.4
+		k:Box(nil, "Knuckle", x, 1.75 - h * 0.12, -0.1, 2.05, 2.7, 8, BLUSH)
+		k:Box(nil, "Finger", x, h / 2 + 0.6, -3.4, 2.2, h, 2.2, i % 2 == 0 and ROSE or BLUSH)
 	end
-	k:Box(nil, "Thumb", 1.2, 5.7, -4.6, 6.6, 2.1, 2, ROSE, { rz = -14 })
-	k:Box(nil, "Cuff", 0, 7.6, 0.8, 8.4, 1.8, 6.2, GOLD)
-	k:Box(nil, "Smoke", 0.5, 10.1, 0.8, 5.8, 3.6, 4.8, BLUSH, { ry = 24, rz = 10 })
-	k:Box(nil, "Smoke", -1, 13, 0.6, 4.6, 3, 4, ROSE, { ry = -30, rz = -14 })
-	k:Box(nil, "Smoke", 0.7, 15.6, 0.8, 3.2, 2.8, 3, PALE, { ry = 38, rz = 20 })
-	k:Box(nil, "Smoke", -0.4, 17.9, 0.6, 1.7, 2.2, 1.7, BLUSH, { ry = -20, rz = -24 })
+	k:Box(nil, "Thumb", 1.2, 5.9, -4.7, 6.8, 2.1, 2, BLUSH, { rz = -14 })
+	k:Box(nil, "Cuff", 0, 7.9, 0.6, 8.8, 1.9, 6.6, GOLD)
+	k:Box(nil, "Stone", 0, 7.9, 4, 1.7, 1.7, 0.8, k.C.Red, { rz = 45 })
+	for i, r in ipairs(WRIST) do
+		k:Ball(nil, "Smoke", r[2], 8.2 + i * 2, 0.6 - r[2] * 0.4, r[1], ROSE:Lerp(PALE, i / #WRIST))
+	end
 end
 function Show.Props.Anvil(k)
 	k:Box(nil, "Iron", 0, 0.4, 0, 3, 0.8, 2.1, k.C.DarkIron)
