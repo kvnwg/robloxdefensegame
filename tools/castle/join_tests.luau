@@ -9,6 +9,7 @@
 -- how long one look at the pointer takes in a whole castle.
 local R = require("./rules")
 local B, G, Graph, Join, C = R.Build, R.Grid, R.Graph, R.Join, R.Config
+local Ways = R.Ways
 local Build, random, seed = require("./random_castle")(R)
 local check, done = R.Checker("join")
 local STEP = B.Step
@@ -126,6 +127,33 @@ do
 	Graph.Put(ix, { Id = 2, Shape = "Room", X = -4, Z = -4, Level = 1, Turn = 0 })
 	local f = Join.Spot(ix, "Bridge", 18, 0, 0, 0, {})
 	check(f.Ok and f.Level == 0 and f.X == 4 and f.Z == -1, "a bridge beside a tower")
+	-- at the tower's corner no door fits: the bridge clicks on a step further in, by itself, on every side and from both corners
+	local function door(p) -- is there a way from the upper room onto it?
+		local with = Graph.Copy(ix)
+		Graph.Put(with, { Id = 9, Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn })
+		return Ways.Of(with).ByKey["2>9"] ~= nil
+	end
+	for _, c in ipairs({ { 18, -6.75, 0 }, { 18, 6.75, 0 }, { -18, -6.75, 0 }, { -18, 6.75, 0 }, { -6.75, 18, 1 }, { 6.75, 18, 1 }, { -6.75, -18, 1 }, { 6.75, -18, 1 },
+		{ 18, -8, 2 }, { 20, 8.5, 0 }, { -8.8, 20, 3 } }) do
+		local p = Join.Spot(ix, "Bridge", c[1], 0, c[2], c[3], {})
+		check(p.Ok and p.Touches == 1 and door(p), ("a bridge at the tower's corner (%g, %g): has a door"):format(c[1], c[2]))
+		local v = p.Turn % 2 == 0 and p.Z or p.X
+		check(v == -3 or v == 1, "and lies just a step in")
+	end
+	local past = Join.Spot(ix, "Bridge", 18, 0, -9.5, 0, {})
+	check(past.Ok and past.Z == -4 and not door(past), "who points past the corner gets it flush, without a door")
+	-- the same before the upper room is there (people build upwards), at a square and at a round tower
+	for _, shape in ipairs({ "Room", "TowerSquare", "TowerRound" }) do
+		for _, c in ipairs({ -8, -6.75, -4, -2, 0, 2, 4, 6.75, 8 }) do
+			local w = G.Size(shape, 0)
+			if math.abs(c) <= w * S / 2 then
+				local low = { Id = 1, Shape = shape, X = -4, Z = -w // 2, Level = 0, Turn = 0 }
+				local p = Join.Spot(Graph.Index({ low }), "Bridge", (w - 4) * S + 9, 0, c, 0, {})
+				local with = Graph.Index({ low, { Id = 2, Shape = shape, X = low.X, Z = low.Z, Level = 1, Turn = 0 }, { Id = 9, Shape = "Bridge", X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn } })
+				check(p.Ok and p.Level == 0 and Ways.Of(with).ByKey["2>9"] ~= nil, ("%s, a bridge at %g, then a storey on it: a door"):format(shape, c))
+			end
+		end
+	end
 	local h = Join.Spot(ix, "Bridge", 18, 13, 0, 0, {})
 	check(h.Ok and h.Level == 1 and h.Out == 1, "and one storey higher it hangs on it")
 	Graph.Put(ix, { Id = 3, Shape = "Bridge", X = 4, Z = -1, Level = 1, Turn = 0 })

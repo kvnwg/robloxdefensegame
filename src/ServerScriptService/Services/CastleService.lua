@@ -15,14 +15,18 @@
 --   CastleService:Rolled(item, entry)    a structure was rolled (RollService): the best one of the run is the castle's toughness
 --   CastleService:FromOld(checkpoint)    a checkpoint from before there were castles: the best structure in it counts
 --   CastleService:State() -> Util.CastleState of this run or nil       CastleService:Ways() -> CastleWays.Of the castle at home
---   CastleService:SaveDesign(player, slot), :PutUp(player, slot, quarters), :Designs(player)      a player's three saved designs
---       (profile CastleDesigns): what they built, put up again part by part between waves, as far as the castle's size goes, on
---       in the next breaks; turned by quarters, because monsters come from another side in every run. Slot 0: stop
+--   CastleService:SaveDesign(player, slot) -> ok, message, plan      :Designs(player) -> ok, { plan or false }      a player's three
+--       saved designs (profile CastleDesigns): the castle as it stands, whoever built which part of it
+--   CastleService:PutUp(player, slot, quarters, clear)      up again part by part between waves, as far as the castle's size goes, on
+--       in the next breaks; turned by quarters, because monsters come from another side in every run. clear: what stands in its
+--       way comes down first, else those parts of it wait. The player's turrets are lifted onto it. Slot 0: stop
 --   CastleService:Serialize() / :Restore(player, saved)      the castle in the run's checkpoint (ProgressionService)
 --   CastleService:Version() goes up when what stands or lies changes (Util.CastleNav works monsters' ways out again)
+--   Hand(player, text)     what they have in their hand while they build (Util.CastleHand, "" = nothing): on them as the attribute
+--       CastleHand for the others' screens. For clients the RemoteEvent Remotes.CastleHand
 --   Remotes.CastleRequest(action, data): the same for clients ("Build", "Row" { List }, "Move", "Group" { List }, "Take", "Look",
---       "Way", "Undo", "Redo", "Save", "Put", "Designs"). Player attributes CastleComing = parts of a design still to come,
---       CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleShut and
+--       "Way", "Undo", "Redo", "Save" { Slot }, "Put" { Slot, Turn, Clear }, "Designs"). Player attributes CastleComing = parts of a
+--       design still to come, CastleDesign = "slot:quarters turned" of that design, CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleShut and
 --       CastleOpen (ways walled up or opened by hand, "3-7;4@2"), CastleTough = what a wall takes, CastleToughFrom = the roll it
 --       comes from ("ItemId|Mutation|Trait", nil: none yet), CastleNext and CastleNextFrom = a better one that counts after this wave
 --
@@ -47,6 +51,9 @@ local Ways = require(Util:WaitForChild("CastleWays"))
 local State = require(Util:WaitForChild("CastleState"))
 local Body = require(Util:WaitForChild("CastleBody"))
 local Plan = require(Util:WaitForChild("CastlePlan"))
+local CastleHand = require(Util:WaitForChild("CastleHand"))
+local View = require(Util:WaitForChild("CastleView"))
+local SideRules = require(Util:WaitForChild("SideRules"))
 local History = require(Util:WaitForChild("CastleHistory"))
 local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
@@ -544,8 +551,9 @@ function CastleService:Rolled(item, entry)
 end
 
 -- something that isn't of the castle stands there: a turret, the roll station, a gate
--- (with = the castle parts that go along, and turrets that hang back up: those are in nobody's way)
-local function blocked(part, with)
+-- (with = the castle parts that go along, and turrets that hang back up: those are in nobody's way; lift = the player whose
+-- turrets aren't either: a design takes them up with it)
+local function blocked(part, with, lift)
 	local cf, size = Body.Hitbox(part)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -562,7 +570,8 @@ local function blocked(part, with)
 				local id = m:GetAttribute("PlacedId")
 				local ch = id and PlacementService:Get(id)
 				local on = ch and ch.Host and ch.Host.Castle
-				if not (on and (on == part.Id or with and with[on]) or with and id and with[id]) then return Body.InTheWay(m) end
+				local up = lift and ch and ch.Category == "Turret" and ch.Owner == lift
+				if not (up or on and (on == part.Id or with and with[on]) or with and id and with[id]) then return Body.InTheWay(m) end
 			end
 		else
 			return "Something is in the way"
@@ -802,6 +811,7 @@ function CastleService:Undo(player, back)
 	if designs[player.UserId] and designs[player.UserId].Step == step then -- (it stops growing)
 		designs[player.UserId] = nil
 		player:SetAttribute("CastleComing", nil)
+		player:SetAttribute("CastleDesign", nil)
 	end
 	local why
 	local mine = {}
@@ -864,40 +874,64 @@ local function slotOf(slot)
 	return type(slot) == "number" and slot == math.floor(slot) and slot >= 1 and slot <= C.Designs and tostring(slot) or nil
 end
 
-function CastleService:SaveDesign(player, slot)
-	local key, all = slotOf(slot), saved(player)
-	if not key or not all then return false, "Bad request" end
-	if not st or State.Used(st, player.UserId) == 0 then return false, "There is nothing to save yet" end
-	local plan = Plan.Pack(st, player.UserId)
-	for _, p in ipairs(plan.Parts) do p.I = nil end
-	all[key] = plan
-	return true, ("Saved: %d parts"):format(#plan.Parts)
-end
-
-function CastleService:Designs(player)
-	local all, out = saved(player), {}
-	for i = 1, C.Designs do out[i] = all and Plan.Clean(all[tostring(i)]) or false end
-	return true, out
-end
-
+-- CastleComing = how many parts of a design are still to come, CastleDesign = which one: "slot:quarters turned"
 local function coming(player, design)
 	local n = design and #design.Plan.Parts or 0
 	for _ in pairs(design and design.Ids or {}) do n -= 1 end
 	player:SetAttribute("CastleComing", n > 0 and n or nil)
+	player:SetAttribute("CastleDesign", n > 0 and design.Name or nil)
 	return n
 end
 
-local function putUp(player, plan)
-	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0 } -- (Step: the whole of it is one step to take back)
+-- the whole castle, whoever built which part of it
+function CastleService:SaveDesign(player, slot)
+	local key, all = slotOf(slot), saved(player)
+	if not key or not all then return false, "Bad request" end
+	local plan = st and Plan.Pack(st)
+	if not plan or #plan.Parts == 0 then return false, "There is nothing to save yet" end
+	for _, p in ipairs(plan.Parts) do p.I = nil end
+	local from = SideRules.SpotOf(RunState, 1) -- (where the monsters come from first in this run)
+	plan.Front = from and View.Quarter(View.Heading(from.X, from.Z)) or nil
+	all[key] = plan
+	local up = designs[player.UserId]
+	if up and string.match(up.Name or "", "^%d+") == key then -- (the one that was saved there before)
+		designs[player.UserId] = nil
+		coming(player, nil)
+	end
+	return true, ("Saved: %d parts"):format(#plan.Parts), Plan.Clean(plan)
+end
+
+function CastleService:Designs(player)
+	local all, out = saved(player), {}
+	if not all then return false, "Not loaded yet" end
+	for i = 1, C.Designs do out[i] = Plan.Clean(all[tostring(i)]) or false end
+	return true, out
+end
+
+local function putUp(player, plan, name, clear)
+	local step
+	if clear then -- what stands in its way comes down first; that is part of the same step
+		local list, why = Plan.Room(plan, st.Plan, function(id) return mayChange(player, id) ~= nil end)
+		if not list then return false, why end
+		for i, id in ipairs(list) do list[i] = { Id = id } end
+		if #list > 0 then
+			local ev
+			ev, step = doIt(player, list, options(player))
+			if not ev then return false, step end
+		end
+	end
+	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0, Step = step, Name = name } -- (Step: the whole of it is one step to take back)
 	local there = {} -- (parts of it that stand already)
-	for id, p in pairs(st.Plan.Parts) do there[("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn)] = id end
-	for i, p in ipairs(plan.Parts) do design.Ids[i] = there[("%s,%d,%d,%d,%d"):format(p.S, p.X, p.Z, p.L, p.T)] end
+	for id, p in pairs(st.Plan.Parts) do there[Plan.Place(p)] = id end
+	for i in ipairs(plan.Parts) do design.Ids[i] = there[Plan.Place(Plan.Part(plan, i))] end
 	designs[player.UserId] = design
 	local n = coming(player, design)
+	if n == 0 then designs[player.UserId] = nil end
 	return true, n == 0 and "It stands already" or ("%d parts are going up"):format(n), n
 end
 
-function CastleService:PutUp(player, slot, quarters)
+-- slot 0: it stops. quarters: turned round the middle. clear: what stands in its way and isn't part of it comes down
+function CastleService:PutUp(player, slot, quarters, clear)
 	if slot == 0 then
 		designs[player.UserId] = nil
 		coming(player, nil)
@@ -909,8 +943,8 @@ function CastleService:PutUp(player, slot, quarters)
 	local key, all = slotOf(slot), saved(player)
 	local plan = key and all and Plan.Clean(all[key])
 	if not plan then return false, "Nothing is saved there" end
-	if type(quarters) == "number" and quarters == math.floor(quarters) then plan = Plan.Turned(plan, quarters % 4) end
-	return putUp(player, plan)
+	local turned = type(quarters) == "number" and quarters == math.floor(quarters) and quarters % 4 or 0
+	return putUp(player, Plan.Turned(plan, turned), key .. ":" .. turned, clear == true)
 end
 
 -- admin TOOLS "Castle" (RunManager DEBUG.Castle): one of Data.CastleParts.Samples, whatever the castle's size; "Clear"; "Report"
@@ -953,6 +987,25 @@ local function tellWays(plan, ids, told)
 	end
 end
 
+-- their turrets where a new part of their design stands now: up onto it (as soon as its doorways and ladders are known)
+local function lift(player, id, design)
+	task.defer(function()
+		local on = recs[id] and recs[id].Obj
+		if not on then return end
+		for _, ch in pairs(table.clone(PlacementService:GetAll())) do
+			if ch.Category == "Turret" and ch.Owner == player and not ch.Dead and ch.Host ~= on and inBox(on.CFrame, on.Size, ch) then
+				-- (one that stands half beside it too: onto it)
+				local l, half = on.CFrame:PointToObjectSpace(ch.CFrame.Position), on.Size / 2 - Vector3.new(0.1, 0, 0.1)
+				local over = on.CFrame * Vector3.new(math.clamp(l.X, -half.X, half.X), l.Y, math.clamp(l.Z, -half.Z, half.Z))
+				local new = PlacementService:PutOn(ch, topAt(over), over)
+				for _, h in ipairs(design.Step and design.Step.Hung or {}) do -- (taken back it still hangs where it hung before)
+					if h.Now == ch.Id and new then h.Now = new.Id end
+				end
+			end
+		end
+	end)
+end
+
 -- the next part of a design, one after the other so that one sees it grow
 local function putNext(uid, design, now)
 	local player = Players:GetPlayerByUserId(uid)
@@ -962,6 +1015,7 @@ local function putNext(uid, design, now)
 	design.Due = now + C.DesignEvery
 	local parts = design.Plan.Parts
 	local opts = options(player)
+	opts.Blocked = function(part) return blocked(part, nil, player) end
 	for _ = 1, #parts do
 		local i = design.Next
 		design.Next = i % #parts + 1
@@ -972,6 +1026,7 @@ local function putNext(uid, design, now)
 			if id then
 				design.Ids[i] = id
 				raiseNew(id)
+				lift(player, id, design)
 				local h = past(player)
 				if design.Step then
 					History.More(h, design.Step, id, st.Plan.Parts[id])
@@ -1050,7 +1105,7 @@ function CastleService:Clear()
 	table.clear(pasts)
 	full = false
 	for _, pl in ipairs(Players:GetPlayers()) do
-		for _, name in ipairs({ "CastleComing", "CastleUndo", "CastleRedo" }) do pl:SetAttribute(name, nil) end
+		for _, name in ipairs({ "CastleComing", "CastleDesign", "CastleUndo", "CastleRedo", "CastleHand" }) do pl:SetAttribute(name, nil) end
 	end
 	for _, rec in pairs(recs) do rec.Model:Destroy() end
 	table.clear(recs)
@@ -1058,6 +1113,25 @@ function CastleService:Clear()
 	table.clear(waiting)
 	version += 1
 	for _, name in ipairs({ "CastleUsed", "CastleSize", "CastleTough", "CastleToughFrom", "CastleNext", "CastleNextFrom", "CastleShut", "CastleOpen" }) do RunState:SetAttribute(name, nil) end
+end
+
+-- what a player has in their hand (Util.CastleHand), so that the others see it coming: on them as the attribute CastleHand
+local hands = setmetatable({}, { __mode = "k" }) -- [player] = { since when, how many }
+function CastleService:Hand(player, text)
+	if not C.On or type(text) ~= "string" then return false end
+	if text == "" or not running() then
+		player:SetAttribute("CastleHand", nil)
+		return text == ""
+	end
+	local now, h = os.clock(), hands[player]
+	if not h or now - h[1] >= 1 then
+		h = { now, 0 }
+		hands[player] = h
+	end
+	h[2] += 1
+	if h[2] > C.HandsASecond or not CastleHand.Read(text) then return false end
+	player:SetAttribute("CastleHand", text)
+	return true
 end
 
 local ACTIONS = {
@@ -1071,7 +1145,7 @@ local ACTIONS = {
 	Look = function(player, d) return CastleService:Look(player, d.Id, d) end,
 	Way = function(player, d) return CastleService:Way(player, d.Key, d.Shut) end,
 	Save = function(player, d) return CastleService:SaveDesign(player, d.Slot) end,
-	Put = function(player, d) return CastleService:PutUp(player, d.Slot, d.Turn) end,
+	Put = function(player, d) return CastleService:PutUp(player, d.Slot, d.Turn, d.Clear) end,
 	Designs = function(player) return CastleService:Designs(player) end,
 }
 
@@ -1111,6 +1185,10 @@ function CastleService:Init()
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "CastleRequest"
 	remote.Parent = ReplicatedStorage:WaitForChild("Remotes")
+	local hand = Instance.new("RemoteEvent")
+	hand.Name = "CastleHand"
+	hand.Parent = remote.Parent
+	hand.OnServerEvent:Connect(function(player, text) self:Hand(player, text) end)
 	local RateLimit = require(script.Parent.RateLimit)
 	remote.OnServerInvoke = function(player, action, d)
 		local fn = type(action) == "string" and ACTIONS[action]

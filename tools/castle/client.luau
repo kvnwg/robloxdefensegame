@@ -6,6 +6,7 @@
 --   C.Step(seconds?)            time goes on, 60 times a second
 --   C.Look(from, at, fov?)      the camera (Vector3)          C.Point(v3) / C.PointAt(x, y)     the mouse (or the finger's tap) goes there
 --   C.Down(), C.Up(), C.Click()      the left button           C.Right()     a short right click          C.Key("R"), C.Hold(name, down)
+--   C.Told = { { At, Text } }     what went to the server through Remotes.CastleHand
 --   C.Press(guiObject)          a button on the screen        C.Find(name, under?)     one by its name, visible
 --   C.Give(kind, tier, o) -> Uid     something rolled in the bag (o: Mutation, Trait, Roll = true: it counts for the toughness)     C.Bag() sends it
 --   C.Walk = Vector3            what the keys that walk say (as the camera looks: 0, 0, -1 = on)     C.Body = where one stands     C.Moved = what the character was told last
@@ -19,7 +20,7 @@ local W = require("../turrets/world")
 local Cockpit = require("../turrets/cockpit")
 local Vector2, Vector3, CFrame, UDim2, Enum = roblox.Vector2, roblox.Vector3, roblox.CFrame, roblox.UDim2, roblox.Enum
 
-local C = { S = S, W = W, Lag = 0.12, Asked = {}, Refused = {} }
+local C = { S = S, W = W, Lag = 0.12, Asked = {}, Refused = {}, Told = {} }
 local I = W.Inside
 local M, raw, env, SERVICES, D = I.M, I.raw, I.env, I.SERVICES, I.DEFAULT
 
@@ -190,11 +191,14 @@ function C.Open(o)
 		elseif action == "Way" then return CS:Way(me, d.Key, d.Shut)
 		elseif action == "Look" then return CS:Look(me, d.Id, d)
 		elseif action == "Undo" then return CS:Undo(me, true)
-		elseif action == "Redo" then return CS:Undo(me, false) end
+		elseif action == "Redo" then return CS:Undo(me, false)
+		elseif action == "Save" then return CS:SaveDesign(me, d.Slot)
+		elseif action == "Put" then return CS:PutUp(me, d.Slot, d.Turn, d.Clear)
+		elseif action == "Designs" then return CS:Designs(me) end
 		error("no " .. action)
 	end
 	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleHands", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
 		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
 	local function stub(name, t)
 		local m = W.New("ModuleScript")
@@ -218,7 +222,7 @@ function C.Open(o)
 			a.Name, a.Parent, a.Pressed = name, f, W.Signal()
 		end
 	end
-	for _, name in ipairs({ "InventoryUpdate", "PickupRequest", "PlaceRequest" }) do
+	for _, name in ipairs({ "InventoryUpdate", "PickupRequest", "PlaceRequest", "CastleHand" }) do
 		local r = W.New("RemoteEvent")
 		r.Name, r.Parent = name, I.Remotes
 	end
@@ -234,6 +238,10 @@ function C.Open(o)
 		return ok, message
 	end
 	W.OnServer = function(name, id)
+		if name == "CastleHand" then
+			table.insert(C.Told, { At = W.Now, Text = id })
+			return S.OnHand(C.Me, id)
+		end
 		if name ~= "PickupRequest" then return end
 		table.insert(C.Asked, { At = W.Now, Action = "Pickup", Data = id })
 		S.PS:Pickup(C.Me, id)
@@ -346,7 +354,7 @@ function C.Sync()
 		end
 	end
 	for _, k in ipairs({ "State", "WaveLive", "CastleUsed", "CastleSize", "CastleShut", "CastleOpen", "CastleToughFrom", "CastleNext", "CastleNextFrom", "CastleTough" }) do C.RunState:SetAttribute(k, S.State:GetAttribute(k)) end
-	for _, k in ipairs({ "CastleUndo", "CastleRedo", "CastleComing", "StructuresPlaced", "StructureLimit", "InventoryMax" }) do W.Player:SetAttribute(k, C.Me:GetAttribute(k)) end
+	for _, k in ipairs({ "CastleUndo", "CastleRedo", "CastleComing", "CastleDesign", "StructuresPlaced", "StructureLimit", "InventoryMax" }) do W.Player:SetAttribute(k, C.Me:GetAttribute(k)) end
 end
 function C.Ruins()
 	for id, rec in pairs(S.CS:State() and S.CS:State().Plan.Parts or {}) do
@@ -360,6 +368,10 @@ end
 function C.Step(s)
 	for _ = 1, math.max(math.floor((s or 1 / 60) * 60 + 0.5), 1) do
 		S.time = W.Now
+		if C.Me:GetAttribute("CastleComing") and W.Now >= (C.Ticked or 0) then -- (a design goes up in the service's own loop)
+			C.Ticked = W.Now + 0.1
+			S.tick()
+		end
 		S.flush()
 		C.Sync()
 		W.Step(1 / 60)
@@ -488,7 +500,7 @@ function C.Shot()
 	end
 	out.gui = Cockpit.Gui(W, function(o)
 		if o.ClassName ~= "ViewportFrame" then return nil end
-		local v = { boxes = {}, m = cf(o.CurrentCamera.CFrame), fov = o.CurrentCamera.FieldOfView }
+		local v = { boxes = {}, m = cf(o.CurrentCamera.CFrame), fov = o.CurrentCamera.FieldOfView, w = o.AbsoluteSize.X, h = o.AbsoluteSize.Y }
 		for _, p in ipairs(o:GetDescendants()) do if p:IsA("BasePart") and p.Transparency < 0.95 then table.insert(v.boxes, boxOf(p, 0, p.Transparency)) end end
 		table.insert(out.views, v)
 		return #out.views
