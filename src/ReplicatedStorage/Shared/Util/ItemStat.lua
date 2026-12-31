@@ -1,15 +1,18 @@
 -- ItemStat: the one number of an item that goes on its cards (Data.UI.Bag.Stat), its mutation and trait counted.
---   Of(item, mutation, trait) -> "1.2K", "DPS" (or HEALTH, SPIKE DPS, SQUAD DPS, PER CHOP ...; nil: it has none)
+--   Of(item, mutation, trait) -> "1.2K", "DPS" (or TURRETS FED, HEALTH, SPIKE DPS, SQUAD DPS, PER CHOP ...; nil: it has none)
 -- (Moved out of InventoryController 2026-12-31: the castle's build screen shows the same number.)
 local Util = script.Parent
 local BarracksMath = require(Util:WaitForChild("BarracksMath"))
 local CastleTough = require(Util:WaitForChild("CastleTough"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
+local RoomRules = require(Util:WaitForChild("RoomRules"))
 local NumberFormat = require(Util:WaitForChild("NumberFormat"))
 
 local ItemStat = {}
 
 function ItemStat.Of(it, mutation: string?, trait: string?)
+	local many, what = RoomRules.Stat(it)
+	if many then return tostring(many), what end -- (a special room of the castle)
 	local st = ItemStats.Compute(it, mutation, trait)
 	local n, unit
 	if CastleTough.Replaced(it) then -- what it makes the castle take, not placed itself

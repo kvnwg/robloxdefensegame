@@ -21,6 +21,7 @@ local ProfileController = require(script.Parent.ProfileController)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemCatalog = require(Shared.Util.ItemCatalog)
 local ItemModels = require(Shared.Util.ItemModels)
+local RoomRules = require(Shared.Util.RoomRules)
 local ItemStats = require(Shared.Util.ItemStats)
 local BarracksMath = require(Shared.Util.BarracksMath)
 local NumberFormat = require(Shared.Util.NumberFormat)
@@ -639,6 +640,12 @@ function IndexPanel.Build(gui)
 				elseif item.Hit == "Aura" then table.insert(lines, "Hits every enemy in range")
 				elseif (item.Spill or 0) > 0 then table.insert(lines, "Kills ricochet to " .. item.Spill .. " more") end
 				if item.Slow then table.insert(lines, "Slow  " .. math.floor((1 - item.Slow.Factor) * 100 + 0.5) .. "%") end
+			elseif RoomRules.Label(item) then -- a special room of the castle (Data.CastleRooms)
+				local label, role = RoomRules.Label(item)
+				local many, what = RoomRules.Stat(item)
+				table.insert(lines, label)
+				table.insert(lines, role)
+				table.insert(lines, what:sub(1, 1) .. what:sub(2):lower() .. "  " .. many)
 			elseif item.Kind == "Barracks" and item.Barracks then
 				-- barracks (Data.Barracks): the building's health and the squad it keeps
 				local sq = BarracksMath.Squad(item, state.Tab.Id)

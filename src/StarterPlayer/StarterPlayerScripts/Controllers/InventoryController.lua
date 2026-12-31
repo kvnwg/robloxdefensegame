@@ -7,6 +7,7 @@ local ItemStats = require(ReplicatedStorage.Shared.Util.ItemStats)
 local ItemStat = require(ReplicatedStorage.Shared.Util.ItemStat)
 local TurretPower = require(ReplicatedStorage.Shared.Util.TurretPower)
 local CastleTough = require(ReplicatedStorage.Shared.Util.CastleTough)
+local RoomRules = require(ReplicatedStorage.Shared.Util.RoomRules)
 local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
@@ -523,6 +524,7 @@ function InventoryController:Start()
 		rst:SetAttribute("TierThickness", rst.Thickness)
 		UIKit.listIn(card, i)
 		local traitTip = UIKit.traitDescription(e.Trait, it)
+		local _, role = RoomRules.Label(it) -- (a special room of the castle: "Feeds hungry turrets")
 		-- a turret's quirks and why it ranks where it does (user request 2026-12-19, "turrets should say their quriks")
 		local quirkTip = ""
 		if it.Category == "Turret" then
@@ -538,7 +540,7 @@ function InventoryController:Start()
 			end
 		end
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
-			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. "\nTap to select for selling")
+			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. (role and ("\n" .. role) or "") .. "\nTap to select for selling")
 
 		-- the item's picture on a stage in its tier's colour
 		local high = BAG.Stage or 92
@@ -602,7 +604,7 @@ function InventoryController:Start()
 		tierL.TextSize = BAG.TierSize or 12
 		RarityText.Apply(tierL, it.Rarity)
 		local roleL = UIKit.label(tierRow, {
-			Name = "Role", Text = "· " .. tostring(it.RoleLabel or (it.Category == "Structure" and it.Kind) or it.Category),
+			Name = "Role", Text = "· " .. tostring(RoomRules.Label(it) or it.RoleLabel or (it.Category == "Structure" and it.Kind) or it.Category),
 			TextColor3 = UIKit.Muted, Body = true, LayoutOrder = 2,
 			Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Max = BAG.RoleSize or 11, ZIndex = 2,
 		})
