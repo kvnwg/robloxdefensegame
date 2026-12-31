@@ -6,6 +6,7 @@
 --   C.Step(seconds?)            time goes on, 60 times a second
 --   C.Look(from, at, fov?)      the camera (Vector3)          C.Point(v3) / C.PointAt(x, y)     the mouse (or the finger's tap) goes there
 --   C.Down(), C.Up(), C.Click()      the left button           C.Right()     a short right click          C.Key("R"), C.Hold(name, down)
+--   C.Told = { { At, Text } }     what went to the server through Remotes.CastleHand
 --   C.Press(guiObject)          a button on the screen        C.Find(name, under?)     one by its name, visible
 --   C.Give(kind, tier, o) -> Uid     something rolled in the bag (o: Mutation, Trait, Roll = true: it counts for the toughness)     C.Bag() sends it
 --   C.Walk = Vector3            what the keys that walk say (as the camera looks: 0, 0, -1 = on)     C.Body = where one stands     C.Moved = what the character was told last
@@ -19,7 +20,7 @@ local W = require("../turrets/world")
 local Cockpit = require("../turrets/cockpit")
 local Vector2, Vector3, CFrame, UDim2, Enum = roblox.Vector2, roblox.Vector3, roblox.CFrame, roblox.UDim2, roblox.Enum
 
-local C = { S = S, W = W, Lag = 0.12, Asked = {}, Refused = {} }
+local C = { S = S, W = W, Lag = 0.12, Asked = {}, Refused = {}, Told = {} }
 local I = W.Inside
 local M, raw, env, SERVICES, D = I.M, I.raw, I.env, I.SERVICES, I.DEFAULT
 
@@ -197,7 +198,7 @@ function C.Open(o)
 		error("no " .. action)
 	end
 	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleHands", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
 		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
 	local function stub(name, t)
 		local m = W.New("ModuleScript")
@@ -221,7 +222,7 @@ function C.Open(o)
 			a.Name, a.Parent, a.Pressed = name, f, W.Signal()
 		end
 	end
-	for _, name in ipairs({ "InventoryUpdate", "PickupRequest", "PlaceRequest" }) do
+	for _, name in ipairs({ "InventoryUpdate", "PickupRequest", "PlaceRequest", "CastleHand" }) do
 		local r = W.New("RemoteEvent")
 		r.Name, r.Parent = name, I.Remotes
 	end
@@ -237,6 +238,10 @@ function C.Open(o)
 		return ok, message
 	end
 	W.OnServer = function(name, id)
+		if name == "CastleHand" then
+			table.insert(C.Told, { At = W.Now, Text = id })
+			return S.OnHand(C.Me, id)
+		end
 		if name ~= "PickupRequest" then return end
 		table.insert(C.Asked, { At = W.Now, Action = "Pickup", Data = id })
 		S.PS:Pickup(C.Me, id)

@@ -180,3 +180,16 @@ last castle in the hand (green now, white later); turning / going up; what is in
   narrower, the cards are 38 to 44 pixels. The number and the name of the shape lay over each other: moved apart.
 - The turn waited for the check of the new place. **Now** it swings at once and the colours follow.
 - What stays: a big castle is small on a phone while its ghost shows. Two fingers bring it nearer.
+
+## Pictures (your friend's ghost)
+`friends.jpg` (`tools/castle/hands_shots.luau`): you hold a room (green line), one friend a tower, the other a row of walls; then a friend with a whole saved castle.
+
+## Critique, round 1 (your friend's ghost)
+- Pink looked like red, and red says "can't go there". **Now** the colours are blue, violet, orange, and pink only for a fourth player.
+- A friend's castle was a violet block in which your own ghost drowned. **Now** much fainter: the line round it carries the colour.
+- The name hung behind the pin when a friend held a high castle. **Now** it stands at the average height of what they hold.
+
+## Critique, round 2 (your friend's ghost)
+- Your own ghost stands out in both, the names can be read on a phone, nothing of a friend's can be pressed or pointed at.
+- What stays: rolled things (rings, bells) in a friend's hand don't show, and a friend's row over another friend's looks mixed. Both are rare.
+- Found while testing it: a saved castle's card stayed gold after the screen had been closed with it in the hand. Mended.

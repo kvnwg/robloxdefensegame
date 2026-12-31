@@ -55,6 +55,7 @@ local Build = require(script.Parent.BuildController)
 local Fade = require(script.Parent.CastleFade)
 local Camera = require(script.Parent.CastleCamera)
 local Picture = require(script.Parent.CastlePicture)
+local Hands = require(script.Parent.CastleHands)
 
 local WORK, SAY, HANDLE = BUILD.Work, BUILD.Say, BUILD.Handle
 local LEVEL = Grid.LevelStuds
@@ -1252,10 +1253,24 @@ local function step(dt)
 	end
 	chosen()
 	work()
+	-- what the others are about to build, and what they see of yours
+	local R, d = S.R, S.Saved
+	if d and d.Look then
+		Hands.Mine("Saved" .. d.Key .. d.Slot, function()
+			local list, all = {}, Plan.Turned(d.Plan, d.Turn)
+			for i in ipairs(all.Parts) do if d.Look.State[i] ~= "Here" then table.insert(list, Plan.Part(all, i)) end end
+			return list
+		end)
+	elseif not d then
+		Hands.Mine(R and S.Key or "", function() return R and R.Row end)
+	else
+		Hands.Mine("", function() end)
+	end
+	ui.Names(Hands.Step(toScreen))
 	Ghost.Step(dt)
 	-- the screen
 	local used = State.Used(st)
-	local R = S.R
+	R = S.R
 	local after = R and R.Ok and not S.Carry and st.Size - R.Used or nil
 	local left, total = st.Size - used, st.Size
 	if S.Rolled then
@@ -1542,6 +1557,8 @@ function Controller.Close()
 	leave(not canBuild())
 	closed = os.clock()
 	bind(false)
+	Hands.Clear()
+	ui.Names(nil)
 	Ghost.Clear()
 	table.clear(jobs)
 	for i, e in pairs(pictures) do if e.Plan and not e.Frame then pictures[i] = nil end end

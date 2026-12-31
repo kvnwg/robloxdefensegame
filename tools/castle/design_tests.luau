@@ -322,6 +322,24 @@ if not touch then
 end
 
 ---------------------------------------------------------------- nothing is too small to touch, nothing overlaps
+S.State:SetAttribute("State", "Intermission")
+C.Step(0.3)
+Screen.Open()
+C.Step(0.3)
+Screen.Side("Saved")
+C.Step(0.2)
+if not held() then C.Press("Slot3") C.Step(0.2) end
+check("(one in the hand)", held() == 3)
+Screen.Close()
+C.Step(0.3)
+S.CS:Build(me, { Shape = "Wall", X = 24, Z = 24, Level = 0, Turn = 0 })
+C.Step(0.2)
+Screen.Open()
+Screen.Side("Saved")
+C.Step(0.3)
+check("closed with one in the hand and opened again: none is, none looks it", held() == nil and bodies("Good") == 0, held())
+Screen.Close()
+C.Step(0.2)
 local function rect(o) local p, s = o.AbsolutePosition, o.AbsoluteSize return p.X, p.Y, p.X + s.X, p.Y + s.Y end
 local function apart(a, b)
 	local ax, ay, bx, by = rect(a)

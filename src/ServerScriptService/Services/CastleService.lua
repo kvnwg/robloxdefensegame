@@ -22,6 +22,8 @@
 --       way comes down first, else those parts of it wait. The player's turrets are lifted onto it. Slot 0: stop
 --   CastleService:Serialize() / :Restore(player, saved)      the castle in the run's checkpoint (ProgressionService)
 --   CastleService:Version() goes up when what stands or lies changes (Util.CastleNav works monsters' ways out again)
+--   Hand(player, text)     what they have in their hand while they build (Util.CastleHand, "" = nothing): on them as the attribute
+--       CastleHand for the others' screens. For clients the RemoteEvent Remotes.CastleHand
 --   Remotes.CastleRequest(action, data): the same for clients ("Build", "Row" { List }, "Move", "Group" { List }, "Take", "Look",
 --       "Way", "Undo", "Redo", "Save" { Slot }, "Put" { Slot, Turn, Clear }, "Designs"). Player attributes CastleComing = parts of a
 --       design still to come, CastleDesign = "slot:quarters turned" of that design, CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleShut and
@@ -49,6 +51,7 @@ local Ways = require(Util:WaitForChild("CastleWays"))
 local State = require(Util:WaitForChild("CastleState"))
 local Body = require(Util:WaitForChild("CastleBody"))
 local Plan = require(Util:WaitForChild("CastlePlan"))
+local CastleHand = require(Util:WaitForChild("CastleHand"))
 local View = require(Util:WaitForChild("CastleView"))
 local SideRules = require(Util:WaitForChild("SideRules"))
 local History = require(Util:WaitForChild("CastleHistory"))
@@ -1102,7 +1105,7 @@ function CastleService:Clear()
 	table.clear(pasts)
 	full = false
 	for _, pl in ipairs(Players:GetPlayers()) do
-		for _, name in ipairs({ "CastleComing", "CastleDesign", "CastleUndo", "CastleRedo" }) do pl:SetAttribute(name, nil) end
+		for _, name in ipairs({ "CastleComing", "CastleDesign", "CastleUndo", "CastleRedo", "CastleHand" }) do pl:SetAttribute(name, nil) end
 	end
 	for _, rec in pairs(recs) do rec.Model:Destroy() end
 	table.clear(recs)
@@ -1110,6 +1113,25 @@ function CastleService:Clear()
 	table.clear(waiting)
 	version += 1
 	for _, name in ipairs({ "CastleUsed", "CastleSize", "CastleTough", "CastleToughFrom", "CastleNext", "CastleNextFrom", "CastleShut", "CastleOpen" }) do RunState:SetAttribute(name, nil) end
+end
+
+-- what a player has in their hand (Util.CastleHand), so that the others see it coming: on them as the attribute CastleHand
+local hands = setmetatable({}, { __mode = "k" }) -- [player] = { since when, how many }
+function CastleService:Hand(player, text)
+	if not C.On or type(text) ~= "string" then return false end
+	if text == "" or not running() then
+		player:SetAttribute("CastleHand", nil)
+		return text == ""
+	end
+	local now, h = os.clock(), hands[player]
+	if not h or now - h[1] >= 1 then
+		h = { now, 0 }
+		hands[player] = h
+	end
+	h[2] += 1
+	if h[2] > C.HandsASecond or not CastleHand.Read(text) then return false end
+	player:SetAttribute("CastleHand", text)
+	return true
 end
 
 local ACTIONS = {
@@ -1163,6 +1185,10 @@ function CastleService:Init()
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "CastleRequest"
 	remote.Parent = ReplicatedStorage:WaitForChild("Remotes")
+	local hand = Instance.new("RemoteEvent")
+	hand.Name = "CastleHand"
+	hand.Parent = remote.Parent
+	hand.OnServerEvent:Connect(function(player, text) self:Hand(player, text) end)
 	local RateLimit = require(script.Parent.RateLimit)
 	remote.OnServerInvoke = function(player, action, d)
 		local fn = type(action) == "string" and ACTIONS[action]

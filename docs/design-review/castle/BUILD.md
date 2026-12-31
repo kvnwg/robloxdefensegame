@@ -440,3 +440,13 @@ now, later or never, and what comes down for it), `CastleView.Open` (`Down`: the
 **Tests** `design_tests` and `design_tests touch`: saving, choosing, turning, putting up, stopping, saving over, too small a castle, one in the way, a fight, all ways between the three sides, saves of
 other versions and spoilt ones, keys, gamepad, and that nothing overlaps or is too small on eight screen sizes. `plan_tests`: 150 spoilt saves on the server.
 **Cost** (Lune, no native code): what of a castle of 28 parts can go up: about 1 ms.
+
+### What the other players are about to build
+**Files.** Util `CastleHand` (parts as a short text, six letters each, and back), Controllers `CastleHands` (sends yours, reads the others'), `CastleGhost.Other`, `CastleBuildUI.Names`; server `CastleService:Hand`.
+- **What goes over the line:** the parts in your hand, or what of a saved castle doesn't stand yet, as text through `Remotes.CastleHand` (a RemoteEvent), at most every 0.12 s and only when it changed; alone in a
+  server nothing. The server takes at most 20 a second, only a text it can read, only in a run, and writes it on the player as the attribute **`CastleHand`**; empty hand, closed screen, end of the run: gone.
+- **What you see**, while your own screen is open: their ghost, fainter than yours, with their name over it, in a colour each player has on every screen (by the order of their UserIds: blue, violet, orange, pink). One part slides
+  as they aim. It is only a picture: nothing of it counts for where you can build.
+- Rolled things (rings, bells) in their hand don't show.
+
+**Tests** `hands_tests` and `hands_tests touch`: the text there and back, spoilt texts and noise, the server's limits, one and three other players, what is sent and how often, somebody leaves, the end of the run, a saved castle where a friend's part stands.

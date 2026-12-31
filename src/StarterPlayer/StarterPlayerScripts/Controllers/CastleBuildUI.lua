@@ -13,7 +13,7 @@
 --   { Parts, Stand (so many stand: it is going up) } or false, something stands), HoldSlot(i or nil), Stage(i) -> where its picture goes, wide / high,
 --   Save(nil, "On" or "Sure"), Build("Go", "Sure", "Stop", "Stands" or "No"), Coming(parts still to come), Items(list of { Key, Item, Mutation, Count, Stat, Unit }), HoldItem(key),
 --   Thing(info or nil: { Item, Mutation }), Show(on), Layout(), Hold(id or nil), Size(left, after, size), Past(undo, redo), Floor(level or nil),
---   Act(info or nil), Tick(state), Words(text or nil, kind), WordsAt(point), Nope(), Grips(move, pull), Marks(list), Over(point) ->
+--   Names(list of { Point, Text, Color }): the other players' over what they hold, Act(info or nil), Tick(state), Words(text or nil, kind), WordsAt(point), Nope(), Grips(move, pull), Marks(list), Over(point) ->
 --   is one of its buttons there?
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -451,7 +451,10 @@ function CastleBuildUI.Create(on)
 				local g = SV.Gap * k
 				local each, tall = (x1 - e.Apart * 2 - e.Pad - g * (SLOTS - 1)) / SLOTS, high - e.Pad * 2
 				local strip = touch and 17 or 22 * k
+				if turned then saved.Held = nil end
 				for i, c in ipairs(saved.Cards) do
+					c.Button.BackgroundColor3 = saved.Held == i and C.Gold or C.Neutral
+					c.Button.ZIndex = saved.Held == i and 3 or 2
 					put(c.Button, e.Pad + (i - 1) * (each + g), e.Pad - (saved.Held == i and SH.Up * k or 0), each, tall)
 					put(c.Stage, 4, 4, each - 8, tall - strip - 6)
 					c.Aspect = (each - 8) / (tall - strip - 6)
@@ -548,10 +551,6 @@ function CastleBuildUI.Create(on)
 		saved.Held = i
 		if sideUp ~= "Saved" then return end
 		ui.Side("Saved")
-		for j, c in ipairs(saved.Cards) do
-			c.Button.BackgroundColor3 = j == i and C.Gold or C.Neutral
-			c.Button.ZIndex = j == i and 3 or 2
-		end
 		name.Visible, stat.Visible = false, false
 		if i and other then UIKit.punch(saved.Cards[i].Button, 0.94, 0.16) end
 	end
@@ -777,6 +776,26 @@ function CastleBuildUI.Create(on)
 
 	-- the ways of a part, to wall up or open: { { Point, Open } }
 	local marks = {}
+	local names = {}
+	function ui.Names(list) -- { { Point, Text, Color } }: over what the other players have in their hands
+		for i = 1, math.max(#names, #(list or {})) do
+			local e, l = list and list[i], names[i]
+			if e and not l then
+				l = UIKit.label(gui, { Name = "Friend", Max = BUILD.Hands.Name, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 1, Visible = false })
+				names[i] = l
+			end
+			if l then
+				local on = e ~= nil and e.Point.Y < rest[shelf][2] - SP.S
+				if on then
+					local high = touch and BUILD.Hands.TouchName or BUILD.Hands.Name
+					l.Text, l.TextColor3 = e.Text, e.Color:Lerp(WHITE, 0.35)
+					l.Size, l.Position = UDim2.fromOffset(220, high + 5), UDim2.fromOffset(e.Point.X, e.Point.Y - high / 2)
+				end
+				if on and not l.Visible then UIKit.punch(l, 0.6, 0.16) end
+				l.Visible = on
+			end
+		end
+	end
 	function ui.Marks(list)
 		-- (from far away they would lie on each other: pushed apart)
 		for _ = 1, 6 do

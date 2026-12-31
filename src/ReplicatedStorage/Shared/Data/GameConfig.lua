@@ -45,6 +45,7 @@ return {
 		HitHeight = 3, -- studs above a monster's feet: where its hits take the cubes out
 		Tick = 0.1, -- seconds between two reports of the parts' health to the players
 		RequestGap = 0.08, -- seconds between two of a player's building requests
+		HandsASecond = 20, -- so often a second the server takes what a player has in their hand (CastleBuild.Hands.Every: they send about 8)
 		Steps = 40, -- how many steps a player can take back (a whole row or design is one step)
 		-- Where monsters go (Util.CastleNav, Services.CastleHunt), within Radius studs of the map centre. In studs of walking: a
 		-- monster rather goes that far round than through a gate (Gate), a wall or room (Wall, and Weak more when it has a wall's

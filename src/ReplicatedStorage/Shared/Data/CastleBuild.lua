@@ -33,12 +33,14 @@ return {
 		Good = { See = 0.22, Tint = 0.1, Fill = 0.93 }, -- how see-through it is, how much green is in its colours, Highlight.FillTransparency
 		Bad = { See = 0.3, Tint = 0.6, Fill = 0.75 },
 		Later = { See = 0.66, Tint = 0.45, Fill = 1 }, -- of a saved castle: there is no room for it yet (white, a thin line)
+		Other = { See = 0.78, Tint = 0.6, Fill = 0.94, Pale = 0.2, Line = 0.1, Slide = 0.16 }, -- what another player has in their hand, in that player's colour (Line: how see-through the line round it is; Slide: seconds, it comes in steps)
 		Door = 0.42, Reveal = 0.3, Open = 0.62, -- studs: how thick the frame of a doorway is, how far it stands out of the wall; how see-through the light in it is
 		Peg = 1.1, PegOut = 0.35, PegSee = 0.15, -- a mark for a turret (a small one, white): studs wide, studs thick its plate
 		Cross = 3, CrossThick = 0.55, -- the mark where there is no way
 	},
 	-- a saved castle over the place where it goes: its parts come up one after the other, and all of it swings round when it is turned
 	Design = { Each = 0.014, Swing = 0.26 }, -- seconds between two parts, of a turn
+	Hands = { Every = 0.12, Name = 19, TouchName = 15 }, -- what is in your hand goes to the others at most so often (seconds); how big a name is
 	Land = {
 		Drop = 5, Seconds = 0.16, Each = 0.035, -- studs a part drops, seconds it takes, seconds between two of a row
 		Squash = 0.07, Down = 0.05, Up = 0.12, -- how much it gives, seconds down and up again
