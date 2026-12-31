@@ -184,7 +184,8 @@ have 25% less, turrets that move them 10% less.
 - `tools/turrets/bench.luau <Id|all>` (Lune): runs an act against a made-up horde walking in (300 small, a few big, one boss; wall
   heights 0, 8 and 24) and prints: real DPS against its number of the moment (target 0.75 to 1.25; against a lone boss at least 0.4), the hardest hit in seconds of
   DPS (limit 1.5 / 3 / 6), monsters removed with health left (must be 0), longest idle time, how long monsters
-  were held and moved, monsters that got through, errors, cost per second. `tools/turrets/preview.*` draws a model to a picture.
+  were held and moved, monsters that got through, errors, cost per second. `-w20` after the Id: it has stood 20 waves already (what
+  grows with the waves must hold when grown too). `tools/turrets/preview.*` draws a model to a picture.
 
 ## Writing an act
 Two files, named after the Id: the data `Shared/Turrets/<Id>.lua` (copy `RockGoat.lua`) and the act `Services/Acts/<Id>.lua`.
@@ -424,6 +425,7 @@ return Show
   wall side. `tools/turrets/pictures.sh fight <Id> [seconds ...]` lets its real act fight a small horde and draws the real show at
   those moments. What it needs is at the top of the script. Before `fight`: `LOOK="x,y,z,fov"` points the camera, `HEALTH=0.2` makes weak
   monsters (kills), `BOSS=1` sends a lone boss (does what is too heavy look right?), `AWAY="1-2.5"` turns the player's back.
+  `CAM="16,24,20"` stands somewhere else: look from behind the wall too, that is where the player stands. `WAVES=8`: it has stood so many waves.
 - `lune run tools/turrets/model_tests.luau <Id>`: parts, names, foot, nobody's double, a handler for everything the act sends.
   `lune run tools/turrets/show_tests.luau` (or a quarter of it: `1/4` to `4/4`): runs every act against its show, a horde and a lone boss; a wrong name or argument, a warning, or something left in
   the air fails. `lune run tools/turrets/act_tests.luau` also puts every turret on a wall's side, mans it, moves it and sells it in mid-act;

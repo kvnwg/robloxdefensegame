@@ -97,3 +97,41 @@ scripts outside Studio. **Not seen in Studio yet**, and not heard: the sounds ar
 - The slip on the peel and the glove's throw move the real monster; what it does with its body meanwhile (falling over, legs up) is the
   engine's pose, seen here on stand-in goblins only.
 - Jack hangs low over the crowd: from the side the front monsters cover his chin.
+
+# Group 2a: three Epics and five Legendaries (2026-12-31)
+`group-2a.jpg` (real sizes, the phone, the wall's side), `group-2a-2.jpg` and `group-2a-3.jpg` (their fights): Junk Cannon, Hot Potato and Human
+Cannonball (Epic), Giant Cat, Baby Volcano (Volcano only), Hungry Chest, Pinball Cannon and Party Cake (Legendary), from the game's own scripts
+outside Studio. **Not seen in Studio yet**, and not heard. The chest's and the pinball's fights are drawn from behind your own wall, where you
+stand; the volcano has stood 8 waves in its pictures, the cake 19.
+
+## Can you tell them apart, and is the rarity clear?
+- On the phone, 45 studs away: a horn with two angry eyes, a potato in foil, somebody's head in a striped cannon, a cat, a black cone in a
+  flowerpot, a mouth full of teeth, a lit board, a cake. The potato is the quietest: small and brown until it throws.
+- The Legendaries stand on gold and are 10 to 13 studs tall, the Epics on purple and 8 to 11. The Junk Cannon is as tall as a small Legendary because
+  of the pan on its back. The shows differ more than the sizes: an Epic throws one thing at a time, a Legendary has the lane (a paw across the
+  whole of it, ground that stays lava, a ball that never stops, twenty rockets).
+
+## What the rounds changed
+- **Junk Cannon.** 1: the bag looked like a crate and the pan's handle like an antenna: a sagging sack with patches, a clock with bells. 2: the junk
+  was too small to see among the monsters: half as big again, and an item of yours trails cubes in its rarity's colour.
+- **Hot Potato.** 1: a wooden box with a beak, throwing an orange cube; three rounds of light covered the lane: a lumpy body with torn foil, a longer
+  potato with a face that panics, much fainter rounds. 2: the potatoes showed you their backs: whoever holds one, its face is to you.
+- **Human Cannonball.** 1: the helmet hid the face, and a white cross on a red wheel looked like first aid: head up, grinning, a star on the wheel.
+  2: the slam was small for so long a flight: more and bigger lumps of ground; the dummy ducks as the fuse runs out and ends with a thumb up.
+- **Giant Cat.** 1: the leg came off its paw and the paw slid like a brick: a bow of striped fur, toes, pads and claws. 2: the Zs were pale: blue; it shuts
+  its eyes while it lies on them.
+- **Baby Volcano.** 1: a brown lump in a pot, could be anything: grey steps, lava over the rim, a daisy. 2: the tantrum was a pale beam: a column of
+  lava; the pools have a dark crust, so they read as lava and not as paint.
+- **Hungry Chest.** 1: the shut lid hid the gold and the eyes: it stands open. 2: the jaws in the ground opened away from you: they open towards your
+  wall. 3: the teeth were slanted slabs: triangles, on both. 4: beside the others it was smaller than two of the Epics: it sits on a mound of gold now.
+- **Pinball Cannon.** 1: spring and flippers were hidden, the bulbs brown balls: the cannon higher, chrome coils, a big ball. 2: the ball's belt looked
+  like a cap: a shine that faces you. 3 (from your own wall): a bare dark board, and the ball lost in the crowd: a star on its back, bulbs on top,
+  and the ball hops over their heads.
+- **Party Cake.** 1: the flames looked like caps, the icing went through the wall behind it: fixed. 2: its bangs were a few pale cubes: a star in the
+  rocket's colour. 3: the star was a lump: twelve spikes evenly all round, a firework.
+
+## Still to look at in Studio
+- **Being the shot** (Human Cannonball): the card, the camera in flight, the ring where you will land, phone and gamepad, and a second player watching.
+- The pinball makes about 100 hits a second: do the damage numbers get too much? The cat's leg uses up to 7 of the 30 rope pieces all turrets share.
+- The goblins under the cat, in the chest's jaws and on the lava are stand-ins: how the real ones lie there is the engine's pose.
+- Every sound, above all the birthday tune (one pop at eight speeds) and the pinball's rising notes.
