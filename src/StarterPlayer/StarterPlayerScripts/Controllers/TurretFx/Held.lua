@@ -3,7 +3,7 @@
 --   Dance (to a beat all dancers share, four styles), Slip (on its back, feet in the air), Sleep, Stuck (pulls at its feet),
 --   Float (hangs in the air, paddling), Shake, Bell (dazed), Dizzy, Freeze; a kind it doesn't know looks Stuck.
 --   Gone: eaten, lifted, binned. The model is hidden and comes back with a tumble and a puff where the server puts it. It is
---   shown again when the time passes, the attribute goes, or after GoneMax seconds, whatever happens.
+--   shown again when the time passes, the attribute goes, or after GoneMax seconds, whatever happens (not when it dies in there).
 --   ShrugAt: it shook a hold off (a short shake), so it doesn't look like a bug.
 -- Also small flames on burning monsters and drips on soaked ones. EnemyAnimController asks Of / Body / Joint for every
 -- monster it poses; monsters nothing holds cost one table look-up there.
@@ -57,7 +57,7 @@ POSES.Dance = {
 	end,
 	Joint = function(h, j, _, _, now)
 		local b = now * CFG.BeatsPerSecond * PI
-		if j.Chop and j.Chop ~= 0 then return 2.35 + 0.55 * sin(b * 2 + j.Ph + h.Style) end -- arms up
+		if j.Chop and j.Chop ~= 0 then return 2.6 + 0.6 * sin(b * 2 + j.Ph + h.Style) end -- arms up
 		return 0.5 * sin(b + j.Ph)
 	end,
 }
@@ -218,7 +218,7 @@ end
 local function drop(model)
 	local h = active[model]
 	if h then
-		hide(h, false) -- (killed while it was gone: its body falls out)
+		if not (h.Hidden and model:GetAttribute("Dead")) then hide(h, false) end -- (killed while it was gone: it died in there)
 		active[model] = nil
 		count -= 1
 	end

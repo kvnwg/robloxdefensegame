@@ -53,15 +53,29 @@ end
 ---------------------------------------------------------------- throws
 local throws = {}
 
--- Sends a prop along a path (ShowMath.Path). o = { At (server time the clock starts), Size, SizeEnd (x the prop's own size),
--- Radius (of the prop, x its size: it rolls and stands on the ground with it), Tumble (turns a second in the air), OnLeg(i,
--- point) each time it reaches a point, OnEnd(point), Stick (list of extra props' build functions, see Stage:Stick) }.
+-- Sends a prop along a path (ShowMath.Path); it turns as it goes. o = {
+--   At = server time its clock starts,
+--   Radius = the prop's own radius as its build function makes it, Studs = the radius it is drawn with (Pools.Grow changes it),
+--   Slow = { from, seconds }: from then on it slows down evenly and stops after `seconds` (its way still ends at times[n]),
+--   Hops = { n, high }: small bounces on the way after points[2], n of them, the first `high` studs, each lower,
+--   OnLeg(i, point) each time it reaches a point, OnHop(point) each time it lands, OnEnd(point) }
 function Pools.Throw(build, item, points, times, arcs, o)
 	if #throws >= cap(Cfg.MaxThrows) then return nil end
+	local studs = o.Studs or o.Radius
 	local w = { Prop = takeProp(build, item), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = CFrame.identity,
-		Last = points[1], Extra = {} }
+		Last = points[1], Extra = {}, Studs = studs, Want = studs, Hop = 0 }
 	table.insert(throws, w)
 	return w
+end
+
+-- Its radius from now on, in studs: it swells there, not at once.
+function Pools.Grow(throw, studs: number)
+	throw.Want = studs
+end
+
+-- Ends a throw now, where it is (OnEnd is called).
+function Pools.End(throw)
+	if not throw.Done then throw.At = -math.huge end
 end
 
 -- One more prop on a thing that is flying or rolling (a goblin stuck in the snowball): off = where on it, a CFrame.
@@ -95,11 +109,17 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		local w = throws[i]
 		local o = w.O
 		local t = now - w.At
+		if o.Slow and t > o.Slow[1] then
+			local u = math.min((t - o.Slow[1]) / math.max(o.Slow[2], 1e-3), 1)
+			t = u < 1 and o.Slow[1] + o.Slow[2] * u * (2 - u) or t
+		end
 		local at, leg, k, over = ShowMath.Path(w.P, w.T, w.H, t)
+		if t == math.huge then at = w.Ground or at end -- (ended before its time)
+		w.Ground = at
 		while w.Leg < leg or (over and w.Leg <= #w.P) do -- (every point it passed since the last frame, in order)
 			local reached = w.Leg
 			w.Leg += 1
-			if o.OnLeg and reached < #w.P then o.OnLeg(reached, w.P[reached]) end
+			if o.OnLeg and reached < #w.P and t < math.huge then o.OnLeg(reached, w.P[reached]) end
 			if reached == #w.P then break end
 		end
 		if over then
@@ -107,12 +127,21 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 			if o.OnEnd then o.OnEnd(at) end
 			continue
 		end
-		local total = w.T[#w.T] - w.T[1]
-		local f = o.Size + ((o.SizeEnd or o.Size) - o.Size) * math.clamp((t - w.T[1]) / math.max(total, 1e-3), 0, 1)
+		w.Studs += (w.Want - w.Studs) * math.min(dt * 9, 1)
+		local r = w.Studs
+		local f = r / o.Radius
 		resize(w.Prop, f)
 		-- it leaves from its middle and touches with its underside
-		local r = (o.Radius or 0.5) * f
 		local mid = at + UP * (r * (leg > 2 and 1 or k))
+		if o.Hops and t > w.T[2] then
+			local u = (t - w.T[2]) / math.max(w.T[#w.T] - w.T[2], 1e-3) * o.Hops[1]
+			local hop = math.floor(u)
+			mid += UP * (o.Hops[2] / (hop + 1) ^ 1.3 * 4 * (u - hop) * (1 - u + hop))
+			if hop > w.Hop then
+				w.Hop = hop
+				if o.OnHop then o.OnHop(at) end
+			end
+		end
 		local move = mid - w.Last
 		local flat = Vector3.new(move.X, 0, move.Z)
 		if flat.Magnitude > 1e-3 then

@@ -20,19 +20,24 @@ function ShowMath.Path(points, times, arcs, t: number)
 	return points[n], n, 1, true
 end
 
--- How long a hop of height h takes, up and down over level ground (studs, one gravity for every toy: heavy but quick).
-ShowMath.Gravity = 90
-function ShowMath.HopSeconds(h: number): number
-	return 2 * math.sqrt(2 * math.max(h, 0) / ShowMath.Gravity)
+-- How long a way is (its corners on the ground).
+function ShowMath.Length(way): number
+	local n = 0
+	for i = 2, #way do n += (way[i] - way[i - 1]).Magnitude end
+	return n
 end
 
--- The spots of light a disco ball sweeps over the ground: spot i of n at server time now, in studs (X, Z) from the middle of
--- its floor. They run on two circles, one inside the other, that turn against each other; spread = the floor's radius.
-function ShowMath.Spot(i: number, n: number, now: number, spread: number): (number, number)
-	local inner = i % 2 == 0
-	local a = now * (inner and -0.9 or 0.7) + i / n * math.pi * 2
-	local r = spread * (inner and 0.4 or 0.85)
-	return math.cos(a) * r, math.sin(a) * r
+-- The points and times of something that leaves `from`, is on the ground at way[1] after `air` seconds and then goes along the
+-- corners of its way (the act's t:Path) in `seconds`, at one speed.
+function ShowMath.Follow(from: Vector3, air: number, way, seconds: number)
+	local points, times, length = { from, way[1] }, { 0, air }, ShowMath.Length(way)
+	local at = air
+	for i = 2, #way do
+		at += seconds * (way[i] - way[i - 1]).Magnitude / math.max(length, 1e-3)
+		table.insert(points, way[i])
+		table.insert(times, at)
+	end
+	return points, times
 end
 
 -- The shared beat: how many beats since the server started, whole and rest (0-1).

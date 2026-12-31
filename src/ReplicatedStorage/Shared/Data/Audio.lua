@@ -179,7 +179,7 @@ Audio.Sfx = {
 	MonsterBoltHit  = { Id = id(9114277757), Volume = 0.75, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },      -- Electric Zaps 12 (PSE), lower: a bolt strikes
 
 	-- the new turrets' shows (Controllers.TurretShows; 2026-12-31): ids already used above, tuned for them; their loudness
-	-- is lowered again by rarity (Data.TurretActRules.Look). NEED A LISTEN IN STUDIO, each beside its turret
+	-- is lowered again by rarity (Data.TurretActRules.ShowByTier). NEED A LISTEN IN STUDIO, each beside its turret
 	GoatSnort    = { Id = id(9113980319), Volume = 0.9, Speed = 2.5, Pitch = 0.12, Gap = 0.4 },      -- Giant Crab Monster Roar Growl 1 (PSE), very fast: a goat grumbles
 	GoatButt     = { Id = id(9113225986), Volume = 0.4, Speed = 0.75, Pitch = 0.08, Gap = 0.08 },     -- Axe Impact Thuddy Hits (PSE), low: horns on stone
 	StoneBounce  = { Id = id(9119912427), Volume = 0.5, Speed = 0.72, Pitch = 0.1, Gap = 0.06 },      -- Table Impact Drop (PSE), low: a boulder bounces

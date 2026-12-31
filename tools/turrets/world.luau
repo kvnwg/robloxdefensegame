@@ -1,0 +1,376 @@
+--!nocheck
+-- world.luau: a small pretend client, so the shows of the new turrets (Controllers.TurretShowController, TurretFx, TurretShows)
+-- and the held monsters (TurretFx.Held with the real EnemyAnimController) run outside Studio. Used by film.luau and
+-- show_tests.luau, from the repo root. Real: every script it loads, all the maths. Pretend: Instances (tables with signals and
+-- attributes), the clock, sound, camera shake, a flat floor. Particles are counted and drawn as puffs.
+--   W.Now, W.Step(dt), W.Place(id, cf) -> placed model, W.Monster(pos, facing, o) -> model, W.Send(model, name, args...)
+--   W.Made (Instances made so far), W.Sounds, W.Shakes, W.Puffs, W.Warns
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local L = require("../gadgets/loader")
+local Stub = require("./stub")
+local CFrame, Vector3, Color3, Enum = roblox.CFrame, roblox.Vector3, roblox.Color3, roblox.Enum
+
+local W = { Now = 1000, Made = 0, Sounds = {}, Shakes = {}, Puffs = {}, Warns = {}, Bulk = 0, Moved = 0, FloorY = 0 }
+
+---------------------------------------------------------------- signals and Instances
+local function Signal()
+	local s = { Fns = {} }
+	function s:Connect(fn)
+		local c = { Fn = fn }
+		function c:Disconnect() c.Fn = nil end
+		table.insert(s.Fns, c)
+		return c
+	end
+	function s:Fire(...)
+		for _, c in ipairs(table.clone(s.Fns)) do if c.Fn then c.Fn(...) end end
+	end
+	return s
+end
+W.Signal = Signal
+
+local ISA = {
+	Part = { "BasePart" }, WedgePart = { "BasePart" }, UnionOperation = { "BasePart" }, PointLight = { "Light" }, SpotLight = { "Light" },
+	Model = { "PVInstance" }, Motor6D = { "JointInstance" },
+}
+local PART = { Size = Vector3.new(4, 1, 2), CFrame = CFrame.new(), Transparency = 0, LocalTransparencyModifier = 0, Color = Color3.new(0.6, 0.6, 0.6),
+	Material = Enum.Material.Plastic, Shape = Enum.PartType.Block, Reflectance = 0 }
+local DEFAULT = {
+	Part = PART, WedgePart = PART, UnionOperation = PART,
+	Attachment = { CFrame = CFrame.new() }, Motor6D = { C0 = CFrame.new(), C1 = CFrame.new(), Transform = CFrame.new() },
+	Beam = { Enabled = true, Width0 = 1, Width1 = 1 }, ParticleEmitter = { Enabled = true },
+}
+local M = {} -- methods
+local Mock = {}
+local raw = setmetatable({}, { __mode = "k" }) -- instance -> its table
+
+Mock.__index = function(self, k)
+	local d = raw[self]
+	if M[k] then return M[k] end
+	local v = d.Props[k]
+	if v ~= nil then return v end
+	if k == "Position" and d.Props.CFrame then return d.Props.CFrame.Position end
+	if k == "AttributeChanged" or k == "ChildAdded" or k == "ChildRemoved" or k == "OnClientEvent" or k == "AncestryChanged" then
+		d.Signals[k] = d.Signals[k] or Signal()
+		return d.Signals[k]
+	end
+	for _, c in ipairs(d.Kids) do if raw[c].Props.Name == k then return c end end
+	local def = DEFAULT[d.Class]
+	return def and def[k]
+end
+Mock.__newindex = function(self, k, v)
+	local d = raw[self]
+	if k == "Parent" then
+		local old = d.Props.Parent
+		if old == v then return end
+		if old then
+			local kids = raw[old].Kids
+			table.remove(kids, table.find(kids, self))
+		end
+		d.Props.Parent = v
+		if v then table.insert(raw[v].Kids, self) end
+		if old and raw[old].Signals.ChildRemoved then raw[old].Signals.ChildRemoved:Fire(self) end
+		if v and raw[v].Signals.ChildAdded then raw[v].Signals.ChildAdded:Fire(self) end
+		return
+	end
+	if k == "Position" then
+		d.Props.CFrame = CFrame.new(v) * (self.CFrame or CFrame.new()).Rotation
+		return
+	end
+	d.Props[k] = v
+end
+Mock.__tostring = function(self) return raw[self].Props.Name end
+
+local function new(class)
+	W.Made += 1
+	local self = setmetatable({}, Mock)
+	raw[self] = { Class = class, Props = { ClassName = class, Name = class }, Kids = {}, Attrs = {}, Signals = {} }
+	return self
+end
+function M:GetChildren() return table.clone(raw[self].Kids) end
+function M:GetDescendants()
+	local out = {}
+	local function walk(i) for _, c in ipairs(raw[i].Kids) do table.insert(out, c) walk(c) end end
+	walk(self)
+	return out
+end
+function M:FindFirstChild(name) for _, c in ipairs(raw[self].Kids) do if c.Name == name then return c end end return nil end
+M.WaitForChild = function(self, name) return self[name] or error("no " .. name .. " in " .. self.Name) end
+function M:IsA(class)
+	local own = raw[self].Class
+	return own == class or class == "Instance" or (ISA[own] ~= nil and table.find(ISA[own], class) ~= nil)
+end
+function M:FindFirstChildWhichIsA(class) for _, c in ipairs(raw[self].Kids) do if c:IsA(class) then return c end end return nil end
+M.FindFirstChildOfClass = M.FindFirstChildWhichIsA
+function M:IsDescendantOf(o) local p = self.Parent while p do if p == o then return true end p = p.Parent end return false end
+function M:GetAttribute(n) return raw[self].Attrs[n] end
+function M:GetAttributes() return table.clone(raw[self].Attrs) end
+function M:SetAttribute(n, v)
+	local d = raw[self]
+	if d.Attrs[n] == v then return end
+	d.Attrs[n] = v
+	if d.Signals["A_" .. n] then d.Signals["A_" .. n]:Fire() end
+	if d.Signals.AttributeChanged then d.Signals.AttributeChanged:Fire(n) end
+end
+function M:GetAttributeChangedSignal(n)
+	local s = raw[self].Signals
+	s["A_" .. n] = s["A_" .. n] or Signal()
+	return s["A_" .. n]
+end
+function M:GetPropertyChangedSignal(n) return M.GetAttributeChangedSignal(self, "P_" .. n) end
+function M:Destroy()
+	for _, c in ipairs(self:GetChildren()) do c:Destroy() end
+	self.Parent = nil
+end
+function M:GetPivot() return self.PrimaryPart and self.PrimaryPart.CFrame or CFrame.new() end
+function M:PivotTo(cf)
+	local rel = cf * self:GetPivot():Inverse()
+	for _, p in ipairs(self:GetDescendants()) do if p:IsA("BasePart") then p.CFrame = rel * p.CFrame end end
+end
+function M:Emit(n) -- a ParticleEmitter: kept as a puff for the pictures
+	table.insert(W.Puffs, { At = W.Now, Pos = self.Parent.CFrame.Position, N = n, Size = self.Size.Keypoints[1].Value, To = self.Size.Keypoints[#self.Size.Keypoints].Value,
+		Life = self.Lifetime.Max, Color = self.Color.Keypoints[1].Value, Spark = self.LightEmission > 0.5 })
+end
+function M:GetServerTimeNow() return W.Now end
+function M:BulkMoveTo(parts, cfs)
+	W.Bulk += 1
+	W.Moved += #parts
+	for i, p in ipairs(parts) do raw[p].Props.CFrame = cfs[i] end
+end
+function M:Raycast(from, dir)
+	local y = W.FloorAt and W.FloorAt(from) or W.FloorY
+	return from.Y + dir.Y < y and from.Y >= y and { Position = Vector3.new(from.X, y, from.Z) } or nil
+end
+W.New = new
+
+-- an Instance built with the real builders (Lune's), as a pretend one
+local function copy(inst, scale, map)
+	local m = new(inst.ClassName)
+	map[inst] = m
+	m.Name = inst.Name
+	for k, v in pairs(inst:GetAttributes()) do m:SetAttribute(k, v) end
+	if inst:IsA("BasePart") then
+		for _, k in ipairs({ "Transparency", "Color", "Material", "Reflectance" }) do m[k] = inst[k] end
+		if inst.ClassName == "Part" then m.Shape = inst.Shape end
+		m.Size = inst.Size * scale
+		m.CFrame = CFrame.new(inst.CFrame.Position * scale) * inst.CFrame.Rotation
+	elseif inst.ClassName == "Attachment" then
+		m.CFrame = CFrame.new(inst.CFrame.Position * scale) * inst.CFrame.Rotation
+	end
+	for _, c in ipairs(inst:GetChildren()) do copy(c, scale, map).Parent = m end
+	return m
+end
+function W.Copy(inst, scale)
+	local map = {}
+	local m = copy(inst, scale or 1, map)
+	for real, mock in pairs(map) do
+		if real.ClassName == "Model" and real.PrimaryPart then mock.PrimaryPart = map[real.PrimaryPart] end
+	end
+	return m
+end
+
+---------------------------------------------------------------- the game's scripts
+local ws, RS, remotes = new("Workspace"), new("ReplicatedStorage"), new("Folder")
+ws.Name, remotes.Name, remotes.Parent = "Workspace", "Remotes", RS
+W.Workspace = ws
+for _, name in ipairs({ "Placed", "Enemies", "Map" }) do
+	local f = new("Folder")
+	f.Name, f.Parent = name, ws
+end
+local cam = new("Camera")
+cam.CFrame, cam.FieldOfView, cam.ViewportSize = CFrame.new(0, 20, -60) * CFrame.Angles(0, math.pi, 0), 70, roblox.Vector2.new(1280, 720)
+ws.CurrentCamera, ws.Terrain = cam, new("Terrain")
+W.Camera = cam
+local remote = new("UnreliableRemoteEvent")
+remote.Name, remote.Parent = "TurretShow", remotes
+W.Remote = remote
+local player = new("Player")
+player.UserId = 7
+W.Player = player
+local render, beat = Signal(), Signal()
+
+-- the shared modules once more, with pretend Instances
+local fakeRoblox = setmetatable({ Instance = { new = new }, implementMethod = function() end, implementProperty = function() end }, { __index = roblox })
+local mods = { ["@lune/fs"] = fs, ["@lune/luau"] = luau, ["@lune/serde"] = serde, ["@lune/process"] = process, ["@lune/roblox"] = fakeRoblox }
+local C = luau.load(fs.readFile("tools/gadgets/loader.luau"), { debugName = "client loader", environment = setmetatable({ require = function(n) return mods[n] end }, { __index = getfenv and getfenv() or _G }) })()
+RS.Shared = C.shared
+local SERVICES = {
+	ReplicatedStorage = RS, Players = { LocalPlayer = player, GetPlayers = function() return { player } end },
+	RunService = { RenderStepped = render, Heartbeat = beat, IsStudio = function() return true end },
+}
+local env = C.env
+env.game = { GetService = function(_, n) return SERVICES[n] or error("no service " .. n) end }
+env.workspace = ws
+env.RaycastParams = { new = function() return {} end }
+env.warn = function(...)
+	table.insert(W.Warns, table.concat({ ... }, " "))
+	print("WARN", ...)
+end
+env.os = setmetatable({ clock = function() return W.Now end }, { __index = os })
+env.task = { spawn = function(f, ...) coroutine.wrap(f)(...) end, defer = function(f, ...) coroutine.wrap(f)(...) end,
+	wait = function() if coroutine.isyieldable() then coroutine.yield() end end, delay = function() end }
+
+local ROOT = "src/StarterPlayer/StarterPlayerScripts/Controllers"
+local STUBS = {
+	UIKit = {}, HitStopController = { Clock = function() return W.Now end, TimeScale = function() return 1 end },
+	AudioController = { PlayAt = function(name, pos, o) table.insert(W.Sounds, { At = W.Now, Name = name, Pos = pos, Volume = o and o.Volume or 1, Speed = o and o.Speed }) end },
+	CameraShakeController = { ShakeAt = function(pos, i, s, r) table.insert(W.Shakes, { At = W.Now, Pos = pos, Intensity = i, Seconds = s, Range = r }) end },
+}
+local controllers = new("Folder")
+local cache, loading = {}, {}
+local function requireAny(inst)
+	if inst.__path then return C.requireInst(inst) end -- (a shared module)
+	if cache[inst] ~= nil then return cache[inst] end
+	local d = raw[inst]
+	if d.Stub then return d.Stub end
+	assert(not loading[inst], "modules require each other: " .. inst.Name)
+	loading[inst] = true
+	local e = {}
+	for k, v in pairs(env) do e[k] = v end
+	e.script, e.require = inst, requireAny
+	local r = luau.load(d.Source, { debugName = d.Path, environment = setmetatable(e, { __index = _G }) })()
+	cache[inst] = r
+	return r
+end
+local function scan(folder, path, only)
+	for _, f in ipairs(fs.readDir(path)) do
+		local sub = path .. "/" .. f
+		if fs.isDir(sub) then
+			local d = new("Folder")
+			d.Name, d.Parent = f, folder
+			scan(d, sub)
+		elseif f:match("%.lua$") and (not only or only[f:match("^(%w+)")]) then
+			local m = new("ModuleScript")
+			m.Name, m.Parent = f:match("^(%w+)"), folder
+			raw[m].Path, raw[m].Source = sub, fs.readFile(sub) -- (read now: reading later would yield)
+		end
+	end
+end
+scan(controllers, ROOT, { TurretShowController = true, EnemyAnimController = true })
+for name, t in pairs(STUBS) do
+	local m = new("ModuleScript")
+	m.Name, m.Parent = name, controllers
+	raw[m].Stub = t
+end
+W.Require = function(path)
+	local at = controllers
+	for name in path:gmatch("[^.]+") do at = at:WaitForChild(name) end
+	return requireAny(at)
+end
+W.Shared = function(folder, name) return C.requireInst(C.shared[folder][name]) end
+
+---------------------------------------------------------------- turrets and monsters
+local ItemModels = L.requireInst(L.shared.Util.ItemModels)
+local Catalog = W.Shared("Util", "ItemCatalog")
+local shows = 0
+
+-- A placed turret (its foot on y): cf = where its foot stands and faces.
+function W.Place(id, cf, o)
+	local item = table.clone(Stub.Item(id))
+	for k, v in pairs(o or {}) do item[k] = v end
+	Catalog.ById[id] = item
+	local model = W.Copy(ItemModels.Build(item), item.ModelScale)
+	model:PivotTo(cf * CFrame.new(0, model.PrimaryPart.Size.Y / 2, 0))
+	shows += 1
+	model:SetAttribute("Act", true)
+	model:SetAttribute("ItemId", id)
+	model:SetAttribute("ShowId", shows)
+	model:SetAttribute("Owner", player.UserId)
+	model.Parent = ws.Placed
+	return model, item
+end
+
+function W.Send(model, name, ...)
+	local list = { { model:GetAttribute("ShowId"), name, ... } }
+	remote.OnClientEvent:Fire(W.Now, list)
+end
+
+-- A goblin with the joints of the game's kits (tools/voxel/kits.py): the real EnemyAnimController walks it.
+local SKIN, CLOTH, BOOT = Color3.fromHex("6fae3c"), Color3.fromHex("7a4f2c"), Color3.fromHex("4b3524")
+function W.Monster(pos, facing, o)
+	o = o or {}
+	local s = o.Size or 1
+	local high = 1.75 * s -- (3.5 studs tall: the root is in the middle)
+	local m = new("Model")
+	m.Name = o.Name or "Goblin"
+	local root = new("Part")
+	root.Name, root.Transparency, root.Size = "Root", 1, Vector3.new(2, 2, 2) * s
+	root.CFrame = CFrame.new(pos + Vector3.new(0, high, 0)) * CFrame.Angles(0, facing or 0, 0)
+	root.Parent = m
+	m.PrimaryPart = root
+	-- part of a bone: name, bone part or nil, middle and size in the monster's own space (feet at 0), colour
+	local function part(name, x, y, z, sx, sy, sz, c, look)
+		local p = new("Part")
+		p.Name, p.Size, p.Color, p.Material = name, Vector3.new(sx, sy, sz) * s, c, Enum.Material.SmoothPlastic
+		raw[p].At = CFrame.new(Vector3.new(x, y, z) * s)
+		p.Parent = m
+		return p
+	end
+	local joints, welds = {}, {}
+	local function joint(name, p0, p1, x, y, z, anim, amp, attrs)
+		local j = new("Motor6D")
+		j.Name = name
+		local at = CFrame.new(Vector3.new(x, y, z) * s)
+		local r0 = p0 == root and CFrame.new(0, high, 0) or raw[p0].At
+		j.C0, j.C1 = r0:Inverse() * at, raw[p1].At:Inverse() * at
+		j:SetAttribute("Anim", anim)
+		j:SetAttribute("Amp", amp)
+		for k, v in pairs(attrs or {}) do j:SetAttribute(k, v) end
+		j.Parent = p1
+		table.insert(joints, { J = j, P0 = p0, P1 = p1 })
+	end
+	local body = part("Body", 0, 1.55, 0, 1.5, 1.2, 1.05, CLOTH)
+	local head = part("Head", 0, 2.75, 0, 1.6, 1.25, 1.35, SKIN)
+	joint("Root", root, body, 0, 0, 0, "Body", 0.12 * s, { Roll = 0.09, Lean = 0.04, LungePitch = 0.1 })
+	joint("Neck", body, head, 0, 2.15, 0, "Nod", 0.08)
+	local function weld(p, to) table.insert(welds, { P = p, To = to, Off = raw[to].At:Inverse() * raw[p].At }) end
+	for _, side in ipairs({ -1, 1 }) do
+		weld(part("Ear", side * 1.1, 2.9, 0, 0.68, 0.34, 0.26, SKIN), head)
+		weld(part("Eye", side * 0.38, 2.95, -0.7, 0.3, 0.3, 0.08, Color3.fromHex("ffe45c")), head)
+		weld(part("Pupil", side * 0.38, 2.92, -0.75, 0.14, 0.16, 0.08, Color3.fromHex("22202a")), head)
+		local arm = part("Arm", side * 0.95, 1.5, 0, 0.38, 1.1, 0.38, SKIN)
+		joint(side < 0 and "LeftShoulder" or "RightShoulder", body, arm, side * 0.95, 2, 0, "Swing", 0.4, { Ph = side < 0 and math.pi or 0 })
+		local leg = part("Leg", side * 0.36, 0.5, 0, 0.5, 1, 0.56, BOOT)
+		joint(side < 0 and "LeftHip" or "RightHip", body, leg, side * 0.36, 1, 0, "Swing", 0.5, { Ph = side < 0 and 0 or math.pi })
+	end
+	weld(part("Nose", 0, 2.62, -0.75, 0.3, 0.3, 0.3, Color3.fromHex("5b9030")), head)
+	for k, v in pairs({ Rig = "Walk", Scale = s, Stride = 4.5, RootHeight = high, Radius = 0.8 * s, Heavy = false, Squash = false, Clips = false, Health = 100 }) do m:SetAttribute(k, v) end
+	raw[m].Joints, raw[m].Welds = joints, welds
+	m.Parent = ws.Enemies
+	return m
+end
+function W.Go(m, pos, facing)
+	local high = m:GetAttribute("RootHeight")
+	m.PrimaryPart.CFrame = CFrame.new(pos + Vector3.new(0, high, 0)) * CFrame.Angles(0, facing or 0, 0)
+end
+local function solve(m) -- what Roblox does with joints
+	for _, j in ipairs(raw[m].Joints) do j.P1.CFrame = j.P0.CFrame * j.J.C0 * j.J.Transform * j.J.C1:Inverse() end
+	for _, w in ipairs(raw[m].Welds) do w.P.CFrame = w.To.CFrame * w.Off end
+end
+
+---------------------------------------------------------------- the clock
+local Kit
+function W.Start(o)
+	Kit = W.Require("MonsterFx.Kit")
+	W.Show = W.Require("TurretShowController")
+	W.Pools = W.Require("TurretFx.Pools")
+	W.Held = W.Require("TurretFx.Held")
+	if not (o and o.NoMonsters) then
+		local a = W.Require("EnemyAnimController")
+		a.Start(a)
+	end
+	W.Show.Start(W.Show)
+end
+function W.Step(dt)
+	W.Now += dt
+	Kit.Frame() -- (MonsterFxController does this in the game)
+	beat:Fire(dt)
+	render:Fire(dt)
+	Kit.Step(W.Now, dt)
+	for _, m in ipairs(ws.Enemies:GetChildren()) do solve(m) end
+end
+
+return W

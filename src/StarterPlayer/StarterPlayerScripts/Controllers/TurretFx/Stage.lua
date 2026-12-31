@@ -2,18 +2,19 @@
 -- How to write a show: docs/design-review/castle/TURRET-BUILD.md, "Writing a model and a show".
 --
 --   s.Model, s.Item, s.A (= Item.Act), s.Own (your turret), s.Scale (its size, 1 = Common), s.Low (Settings > Performance)
---   s.Look       what its rarity may do (Data.TurretActRules.Look); the calls below keep to it by themselves
+--   s.Look       what its rarity may do (Data.TurretActRules.ShowByTier); the calls below keep to it by themselves
 --   s.At         server time: of the message in a handler, of the frame in Step. Everything timed starts from it
 --   s.State      the values the act set with t:Set
 --   s.Groups.<Name>.CF   how a group of the model is posed, from its place at rest (about its pivot; lengths in studs of the
 --                placed turret: multiply yours by s.Scale). The Head turns to the aim by itself; CF comes on top of that
 --   s.Groups.<Name>.Size how big it is drawn (1 = as built; 0 hides it: a boulder that was just thrown)
+--   s:Put(group, cf)      the group is there in the world from now on (a ball that flies off its arm); s:Put(group) = back in place
 --   s:Play(name, seconds, fn(k, s), done)   fn every frame with k from 0 to 1, then done(s). A new one with that name replaces it
 --   s:Later(seconds, fn(s))
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
---   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw
---   s:Stick(throw, prop, off, size)
+--   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
+--                there are too many. s:Grow(throw, studs), s:End(throw), s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Cube(at, size, colour, seconds, o)    a cube of its own (Pools.Cube)
 --   s:Burst(at, colours, n, { Speed, Size, Up, Life, Ground })   cubes flying apart
 --   s:Dust(at, n, colour, size), s:Spark(at, n, colour, size)    soft puffs, bright sparks
@@ -71,7 +72,7 @@ function Stage.new(model, item, show)
 	local hitbox = model.PrimaryPart
 	local s = setmetatable({
 		Model = model, Item = item, A = item.Act, Show = show, Hitbox = hitbox, Own = model:GetAttribute("Owner") == player.UserId,
-		Scale = item.ModelScale or 1, Look = Rules.Look[item.Rarity] or Rules.Look.Common, Low = Kit.Low(),
+		Scale = item.ModelScale or 1, Look = Rules.ShowByTier[item.Rarity] or Rules.ShowByTier.Common, Low = Kit.Low(),
 		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, Beams = {}, Load = {}, Acc = 0,
 	}, Stage)
 	s.Groups, s.List = groupsOf(model, hitbox)
@@ -110,6 +111,10 @@ function Stage:Later(seconds: number, fn)
 end
 
 ---------------------------------------------------------------- places
+function Stage:Put(group: string, cf: CFrame?)
+	self.Groups[group].To = cf
+end
+
 function Stage:Point(group: string?, x: number, y: number, z: number): Vector3
 	local hb = self.Hitbox
 	local rest = hb.CFrame * CFrame.new(x * self.Scale, y * self.Scale - hb.Size.Y / 2, z * self.Scale)
@@ -150,9 +155,17 @@ end
 function Stage:Throw(prop: string, points, times, arcs, o)
 	o = o or {}
 	o.At = o.At or self.At
-	o.Size = (o.Size or 1) * self.Scale
-	if o.SizeEnd then o.SizeEnd *= self.Scale end
+	o.Radius = o.Radius or 0.5
+	o.Studs = o.Studs or o.Radius * self.Scale
 	return Pools.Throw(self.Show.Props[prop], self.Item, points, times, arcs, o)
+end
+
+function Stage:Grow(throw, studs: number)
+	if throw then Pools.Grow(throw, studs) end
+end
+
+function Stage:End(throw)
+	if throw then Pools.End(throw) end
 end
 
 function Stage:Stick(throw, prop: string, off: CFrame, size: number?)
@@ -233,7 +246,7 @@ function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1:
 	local t = transparency or 0.5
 	if b.T ~= t then -- (a new sequence only when it changed: round yours to a few steps)
 		b.T = t
-		beam.Transparency = NumberSequence.new(t, math.min(t + 0.25, 1))
+		beam.Transparency = NumberSequence.new(t, math.min(t + 0.36, 1)) -- (gone where it lands: a spot of light takes over)
 	end
 	beam.Width0, beam.Width1 = w0, w1
 	beam.Enabled = true
@@ -283,7 +296,9 @@ function Stage:Pose(parts, cframes)
 	local hb = self.Hitbox.CFrame
 	for _, g in ipairs(self.List) do
 		local world
-		if g.Pivot then
+		if g.To then
+			world = g.To * g.CF
+		elseif g.Pivot then
 			world = g.Pivot.CFrame * g.CF
 			if g.Outer and g.Outer.CF ~= CFrame.identity then world = g.Outer.World * g.Outer.Pivot.CFrame:ToObjectSpace(world) end
 		else

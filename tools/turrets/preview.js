@@ -13,8 +13,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'one', W = innerWidth, H = innerHeight;
 const data = await (await fetch('/data?f=' + encodeURIComponent(Q.get('data')))).json();
-const byId = Object.fromEntries(data.turrets.map(t => [t.id, t]));
-const ids = (Q.get('id') || data.turrets.map(t => t.id).join(',')).split(',');
+const all = Object.values(data.turrets || {}), byId = Object.fromEntries(all.map(t => [t.id, t])); // (an empty Lua list comes as {})
+const ids = (Q.get('id') || all.map(t => t.id).join(',')).split(',');
 
 const rng = s => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const R = rng(7), rr = (a, b) => a + (b - a) * R(), pick = a => a[Math.floor(R() * a.length)];
@@ -138,7 +138,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
   const gap = 3.2; let x = 0; const at = [];
   for (const id of ids) { const t = byId[id], w = 4.6 * t.scale; at.push([t, x + w / 2]); x += w + gap; }
   hero(3.4, 0, -.5, -.35); for (const [t, tx] of at) turret(t, -tx, 0, 0, .38); // (we look along +Z: +X is on the left)
-  const mid = -(x - gap - 5) / 2, h = Math.max(...at.map(a => TALL(a[0]))), d = Math.max((x + 3) / (2 * Math.tan(cam.fov * Math.PI / 360) * W / H), h / (2 * Math.tan(cam.fov * Math.PI / 360))) * 1.02;
+  const mid = -(x - gap - 5) / 2 - 1.2, h = Math.max(...at.map(a => TALL(a[0]))), d = Math.max((x + 7) / (2 * Math.tan(cam.fov * Math.PI / 360) * W / H), h / (2 * Math.tan(cam.fov * Math.PI / 360))) * 1.02;
   look([mid - d * .12, h * .5 + d * .2, -d], [mid, h * .44, 0]); light(mid, 0, 0, Math.max(16, x * .7));
 } else if (VIEW === 'sheet') {
   // a contact sheet: every turret on its own plot, all scaled to the same size on the picture
@@ -150,10 +150,19 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
   // film.luau's frames: every moving part's place at every frame, and the scene it asks for
   const f = data.film, S = f.scene;
   if (S.wall) castle(...S.wall); if (S.hero) hero(...S.hero);
-  const meshes = f.parts.map(p => addPart(scene, p)), I = new THREE.Matrix4();
+  const meshes = f.parts.map(p => addPart(scene, p)), I = new THREE.Matrix4(), fx = new THREE.Group(); scene.add(fx);
+  const soft = (c, t, o = {}) => new THREE.MeshBasicMaterial({ color: '#' + c, transparent: true, opacity: 1 - t, depthWrite: false, side: THREE.DoubleSide, ...o });
   step = i => {
-    const fr = f.frames[i]; meshes.forEach(m => { m.visible = false; });
-    for (const [n, cf, s, c, t] of fr) { // part number, place, size, colour, transparency
+    const fr = f.frames[i]; meshes.forEach(m => { m.visible = false; }); fx.clear();
+    for (const [x, y, z, r, ri, c, t] of Object.values(fr.rings)) { const m = new THREE.Mesh(new THREE.RingGeometry(ri, r, 56), soft(c, t)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); fx.add(m); }
+    for (const [x, y, z, r, c, t] of Object.values(fr.puffs)) { const m = new THREE.Mesh(ball, soft(c, Math.min(t + .25, 1))); m.scale.setScalar(r); m.position.set(x, y, z); fx.add(m); }
+    for (const [a, b, w0, w1, c, t0, t1] of Object.values(fr.beams)) { // a flat band turned to the camera, wide at its far end
+      const A = new THREE.Vector3(...a), Z = new THREE.Vector3(...b), side = Z.clone().sub(A).cross(new THREE.Vector3(...S.cam).sub(A)).normalize(), q = [], col = [], C = new THREE.Color('#' + c);
+      for (const [p, w, t] of [[A, w0, t0], [Z, w1, t1]]) for (const s of [-1, 1]) { const v = p.clone().addScaledVector(side, s * w / 2); q.push(v.x, v.y, v.z); col.push(C.r, C.g, C.b, 1 - t); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals();
+      fx.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+    }
+    for (const [n, cf, s, c, t] of fr.parts) { // part number, place, size, colour, transparency
       const m = meshes[n], p = f.parts[n]; m.visible = t < .99;
       m.matrix.copy(M4(cf)).multiply(I.makeScale(s[0], s[1], s[2]));
       if (c !== p.c || Math.abs(t - p.t) > .01) m.material = material({ ...p, c, t: Math.round(t * 20) / 20 });

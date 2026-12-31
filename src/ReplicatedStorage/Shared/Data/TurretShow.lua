@@ -1,5 +1,5 @@
 -- TurretShow: the client side of the new turrets (Controllers.TurretShowController and its Folder TurretFx): who is posed how
--- often, how many loose things there may be, and how a held monster looks. What each rarity may show is TurretActRules.Look.
+-- often, how many loose things there may be, and how a held monster looks. What each rarity may show is TurretActRules.ShowByTier.
 return {
 	-- a turret is posed every frame up to Near studs from the camera, FarHz times a second up to Far, and not at all past it
 	-- or when it is out of view (then only its throws go on)

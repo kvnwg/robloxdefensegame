@@ -1,90 +1,134 @@
--- Disco Ball: spins over the lane while its spots of light sweep the ground; when the beat drops everyone in the light dances.
---   States: Floor = the middle of the dance floor (Vector3, on the ground; the lights glide there), On = monsters are in reach,
---   DropAt = server time of the next drop (the ball winds up over the last 1.5 s).
---   Drop(at, radius, seconds): the beat drops there; the monsters it catches get their HoldKind "Dance" from the server.
--- The spots are where Util.ShowMath.Spot(i, A.Spots, server time, A.Spread) says, on both sides; A.SpotRadius is how big.
+-- Disco Ball: the ball buzzes off its arm on its propeller and hangs over the crowd; its beams turn and burn, everything thumps to
+-- the beat, and when the beat drops everyone in the light dances. With nothing to burn for a while it flies home.
+-- From the act (Services.Acts.DiscoBall): states Ball = where it hangs (it glides there at A.Fly studs a second), Drop = server
+--   time of the next drop (the music builds up A.DropWarn seconds before); Beat(monsters hit or false); Drop(where, monsters that
+--   dance). The beams stand at A.Spin degrees x server time, A.Beams of them, A.Light studs long over the ground.
 local RS = game:GetService("ReplicatedStorage")
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local BPS = require(RS.Shared.Data.TurretShow).Held.BeatsPerSecond
 
 local COLOURS = { Color3.fromHex("ff4fa8"), Color3.fromHex("38cfff"), Color3.fromHex("ffd23a"), Color3.fromHex("9a5cff"), Color3.fromHex("5dff9a") }
+local WHITE = Color3.new(1, 1, 1)
 local ANG, rad = CFrame.Angles, math.rad
-local WIND = 1.5
+local HOME_AFTER = 5            -- seconds without a hit before it goes home
+local SPOTS = { 0.4, 0.8 }      -- how far out along a beam its spots of light lie (x A.Light), and how wide (x A.Light)
+local WIDE = { 0.13, 0.2 }
 
 local Show = { On = {} }
 
 function Show.Setup(s)
-	s.Spin, s.Light = 0, 0
+	s.Spin, s.Lit, s.Lean = 0, 0, Vector3.zero
+	s.LastHit = -math.huge
 	s.Tiles = {}
 	for i = 1, 4 do s.Tiles[i] = s.Groups["Tile" .. i].Parts[1] end
 end
 
-function Show.On.Drop(s, at, radius, seconds)
-	s.DropEnds = s.At + seconds
-	s.DropAt, s.DropRadius = at, radius
-	s:Sound("DiscoDrop")
-	local ball = s:Point("Ball", 0, 4.5, -1.95)
+function Show.On.Beat(s, n)
+	if n then s.LastHit = s.At end
+end
+
+function Show.On.Drop(s, at, _)
+	s.LastHit, s.DropEnds, s.DropAt = s.At, s.At + s.A.Dance, at
+	s:Sound("DiscoDrop", at)
 	for i, c in ipairs(COLOURS) do
-		s:Later((i - 1) * 0.07, function() s:Ring(at, radius * (0.55 + i * 0.09), 0.45, c, 1.6) end)
+		s:Later((i - 1) * 0.07, function() s:Ring(at, s.A.Light * (0.6 + i * 0.08), 0.45, c, 1.6) end)
 	end
-	s:Burst(ball, COLOURS, 40, { Speed = 26, Size = 0.45, Up = 0.5, Life = 1.4, Ground = at.Y })
-	-- the ball drops on its chain and bounces back up
-	s:Play("Drop", 0.9, function(k)
-		s.Groups.Cord.CF = CFrame.new(0, -0.8 * s.Scale * math.exp(-3.2 * k) * math.cos(k * 11) * math.min(k * 9, 1), 0)
-	end, function() s.Groups.Cord.CF = CFrame.identity end)
+	s:Burst(s.Pos or at, COLOURS, 40, { Speed = 26, Size = 0.45, Up = 0.5, Life = 1.4, Ground = at.Y })
+	s:Play("Drop", 0.9, function(k) -- the ball drops and bounces back up
+		s.Dip = -2.2 * math.exp(-3.2 * k) * math.cos(k * 11) * math.min(k * 9, 1)
+	end, function() s.Dip = 0 end)
+end
+
+-- where the ball is: on its arm, or gliding to where the act hangs it
+local function fly(s, dt: number, now: number)
+	local arm = s:Point("Head", 0, 4.5, -1.95)
+	local goal = s.State.Ball
+	local out = typeof(goal) == "Vector3" and now - s.LastHit < HOME_AFTER
+	local to = out and goal or arm
+	if not s.Pos then
+		if not out then return arm, false end
+		s.Pos = arm
+	end
+	local d = to - s.Pos
+	local far = d.Magnitude
+	-- as fast as the act moves it, faster when it is far behind (setting out, going home)
+	local step = math.min(far, math.max(s.A.Fly * 1.2, far * 2.4) * dt)
+	if far > 1e-3 then s.Pos += d.Unit * step end
+	if not out and far < 0.3 then
+		s.Pos, s.Lean = nil, Vector3.zero
+		return arm, false
+	end
+	local lean = far > 0.5 and d.Unit * math.min(far * 0.05, 0.4) or Vector3.zero
+	s.Lean = s.Lean:Lerp(lean, math.min(dt * 5, 1))
+	return s.Pos, true
 end
 
 function Show.Step(s, dt, now)
-	local g, st = s.Groups, s.State
+	local g, st, A = s.Groups, s.State, s.A
 	local whole, part = ShowMath.Beat(now, BPS)
+	local nod = math.exp(-part * 5)
 	local party = s.DropEnds and now < s.DropEnds
 	if s.DropEnds and not party then s.DropEnds = nil end
-	local wind = type(st.DropAt) == "number" and st.DropAt > now and math.clamp(1 - (st.DropAt - now) / WIND, 0, 1) or 0
-	local on = st.On ~= false and st.On ~= nil or party
+	local on = party or now - s.LastHit < 1.2
+	local wind = type(st.Drop) == "number" and st.Drop > now and math.clamp(1 - (st.Drop - now) / A.DropWarn, 0, 1) or 0
 
-	-- the ball: turns, faster and faster before the drop; the shades nod to the beat
+	-- the ball: flies, turns (faster and faster before the drop); the shades nod to the beat
+	local at, away = fly(s, dt, now)
+	if away then
+		at += Vector3.new(0, 0.35 * math.sin(now * 2.6) + (s.Dip or 0), 0)
+		local tilt = CFrame.new(at) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(s.Lean + Vector3.new(1e-4, 0, 0)).Unit, s.Lean.Magnitude)
+		s:Put("Flyer", tilt * s.Hitbox.CFrame.Rotation)
+		g.Flyer.CF = CFrame.identity
+	else
+		s:Put("Flyer")
+		g.Flyer.CF = ANG(rad(2) * math.sin(now * 1.3), 0, rad(3) * math.sin(now * 1.7))
+	end
+	s.Rotor = (s.Rotor or 0) + dt * (away and 26 or 1.2)
+	g.Rotor.CF = ANG(0, s.Rotor, 0)
 	s.Spin += dt * (party and 5 or 0.8 + 9 * wind * wind)
 	g.Ball.CF = ANG(0, s.Spin, 0)
-	local nod = math.exp(-part * 5)
 	g.Shades.CF = ANG(rad(on and -9 or -3) * nod, 0, 0)
-	if not s.Plays.Drop then g.Cord.CF = ANG(rad(2) * math.sin(now * 1.3), 0, rad(3) * math.sin(now * 1.7)) end
 
-	-- the speakers thump, the floor changes colour on the beat
+	-- the speakers thump, the floor changes colour on the beat, the ball glints
 	g.Cones.CF = CFrame.new(0, 0, on and -0.16 * s.Scale * nod or 0)
 	local step = wind > 0.5 and math.floor(now * BPS * 4) or whole
 	if step ~= s.LastStep then
 		s.LastStep = step
 		for i, tile in ipairs(s.Tiles) do tile.Color = COLOURS[(step + i) % 4 + 1] end
 		if on and whole ~= s.LastBeat then
-			s:Sound("DiscoKick", nil, { Volume = party and 1 or 0.45 })
-			if party then s:Ring(s.DropAt, s.DropRadius, 0.35, COLOURS[whole % #COLOURS + 1], 1) end
+			s:Sound("DiscoKick", at, { Volume = party and 1 or 0.45 })
+			s:Spark(at, 3, WHITE, 1)
+			if party then s:Ring(s.DropAt, A.Light, 0.35, COLOURS[whole % #COLOURS + 1], 1) end
 		end
 		s.LastBeat = whole
 	end
 
-	-- the lights
-	s.Light += ((on and 1 or 0) - s.Light) * math.min(dt * 5, 1)
-	local n = s.A.Spots or 5
-	if s.Low then n = math.min(n, 3) end
-	if s.Light < 0.05 then
-		if s.Lit then
-			s.Lit = false
+	-- the beams and their spots, only while it hangs over them
+	s.Lit += ((away and typeof(st.Ball) == "Vector3" and (st.Ball - at).Magnitude < 14 and (on and 1 or 0.55) or 0) - s.Lit) * math.min(dt * 5, 1)
+	if s.Lit < 0.05 then
+		if s.Burning then
+			s.Burning = false
 			s:Dark()
 		end
 		return
 	end
-	s.Lit = true
-	local to = typeof(st.Floor) == "Vector3" and st.Floor or s:Floor(0, (s.Item.Stats and s.Item.Stats.Range or 40) * 0.45)
-	s.Mid = s.Mid and s.Mid:Lerp(to, math.min(dt * 3, 1)) or to
-	local ball = s:Point("Ball", 0, 4.5, -1.95)
-	local radius = (s.A.SpotRadius or 5) * (party and 1.25 + 0.25 * nod or 1)
-	for i = 1, n do
-		local x, z = ShowMath.Spot(i, n, now, s.A.Spread or 14)
-		local at = Vector3.new(s.Mid.X + x, s.Mid.Y, s.Mid.Z + z)
+	s.Burning = true
+	local floor = st.Ball.Y - A.Hang
+	local dim = math.floor((1 - s.Lit) * 5 + 0.5) / 5
+	local big = party and 1.15 + 0.3 * nod or 1
+	for i = 1, A.Beams do
+		local a = rad(A.Spin) * now + i * 2 * math.pi / A.Beams
+		local x, z = math.cos(a), math.sin(a)
 		local c = COLOURS[(i + (party and whole or 0)) % #COLOURS + 1]
-		local fade = math.floor((1 - s.Light) * 5 + 0.5) / 5
-		s:Spot("Spot" .. i, at, radius, c, 0.45 + 0.55 * fade)
-		s:Beam("Beam" .. i, ball, at, 0.5 * s.Scale, radius * 1.7, c, math.min((party and 0.5 or 0.68) + 0.4 * fade, 1))
+		for n, share in ipairs(SPOTS) do
+			if n == 2 or not s.Low then
+				local r = A.Light * share
+				s:Spot("Spot" .. i .. n, Vector3.new(at.X + x * r, floor, at.Z + z * r), A.Light * WIDE[n] * big, c, 0.42 + 0.5 * dim)
+			end
+		end
+		local r = A.Light * SPOTS[2]
+		s:Beam("Beam" .. i, at, Vector3.new(at.X + x * r, floor, at.Z + z * r), 0.7 * s.Scale, A.Light * WIDE[2] * 2.2 * big, c,
+			math.min((party and 0.55 or 0.68) + 0.3 * dim, 1))
 	end
 end
 

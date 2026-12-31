@@ -21,7 +21,7 @@ const srv = http.createServer((q, s) => {
     const p = await b.newPage({ viewport: { width: +w || 900, height: +h || 900 } });
     p.on('console', m => m.type() === 'error' && !m.text().includes('favicon') && console.log('ERR', m.text())); p.on('pageerror', e => { bad++; console.log('PAGE', e.message); });
     await p.goto(`http://localhost:${srv.address().port}/preview.html?view=${view}&id=${id}`);
-    await p.waitForFunction('window.done', null, { timeout: 120000 });
+    try { await p.waitForFunction('window.done', null, { timeout: 60000 }); } catch (e) { console.log('NOT DONE', j); await p.close(); bad++; continue; }
     const grab = async (i, to) => fs.writeFileSync(to, Buffer.from((await p.evaluate(i => { window.draw(i); return document.querySelector('canvas').toDataURL('image/jpeg', .93); }, i)).split(',')[1], 'base64'));
     if (frames) { const [a, z, n] = frames.split(':').map(Number); for (let i = a; i <= z; i += n || 1) await grab(i, out.replace('%', String(i).padStart(4, '0'))); } else await grab(0, out);
     console.log(out); await p.close();

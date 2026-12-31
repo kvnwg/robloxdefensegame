@@ -5,7 +5,7 @@
 --   * States: attributes Act_<Name> on the placed model -> s.State.<Name> and the show's OnSet[Name](s, value).
 --   * One loop: every show's Step(s, dt, now), the poses, everything in the air, and one BulkMoveTo for all of it.
 --   * Held monsters (dancing, slipping, gone): TurretFx.Held.
--- A turret with an Act and no show still turns, throws nothing and gives no error. Numbers: Data.TurretShow, TurretActRules.Look.
+-- A turret with an Act and no show still turns, throws nothing and gives no error. Numbers: Data.TurretShow, TurretActRules.ShowByTier.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 

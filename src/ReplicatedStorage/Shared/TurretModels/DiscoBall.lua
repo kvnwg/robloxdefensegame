@@ -1,11 +1,12 @@
--- Disco Ball (Legendary): a mirror ball in star shades hanging from a gold arm over the lane, on a small dance floor between
--- two speakers.
--- Groups: Head (the arm turns over the lane) > Cord (swings) > Ball (spins) and Shades (hang still); Cones (thump), Tile1 to
---   Tile4 (the floor's lights, their colour is the show's).
+-- Disco Ball (Legendary): a mirror ball in star shades with a propeller on top, hanging from a gold arm over a small dance floor
+-- between two speakers. When there is a crowd it flies out over it.
+-- Groups: Head (the arm turns over the lane) > Flyer (leaves the arm, all of it) > Ball (spins), Shades (look ahead), Rotor (its
+--   propeller); Cones (thump), Tile1 to Tile4 (the floor's lights, their colour is the show's).
 return function(k)
 	local C = k.C
-	local MIRROR = { Color3.fromHex("f4f7ff"), Color3.fromHex("b9c6f5"), Color3.fromHex("ffb3e0"), Color3.fromHex("a6ecff"), Color3.fromHex("c9adff"),
-		Color3.fromHex("ffffff"), Color3.fromHex("dfe6fb") }
+	-- silver, light and dark, with patches of the party's colours: that is what makes a ball of blocks a mirror ball
+	local MIRROR = { Color3.fromHex("9fb2e6"), Color3.fromHex("eef3ff"), Color3.fromHex("ff8fd0"), Color3.fromHex("c3d0f7"), Color3.fromHex("6fdcff"),
+		Color3.fromHex("ffffff"), Color3.fromHex("7f8fcf"), Color3.fromHex("b48bff"), Color3.fromHex("dbe4ff") }
 	local BLACK, FLOOR = Color3.fromHex("3a3350"), Color3.fromHex("5b4f86")
 	local CASE = Color3.fromHex("6f50b8")
 	local PINK = Color3.fromHex("ff5fb0")
@@ -28,16 +29,18 @@ return function(k)
 	k:Box("Head", "Bend", 0, 6.12, 1.05, 0.55, 1.5, 0.55, C.Gold, { rx = -32 })
 	k:Box("Head", "Bend", 0, 6.95, 0.1, 0.55, 1.6, 0.55, C.Gold, { rx = -68 })
 	k:Box("Head", "Boom", 0, 7.2, -1.15, 0.55, 0.55, 1.7, C.Gold)
-	k:Box("Head", "Winch", 0, 7.2, -1.95, 0.85, 0.8, 0.7, PINK)
+	k:Disc("Head", "Winch", 0, 7.2, -1.95, 1, 0.8, PINK, { axis = "X" })
 
 	-- the ball
-	k:Group("Cord", "Head", 0, 6.9, -1.95)
-	k:Box("Cord", "Chain", 0, 6.75, -1.95, 0.2, 1.6, 0.2, BLACK) -- (long enough for the drop)
-	k:Group("Ball", "Cord", 0, 4.55, -1.95)
+	k:Box("Head", "Hook", 0, 6.66, -1.95, 0.24, 0.5, 0.24, BLACK)
+	k:Group("Flyer", "Head", 0, 4.5, -1.95)
+	k:Group("Rotor", "Flyer", 0, 6.36, -1.95)
+	k:Box("Rotor", "Blade", 0, 6.36, -1.95, 2.3, 0.12, 0.42, PINK, { ry = 35 })
+	k:Group("Ball", "Flyer", 0, 4.5, -1.95)
 	k:Disc("Ball", "Cap", 0, 6.12, -1.95, 1, 0.3, C.Gold)
 	k:Facets("Ball", "Mirror", 0, 4.5, -1.95, 3.1, 6, 10, MIRROR, BLACK, { refl = 0.2 })
 	-- its shades: two stars
-	k:Group("Shades", "Cord", 0, 4.75, -3.3)
+	k:Group("Shades", "Flyer", 0, 4.75, -3.3)
 	k:Mirror(function(s)
 		k:Box("Shades", "Star", s * 0.62, 4.75, -3.42, 0.86, 0.86, 0.14, PINK, { rz = 45 })
 		k:Box("Shades", "Star", s * 0.62, 4.75, -3.44, 0.86, 0.86, 0.14, PINK)

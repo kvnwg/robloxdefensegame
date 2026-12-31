@@ -1,13 +1,15 @@
--- Snowball Roller: the snowman lifts the gate and shoves; the ball rolls down the chute and along the lane, grows as it goes,
--- picks up monsters (legs sticking out) and bursts at the end.
---   Roll(points, times, from, to, blast): the ball's way on the ground (Util.ShowMath.Path, no hops). times[1] = when the gate is
---   up (about 0.3 s); points[1] = the ball's middle on the chute. from, to = its radius in studs at the start and the end;
---   blast = how far it bursts.
---   Pick(n): it has picked up n monsters so far (drawn: at most 6).
+-- Snowball Roller: the snowman lifts the gate and shoves; the ball drops off the chute and rolls along the ground, swells with
+-- every monster it meets (legs stick out of it) and bursts at the end.
+-- From the act (Services.Acts.SnowballRoller): Roll(ball number, from, seconds it falls, corners of its way, studs a second);
+--   Pick(ball number, the monster or false, its radius now); Burst(ball number, where, how wide, monsters hit). A ball bursts at
+--   the end of its way by itself: Burst only says so earlier.
+local RS = game:GetService("ReplicatedStorage")
+local ShowMath = require(RS.Shared.Util.ShowMath)
 local SNOW = { Color3.fromHex("ffffff"), Color3.fromHex("e0ecf9"), Color3.fromHex("c4dcf4") }
 local PUFF = Color3.fromHex("f2f8ff")
 local ANG, rad = CFrame.Angles, math.rad
 local BALL = 0.875 -- the prop's radius at size 1
+local LEGS = 6     -- pairs of legs drawn on one ball at most
 
 local Show = { On = {}, Props = {} }
 
@@ -24,42 +26,24 @@ function Show.Props.Legs(k)
 	end)
 end
 
-function Show.On.Roll(s, points, times, from, to, blast)
-	local gate = times[1]
+function Show.Setup(s)
+	s.Balls = {}
+end
+
+-- the gate swings up at once and falls shut, the snowman throws himself behind the ball
+local function shove(s)
 	local g = s.Groups
 	s:Sound("SnowGate")
-	s:Play("Shove", gate + 0.55, function(k)
-		local t = k * (gate + 0.55)
-		local lift = math.min(t / gate, 1) * (1 - math.clamp((t - gate - 0.3) / 0.25, 0, 1))
-		g.Gate.CF = ANG(0, 0, rad(-78) * lift)
-		-- leans back, then shoves with the whole body
-		local lean = t < gate and -(t / gate) or 1.6 * math.max(1 - (t - gate) / 0.5, 0)
-		g.Man.CF = ANG(rad(-9) * lean, 0, 0)
-		g.Arms.CF = CFrame.new(0, 0, -0.35 * s.Scale * lean)
+	s:Play("Shove", 0.8, function(k)
+		local t = k * 0.8
+		g.Gate.CF = ANG(0, 0, rad(-78) * math.min(t / 0.08, 1) * (1 - math.clamp((t - 0.45) / 0.25, 0, 1)))
+		local lean = t < 0.14 and t / 0.14 or 1 - (t - 0.14) / 0.66
+		g.Man.CF = ANG(rad(-15) * lean, 0, 0)
+		g.Arms.CF = CFrame.new(0, 0, -0.5 * s.Scale * lean)
 	end)
-	s:Play("Leave", gate, function(k)
-		g.Ball.CF = ANG(rad(-14) * k, 0, 0)
-	end, function() g.Ball.Size = 0 end)
-
-	local size = BALL * s.Scale
-	local crunch = 0
-	s.Rolling = s:Throw("Ball", points, times, nil, {
-		Radius = BALL, Size = from / size, SizeEnd = to / size,
-		OnLeg = function(i, at)
-			crunch += 1
-			if i > 2 then s:Dust(at, 3, PUFF, 1) end
-			if crunch % 2 == 0 then s:Sound("SnowCrunch", at) end
-		end,
-		OnEnd = function(at)
-			s:Burst(at + Vector3.new(0, to, 0), SNOW, 26, { Speed = 22, Size = 0.75, Ground = at.Y })
-			s:Dust(at, 12, PUFF, 2.2)
-			s:Ring(at, blast or to * 2, 0.35, SNOW[2], 1.4)
-			s:Sound("SnowBurst", at)
-		end,
-	})
-	s.Picked = 0
+	g.Ball.Size = 0
 	-- the next ball swells up out of the snow
-	s:Later(gate + 0.5, function()
+	s:Later(0.5, function()
 		s:Play("Next", 0.6, function(k)
 			local back = 1 + 2.7 * (k - 1) ^ 3 + 1.7 * (k - 1) ^ 2
 			g.Ball.CF = CFrame.new(0, (back - 1) * 0.8 * s.Scale, 0)
@@ -68,16 +52,68 @@ function Show.On.Roll(s, points, times, from, to, blast)
 	end)
 end
 
-function Show.On.Pick(s, n)
-	local w = s.Rolling
-	if not w or w.Done then return end
-	for i = (s.Picked or 0) + 1, math.min(n, 6) do
-		-- all round it, evenly
-		local dir = ANG(0, i * 2.4, 0) * ANG(rad(40 + (i * 53) % 70), 0, 0)
-		s:Stick(w, "Legs", dir * CFrame.new(0, BALL * 0.82, 0), 1.1)
-		s:Sound("SnowStick", w.Last, { Speed = 1 + i * 0.06 })
+function Show.On.Roll(s, no, from, falls, way, speed)
+	shove(s)
+	local A = s.A
+	local rest = s:Point("Ball", 0, 3.35, -0.55) -- (it starts where the resting one lies, not at the muzzle)
+	local points, times = ShowMath.Follow(from, falls, way, ShowMath.Length(way) / speed)
+	table.insert(points, 1, rest)
+	table.insert(times, 2, falls * 0.35)
+	local ball = { Picked = 0, Radius = A.Radius }
+	local puffs = 0
+	ball.Throw = s:Throw("Ball", points, times, { 0, 0, 0.8 }, {
+		Radius = BALL, Studs = A.Radius, Hops = { 3, 0.5 },
+		OnHop = function(at) s:Dust(at, 3, PUFF, 1) end,
+		OnLeg = function(i, at)
+			if i ~= 3 then return end
+			s:Dust(at, 5, PUFF, 1.2)
+			s:Sound("SnowCrunch", at)
+			ball.Down = true
+		end,
+		OnEnd = function(at)
+			local r = ball.Radius
+			s.Balls[no] = nil
+			s:Burst(at + Vector3.new(0, r, 0), SNOW, 26, { Speed = 13 + 3 * r, Size = 0.75, Ground = at.Y })
+			s:Dust(at, 12, PUFF, 2.2)
+			s:Ring(at, ball.Wide or (A.Burst + A.BurstGrow * ball.Picked), 0.35, SNOW[2], 1.4)
+			s:Sound("SnowBurst", at)
+		end,
+	})
+	if not ball.Throw then return end
+	s.Balls[no] = ball
+	-- a trail of snow while it rolls
+	local function trail()
+		if ball.Throw.Done then return end
+		if ball.Down then
+			puffs += 1
+			s:Dust(ball.Throw.Ground, 2, PUFF, 0.6 + 0.3 * ball.Radius)
+			if puffs % 3 == 0 then s:Sound("SnowCrunch", ball.Throw.Ground) end
+		end
+		s:Later(0.16, trail)
 	end
-	s.Picked = math.max(s.Picked or 0, n)
+	s:Later(0.16, trail)
+end
+
+function Show.On.Pick(s, no, _, radius)
+	local ball = s.Balls[no]
+	if not ball or ball.Throw.Done then return end
+	ball.Picked += 1
+	ball.Radius = radius
+	s:Grow(ball.Throw, radius)
+	s:Sound("SnowStick", ball.Throw.Last, { Speed = 0.95 + math.min(ball.Picked, 8) * 0.06 })
+	local i = ball.Picked
+	if i > LEGS then return end
+	local dir = ANG(0, i * 2.4, 0) * ANG(rad(40 + (i * 53) % 70), 0, 0) -- (all round it, evenly)
+	local up = dir.UpVector
+	local skin = math.min(1 / math.max(math.abs(up.X), math.abs(up.Y), math.abs(up.Z)), 1.25) -- (the ball is a stepped cube)
+	s:Stick(ball.Throw, "Legs", dir * CFrame.new(0, BALL * skin * 0.86, 0), 1.35)
+end
+
+function Show.On.Burst(s, no, _, wide)
+	local ball = s.Balls[no]
+	if not ball then return end
+	ball.Wide = wide
+	s:End(ball.Throw)
 end
 
 function Show.Step(s, _, now)
