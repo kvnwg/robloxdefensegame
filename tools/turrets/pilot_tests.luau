@@ -1976,7 +1976,10 @@ if table.find(WAYS, "SpringGlove") then
 	ok(m == one and far == 10 and side > 0, "the first on the line gets it, a bit to its left (%.2f)", side)
 	ok(M.Carom(dir, side, P.Side).X > 0.1 and M.Carom(dir, -side, P.Side).X < -0.1 and M.Carom(dir, 0, P.Side).Z == -1, "and flies off to the other side; hit in the middle, straight on")
 	ok(M.First({ one }, 0, 0, dir, 8, 0.5) == nil and M.First({ ball(4, -10) }, 0, 0, dir, 40, 0.5) == nil and M.First({ ball(0, 6) }, 0, 0, dir, 40, 0.5) == nil, "too far, beside it, behind it: nobody")
-	crowd(W, 14, 1e12, V3(0, 0, -20))
+	-- (at set places, like the balls in a rack: three on the line, the rest behind them, no two of them as near as each other, so that every punch finds the same ones)
+	for _, at in ipairs({ { 0, -12 }, { 0, -15.5 }, { 0, -19 }, { -3.6, -22.1 }, { 3.6, -22.3 }, { -7.4, -23.2 }, { 7.4, -23.4 }, { 0.1, -24.5 }, { -3.7, -26.2 }, { 3.7, -26.5 }, { 0, -28.4 } }) do
+		W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(at[1], 0, at[2]) })
+	end
 	mount(W, t)
 	local got, act = {}, W.Acts:Get(t)
 	local show = act.Show
@@ -1989,7 +1992,11 @@ if table.find(WAYS, "SpringGlove") then
 	local most = 40 * DT / P.Next + 1
 	ok(count("Punch") >= 1 and count("Punch") <= most, "hammered it punches %d times in %.1f s", count("Punch"), 40 * DT)
 	steps(W, 1)
-	ok(count("Pow") == count("Punch") and count("Crash") >= 1 and W.Pilots:Of(W.Player).Skill > 0.03, "into the crowd: %d crash, and that counts (%.2f)", count("Crash"), W.Pilots:Of(W.Player).Skill)
+	local fewest = math.huge
+	for _, e in ipairs(got) do if e[1] == "Crash" then fewest = math.min(fewest, e[3]) end end
+	-- (this rack gives four punches into 6, 7, 4 or 5, and 5 of them: Skill 0.47 to 0.50)
+	ok(count("Pow") == 4 and count("Crash") == 4 and fewest >= 4 and W.Pilots:Of(W.Player).Skill > 0.4, "into the crowd: %d punches, %d crash into %d or more, and that counts (%.2f)",
+		count("Pow"), count("Crash"), fewest, W.Pilots:Of(W.Player).Skill)
 	table.clear(got)
 	local empty = math.pi
 	while M.First(act:Seen(), t.CFrame.X, t.CFrame.Z, M.Dir(empty), 60, 3) do empty += 0.3 end
