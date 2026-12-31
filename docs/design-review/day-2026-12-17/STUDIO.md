@@ -494,8 +494,8 @@ shot. Nothing in any of them changed a balance number.
 
 ### 20b: wave gamble (`wave-gamble/NOTE.md`)
 - Steps 1–5 and 7–12 pass. The two Output lines:
-  - `[WaveGamble] koldion5 won the flip (forced by the admin TOOLS): wave 97 -> 99 (the next wave is 100), ready again in 300s`
-  - `[WaveGamble] koldion5 lost the flip (forced by the admin TOOLS): wave 20 -> 10 (the next wave is 11), ready again in 300s`
+  - `[WaveGamble] p1 won the flip (forced by the admin TOOLS): wave 97 -> 99 (the next wave is 100), ready again in 300s`
+  - `[WaveGamble] p1 lost the flip (forced by the admin TOOLS): wave 20 -> 10 (the next wave is 11), ready again in 300s`
 - **The chip after critique** (fixes 48244d8, 36c47cc):
   - The health bar held the old wave's numbers while the coin spun; it used to give the answer away.
   - Roblox's own red health overlay, which flashed at a loss, is off (the game has its own red edge).

@@ -156,17 +156,30 @@ end
 ---------------------------------------------------------------- a room
 local SIDES = { true } -- open to begin with: 1, the front, where the door is
 
-local function furnish(room)
+-- What stands in a room is worked out over a few frames (Data.Bake.Slice seconds in each). false: the room went meanwhile
+local function furnish(room): boolean
 	local rec = room.Rec
 	local cubes, m = rec.Cubes, rec.Model
 	local inside = CastleParts.Inside(cubes.Shape)
-	room.Pieces = {}
-	if not inside then return end
+	local pieces, began = {}, os.clock()
+	if not inside then
+		room.Pieces = pieces
+		return true
+	end
+	local function pause() -- (Room calls it now and then)
+		if os.clock() - began > Data.Bake.Slice then
+			task.wait()
+			began = os.clock()
+		end
+	end
 	local style, tier = cubes.Style, m:GetAttribute("Tier") or 1
 	local list = ask("Room", {
-		Size = inside.Size, Wall = inside.Wall, Floor = inside.Floor, Ground = inside.Ground, Style = style, Tier = tier, Open = SIDES,
+		Size = inside.Size, Wall = inside.Wall, Floor = inside.Floor, Ground = inside.Ground, Window = inside.Window, Beams = inside.Beams,
+		Style = style, Tier = tier, Open = SIDES, Pause = pause,
 	}, m:GetAttribute("Theme"), m:GetAttribute("Seed") or 0)
 	for _, r in ipairs(list or {}) do
+		pause()
+		if rooms[rec] ~= room then return false end
 		local piece = ask("Piece", r.Id, r.Style, r.Tier)
 		if piece then
 			local cells = {}
@@ -174,9 +187,12 @@ local function furnish(room)
 				local i = cubes.At(c[1], c[2], c[3])
 				if i then table.insert(cells, i) end
 			end
-			table.insert(room.Pieces, { Rec = rec, Piece = piece, CF = rec.CF * r.CF, Cells = cells, State = "there" })
+			table.insert(pieces, { Rec = rec, Piece = piece, CF = rec.CF * r.CF, Cells = cells, State = "there" })
 		end
 	end
+	if rooms[rec] ~= room then return false end
+	room.Pieces = pieces
+	return true
 end
 
 local function held(pc): number -- the share of what it stands on or hangs from that is there
@@ -282,7 +298,7 @@ local function look(): boolean -- true: there is more to do, soon (one room is f
 		else
 			if not room.Pieces then
 				furnished = true
-				furnish(room)
+				if not furnish(room) then return true end
 				check(room, false, true) -- (what is broken when this client first looks is just not there)
 			end
 			if not room.Shown then

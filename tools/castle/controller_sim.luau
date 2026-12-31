@@ -6,7 +6,8 @@
 -- itself up and is its mesh again, in all three ways it can be drawn (baked in Studio by the real tools/castle/bake_looks.luau,
 -- merged on this machine, plain boxes when nothing can be merged); damaged parts seen for the first time stand still at their
 -- state; removed, moved, restyled, turned round half way; 60 parts with 5 breaking within the caps of every quality; every
--- pooled part is given back; the admin test; the furniture hook with the pieces of fake_furniture.luau and without any.
+-- pooled part is given back; the admin test; the furniture hook with the pieces of fake_furniture.luau and without any; the
+-- real furniture (Util.CastleFurniture, baked by the real tools/castle/bake_furniture.luau) in eight rooms next to each other.
 -- On the way: every standing cube you can see is drawn once, in its place and its colour, whatever draws it (so nothing moves
 -- or changes when a section switches), no cube that has gone is, no part is moved twice in one BulkMoveTo, nothing is moved
 -- after it was destroyed, and nothing runs once nothing changes.
@@ -245,6 +246,13 @@ local function world(options)
 	under(util, "CastleParts", "src/ReplicatedStorage/Shared/Util/CastleParts.lua")
 	under(util, "CastleMasonry", "src/ReplicatedStorage/Shared/Util/CastleMasonry.lua")
 	if options.Furniture then under(util, "CastleFurniture", options.Furniture) end
+	if options.Furniture and not options.Furniture:find("fake") then
+		under(data, "CastleFurniture", "src/ReplicatedStorage/Shared/Data/CastleFurniture.lua")
+		local kits = under(shared, "Furniture")
+		for _, file in ipairs(fs.readDir("src/ReplicatedStorage/Shared/Furniture")) do
+			under(kits, (file:gsub("%.lua$", "")), "src/ReplicatedStorage/Shared/Furniture/" .. file)
+		end
+	end
 	services.ReplicatedStorage = rs
 	local controllers = node("Controllers")
 	local folder = under(controllers, "CastleCubes")
@@ -305,6 +313,20 @@ local function world(options)
 	W.Data, W.Util = requireNode(data.Kids.CastleParts), requireNode(util.Kids.CastleParts)
 	W.Pool, W.Movers, W.Draw = requireNode(folder.Kids.Pool), requireNode(folder.Kids.Movers), requireNode(folder.Kids.Draw)
 	W.Furniture = util.Kids.CastleFurniture and requireNode(util.Kids.CastleFurniture)
+	if options.BakeFurniture then -- the real tool
+		local e = table.clone(env)
+		local storage = { Raw = rs.Raw, FindFirstChild = function(_, name) return rs:FindFirstChild(name) end }
+		storage.Shared = { Clone = function() return { Util = util.Kids, Data = data.Kids, Destroy = function() end } end }
+		e.game = { GetService = function(_, name) return name == "ReplicatedStorage" and storage or services[name] end }
+		e.print = function(t) W.FurnitureReport = t end
+		local co = coroutine.create(luau.load(fs.readFile("tools/castle/bake_furniture.luau"), { debugName = "bake_furniture", environment = e }))
+		repeat
+			local ok, why = coroutine.resume(co)
+			if not ok then error("bake_furniture: " .. tostring(why)) end
+			table.clear(tasks)
+		until coroutine.status(co) == "dead"
+		W.Unions = 0
+	end
 
 	local holder = newInstance("Folder")
 	holder.Parent = workspace
@@ -1123,6 +1145,142 @@ do -- many rooms: only so many at once, the nearest ones
 	check(V.Decor.Count() == 0 and V.Warned == nil, "no furniture module: " .. V.Decor.Count() .. " pieces, " .. tostring(V.Warned))
 	right(V, m, "no furniture module", true)
 	print("furniture: near rooms only, swings, falls, comes back last, solid for the player, a light, themes, none")
+end
+
+------------------------------------------------------------------------------------------ 7. the real furniture in the real rooms
+for _, how in ipairs({ { Name = "baked", Baked = true, BakeFurniture = true, Level = 10 }, { Name = "merged here", Baked = true, Level = 10 }, { Name = "boxes", NoUnion = true, Level = 10 } }) do
+	how.Furniture = "src/ReplicatedStorage/Shared/Util/CastleFurniture.lua"
+	local W = world(how)
+	local F, name = W.Furniture, "real furniture, " .. how.Name
+	if how.BakeFurniture then check(W.FurnitureReport == "[Furniture] all baked", name .. ": " .. tostring(W.FurnitureReport)) end
+	local function folder() return W.Workspace:FindFirstChild("CastleCubes") end
+	person(W, 0, 3, 60)
+	local rooms, STYLES = {}, { "Timber", "Stone", "Sandstone", "Marble" }
+	for k = 1, 8 do
+		local m = W:Part("Room", STYLES[k % 4 + 1], k, "Flat", CFrame.new(-18 + (k - 1) % 4 * 12, 0, (k - 1) // 4 * -12) * CFrame.Angles(0, k * math.pi / 2, 0))
+		m:SetAttribute("Tier", ({ 1, 4, 7, 10, 2, 5, 8, 3 })[k])
+		table.insert(rooms, m)
+	end
+	local want = {} -- what has to stand in a room: { pieces, boxes, solid ones }
+	for _, m in ipairs(rooms) do
+		local room = table.clone(W.Util.Inside("Room"))
+		room.Style, room.Tier, room.Open = m:GetAttribute("Style"), m:GetAttribute("Tier"), { true }
+		local list = F.Room(room, nil, m:GetAttribute("Seed"))
+		local solids, boxes = 0, {}
+		for _, r in ipairs(list) do
+			local p = F.Piece(r.Id, r.Style, r.Tier)
+			if p.Solid then solids += 1 end
+			for _, b in ipairs(p.Boxes) do table.insert(boxes, { m.PrimaryPart.CFrame * r.CF * CFrame.new(b[1], b[2], b[3]), b[4], b[5], b[6], b[7], b[8] == true }) end
+		end
+		want[m] = { #list, boxes, solids }
+	end
+	local function key(at, y, color, neon)
+		local function n(v) return math.floor(v / 0.0125 + 0.5) end
+		return ("%d %d %d %d %d %s"):format(n(at.X), n(at.Y), n(at.Z), n(y), math.floor(color.R * 255 + 0.5) * 65536 + math.floor(color.G * 255 + 0.5) * 256 + math.floor(color.B * 255 + 0.5), neon and "glows" or "")
+	end
+	local function off(m) -- places where its boxes aren't drawn as often as they should be, in their colour and material
+		local seen, bad = {}, 0
+		for p in pairs(folder().Raw.Kids) do
+			if p.CFrame and (p.Boxes or p.Size) and p.CFrame.UpVector.Y > 0.99999 and p.CFrame.Position.Y < AWAY then
+				for _, q in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
+					if q[7] then -- (a solid box or the light's holder has no colour)
+						local k = key(p.CFrame * Vector3.new(q[1], q[2], q[3]), q[5], q[7], p.Material == "Material.Neon")
+						seen[k] = (seen[k] or 0) + 1
+					end
+				end
+			end
+		end
+		local ask = {} -- (round things are made of crossed boxes round the same middle)
+		for _, b in ipairs(want[m][2]) do
+			local k = key(b[1].Position, b[3], b[5], b[6])
+			ask[k] = (ask[k] or 0) + 1
+		end
+		for k, n in pairs(ask) do
+			if seen[k] ~= n then bad += 1 end
+		end
+		return bad
+	end
+	local all, solids = 0, 0
+	for _, m in ipairs(rooms) do all, solids = all + want[m][1], solids + want[m][3] end
+	local worst, frames, came = 0, 0, nil
+	local function frame()
+		local t0 = os.clock()
+		W:Frame()
+		return (os.clock() - t0) * 1000
+	end
+	until_(W, 20, function()
+		local before = W.Decor.Count()
+		if before == all then return atRest(W) end
+		frames += 1
+		return false
+	end)
+	W:Run(0.5)
+	check(W.Decor.Count() == all, ("%s: %d pieces, want %d"):format(name, W.Decor.Count(), all))
+	for _, m in ipairs(rooms) do check(off(m) == 0, ("%s: %d of %d boxes in the %s aren't right"):format(name, off(m), #want[m][2], m:GetAttribute("Style"))) end
+	check(#kids(folder(), "FurnitureSolid") == solids, ("%s: %d solid, want %d"):format(name, #kids(folder(), "FurnitureSolid"), solids))
+	check(W:Idle() and W.Warned == nil or how.NoUnion, name .. ": still running, or a warning: " .. tostring(W.Warned))
+	-- in through the door and to the middle: nothing solid in the way of a character (its middle, 2 wide, 5 high)
+	for _, m in ipairs(rooms) do
+		for _, p in ipairs(kids(folder(), "FurnitureSolid")) do
+			local at = m.PrimaryPart.CFrame:PointToObjectSpace(p.CFrame.Position)
+			local turned = math.abs(p.CFrame.RightVector:Dot(m.PrimaryPart.CFrame.RightVector)) < 0.5
+			local hx, hz = (turned and p.Size.Z or p.Size.X) / 2, (turned and p.Size.X or p.Size.Z) / 2
+			if math.abs(at.Y) < 5 then
+				for z = -6, 0, 0.25 do
+					if math.abs(at.X) < hx + 1 and math.abs(at.Z - z) < hz + 1 then check(false, name .. ": in the way in the " .. m:GetAttribute("Style")) break end
+				end
+			end
+		end
+	end
+	local parts = 0
+	for p in pairs(folder().Raw.Kids) do
+		if p.CFrame and p.CFrame.Position.Y < AWAY and p.Name ~= "FurnitureSolid" and p.Transparency ~= 1 then parts += 1 end
+	end
+	-- broken and built up again: each room by itself, then all of them at once
+	for k, m in ipairs(rooms) do
+		local last, up = W.Decor.Count(), 0
+		for step = 1, 12 do
+			hurt(m, 1 - step / 12, step // 3)
+			W:Run(0.25, function()
+				if W.Decor.Count() > last then up += 1 end
+				last = W.Decor.Count()
+			end)
+		end
+		W:Run(2.5)
+		check(up == 0, name .. ": pieces come back while the room breaks")
+		check(W.Decor.Count() == all - want[m][1], ("%s: %d pieces with room %d gone, want %d"):format(name, W.Decor.Count(), k, all - want[m][1]))
+		m:SetAttribute("Health", 1000)
+	end
+	W:Run(8)
+	for k = 1, 10 do
+		for n, m in ipairs(rooms) do hurt(m, 1 - k / 10, k + n) end
+		W:Run(0.25)
+	end
+	W:Run(3)
+	check(W.Decor.Count() == 0 and #kids(folder(), "FurnitureSolid") == 0, name .. ": left when all is gone: " .. W.Decor.Count())
+	for _, m in ipairs(rooms) do m:SetAttribute("Health", 1000) end
+	until_(W, 15, function() return W.Decor.Count() == all and atRest(W) end)
+	W:Run(1)
+	check(W.Decor.Count() == all, ("%s: %d pieces came back, want %d"):format(name, W.Decor.Count(), all))
+	for _, m in ipairs(rooms) do check(off(m) == 0, ("%s: %d boxes in the %s aren't back in place"):format(name, off(m), m:GetAttribute("Style"))) end
+	check(how.NoUnion or (W.Unions or 0) == 0 or not how.BakeFurniture, name .. ": merges " .. tostring(W.Unions) .. " although they are baked")
+	-- how long a room takes to furnish, the first time a player comes near
+	W.Camera.CFrame = CFrame.new(0, 12, 400)
+	W:Run(1)
+	check(W.Decor.Count() == 0, name .. ": drawn far off")
+	local V = world({ Baked = true, Level = 10, Furniture = how.Furniture })
+	person(V, 0, 3, 40)
+	for k = 1, 4 do V:Part("Room", STYLES[k], k + 20, "Flat", CFrame.new(-18 + k * 12, 0, 0)):SetAttribute("Tier", k * 2) end
+	V.Camera.CFrame = CFrame.new(0, 12, 400)
+	until_(V, 5, function() return atRest(V) end)
+	V.Camera.CFrame = CFrame.new(0, 12, 30)
+	W, came = V, 0
+	for n = 1, 120 do
+		worst = math.max(worst, frame())
+		if came == 0 and V.Decor.Count() > 0 then came = n end
+	end
+	for _, m in ipairs(rooms) do m.Parent = nil end
+	print(("%-28s 8 rooms, %d pieces in %d parts (walls and all), %d solid; worst frame while 4 new rooms are furnished %.1f ms"):format(name, all, parts, solids, worst))
 end
 
 print(("%d checks, %d failed"):format(checks, failed))
