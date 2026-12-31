@@ -7,6 +7,7 @@ local serde = require("@lune/serde")
 local process = require("@lune/process")
 local Draw = require("./draw")
 local R = require("./rules")
+local Planned = require("./planned")(R)
 local MOST = tonumber(process.args[2] or 40)
 local V3, C = R.V3, R.Data.Cube
 local scenes, count = {}, {}
@@ -36,12 +37,10 @@ for _, shape in ipairs(R.Build.Order) do
 		scenes[shape .. roof] = out
 	end
 end
-for name, rows in pairs(R.Data.Samples) do
-	local list, out, open = {}, {}, {}
-	for i, q in ipairs(rows) do list[i] = { Id = i, Shape = q[1], X = q[2], Z = q[3], Level = q[4] or 0, Turn = q[5] or 0, Style = q[6], Roof = q[7] or "Battlements" } end
-	for _, way in ipairs(rows.Open or {}) do open[way] = true end
-	local ix = R.Graph.Index(list)
-	local ways = R.Ways.Of(ix, { Open = open })
+for name in pairs(R.Data.Samples) do
+	local out = {}
+	local ix, list, opts = Planned[name]()
+	local ways = R.Ways.Of(ix, opts)
 	local t0, n = os.clock(), 0
 	for i, q in ipairs(list) do n += sketch(out, q.Shape, q.Style or "Stone", ways.Cuts[i], (R.Body.Cells(q))) end
 	print(("%s: %d parts, %d boxes, %.2f ms"):format(name, #list, n, (os.clock() - t0) * 1000))

@@ -1368,11 +1368,11 @@ function CastleMasonry.GateFace(styleName: string)
 		f.both("Cloth", u, u + 1, P.Carry, P.Band, { Inset = k == 2 and 0.12 or 0.07, Shade = k == 2 and 2 or 1 })
 		f.both(k == 2 and "ClothTrim" or "Cloth", u, u + 1, P.Carry - 1, P.Carry - 1, { Inset = k == 2 and 0.09 or 0.07, Shade = 1 })
 	end
-	-- the arch in two rows of stones, the outer one standing out
-	for k = 0, 1 do
-		local role, o = k == 0 and "Frame" or "Quoin", { Inset = k == 0 and 0.12 or 0 }
-		f.post(role, POST - 1 - k, POST - 1 - k, 0, GATE.Ceiling - 4 + k, 1, 2, o)
-		f.post(role, LAST + 1 + k, LAST + 1 + k, 0, GATE.Ceiling - 4 + k, 1, 2, o)
+	-- the arch in two rows of stones, the outer one standing out in gold in every style: no other opening of a castle has that
+	f.post("Frame", POST - 1, POST - 1, 0, GATE.Ceiling - 4, 1, 2, { Inset = 0.12 })
+	f.post("Frame", LAST + 1, LAST + 1, 0, GATE.Ceiling - 4, 1, 2, { Inset = 0.12 })
+	for y = 0, GATE.Ceiling - 3, 2 do
+		f.both(y == 0 and "Quoin" or "ClothTrim", POST - 2, POST - 2, y, min(y + 1, GATE.Ceiling - 3), { Inset = 0, Shade = 1 + y // 2 % 2 })
 	end
 	for y = GATE.Ceiling - 3, GATE.Ceiling - 1 do
 		local c = ARCH[y]

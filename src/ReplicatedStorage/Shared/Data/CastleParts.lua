@@ -93,7 +93,7 @@ return {
 			Fill = { rgb(142, 100, 58), rgb(130, 90, 51) },
 			Roof = { rgb(208, 110, 61), rgb(194, 99, 53), rgb(222, 128, 76) }, RoofEdge = { rgb(150, 72, 38), rgb(140, 66, 34) },
 			Cloth = { rgb(196, 62, 54), rgb(176, 52, 46) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
-			Finial = GOLD, Window = { rgb(255, 208, 120), rgb(255, 199, 106) },
+			Finial = GOLD, Window = { rgb(240, 180, 92), rgb(226, 163, 78) },
 		},
 		Stone = {
 			Wall = { rgb(181, 177, 168), rgb(166, 162, 154), rgb(194, 189, 179), rgb(154, 150, 143) },
@@ -107,7 +107,7 @@ return {
 			Fill = { rgb(134, 129, 122), rgb(121, 116, 109) },
 			Roof = { rgb(68, 119, 190), rgb(60, 107, 174), rgb(86, 138, 206) }, RoofEdge = { rgb(42, 79, 134), rgb(38, 72, 123) },
 			Grate = IRON, GratePoint = IRON_POINT,
-			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(255, 212, 128), rgb(255, 203, 112) },
+			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(240, 184, 100), rgb(226, 167, 84) },
 		},
 		Sandstone = {
 			Wall = { rgb(222, 182, 122), rgb(209, 166, 106), rgb(232, 195, 138), rgb(215, 174, 114) },
@@ -125,7 +125,7 @@ return {
 			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
 			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
 			Cloth = { rgb(158, 48, 82), rgb(140, 40, 72) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
-			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(255, 201, 112), rgb(255, 191, 98) },
+			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(242, 176, 88), rgb(228, 158, 74) },
 		},
 		Marble = {
 			Wall = { rgb(238, 233, 222), rgb(227, 220, 206), rgb(246, 242, 233), rgb(232, 226, 212) },
@@ -140,7 +140,7 @@ return {
 			Fill = { rgb(204, 196, 184), rgb(190, 182, 170) },
 			Roof = { rgb(224, 94, 118), rgb(208, 82, 106), rgb(238, 116, 138) }, RoofEdge = GOLD,
 			Cloth = { rgb(214, 80, 106), rgb(196, 68, 94) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
-			Eave = GOLD, Finial = GOLD, Window = { rgb(255, 220, 146), rgb(255, 212, 130) },
+			Eave = GOLD, Finial = GOLD, Window = { rgb(244, 194, 114), rgb(230, 177, 96) },
 		},
 	},
 

@@ -184,17 +184,20 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 	elseif gate then
 		local a, b = S.Inside[1], S.Inside[3]
 		box(trim, T.Iron, a, 7.4, d / 2 - 0.3, b, 8.2, d / 2 + 0.3)
-		for k = 1, 3 do
-			local x = a + k * (b - a) / 4
+		for k = 1, 2 do
+			local x = a + k * (b - a) / 3
 			box(trim, T.Iron, x - 0.4, 5, d / 2 - 0.35, x + 0.4, S.Ceiling, d / 2 + 0.35)
 		end
 		for _, s in ipairs({ 1, 3 }) do
-			onSide(s, a - 1, b + 1, S.Ceiling - 1, S.Ceiling + 1, 0.35, T.Frame, trim)
-			for _, u in ipairs({ a / 2, w - a / 2 }) do onSide(s, u - 1.5, u + 1.5, 4, 12, 0.3, T.Cloth, trim) end
+			onSide(s, a - 2, b + 2, S.Ceiling - 1, S.Ceiling + 1, 0.35, T.Cloth, trim) -- the valance and the golden arch
+			for _, u in ipairs({ a - 1.5, b + 1.5 }) do onSide(s, u - 0.5, u + 0.5, 1, S.Ceiling - 1, 0.35, T.Gold, trim) end
+			for _, u in ipairs({ 2.5, w - 2.5 }) do onSide(s, u - 1.5, u + 1.5, 4, 11, 0.2, T.Cloth, trim) end
 		end
 		if not pointed and not (cuts and cuts.Covered and next(cuts.Covered)) then
-			for _, z in ipairs({ 0, d - 1.4 }) do -- its crest, on both sides
-				for k, half in ipairs({ 6, 3.8, 1.6 }) do box(crown, k == 3 and T.Gold or T.Wall, w / 2 - half, ROWS + 3 * k - 3, z, w / 2 + half, ROWS + 3 * k, z + 1.4) end
+			for s = 1, 3, 2 do -- its crest, on both sides
+				local z = s == 1 and -0.05 or d - 1.15
+				for k, half in ipairs({ 6, 3.6 }) do box(crown, T.Merlon, w / 2 - half, ROWS + 3 * k - 3, z, w / 2 + half, ROWS + 3 * k, z + 1.2) end
+				onSide(s, w / 2 - 1.2, w / 2 + 1.2, ROWS + 1.5, ROWS + 7.4, 0.2, T.Gold, crown)
 			end
 			for _, x in ipairs({ 1.5, w - 1.5 }) do
 				box(trim, T.Dark, x - 0.3, ROWS, d / 2 - 0.3, x + 0.3, ROWS + 13, d / 2 + 0.3)
