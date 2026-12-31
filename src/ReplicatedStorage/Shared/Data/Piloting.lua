@@ -1,0 +1,60 @@
+-- Piloting: what every turret's own way of being piloted shares (user request 2026-12-31: "give them the ability to pilot a turret
+-- that buffs it. its unique per turret. each turret has a different way the player pilots it"; plan: docs/design-review/piloting/PLAN.md).
+-- A turret whose Act has Pilot (Shared.Turrets.<Id>) is played its own way once its owner is on it (D27: E); one without keeps
+-- D27's first person aim (Data.Manning). Server: Services.PilotService; client: Controllers.PilotKit and PilotHud. A way's own numbers
+-- are in Act.Pilot:
+--   Pointer  "Yaw" (where to, radians in the world), "Point" (a place on the ground, studs from its foot) or "Lever" (-1 to 1)
+--   Keys     { Move = "STEER", Button = "BURST", Hold = true? }   the words next to the keys (no Button: it has none)
+--   Seat     { X, Y, Z } where its pilot stands, studs from the turret's foot at scale 1 (X right, Z behind); turns with the gun
+local Piloting = {}
+
+-- the pilot's client tells the server where the pointer is (only while it moves)
+Piloting.Send = {
+	Hz = 20,            -- at most so often a second; the server drops what comes more than 3 times as often
+	Buttons = 14,       -- presses and releases a second the server takes
+	HeldSlack = 0.25,   -- how long a button was held: the client's word counts when it is this close to the server's own clock (lag)
+	Moved = { Yaw = 0.01, Point = 0.25, Lever = 0.04 }, -- less than this is not a move
+}
+
+Piloting.Idle = 3 -- seconds of doing nothing: the turret fights by itself until the next move
+
+-- its DPS while somebody is on it: Rate as often, and as hard as the pilot is good (Skill 0 to 1). So 1.5x to 2.25x.
+Piloting.Buff = { Rate = 1.5, Damage = 1, DamageBest = 1.5 }
+
+-- Skill: every way feeds it (p:Score). It stands for Keep seconds after the last score, then runs out by Fall a second (while the
+-- turret fights by itself: IdleFall).
+Piloting.Skill = { Keep = 3, Fall = 0.12, IdleFall = 0.5 }
+
+-- the pilot's camera and hands (Controllers.PilotKit)
+Piloting.Camera = {
+	In = 0.4, Out = 0.35,       -- seconds from your own camera to the pilot's and back
+	Fov = 70,
+	Tilt = 2.5, TiltSmall = 5, SmallScreen = 500, -- degrees it looks lower, so what you play with is above the gauge (phones: fewer pixels high)
+	Hop = 0.16, HopMax = 4,     -- a cut to somewhere else goes over things: so high, by how far it is
+	Mouse = 0.0072,             -- radians a pixel (Roblox's own camera: 0.0087; your sensitivity setting is in the pixels already)
+	Touch = 0.011,              -- radians a pixel of a thumb's drag
+	Pitch = 0.75,               -- up and down: so much of that
+	Stick = 2.6,                -- radians a second, stick pushed all the way
+	Keys = 2.4,                 -- radians a second with A / D or the arrow keys
+	DeadZone = 0.14,            -- of a stick
+	LeverMouse = 60, LeverTouch = 42, -- pixels from the middle of a lever to its end
+	Wall = 1.2,                 -- studs it stays off a wall
+	RaiseDeg = 14, RaiseSteps = 4, RaiseSpeed = 6, -- something in the way: it goes up over it, in steps of so many degrees
+	KickBack = 11, KickDamp = 7, -- how fast a kick and a punch of the lens die down (a second)
+}
+
+-- what the pilot reads (Controllers.PilotHud; sizes at HUD scale 1)
+Piloting.Hud = {
+	DisplayOrder = 8,           -- as the manning caption
+	Width = 252, Height = 38, Glass = 0.4, -- the gauge's pill
+	Bar = 14, Number = 28, NumberWidth = 92,
+	From = 1.5, To = 2.25,      -- the ends of the gauge
+	Bump = 1.18,                -- the number jumps as it goes up a good step
+	Word = 34, WordWide = 420, WordBig = 1.35, WordSeconds = 0.75, WordGap = 20,
+	Key = 24, Text = 13, KeyGap = 14, KeysGap = 6,
+	Gap = 14, GapPhone = 8,     -- over the roll bar
+	Settle = 4, Settled = 0.55, -- seconds until the keys dim, and how much
+	Button = 112, Margin = 28, GetOff = 70, ButtonText = 24,
+}
+
+return Piloting

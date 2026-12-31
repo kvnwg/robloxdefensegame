@@ -1,0 +1,82 @@
+-- PilotMath: the sums of piloting (Data.Piloting) that the server and the pilot's own client both do, so what the pilot sees at once is what
+-- the server finds a moment later. Pure maths. Yaw: radians in the world, 0 looks along -Z, growing to the left (CFrame.Angles).
+local P = require(script.Parent.Parent.Data.Piloting)
+local PilotMath = {}
+local TAU = math.pi * 2
+
+-- an angle brought to -pi .. pi
+function PilotMath.Wrap(a: number): number
+	return (a + math.pi) % TAU - math.pi
+end
+
+function PilotMath.Dir(yaw: number): Vector3
+	return Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+end
+
+function PilotMath.Yaw(dir: Vector3): number
+	return math.atan2(-dir.X, -dir.Z)
+end
+
+-- yaw turned towards want, by at most `most`
+function PilotMath.Turn(yaw: number, want: number, most: number): number
+	return PilotMath.Wrap(yaw + math.clamp(PilotMath.Wrap(want - yaw), -most, most))
+end
+
+-- Something that is steered over the ground: s = { X, Z, Yaw }. It turns towards `want` by at most turn radians a second and goes on at `speed`;
+-- hit(x, z, dx, dz, max) -> studs to the first wall, its normal (nx, nz), or nil: along a wall it slides. Returns true when a wall was in its way.
+function PilotMath.Roll(s, want: number, dt: number, speed: number, turn: number, hit): boolean
+	s.Yaw = PilotMath.Turn(s.Yaw, want, turn * dt)
+	local dx, dz = -math.sin(s.Yaw), -math.cos(s.Yaw)
+	local left, met = speed * dt, false
+	for _ = 1, 2 do
+		local d, nx, nz
+		if hit then d, nx, nz = hit(s.X, s.Z, dx, dz, left) end
+		if not d then
+			s.X += dx * left
+			s.Z += dz * left
+			return met
+		end
+		met = true
+		d = math.max(d - 0.02, 0)
+		s.X += dx * d
+		s.Z += dz * d
+		-- what is left of the way, along the wall
+		local into = dx * nx + dz * nz
+		local tx, tz = dx - nx * into, dz - nz * into
+		local k = math.sqrt(tx * tx + tz * tz)
+		if k < 0.05 then return true end
+		left = (left - d) * k
+		dx, dz = tx / k, tz / k
+	end
+	return true
+end
+
+-- Letting go at the right moment: W = { From, To (golden between these seconds), Early, Late (quite off before / after these) }, quick = everything is
+-- this much quicker. -> "Golden", "Early" or "Late"; how good, 0 to 1 (1 in the golden time, falling off to 0 at Early and Late).
+function PilotMath.Timing(held: number, W, quick: number?): (string, number)
+	local t = held * (quick or 1)
+	if t < W.From then return "Early", math.clamp((t - W.Early) / (W.From - W.Early), 0, 1) end
+	if t > W.To then return "Late", math.clamp((W.Late - t) / (W.Late - W.To), 0, 1) end
+	return "Golden", 1
+end
+
+-- Skill after something that went `well` (0 to 1) and counts `weight` (0 to 1).
+function PilotMath.Score(skill: number, well: number, weight: number): number
+	return math.clamp(skill + (math.clamp(well, 0, 1) - skill) * math.clamp(weight, 0, 1), 0, 1)
+end
+
+-- how much harder the turret hits, and its DPS in all, for a pilot this good
+function PilotMath.Damage(skill: number): number
+	local B = P.Buff
+	return B.Damage + (B.DamageBest - B.Damage) * math.clamp(skill, 0, 1)
+end
+function PilotMath.Buff(skill: number): number
+	return P.Buff.Rate * PilotMath.Damage(skill)
+end
+
+-- 1.5 -> "1.5x", 1.87 -> "1.87x"
+function PilotMath.Text(mult: number): string
+	return (("%.2f"):format(mult):gsub("0$", ""):gsub("%.0$", "")) .. "x"
+end
+
+return PilotMath

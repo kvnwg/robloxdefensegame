@@ -32,6 +32,8 @@
 --   gunner stands on a step (a plate on a post, client-side parts in workspace.ClientFx).
 -- The human cannonball (its item's Act has Rider): you lie in the barrel, a ring on the ground shows where you come down, and
 --   FIRE shoots you there: you see yourself fly from your own camera (Controllers.HumanShotFx, Services.HumanShot).
+-- A turret with a way of its own (its item's Act has Pilot, docs/design-review/piloting/PLAN.md): getting on and off, the building that turns
+--   see-through, START WAVE and what gets you off are the same; the camera, the aim, the button and the screen are Controllers.PilotKit's.
 -- PUBLIC: ManningController.IsManning()
 
 local Players = game:GetService("Players")
@@ -50,6 +52,8 @@ local UIKit = require(script.Parent.UIKit)
 local TurretAimController = require(script.Parent.TurretAimController)
 local ManningHud = require(script.Parent.ManningHud)
 local HumanShotFx = require(script.Parent.HumanShotFx)
+local PilotKit = require(script.Parent.PilotKit)
+local PilotMath = require(RS.Shared.Util.PilotMath)
 
 local ManningController = {}
 
@@ -433,10 +437,12 @@ local function onFireAction(_, state)
 	if not cur then return PASS end
 	if state == BEGIN then
 		if menuOpen() or not cur.Ready then return PASS end
+		if cur.Way then PilotKit.Button(true) end
 		wantFire = true
 		return SINK
 	end
 	if state == END_ or state == CANCEL then
+		if cur.Way then PilotKit.Button(false) end
 		wantFire = touchFire ~= nil
 	end
 	return SINK
@@ -611,7 +617,8 @@ enter = function(id)
 		end
 	end
 	c.GunAlpha = c.Parts[1] and c.Parts[1].LocalTransparencyModifier or 0 -- a fade back in may still be running
-	fadeGun(c, 1, CAM.EnterSeconds) -- the gun fades out as the camera moves into the gunner's eye
+	c.Way = PilotKit.WayOf(item) -- (played its own way: you see all of it)
+	fadeGun(c, c.Way and 0 or 1, CAM.EnterSeconds) -- the gun fades out as the camera moves into the gunner's eye
 	-- the building under the turret turns see-through with it (Data.Manning SeeThrough)
 	c.Building = {}
 	local SEE = M.SeeThrough
@@ -644,6 +651,27 @@ enter = function(id)
 		Title = ("Manning: %sx fire rate, %sx damage"):format(RATE, DMG),
 	})
 	play("AssembleWhir")
+	if c.Way then
+		local function gives(mult)
+			local text = PilotMath.Text(mult)
+			buff("Set", "Manning", { Icon = M.Buff.Icon, Color = C[M.Buff.Color] or C.Gold, Order = 3, Text = text, Title = ("Piloting: %s damage a second"):format(text) })
+		end
+		camToken += 1 -- (still on its way out of another gun: enough of that)
+		RunService:UnbindFromRenderStep("ManCamera")
+		releaseZoom()
+		if PilotKit.On(c, item, c.Way, { Jump = c.JumpRect, Buff = gives }) then
+			c.Ready = true
+			gives(PilotMath.Buff(0))
+			bindInput()
+			play("AssembleLock")
+			buzz("PlaceLock")
+			buff("Reveal", "Manning", true)
+			return
+		end
+		c.Way = nil
+		fadeGun(c, 1, CAM.EnterSeconds)
+		holdZoom(c.Dist)
+	end
 	RunService:BindToRenderStep("ManOrbit", Enum.RenderPriority.Camera.Value - 1, orbitStep)
 	RunService:BindToRenderStep("ManAim", Enum.RenderPriority.Camera.Value + 3, aimStep)
 
@@ -681,6 +709,7 @@ leave = function(ask)
 	RunService:UnbindFromRenderStep("ManAim")
 	unbindInput()
 	if c.DiedConn then c.DiedConn:Disconnect() end
+	if c.Way then PilotKit.Off() end
 	pcall(TurretAimController.SetManned, c.Model, nil)
 	if c.Rider then HumanShotFx.Mark(nil) end
 	fadeGun(c, 0, CAM.LeaveSeconds) -- the gun comes back as the camera eases out
@@ -692,6 +721,7 @@ leave = function(ask)
 	ManningHud.Hide()
 	play("BuildClose")
 	pendingAt = os.clock() -- the prompt comes back a moment later, not under the key you just pressed
+	if c.Way then return end -- (PilotKit gives the camera back)
 
 	-- the camera: your own mode back, first person held until the server has put you down, then eased out
 	camToken += 1
@@ -864,7 +894,7 @@ local function ridersStep()
 		if hb and hb.Parent and typeof(r.Pivot) == "Vector3" and typeof(r.Seat) == "Vector3" then
 			local root = r.Root
 			local cf = nil
-			if r.Mine then
+			if r.Mine and not PilotKit.Is(m) then
 				local c = cur
 				cf = c and c.Model == m and c.LastWrite or nil
 			elseif root and root.Parent and root.Anchored and not r.Released and not HumanShotFx.Flying(r.UserId) then
@@ -972,6 +1002,13 @@ function ManningController:Start()
 		end
 	end)
 
+	PilotKit.Start({
+		GetOff = function()
+			if cur and os.clock() - cur.Started >= M.Dismount.Settle then leave(true) end
+		end,
+		BreakWaiting = breakWaiting,
+	})
+
 	-- remotes (made by the server's ManningService)
 	task.spawn(function()
 		local r = RS:WaitForChild("Remotes")
@@ -1052,7 +1089,7 @@ function ManningController:Start()
 	-- the keys under the caption follow the break (SPACE START WAVE while it waits for you)
 	local function breakChanged()
 		local c = cur
-		if c and c.Ready then ManningHud.Hints() end
+		if c and c.Way then PilotKit.Hints() elseif c and c.Ready then ManningHud.Hints() end
 	end
 	runState:GetAttributeChangedSignal("State"):Connect(breakChanged)
 	runState:GetAttributeChangedSignal("AugmentPick"):Connect(breakChanged)
@@ -1071,6 +1108,8 @@ function ManningController:Start()
 					leave(true)
 				elseif not c.Model.Parent or player:GetAttribute("Manning") ~= c.Id then
 					leave(false)
+				elseif c.Way then
+					if n % 4 == 0 then PilotKit.Place() end
 				elseif c.Ready and n % 4 == 0 then
 					ManningHud.PlaceCaption() -- the roll bar can move
 				end

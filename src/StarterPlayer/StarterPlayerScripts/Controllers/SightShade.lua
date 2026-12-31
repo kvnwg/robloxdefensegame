@@ -97,6 +97,7 @@ local function pieces()
 	cache = { At = now, List = list, ByModel = byModel }
 	return list, byModel
 end
+SightShade.Pieces = pieces -- (PilotKit: the walls a steered snowball slides along)
 
 ---------------------------------------------------------------- drawing
 local function quiet(p)

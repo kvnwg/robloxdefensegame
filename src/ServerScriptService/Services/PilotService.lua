@@ -1,0 +1,204 @@
+-- PilotService: turrets that are played their own way (user request 2026-12-31: "each turret has a different way the player pilots
+-- it"; plan and contract: docs/design-review/piloting/PLAN.md, numbers: Data.Piloting and the turret's Act.Pilot).
+-- ManningService gets the player on and off (D27) and gives every gunner of such a turret a pilot p (Begin / End); TurretActs asks p
+-- every step whether the pilot plays (Step). While they do, the turret's Services.Acts.<Id>.Pilot decides what happens instead of its Act:
+--   Start(t, p)              the pilot begins to play (the first move or press; again after a rest)
+--   Step(t, p, now, dt)      every step of the engine
+--   Press(t, p, now), Release(t, p, now, held)   the button; held = seconds
+--   Rest(t, p)               has stopped: 3 seconds of nothing (the turret fights by itself, still 1.5x), or got off
+-- (all optional). p.X, p.Y = the pointer (Act.Pilot.Pointer says what it is), p.Held, p.HeldAt (when it went down), p.Skill;
+-- p:Score(well, weight) = something went so well (0 to 1) and counts so much; p:Due(t) = the seconds of the turret's act there are to pay
+-- for since the last time it was asked.
+-- Everything the client says is checked: whose turret, NaN and infinity, order, how often, how far; the rest the acts decide. The buff is
+-- Rate x (1 to 1.5 by Skill), so at best 2.25x whatever is sent.
+-- Remotes: ManPilot (unreliable: number, x, y), ManButton (reliable: down, number, x, y, held). Model attributes for clients: PilotSkill
+-- (0 to 1), Piloting (true while the pilot plays).
+local RS = game:GetService("ReplicatedStorage")
+local Shared = RS:WaitForChild("Shared")
+local Cfg = require(Shared:WaitForChild("Data"):WaitForChild("Piloting"))
+local PilotMath = require(Shared:WaitForChild("Util"):WaitForChild("PilotMath"))
+
+local PilotService = {}
+local byPlayer = {} -- [player] = p
+local P = {}
+P.__index = P
+local SEND, SKILL = Cfg.Send, Cfg.Skill
+
+local function number(v, most: number?): boolean
+	return type(v) == "number" and v == v and math.abs(v) < (most or 1e4)
+end
+
+-- a call into a way: an error is reported once and the turret goes on by itself
+local told = {}
+local function safe(t, what: string, fn, ...): boolean
+	if not fn then return true end
+	local ok, err = pcall(fn, ...)
+	if ok then return true end
+	local key = t.Item.Id .. what .. tostring(err)
+	if not told[key] then
+		told[key] = true
+		warn(("[PilotService] %s.%s: %s"):format(t.Item.Id, what, tostring(err)))
+	end
+	return false
+end
+
+---------------------------------------------------------------- the pilot
+-- where the pointer is, within what this way allows; returns whether that is a move
+function P:_point(x: number, y: number): boolean
+	local kind = self.Data.Pointer
+	if kind == "Yaw" then
+		x, y = PilotMath.Wrap(x), 0
+	elseif kind == "Lever" then
+		x, y = math.clamp(x, -1, 1), 0
+	else
+		local most = tonumber(self.Player:GetAttribute("ManningRange")) or 30
+		local far = math.sqrt(x * x + y * y)
+		if far > most then x, y = x * most / far, y * most / far end
+	end
+	local dx, dy = x - self.X, y - self.Y
+	if kind == "Yaw" then dx = PilotMath.Wrap(dx) end
+	if self.Pointed and dx * dx + dy * dy < SEND.Moved[kind] ^ 2 then return false end
+	self.X, self.Y, self.Pointed = x, y, true
+	return true
+end
+
+function P:Score(well: number, weight: number)
+	self.Skill = PilotMath.Score(self.Skill, well, weight)
+	self.ScoreAt = os.clock()
+	self:_buff()
+end
+
+function P:Due(t): number
+	local now = os.clock()
+	local s = math.clamp(now - self.PaidAt, 0, t._bank)
+	self.PaidAt = now
+	return math.max(s, 0.05) * t._rate
+end
+
+-- its Skill as damage, and for clients
+function P:_buff()
+	self.Man.DamageMult = PilotMath.Damage(self.Skill)
+	local shown = math.floor(self.Skill * 50 + 0.5) / 50
+	local model = self.Man.Obj.Model
+	if self.Shown ~= shown and model then
+		self.Shown = shown
+		model:SetAttribute("PilotSkill", shown)
+	end
+end
+
+function P:_play(t, on: boolean)
+	if self.Playing == on then return end
+	self.Playing = on
+	self.PaidAt = os.clock()
+	if not on then self.Held = false end
+	local model = self.Man.Obj.Model
+	if model then model:SetAttribute("Piloting", on or nil) end
+	local way = t._act.Pilot
+	safe(t, on and "Pilot.Start" or "Pilot.Rest", on and way.Start or way.Rest, t, self)
+end
+
+-- Services.TurretActs, every step: does the pilot play? (false: the turret fights by itself)
+function P:Step(t, now: number, dt: number): boolean
+	local way = t._act.Pilot
+	if not way then return false end
+	self.T = t
+	local on = now - self.MovedAt < Cfg.Idle
+	self:_play(t, on)
+	local fine = true
+	for _, e in ipairs(self.Buttons) do
+		if e.Down ~= self.Held and on then
+			self.Held = e.Down
+			if e.Down then
+				self.HeldAt = e.At
+				fine = safe(t, "Pilot.Press", way.Press, t, self, now) and fine
+			else
+				-- (its own word for how long, when that can be: the message takes different times down and up)
+				local held = e.At - self.HeldAt
+				if e.Held and math.abs(e.Held - held) <= SEND.HeldSlack then held = e.Held end
+				fine = safe(t, "Pilot.Release", way.Release, t, self, now, math.max(held, 0)) and fine
+			end
+		end
+	end
+	table.clear(self.Buttons)
+	if on and fine then fine = safe(t, "Pilot.Step", way.Step, t, self, now, dt) end
+	-- Skill runs out
+	if self.Skill > 0 and (not on or now - self.ScoreAt > SKILL.Keep) then
+		self.Skill = math.max(self.Skill - (on and SKILL.Fall or SKILL.IdleFall) * dt, 0)
+		self:_buff()
+	end
+	return on and fine
+end
+
+---------------------------------------------------------------- what the client says
+-- old or too many messages are dropped; true: take it
+local function fresh(p, n, x, y, most: number, key: string): boolean
+	if not (number(n, 1e9) and number(x) and number(y)) then return false end
+	local now = os.clock()
+	local w = p.Windows[key]
+	if now - w.At >= 1 then w.At, w.N = now, 0 end
+	w.N += 1
+	return w.N <= most
+end
+
+local function onPilot(player, n, x, y)
+	local p = byPlayer[player]
+	if not p or not fresh(p, n, x, y, SEND.Hz * 3, "Move") or n <= p.Number then return end
+	p.Number = n
+	if p:_point(x, y) then p.MovedAt = os.clock() end
+end
+
+local function onButton(player, down, n, x, y, held)
+	local p = byPlayer[player]
+	if not p or not p.Data.Keys.Button or type(down) ~= "boolean" or not fresh(p, n, x, y, SEND.Buttons, "Button") then return end
+	if n > p.Number then
+		p.Number = n
+		p:_point(x, y)
+	end
+	local now = os.clock()
+	p.MovedAt = now
+	table.insert(p.Buttons, { Down = down, At = now, Held = number(held) and held >= 0 and held or nil })
+end
+
+---------------------------------------------------------------- on and off (ManningService)
+-- m: the gunner's record. Makes them a pilot when their turret has a way of its own.
+function PilotService:Begin(m)
+	local act = m.Obj.Item.Act
+	if not act or not act.Pilot then return end
+	local now = os.clock()
+	local p = setmetatable({ Man = m, Player = m.Player, Data = act.Pilot, X = 0, Y = 0, Held = false, HeldAt = now, Skill = 0, Playing = false,
+		Number = -1, MovedAt = -math.huge, ScoreAt = now, PaidAt = now, Buttons = {}, Windows = { Move = { At = now, N = 0 }, Button = { At = now, N = 0 } } }, P)
+	m.Pilot, m.FireRateMult = p, Cfg.Buff.Rate
+	byPlayer[m.Player] = p
+	p:_buff()
+end
+
+function PilotService:End(m)
+	local p = m.Pilot
+	if not p then return end
+	if byPlayer[m.Player] == p then byPlayer[m.Player] = nil end
+	if p.T and not m.Obj.Dead then p:_play(p.T, false) end
+	local model = m.Obj.Model
+	if model and model.Parent then
+		model:SetAttribute("PilotSkill", nil)
+		model:SetAttribute("Piloting", nil)
+	end
+end
+
+function PilotService:Of(player) return byPlayer[player] end
+
+function PilotService:Init()
+	local Remotes = RS:WaitForChild("Remotes")
+	local function remote(name, class)
+		local r = Remotes:FindFirstChild(name)
+		if not r then
+			r = Instance.new(class)
+			r.Name = name
+			r.Parent = Remotes
+		end
+		return r
+	end
+	remote("ManPilot", "UnreliableRemoteEvent").OnServerEvent:Connect(onPilot)
+	remote("ManButton", "RemoteEvent").OnServerEvent:Connect(onButton)
+end
+
+return PilotService

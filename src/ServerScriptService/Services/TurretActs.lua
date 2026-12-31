@@ -109,12 +109,12 @@ function T:Ground(x: number, z: number): Vector3
 end
 
 -- Something flying flat along dir from a point: does it meet a structure within max studs? -> where, the wall's normal (flat)
--- (what the turret stands on doesn't count), or nil.
-function T:Bounce(from: Vector3, dir: Vector3, max: number, radius: number?): (Vector3?, Vector3?)
+-- (what the turret stands on doesn't count, unless all), or nil.
+function T:Bounce(from: Vector3, dir: Vector3, max: number, radius: number?, all: boolean?): (Vector3?, Vector3?)
 	local d = V3(dir.X, 0, dir.Z)
 	if d.Magnitude < 1e-6 then return nil, nil end
 	d = d.Unit
-	local s, nx, nz = ActPath.Ray(self._boxes, from.X, from.Y, from.Z, d.X, d.Z, max, radius, self._skip)
+	local s, nx, nz = ActPath.Ray(self._boxes, from.X, from.Y, from.Z, d.X, d.Z, max, radius, not all and self._skip or nil)
 	if not s then return nil, nil end
 	return from + d * s, V3(nx, 0, nz)
 end
@@ -211,12 +211,18 @@ function T:Along(a: Vector3, b: Vector3, width: number)
 	return out
 end
 
+-- Who aims it by hand (D27), or nil. A pilot who plays it its own way (Services.PilotService) doesn't: when its Act runs, it is by itself.
+local function gunner(t)
+	local man = Kit.Manned(t.Obj)
+	return man and not man.Pilot and man or nil
+end
+
 -- What the act goes for: a monster (nil when a gunner aims at none) and the point to aim at (nil: nothing to do).
 -- how = "First" (the furthest along, the default), "Closest" (a boss first), "Strongest" or "Pack" (the middle of the biggest
--- crowd, radius studs wide). Manned (D27) it is always what the gunner aims at.
-function T:Pick(how: string?, radius: number?)
-	local man = Kit.Manned(self.Obj)
-	local list = self:Seen()
+-- crowd, radius studs wide), out of those in reach or, with `among`, out of these. Manned (D27) it is always what the gunner aims at.
+function T:Pick(how: string?, radius: number?, among)
+	local man = gunner(self)
+	local list = among or self:Seen()
 	if man then
 		local m, at = man.Pick(self.Obj, self.Pos, self.Range, list)
 		return m, at or (m and m.Position) or nil
@@ -228,7 +234,7 @@ end
 
 -- Where the gunner aims, or nil when nobody mans it.
 function T:Manned(): Vector3?
-	local man = Kit.Manned(self.Obj)
+	local man = gunner(self)
 	if not man then return nil end
 	local m, at = man.Pick(self.Obj, self.Pos, self.Range, self:Seen())
 	return at or (m and m.Position) or nil
@@ -269,6 +275,13 @@ end
 function T:Done(shot)
 	self:_earn(shot.Left / shot.Rate)
 	shot.Left = 0
+end
+-- Puts up to `seconds` more into a shot that is still on its way (a ball its pilot rolls for as long as they like).
+function T:Feed(shot, seconds: number)
+	local pay = math.min(seconds / self._rate, self._purse)
+	self._purse -= pay
+	shot.Left += pay * shot.Rate
+	shot.Total += pay * shot.Rate
 end
 function T:_earn(seconds)
 	self._purse = math.clamp(self._purse + seconds, 0, self._bank)
@@ -904,6 +917,13 @@ local function stepOne(t, now, dt)
 			t._hits, t._kills = 0, 0
 		end
 		man = Kit.Manned(t.Obj)
+	end
+	if man and man.Pilot then -- its own way of being piloted; while its pilot does nothing it fights by itself
+		if man.Pilot:Step(t, now, dt) then
+			t._due = math.max(t._due, now + Rules.Idle)
+			return
+		end
+		man = nil
 	end
 	if man and man.Ride and t._in ~= man then -- somebody climbed in: loaded in a moment
 		t._in, t._due = man, math.min(t._due, now + RIDE.Load)

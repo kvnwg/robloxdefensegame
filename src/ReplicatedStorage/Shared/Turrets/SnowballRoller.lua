@@ -23,5 +23,20 @@ return {
 		CarryMost = 6,        -- ...(it takes them as far as their Grit pays for)
 		Carry = 7,            -- studs it shoves a bigger one
 		Burst = 6, BurstGrow = 0.5, -- studs around the end, and more for every monster picked up
+		-- piloted (Data.Piloting): you steer the ball from behind it and burst it
+		Pilot = {
+			Pointer = "Yaw", Keys = { Move = "STEER", Button = "BURST" },
+			Seat = { X = 2.9, Y = 0.7, Z = 1.4 }, -- beside the snowman
+			Speed = 23, Turn = 3.2, -- studs and radians a second
+			Last = 7,             -- seconds it rolls at most; at the end of the turret's range it bursts too
+			Most = 5,             -- seconds of its DPS that go into one ball at most
+			Swell = 0.24, RadiusMax = 4, -- studs it grows a second it rolls (monsters: Wider), and how big it gets
+			CarryMost = 10, Carry = 3, -- small monsters in it at once, and seconds they stay
+			Next = 0.55,          -- seconds from a burst to the next ball
+			Full = 12,            -- monsters a burst has to catch to be as good as it gets
+			Score = 0.45,         -- how much one burst counts
+			Tell = 0.12,          -- seconds between two tracks for everybody else
+			Camera = { Back = 10.5, BackGrow = 1.8, Up = 8.6, UpGrow = 3.4, Ahead = 4, Fov = 72, FovGrow = 2.2, Follow = 5.5 },
+		},
 	},
 }

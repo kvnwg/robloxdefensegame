@@ -14,6 +14,9 @@
 -- The human cannonball (its Act has Rider): you sit in its barrel, and the shot is you (Services.HumanShot flies you and
 -- puts you down; m.Ride, called by its act).
 --
+-- A turret with a way of its own (its Act has Pilot): the same getting on and off, but what the player does there is
+-- Services.PilotService's; they stand where Act.Pilot.Seat says, and ManAim doesn't count.
+--
 -- Attributes: player Manning = placed id, ManningRange = the turret's range (studs); turret model MannedBy = user id,
 -- ManPivot = its yaw axis point (hitbox space), ManSeat = the gunner's root part offset from it (yaw-axis space, the
 -- gun at rest), ManTilt = degrees they lean forward (in a barrel; none: upright). Every client turns the gunner around the yaw axis with the gun (ManningController), so the gunner
@@ -32,6 +35,7 @@ local PlacementRules = require(Shared.Util:WaitForChild("PlacementRules"))
 local PlacementService = require(script.Parent.PlacementService)
 local TurretService = require(script.Parent.TurretService)
 local HumanShot = require(script.Parent.HumanShot)
+local PilotService = require(script.Parent.PilotService)
 local RateLimit = require(script.Parent.RateLimit)
 
 local Remotes = RS:WaitForChild("Remotes")
@@ -151,16 +155,17 @@ local function seatFor(obj, hum, root)
 end
 
 -- In the barrel of a human cannonball (Act.Rider: where the body's middle is, studs from the turret's foot at scale 1, and how
--- many degrees it leans forward with the barrel): no step, no lift, the eye where the head sticks out.
-local function riderSeat(obj, hum, root, rider)
+-- many degrees it leans forward with the barrel): no step, no lift, the eye where the head sticks out. A pilot's place (Act.Pilot
+-- Seat) is given the same way, but by the feet.
+local function riderSeat(obj, hum, root, rider, feet: boolean?)
 	local hb = obj.Model.PrimaryPart
 	local hbCF, size = hb.CFrame, hb.Size
 	local scale = obj.Item.ModelScale or (size.X / 4)
 	local head = obj.Model:FindFirstChild("Head")
 	local yawP = head and head:IsA("Model") and head.PrimaryPart
 	local pivot = Vector3.new(0, yawP and hbCF:PointToObjectSpace(yawP.Position).Y or 0, 0)
-	local seat = Vector3.new(0, rider.Y * scale - size.Y / 2 - pivot.Y, rider.Z * scale)
-	local lean = CFrame.new(seat) * CFrame.Angles(-math.rad(rider.Tilt), 0, 0)
+	local seat = Vector3.new((rider.X or 0) * scale, rider.Y * scale - size.Y / 2 - pivot.Y + (feet and ManningAim.RootAbove(hum, root) or 0), rider.Z * scale)
+	local lean = CFrame.new(seat) * CFrame.Angles(-math.rad(rider.Tilt or 0), 0, 0)
 	local restPivot = hbCF * CFrame.new(pivot)
 	return {
 		Pivot = pivot, Seat = seat, Tilt = rider.Tilt, Eye = lean * Vector3.new(0, ManningAim.HeadOffset(hum, root), 0),
@@ -254,7 +259,7 @@ end
 
 local function onAim(player, origin, dir, firing)
 	local m = byPlayer[player]
-	if not m or typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" then return end
+	if not m or m.Pilot or typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" then return end
 	if not finite(origin) or not finite(dir) then return end
 	local len = dir.Magnitude
 	if len < 0.5 or len > 1.5 then return end
@@ -299,7 +304,8 @@ function ManningService:Mount(player, id, force)
 	if cur then self:Dismount(player, "switch") end
 
 	local rider = obj.Item.Act and obj.Item.Act.Rider
-	local seat = rider and riderSeat(obj, hum, root, rider) or seatFor(obj, hum, root)
+	local place = obj.Item.Act and obj.Item.Act.Pilot and obj.Item.Act.Pilot.Seat
+	local seat = rider and riderSeat(obj, hum, root, rider) or place and riderSeat(obj, hum, root, place, true) or seatFor(obj, hum, root)
 	hum:UnequipTools()
 	local m = {
 		Player = player, Obj = obj, Seat = seat, Character = ch, Hum = hum, Root = root,
@@ -327,6 +333,7 @@ function ManningService:Mount(player, id, force)
 			return spot
 		end
 	end
+	PilotService:Begin(m)
 	hum.AutoRotate = false
 	root.Anchored = true -- first, so the client's own physics can't move it back
 	ch:PivotTo(seat.RootCF)
@@ -353,6 +360,7 @@ function ManningService:Dismount(player, reason)
 	byPlayer[player] = nil
 	if byObj[m.Obj] == m then byObj[m.Obj] = nil end
 	TurretService:SetManned(m.Obj, nil)
+	PilotService:End(m)
 	m.Firing = false
 	if m.DiedConn then m.DiedConn:Disconnect() end
 	local model = m.Obj.Model
@@ -398,7 +406,8 @@ local function checkOne(player, m)
 	if not root.Anchored then return ManningService:Dismount(player, "moved") end
 	-- clients turn the gunner around the yaw axis; the server keeps them at the rest seat, so anything else moved them
 	local l = m.Seat.RestPivot:PointToObjectSpace(root.Position)
-	if math.sqrt(l.X * l.X + l.Z * l.Z) > math.abs(m.Seat.Seat.Z) + M.Check.Drift or math.abs(l.Y - m.Seat.Seat.Y) > M.Check.Drift then
+	local out = m.Seat.Seat
+	if math.sqrt(l.X * l.X + l.Z * l.Z) > math.sqrt(out.X * out.X + out.Z * out.Z) + M.Check.Drift or math.abs(l.Y - m.Seat.Seat.Y) > M.Check.Drift then
 		return ManningService:Dismount(player, "moved")
 	end
 	if os.clock() - m.LastAim > M.Aim.StaleSeconds then m.Firing = false end
@@ -508,6 +517,7 @@ end
 ---------------------------------------------------------------- init
 function ManningService:Init()
 	HumanShot.Init()
+	PilotService:Init()
 	refreshGroundParams()
 	workspace.ChildAdded:Connect(function(c)
 		if c.Name == "Map" then refreshGroundParams() end

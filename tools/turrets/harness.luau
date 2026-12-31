@@ -73,6 +73,7 @@ function H.World(o)
 	local RS, SSS = services.ReplicatedStorage, services.ServerScriptService
 	services.ServerStorage = make("Folder", "ServerStorage", game)
 	local remotes = make("Folder", "Remotes", RS)
+	W.Remotes = remotes
 	for _, n in ipairs({ "TurretFx", "DamageFx", "MonsterFx", "Notify" }) do make("RemoteEvent", n, remotes) end
 	local runState = make("Folder", "RunState", RS)
 	for k, v in pairs({ Wave = o.Wave or 1, State = "Wave", WaveLive = true, Mode = "Run", World = 1, PlayersInRun = 1 }) do runState:SetAttribute(k, v) end
