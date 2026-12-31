@@ -335,7 +335,8 @@ return {
 	},
 
 	-- ADMIN > TOOLS "Castle" (Services.CastleService Sample), and the picture docs/design-review/castle/step1.jpg:
-	-- { shape, X, Z, storey, quarter turns } in steps of 2.25 studs from the map centre, in building order
+	-- { shape, X, Z, storey, quarter turns, style, roof } in steps of 2.25 studs from the map centre, in building order (no style:
+	-- the player's own). Summit is also what the cube test puts up (Services.CastleTest)
 	Samples = {
 		-- four corner towers, walls between them, a gate, a keep in the yard, a bridge from it to the wall
 		Ring = {
@@ -356,6 +357,37 @@ return {
 			{ "TowerSquare", -6, -6, 1 }, { "TowerSquare", 0, -6, 1 }, { "TowerSquare", -6, 0, 1 }, { "TowerSquare", 0, 0, 1 },
 			{ "Room", -4, -4, 2 }, { "TowerRound", -4, -4, 3 }, { "TowerSquare", -16, -4, 1 }, { "TowerSquare", 10, -2, 1 },
 		},
+		-- 60 parts: a stone curtain wall with a tall gatehouse, slanted at the back, round a marble palace that climbs to one high
+		-- tower; bridges from the palace to the walls, stairs up from the yard
+		Summit = {
+			Open = { "29@1", "30@1" }, -- the doors of the palace (ways opened by hand: Util.CastlePlan)
+			{ "TowerRound", -26, -22, 0, 0, "Stone" }, { "Wall", -18, -19, 0, 0, "Stone" }, { "TowerSquare", -10, -22, 0, 0, "Stone" },
+			{ "Gate", -4, -21, 0, 0, "Stone" }, { "TowerSquare", 4, -22, 0, 0, "Stone" }, { "Wall", 10, -19, 0, 0, "Stone" },
+			{ "TowerRound", 18, -22, 0, 0, "Stone" },
+			{ "Wall", 22, -14, 0, 1, "Stone" }, { "Wall", 22, -6, 0, 1, "Stone" }, { "Wall", 22, 2, 0, 1, "Stone" }, { "SlantWall", 16, 10, 0, 3, "Stone" },
+			{ "Wall", 8, 16, 0, 0, "Stone" }, { "Wall", 0, 16, 0, 0, "Stone" }, { "Wall", -8, 16, 0, 0, "Stone" }, { "Wall", -16, 16, 0, 0, "Stone" },
+			{ "SlantWall", -24, 10, 0, 2, "Stone" }, { "Wall", -24, 2, 0, 1, "Stone" }, { "Wall", -24, -6, 0, 1, "Stone" }, { "Wall", -24, -14, 0, 1, "Stone" },
+			-- the gatehouse and the front towers
+			{ "TowerSquare", -10, -22, 1, 0, "Stone" }, { "TowerSquare", 4, -22, 1, 0, "Stone" }, { "Bridge", -4, -20, 1, 0, "Stone" },
+			{ "TowerSquare", -10, -22, 2, 0, "Timber", "Pointed" }, { "TowerSquare", 4, -22, 2, 0, "Timber", "Pointed" },
+			{ "TowerRound", -26, -22, 1, 0, "Stone" }, { "TowerRound", 18, -22, 1, 0, "Stone" },
+			{ "TowerRound", -26, -22, 2, 0, "Timber", "Pointed" }, { "TowerRound", 18, -22, 2, 0, "Timber", "Pointed" },
+			-- the palace
+			{ "Room", -8, -2, 0, 0, "Marble" }, { "Room", 0, -2, 0, 0, "Marble" }, { "Room", -8, 6, 0, 0, "Marble" }, { "Room", 0, 6, 0, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 0, 0, "Marble" }, { "TowerSquare", 8, 1, 0, 0, "Marble" },
+			{ "Bridge", -22, 3, 0, 0, "Marble" }, { "Bridge", 14, 3, 0, 0, "Marble" },
+			{ "Room", -8, -2, 1, 0, "Marble" }, { "Room", 0, -2, 1, 0, "Marble" }, { "Room", -8, 6, 1, 0, "Marble" }, { "Room", 0, 6, 1, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 1, 0, "Marble" }, { "TowerSquare", 8, 1, 1, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 2, 0, "Marble" }, { "TowerSquare", 8, 1, 2, 0, "Marble" },
+			{ "TowerSquare", -14, 1, 3, 0, "Marble", "Pointed" }, { "TowerSquare", 8, 1, 3, 0, "Marble", "Pointed" },
+			{ "TowerSquare", -8, -2, 2, 0, "Marble", "Pointed" }, { "TowerSquare", 2, -2, 2, 0, "Marble", "Pointed" },
+			{ "Room", -4, 6, 2, 0, "Marble" }, { "Room", -4, 6, 3, 0, "Marble" }, { "TowerRound", -4, 6, 4, 0, "Marble" }, { "TowerRound", -4, 6, 5, 0, "Marble", "Pointed" },
+			-- the wall is higher at the back
+			{ "SlantWall", 16, 10, 1, 3, "Stone" }, { "SlantWall", -24, 10, 1, 2, "Stone" }, { "Wall", 8, 16, 1, 0, "Stone" }, { "Wall", 0, 16, 1, 0, "Stone" },
+			{ "Wall", -8, 16, 1, 0, "Stone" }, { "Wall", -16, 16, 1, 0, "Stone" },
+			-- up from the yard
+			{ "Stairs", 20, -12, 0, 0, "Stone" }, { "Stairs", -22, -12, 0, 0, "Stone" },
+		},
 	},
 
 	HighFrom = 8, -- the graphics slider from which "High" counts
@@ -369,15 +401,26 @@ return {
 		Step = 0.2, -- seconds between two hits
 		HitHeight = 3, -- studs above the part's foot: a monster's height
 		Settle = 12, -- whole and quiet first: the looks get merged, and the numbers to compare with
-		Crumble = 6, Hold = 3, HoldAt = 0.01, Gone = 2, Rebuild = 4, Rest = 2, -- seconds of each phase
+		Crumble = 6, Hold = 3, HoldAt = 0.01, Gone = 3, Rebuild = 4.5, Rest = 2, -- seconds of each phase
 		Rounds = 3,
-		-- 60 parts: a square of rooms and walls round the plaza
 		Empty = 3, -- seconds before they stand: the frame time without them
-		Side = 7, -- parts along one side between two corners (odd: a tower stands in the middle)
-		Towers = 5, MiddleTowers = 4, -- storeys of the corner towers and of those in the middle of a side
-		Styles = { "Stone", "Timber", "Sandstone", "Marble" }, -- one per side
+		Castle = "Summit", -- the 60 parts (Samples)
+		Breaking = 5, -- parts that take hits: those on the ground nearest to the player
+		Half = 3, HalfAt = 0.5, HalfHold = 6, -- then every third part of the castle is half broken for so long, and comes back
 		Tiers = { 1, 4, 7, 10, 2, 5, 8, 3, 6, 9 }, -- how rich the rooms are furnished, one after the other
-		Breaking = 5, -- parts that take hits
-		OneAway = 30, -- studs in front of the player for "one wall" and "rooms to walk in"
+		OneAway = 34, -- studs in front of the player for the two small ones; what they are, as in Samples, their front at the player:
+		-- a piece of wall and a gate, a tower with two rooms on top; the ground floor breaks, the rest falls
+		One = {
+			Break = { 1, 2, 3 },
+			{ "Gate", -4, 0, 0, 0, "Stone" }, { "Wall", 4, 1, 0, 0, "Stone" }, { "TowerSquare", -10, -1, 0, 0, "Stone" },
+			{ "TowerSquare", -10, -1, 1, 0, "Timber" }, { "TowerSquare", -10, -1, 2, 0, "Timber", "Pointed" },
+		},
+		-- rooms to walk through: a gate into a row of four, one per style, stairs up at the end, a tower with a ladder behind
+		Rooms = {
+			Open = { "2@1", "4@1" },
+			{ "Room", -16, 0, 0, 0, "Stone" }, { "Room", -8, 0, 0, 0, "Timber" }, { "Room", 0, 0, 0, 0, "Sandstone" }, { "Room", 8, 0, 0, 0, "Marble" },
+			{ "TowerRound", 0, 8, 0, 0, "Sandstone" }, { "TowerRound", 0, 8, 1, 0, "Sandstone", "Pointed" }, { "TowerSquare", -7, 8, 0, 0, "Timber" },
+			{ "TowerSquare", -7, 8, 1, 0, "Timber", "Pointed" }, { "Stairs", 16, 0, 0, 0, "Marble" },
+		},
 	},
 }

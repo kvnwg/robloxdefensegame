@@ -11,11 +11,12 @@
 --   Bake.Whole(plan, look) -> list of templates or nil
 --   Bake.Section(plan, k) -> the same for one section ({} = nothing in it shows)
 --   Bake.Detail(plan, look) -> true when the look is there: as a whole, or all of its sections
---   Bake.All(plan) -> true when all of its looks are
+--   Bake.All(plan) -> true when all of its looks are, or it is no use to wait for them
+--   Bake.Hurry(plan)                  a part that is hit: its sections are merged before anything else
 --   Bake.Piece(piece) -> the same for a piece of furniture (baked in ReplicatedStorage.CastleFurniture.<Look>)
 --   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * the look's place * template.Off
 --   Bake.Give(o)                      back (o.From = its template)
---   Bake.Ready = function(name)       called when a look has become ready
+--   Bake.Ready = function(name)       called when a look has become ready, and again when the last of its sections has
 --   Bake.PieceReady = function(look), Bake.BarsReady   the same for a piece of furniture, and of what shuts a doorway
 --   Bake.Forget()                     look again for all of them (the test's switch)
 --   Bake.Stats() -> looks ready, looks and pieces waiting, merges failed, copies in use, sections waiting
@@ -152,7 +153,7 @@ function Bake.Load(plan, pause: (() -> ())?)
 			looks[name] = looks[name] or look
 			look = looks[name]
 			if mode == "Boxes" or not B.Merge then
-				look.Left = 1 -- (it will never be there)
+				look.Left, look.Rough = 1, true -- (it will never be there)
 			else
 				if look.Whole then
 					ready += 1
@@ -162,6 +163,7 @@ function Bake.Load(plan, pause: (() -> ())?)
 						Boxes = function() return CastleParts.Mesh(plan, l) end,
 						Done = function(list)
 							look.Whole = list
+							look.Rough = not list -- (nobody waits for its sections)
 							if not list then return end
 							ready += 1
 							if Bake.Ready then Bake.Ready(name) end
@@ -178,8 +180,8 @@ function Bake.Load(plan, pause: (() -> ())?)
 								look.Sections[n] = list
 								if not list then return end
 								look.Left -= 1
-								if look.Left == 0 and not look.Whole then
-									ready += 1
+								if look.Left == 0 then
+									if not look.Whole then ready += 1 end
 									if Bake.Ready then Bake.Ready(name) end
 								end
 							end,
@@ -191,9 +193,20 @@ function Bake.Load(plan, pause: (() -> ())?)
 	end
 end
 
+function Bake.Hurry(plan) -- this part breaks: its sections come first
+	if #later == 0 then return end
+	local names, mine, rest = {}, {}, {}
+	for _, look in ipairs(plan.Looks) do names[look.Name] = true end
+	for _, job in ipairs(later) do table.insert(names[job.Name] and mine or rest, job) end
+	if #mine == 0 then return end
+	table.move(mine, 1, #mine, #queue + 1, queue)
+	later = rest
+end
+
 function Bake.All(plan): boolean
 	for l in ipairs(plan.Looks) do
-		if not Bake.Detail(plan, l) then return false end
+		local look = looks[plan.Looks[l].Name]
+		if not Bake.Detail(plan, l) and not (look and look.Rough) then return false end
 	end
 	return true
 end

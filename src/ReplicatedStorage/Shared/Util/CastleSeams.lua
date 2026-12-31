@@ -13,6 +13,10 @@
 --         Legs = { { x, 0 or 1 } }              a bridge that stands on something: a pair of legs from x on (0) or up to x (1)
 --   Carry(now, id, more) -> text     what stands on it right now (now = CastleGraph's index of what stands): the boxes over it, in studs
 --       from the middle of its box, "x0,y0,z0,x1,y1,z1;..", for Util.CastleParts.Order; more = further boxes { x0 .. z1 } (its turrets)
+--   Drawn(ix, ways, id, bars, now, more) -> { Seams, Carry, Lids, Bars }     all that is drawn of it goes by, as the attributes of
+--       its model: Bars = "side:first cell:1 = a player gets through;..", Lids = "x,z;.." (hatches whose ladder is down)
+--   Common(Ways) -> { { Shape, Seed, Looks } }     parts worth merging their meshes beforehand (tools/castle/bake_looks.luau): every
+--       shape on its own, and all parts of Data.CastleParts.Samples; Ways = Util.CastleWays
 --   Text(looks) -> text, Read(text) -> looks or nil     the same, short
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
@@ -153,6 +157,43 @@ function CastleSeams.Carry(now, id, more): string
 	for _, b in ipairs(more or {}) do table.insert(out, ("%.1f,%.1f,%.1f,%.1f,%.1f,%.1f"):format(table.unpack(b))) end
 	table.sort(out)
 	return table.concat(out, ";")
+end
+
+function CastleSeams.Drawn(ix, ways, id, bars, now, more)
+	local shown, lids = {}, {}
+	for _, b in ipairs(bars or {}) do
+		if b.Down then
+			for _, h in ipairs(ways.Cuts[id].Down) do
+				if h.Key == b.Key then table.insert(lids, ("%g,%g"):format(h[1], h[2])) end
+			end
+		elseif not b.Cut then
+			table.insert(shown, ("%d:%g:%d"):format(b.Side, b.From, b.Pass and 1 or 0))
+		end
+	end
+	return {
+		Seams = CastleSeams.Text(CastleSeams.Of(ix, ways, id, bars)), Lids = table.concat(lids, ";"), Bars = table.concat(shown, ";"),
+		Carry = now.Parts[id] and CastleSeams.Carry(now, id, more) or nil,
+	}
+end
+
+function CastleSeams.Common(Ways)
+	local castles, out = {}, {}
+	for _, shape in ipairs(B.Order) do
+		for _, roof in ipairs(B.Roofs) do table.insert(castles, { { shape, 0, 0, 0, 0, nil, roof } }) end
+	end
+	local names = {}
+	for name in pairs(Data.Samples) do table.insert(names, name) end
+	table.sort(names)
+	for _, name in ipairs(names) do table.insert(castles, Data.Samples[name]) end
+	for _, rows in ipairs(castles) do
+		local parts, open = {}, {}
+		for i, r in ipairs(rows) do parts[i] = { Id = i, Shape = r[1], X = r[2], Z = r[3], Level = r[4] or 0, Turn = r[5] or 0, Roof = r[7] or B.Roofs[1] } end
+		for _, way in ipairs(rows.Open or {}) do open[way] = true end
+		local ix = Graph.Index(parts)
+		local ways = Ways.Of(ix, { Open = open })
+		for i, p in ipairs(parts) do table.insert(out, { Shape = p.Shape, Seed = i, Looks = CastleSeams.Of(ix, ways, i) }) end
+	end
+	return out
 end
 
 ---------------------------------------------------------------- as a text

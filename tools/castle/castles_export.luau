@@ -16,8 +16,8 @@ for n = 2, #process.args do
 	local arg = process.args[n]
 	local name, style = arg:match("^([^=]+)=?(.*)$")
 	local seed, count = name:match("(%d+):(%d+)")
-	local ix, parts
-	if seed then ix, parts = Build(tonumber(seed), tonumber(count), { High = 0.4 }) else ix, parts = Planned[name]() end
+	local ix, parts, opts
+	if seed then ix, parts = Build(tonumber(seed), tonumber(count), { High = 0.4 }) else ix, parts, opts = Planned[name]() end
 	-- a roof on what nothing stands on and nobody needs to walk on
 	local over = {}
 	for _, p in ipairs(parts) do for id in pairs(R.Graph.Below(ix, p)) do over[id] = true end end
@@ -25,7 +25,7 @@ for n = 2, #process.args do
 		local body = R.Build.Shapes[p.Shape].Body
 		if not p.Roof and not over[p.Id] and (body == "Round" or body == "Hollow") and p.Shape ~= "Gate" and p.Level > 0 then p.Roof = "Pointed" end
 	end
-	local ways = R.Ways.Of(ix, {})
+	local ways = R.Ways.Of(ix, opts or {})
 	local out, names, boxes = {}, {}, 0
 	local different = 0
 	for i, p in ipairs(parts) do

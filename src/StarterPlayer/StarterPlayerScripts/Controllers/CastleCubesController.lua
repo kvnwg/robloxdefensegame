@@ -114,6 +114,7 @@ local function hunger(rec) -- it needs its cubes
 	if not rec.Hungry then
 		rec.Hungry = true
 		table.insert(hungry, rec)
+		Bake.Hurry((rec.New or rec).Plan)
 	end
 end
 
@@ -200,6 +201,7 @@ local function drawNow(rec)
 	rec.Order, rec.Last = nil, nil
 	table.clear(rec.Present)
 	if rec.Cubes then
+		Bake.Hurry(rec.Plan)
 		for i = 1, n do rec.Present[i] = true end
 		local want = wanted(rec, health(rec))
 		if want < n then
@@ -819,8 +821,9 @@ Decor.Wake, Bars.Wake = wake, wake
 Bake.Ready = function(name) -- the parts that waited for this mesh
 	for _, rec in pairs(parts) do
 		if rec.Sec then
-			for _, look in ipairs(rec.Plan.Looks) do
-				if look.Name == name then
+			for l, own in ipairs(rec.Plan.Looks) do
+				local copy = rec.Copy[l]
+				if own.Name == name and (not copy or copy.Rough) then
 					rec.Improve = true
 					touch(rec)
 				end
@@ -870,10 +873,10 @@ function Controller.Stats()
 	end
 	for _ in pairs(busy) do some += 1 end
 	for rec in pairs(changing) do if not busy[rec] then some += 1 end end
-	local ready, wait, failed, copies = Bake.Stats()
+	local ready, wait, failed, copies, later = Bake.Stats()
 	return {
 		Parts = n, Singles = Draw.Singles, Split = Draw.Split, Blocks = Draw.Blocks, Moving = Movers.Count(), Merged = copies,
-		LooksReady = ready, LooksWaiting = wait, LooksFailed = failed, Made = Pool.Made, Used = Pool.Used, Free = Pool.Free(),
+		LooksReady = ready, LooksWaiting = wait, LooksFailed = failed, SectionsWaiting = later, Made = Pool.Made, Used = Pool.Used, Free = Pool.Free(),
 		Quality = qualityName, Running = connection ~= nil, Busy = some, Filled = filled, Decor = Decor.Count(),
 	}
 end
