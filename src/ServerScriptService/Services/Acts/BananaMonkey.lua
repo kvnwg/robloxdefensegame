@@ -21,6 +21,7 @@ function BananaMonkey.Act(t, now)
 	local A = t.A
 	local m, aim = t:Pick("Pack", 4)
 	if not aim then return nil end
+	m = m or ActAim.Grab(t, aim, A.Grab) -- (a gunner pointed between two)
 	local muzzle = t:Aim(aim)
 	t.Made += 1
 	local eat = t.Made % A.EatEvery == 0
