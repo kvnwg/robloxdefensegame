@@ -871,6 +871,10 @@ going past 5 at 30 fps) and measure again before anything else), and step 10's s
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
+**Where to take the scripts of Parts 21, 22 and 23 from: commit `a3e9ae0`, not the newest version** (`git show a3e9ae0:<path>`).
+"From git as it is now" in these three parts means that commit. The scripts changed after it belong to the new turrets (Part 24)
+and need each other: a newer `ItemCatalog` without the rest makes the game wait for ever while it loads.
+
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
 CLAUDE.md. Do Parts 19 and 20 first; where one of their checks uses a removed structure, take another of the same tier.
 
@@ -911,6 +915,17 @@ Film "one wall" from the player's camera (desktop and phone) into `docs/design-r
 in a real run come with step 1.
 The look changes soon (much smaller cubes, furnished rooms: `docs/design-review/castle/BUILD.md` parts C and D), so in this part spend
 no time on polishing colours: what counts is whether merging works and what it costs.
+
+## Part 24: the engine of the new turrets (NOT ready, don't sync yet; added 2026-12-31)
+The server half is in `src/` (merge `4088d40`): the engine, the shared limit on holding and moving monsters (Grit), one DPS per
+turret, and Rock Goat, Snowball Roller and Disco Ball. Their models and effects are still being built; when they are in, this part
+gets its sync list and its checks. Until then these 24 scripts in `src/` are ahead of Studio, and `verify_export` says so:
+- Data `GameConfig`, `Grit`, `TurretActRules`; Shared `Turrets/*`; Util `ActPath`, `Grit`, `ItemCatalog`, `TurretPower`, `TurretRules`;
+- `Main`; Services `Acts/*`, `EnemyService`, `ManningService`, `PlacementService`, `TurretActs`, `TurretService`;
+- Controllers `AdminController`, `IndexPanel`, `SelectController`, `TurretTagController`.
+
+**Don't copy these from Studio back into `src/`** (that would throw the new code away). If you fix something in one of them for
+another part, make the same small change in `src/` by hand.
 
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing of them in Studio until a part here lists them.
