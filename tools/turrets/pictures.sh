@@ -11,6 +11,7 @@
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
 #       JUNK="RockGoat,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
 #       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
+#       NIGHT=1 before it: by night
 #       ASK=Snow before it: what its player chose on its card (Weather Jar)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)
 #       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth) instead of the wall, where
@@ -49,5 +50,6 @@ fight)
 	node tools/turrets/preview_shot.js "$OUT/work/$id.json" "film||$OUT/work/${id}_f%.jpg|900|600|0:$(($# - 1)):1" > /dev/null
 	frames=(); for ((i = 0; i < $#; i++)); do frames+=("$OUT/work/${id}_f$(printf %04d $i).jpg"); done
 	join "$OUT/${id}_fight.jpg" 3 "${frames[@]}" ;;
+*) sed -n 2,18p "$0" ;;
 *) sed -n 2,19p "$0" ;;
 esac

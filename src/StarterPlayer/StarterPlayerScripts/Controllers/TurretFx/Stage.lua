@@ -3,6 +3,10 @@
 --
 --   s.Model, s.Item, s.A (= Item.Act), s.Own (your turret), s.Scale (its size, 1 = Common), s.Low (Settings > Performance)
 --   s.Look       what its rarity may do (Data.TurretActRules.ShowByTier); the calls below keep to it by themselves
+--   s.Big        { At = point, R = studs }: where its big thing is when that isn't at the turret (a moon, a whale). The show sets it; its
+--                Step then goes on while that is in view, also when the turret isn't
+--   s:Horizon(dir, half)   the way to something that stands on the horizon (a face, a piece of night; half = degrees it takes up to each
+--                side): dir, or beside it where another turret's stands there already. Keeps the place until s:Horizon()
 --   s.At         server time: of the message in a handler, of the frame in Step. Everything timed starts from it
 --   s.State      the values the act set with t:Set
 --   s.Groups.<Name>.CF   how a group of the model is posed, from its place at rest (about its pivot; lengths in studs of the
@@ -25,6 +29,8 @@
 --                s:Stick(throw, prop, off, size) = one more prop on it
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
 --                many: a.CF = where it is in the world (nil: not drawn), a.Size, a.Groups.<Name>.CF for the k:Groups in it. s:Free(a) when it is over
+--                a.Clear = { At = its middle in the prop, R = studs }: whoever is closer to it than R sees through it. For what walks or
+--                lands in the lane and is bigger than a player
 --   s:Rope(name, points, w0, w1, colour, glow)    a rope, tongue or trunk through points of the world, w0 to w1 studs thick (glow: a line
 --                of light); s:Rope(name) = gone
 --   s:Carry(monster, seconds, fn(k, t, h))  draws a monster the act took (t:Take) meanwhile: fn -> the CFrame of its middle, nil: hidden
@@ -462,6 +468,30 @@ function Stage:Pose(parts, cframes)
 	end
 end
 
+-- What stands on the horizon, one beside the other: [stage] = { its way in degrees, half its width }.
+local horizon = setmetatable({}, { __mode = "k" })
+function Stage:Horizon(dir: Vector3?, half: number?)
+	horizon[self] = nil
+	if not dir or not half then return nil end
+	local want = math.deg(math.atan2(dir.X, dir.Z))
+	local best, off = want, math.huge
+	local function try(deg)
+		local far = math.abs((deg - want + 180) % 360 - 180)
+		if far >= off then return end
+		for _, h in pairs(horizon) do
+			if math.abs((deg - h[1] + 180) % 360 - 180) < half + h[2] - 0.01 then return end
+		end
+		best, off = deg, far
+	end
+	try(want)
+	for _, h in pairs(horizon) do
+		try(h[1] + half + h[2])
+		try(h[1] - half - h[2])
+	end
+	horizon[self] = { best, half }
+	return Vector3.new(math.sin(math.rad(best)), 0, math.cos(math.rad(best)))
+end
+
 -- Puts its lights out (out of view, or gone); a Step that draws them lights them again.
 function Stage:Dark()
 	for name in pairs(table.clone(self.Spots)) do self:Spot(name) end
@@ -472,6 +502,7 @@ end
 -- around for seconds is the show's own to end, in its Cleanup(s).
 function Stage:Clear()
 	self.Gone = true
+	self:Horizon()
 	if self.Show.Cleanup then self.Show.Cleanup(self) end
 	table.clear(self.Plays)
 	table.clear(self.Timers)
