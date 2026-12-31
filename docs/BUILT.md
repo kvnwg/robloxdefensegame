@@ -487,7 +487,7 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **More tests:** `design_tests.luau`, `hands_tests.luau` (both also `touch`).
 - **Not yet:** styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
 
-### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`, plain boxes until `Castle.Plain = false`; D39)
+### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`; `Castle.Plain` is false since 1f42745; D39)
 Plan `castle/BUILD.md` Part H, critique and pictures `castle/looks/NOTE.md`. Wall, slanted wall, gate, room, round and square tower, bridge, stairs in stone, timber, sandstone and marble, with battlements, pointed
 roofs, doorways anywhere along a side, hatches with ladders, bars and lids while the neighbour is down, walled-up doorways; no window or battlement where parts touch.
 - **New:** `Util.CastleShapes`, `CastleLay`, `CastleSeams` (what lies round a part, as one text attribute), `CastleSketch` (a part in at most 40 boxes: ghost, shelf, saved castles, friends' ghosts),
@@ -502,7 +502,9 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
   walls. No barrels, crates, lamps or lanterns: `furniture_tests` fails any. Stone brackets under what sticks out, six faces of wall by seed, gold on marble only at foot, windows, doors and top.
 - **Rebuild after a wave** (same commit; dd20fc0 had two faults): parts with room come back stone by stone, the others a wall, floor or roof at a time, all of 20 parts in about 2.5 s; a broken part far away
   can't freeze any more. `inside_tests.luau` lays out every tower and gate; `tools/castle/bake_furniture.luau` bakes the furniture. 145 looks a style, 580 in all.
-- **Known:** bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
+- **Finished** (1f42745): `Castle.Plain = false`; round timber towers with posts, a rail and boards, a brace only where a panel is as wide as a wall's bay; no bracket where a turret hangs (`Seams` "G", only the look).
+  614 looks. `Data.CastleParts.Bake.Version` says which looks the baked ones are: `tools/castle/looks_tests.luau` fails when a look has changed, and the game says so in the Output and merges by itself until they're baked again.
+- **Known:** bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000), its shelf spiral up to 546 boxes.
 
 ### Turrets that work together: coats and set-offs (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Combos = false`)
 Plan, table of all 54 turrets, rooms and limits: `castle/COMBOS.md`; pictures `castle/combos/`. A monster wears one coat at a time (Burning, Wet, Frosted, Tarred); another turret sets it off: heavy things break the ice (a log in
@@ -518,7 +520,7 @@ Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jp
   what falls), `CastleWays` (doorways, hatches, ladders), `CastleState` (health, breaking, coming back), `CastleBody` (a part as a placed thing), `CastleNav` (monsters' map), `CastlePlan` (saves).
 - **Server:** `Services.CastleService` (building, hits, the wave's end, checkpoints, three designs in the profile, `Remotes.CastleRequest`), `Services.CastleHunt` (leads monsters round, in, or to the
   gate; hooks in `EnemyService:SetCastle`). A castle part is a placed thing of `PlacementService` (`obj.Castle`), so turrets, sight, shelter and hazards treat it like a structure.
-- **To try it:** `Castle.On = true`, ADMIN > TOOLS "Castle" (ring, eight sides, take down, report); `Castle.Plain = true` shows plain boxes until the cubes know the new shapes.
+- **To try it:** `Castle.On = true`, ADMIN > TOOLS "Castle" (ring, eight sides, take down, report); `Castle.Plain = true` shows plain boxes, to look for a fault in the rules.
 - **Tests:** `tools/castle/{parts,join,graph,ways,state,service,plan,nav,hunt}_tests.luau`, cost `hunt_bench.luau`: 300 monsters round 60 parts 4.5 to 5.4 ms a frame against 4.2 without (Lune).
 - **Known:** a bridge at a room's very corner gets no door; a round tower centred on four square towers has no room for a ladder; monsters thrown over a wall can pass through upper storeys.
 
