@@ -311,6 +311,15 @@ Audio.Sfx = {
 	DigClaw      = { Id = id(9119912427), Volume = 0.2, Speed = 2.6, Pitch = 0.25, Gap = 0.08, Pool = 5 }, -- Table Impact Drop (PSE), very fast: bones
 	DigRest      = { Id = id(9119912427), Volume = 0.4, Speed = 1.8, Pitch = 0.2, Gap = 0.1, Layer = "GeniePoof" }, -- the same: they fall to bits
 	DigCaw       = { Id = id(9113980319), Volume = 0.16, Speed = 2.5, Pitch = 0.1, Gap = 2 },        -- Giant Crab Monster Roar Growl 1 (PSE), very fast, soft: his crow
+	TrainHorn    = { Id = id(6875748361), Volume = 0.55, Speed = 1.9, Gap = 0.5, Layer = "TrainHorn2" }, -- Viking War Horn, fast: HOOOT
+	TrainHorn2   = { Id = id(6875748361), Volume = 0.4, Speed = 2.4, Gap = 0.5 },                    -- the same, a third higher: a train has two
+	TrainTrack   = { Id = id(9125819208), Volume = 0.12, Speed = 1.9, Pitch = 0.1, Gap = 0.05, Pool = 5 }, -- Robot Impact Metal Clangs (PSE), high: rail after rail
+	TrainOut     = { Id = id(137418155440140), Volume = 0.9, Speed = 1.1, Gap = 0.5, Layer = "LogThud" }, -- WX_Wind_Gust_Strong_02: out of the tunnel
+	TrainChuff   = { Id = id(9125640290), Volume = 0.4, Speed = 0.6, Pitch = 0.06, Gap = 0.08, Pool = 5 }, -- Magic Poofs (PSE), low: chuff, chuff, chuff
+	TrainHit     = { Id = id(9113225986), Volume = 0.4, Speed = 0.9, Pitch = 0.15, Gap = 0.08, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE): run over
+	TrainGone    = { Id = id(9116394545), Volume = 1.6, Speed = 0.7, Gap = 0.5, Layer = "GeniePoof" }, -- Magic Glows chiming hits (PSE), low: gone, as if it never was
+	GhostOut     = { Id = id(1837834264), Volume = 0.1, Speed = 7, Pitch = 0.15, Gap = 0.2 },        -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: whooo
+	GhostBoo     = { Id = id(9125640290), Volume = 0.4, Speed = 1.1, Pitch = 0.2, Gap = 0.08, Pool = 5 }, -- Magic Poofs (PSE): BOO
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
