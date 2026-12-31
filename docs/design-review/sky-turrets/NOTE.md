@@ -68,3 +68,36 @@ remounts its turrets: none of these should trip the check.
 4. Paste the strays' paths into `sky_delete.luau`, run it in Edit mode, run `sky_list.luau` again (none left), and take
    a screenshot of where the three were, before and after.
 5. `save_place`, and ask the user to save the place file too (File > Save to File).
+
+## Studio check (PC, 2026-12-31)
+**What the user saw:** `sky_list.luau` in Edit mode found `Workspace.IdxPreview` holding 4 turret models that the game
+never placed: Tin Can Tosser (0, 400, 0), Gumball Gun (30, 400, 0), Pebble Shooter (60, 400, 0) and Mud Flinger
+(90, 400, 0). Their floor was at 397.5, about 397 studs over the plaza, and none had an owner.
+- **Where they came from:** a script run from the command bar (an Index preview) left them in the saved place, so
+  they showed in every playtest.
+- **Removed:** deleted in Edit mode and the place saved (`before-*.jpg`, `after-*.jpg`).
+- **Checked again 2026-12-31:** `sky_list` reads "0 turret-looking models in workspace".
+- **Left alone:** the only other stray at the top level is "Goblin Raider Test" in the lobby (a monster model, not a
+  turret; `lobby-goblin-raider-test.jpg`). It waits for the user's word.
+
+| Step | Result |
+|---|---|
+| 1 | PASS (Part 19 "falls"): sell, pick up and RECALL ALL each drop every roof turret to the ground; none stays in the air, none goes to the bag. |
+| 2 | PASS. Two Stone Keeps stacked, 2 Prism Lancers on the top one: selling the top keep put both onto the lower keep's roof slots (10-stud drop, 20–25% fall damage). With 2 turrets on the top keep and 2 on the bottom keep's wall slots, selling the bottom keep: the top keep fell 10 studs with both Lancers still mounted, and the 2 wall turrets landed on the ground beside it. |
+| 3 | PASS. "[Placement] floating turrets: 0 (listed only)". |
+| 4 | PASS. A roof turret and a ground turret lifted 20 studs: listed ("its model is 20.0 studs off its spot"); Drop floating turrets: the roof one "mounted on its slot again", the ground one "dropped" (it took fall damage); then 0. |
+| 5 | PASS. A lifted turret and START WAVE: one warning, "[PlacementService] floating check: PrismLancer ... mounted on its slot again". At the next wave start no warning, with turrets on a keep's wall slot, inside a spiked ring, on all 4 rooms of a Marble Fortress and beside a wall stacked on a fortress room ("[Stacking] MarbleFortress: rooms 4 cut down to the deck"). |
+| 6 | PASS. Swamp, 2 minutes of mud (`step6-swamp-mud-0s.jpg`, `step6-swamp-mud-120s.jpg`): the keeps on the ground sank the full 2.5 studs; all 3 roof turrets stayed flush on their slots (gap 0.000 studs); the stacked keep went down with the keep under it; the keep on the Stilt Platform stayed at its height. Floating turrets: 0. **See "Found" below about its health.** |
+| 7 | PASS. The wave-25 checkpoint, the lobby, CONTINUE: everything came back at its first height, the stacked keep on its support, the 3 turrets on their slots (gap 0.000), and each kept its damage (27–28%). Floating turrets: 0. (CONTINUE needs the world unlocked: on a fresh Studio profile the request is refused silently, since toasts are off.) |
+| 8 | PASS. A Marble Fortress with a turret on 3 of its 4 rooms: Hit structure 30% felled room 1; its turret moved to the free roof slot of room 2. Floating turrets: 0. |
+| 9 | PASS. Two CATACLYSM pulls (Pull 1 in 10K): afterwards `workspace.PullFx` is empty. The second was tapped to skip 0.5 s after the glass shattered: one catch at the bag button (one halo, one core), 8.1 s in instead of 9.3 s (`step9-cataclysm-skip.mp4`, `-frames.jpg`). A tap before the glass breaks doesn't skip. |
+| 10 | PASS. Edit mode: `sky_list` finds none. |
+| 11 | PASS. No errors on the server or the client. |
+
+**Found** (not changed: a design call for the user):
+- **The mud hurts structures on a platform too.** The keep on the Stilt Platform lost 0.4% of its health a second,
+  the same as the ones on the ground: 46% after 2 minutes. The design says structures "sink and lose health unless
+  built on raised platforms". `Mechanics/Sinking` spares only the platform itself; its comment says "stacked pieces
+  too, as before".
+- **Swamp structures don't last.** Structures no longer heal (D4). So in Swamp every structure is gone about 4
+  minutes after it is placed (250 s at 0.4% a second), between waves too.
