@@ -37,6 +37,9 @@
 --   s:Beam(name, from, to, width0, width1, colour, transparency)   the same for a beam of light; s:Beam(name) ends it
 --   s:Sound(name, at, { Volume, Speed }), s:Shake(strength 0-1, seconds, at), s:Screen() -> may it draw over the screen
 --   s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars })   the whole picture looks different for a moment (TurretFx.Lens; Infinite only)
+--   s:Film() every Step: the last seconds are filmed (TurretFx.Replay; Act.Films: this turret isn't on it itself). Then
+--                s:Replay(wait, window, seconds, look) = the last `window` seconds of all turrets here once more in light, in `seconds`;
+--                s:Echo(monster, ago, seconds, look) = a monster as it was `ago` seconds ago runs its way again and into itself
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
@@ -46,6 +49,7 @@ local Pools = require(script.Parent.Pools)
 local Actors = require(script.Parent.Actors)
 local Held = require(script.Parent.Held)
 local Lens = require(script.Parent.Lens)
+local Replay = require(script.Parent.Replay)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
 local Stage = {}
@@ -374,6 +378,19 @@ end
 
 function Stage:Lens(seconds: number, look): boolean
 	return self:Screen() and Kit.Near(self.Hitbox.Position, self.Look.Reach) and Lens.Start(self.At, seconds, look)
+end
+
+---------------------------------------------------------------- film (TurretFx.Replay)
+function Stage:Film()
+	Replay.Keep(self.At)
+end
+
+function Stage:Replay(wait: number, window: number, seconds: number, look)
+	Replay.Play(self.At, wait, window, seconds, look)
+end
+
+function Stage:Echo(monster, ago: number, seconds: number, look): boolean
+	return monster and Replay.Echo(self.At, monster, ago, seconds, look)
 end
 
 ---------------------------------------------------------------- every frame

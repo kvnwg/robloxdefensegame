@@ -10,6 +10,7 @@ local Lens = {}
 local now_ = nil -- { T0, D, Look }
 local free = 0   -- server time from which the next one may start
 local cc, gui, bars
+local HOLES, PITCH = 18, 1.2 / 18 -- of a strip of film: how many on a bar, and how far apart (shares of the screen's width)
 
 local function build()
 	cc = Instance.new("ColorCorrectionEffect")
@@ -22,13 +23,24 @@ local function build()
 	for i = 0, 1 do
 		local f = Instance.new("Frame")
 		f.BorderSizePixel, f.BackgroundColor3, f.AnchorPoint, f.Position = 0, Cfg.BarColour, Vector2.new(0, i), UDim2.fromScale(0, i)
+		-- its holes, on one frame that slides along
+		local strip = Instance.new("Frame")
+		strip.Name, strip.BackgroundTransparency, strip.Size, strip.Visible, strip.Parent = "Strip", 1, UDim2.fromScale(1.2, 1), false, f
+		for n = 1, HOLES do
+			local h = Instance.new("Frame")
+			h.BorderSizePixel, h.BackgroundColor3, h.AnchorPoint = 0, Cfg.HoleColour, Vector2.new(0.5, 0.5)
+			h.Position, h.Size, h.Parent = UDim2.fromScale((n - 0.5) / HOLES, 0.5), UDim2.fromScale(0.45 / HOLES, 0.42), strip
+			local round = Instance.new("UICorner")
+			round.CornerRadius, round.Parent = UDim.new(0.25, 0), h
+		end
 		f.Parent = gui
 		bars[i + 1] = f
 	end
 	gui.Parent = home
 end
 
--- look = { Grey (0 to 1: colour drained), Tint (Color3), Dark (0 to 1), Contrast (0 to 1), Bars (share of the screen's height each) }
+-- look = { Grey (0 to 1: colour drained), Tint (Color3), Dark (0 to 1), Contrast (0 to 1), Bars (share of the screen's height each),
+-- Strip = { Back, Speed }: the bars are a strip of film, holes and all, which runs backwards for Back seconds and then on, Speed holes a second }
 -- Returns false when it may not (another one a moment ago).
 function Lens.Start(at: number, seconds: number, look): boolean
 	if at < free then return false end
@@ -48,6 +60,14 @@ function Lens.Now(now: number): (number, any)
 	return k * k * (3 - 2 * k), o.Look
 end
 
+-- server time the one that is on began (for the pictures outside Studio)
+function Lens.Since(): number return now_ and now_.T0 or 0 end
+
+-- how far the strip of film has run, in holes (it is wound back faster than it plays)
+function Lens.Run(t: number, strip): number
+	return t < strip.Back and -t * strip.Speed * 2.5 or -strip.Back * strip.Speed * 2.5 + (t - strip.Back) * strip.Speed
+end
+
 function Lens.Step(now: number)
 	if not now_ then return end
 	local k, look = Lens.Now(now)
@@ -59,7 +79,13 @@ function Lens.Step(now: number)
 	cc.Saturation, cc.Contrast, cc.Brightness = -(look.Grey or 0) * k, (look.Contrast or 0) * k, -(look.Dark or 0) * k
 	cc.TintColor = look.Tint and WHITE:Lerp(look.Tint, k) or WHITE
 	if gui and look.Bars then
-		for _, f in ipairs(bars) do f.Size = UDim2.fromScale(1, look.Bars * k) end
+		local run = look.Strip and Lens.Run(now - now_.T0, look.Strip) % 1 or 0
+		for _, f in ipairs(bars) do
+			f.Size = UDim2.fromScale(1, look.Bars * k)
+			local strip = f:FindFirstChild("Strip")
+			if strip.Visible ~= (look.Strip ~= nil) then strip.Visible = look.Strip ~= nil end
+			if look.Strip then strip.Position = UDim2.fromScale((run - 1) * PITCH, 0) end
+		end
 	end
 end
 

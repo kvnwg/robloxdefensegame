@@ -29,6 +29,7 @@ local AugmentService = require(script.Parent.AugmentService)
 local LuckService = require(script.Parent.LuckService)
 local TurretService = require(script.Parent.TurretService)
 local TurretHelpers = require(script.Parent.TurretHelpers)
+local TurretFilm = require(script.Parent.TurretFilm)
 local Onlookers = require(script.Parent.Onlookers)
 local Kit = TurretService.Kit
 
@@ -307,6 +308,7 @@ local function strike(t, m, secs, opts)
 		t._hits += 1
 		if m.Health <= 0 then t._kills += 1 end
 	end
+	TurretFilm.Note(t, m.Position, real)
 	if TurretActs.Watch then TurretActs.Watch(t, m, real, killed) end
 	return cut, killed, killed and (over or 0) / unit or 0
 end

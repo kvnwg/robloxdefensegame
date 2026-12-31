@@ -18,8 +18,18 @@ return {
 	MaxRopes = 30,         -- ropes, tongues and trunks (s:Rope) at once, all turrets together
 
 	-- the whole picture for a moment (s:Lens, Controllers.TurretFx.Lens; Infinite only): seconds to fade in and out, seconds between
-	-- two of them, whichever turrets start them, and the cinema bars (behind the HUD)
-	Lens = { In = 0.18, Out = 0.35, Gap = 7, Order = -10, BarColour = Color3.fromRGB(12, 11, 16) },
+	-- two of them, whichever turrets start them, and the cinema bars (behind the HUD), as a strip of film with holes
+	Lens = { In = 0.18, Out = 0.35, Gap = 7, Order = -10, BarColour = Color3.fromRGB(12, 11, 16), HoleColour = Color3.fromRGB(232, 222, 200) },
+
+	-- the last seconds again as light (s:Film, s:Replay, s:Echo; Controllers.TurretFx.Replay)
+	Replay = {
+		Hz = 10, Seconds = 3.2,  -- pictures a second, and how far back they go
+		MaxFilmed = 110,         -- parts on one picture
+		MaxLit = 84,             -- blocks of light at once, all reels and echoes together (Low: x LowShare)
+		Small = 0.8,             -- studs: anything smaller isn't filmed
+		Body = 5,                -- blocks one monster's echo is made of
+		Jump = 45,               -- studs from one picture to the next: farther than that it is another thing
+	},
 
 	-- the running lamps on the foot of a Mythic or rarer turret (TurretKit:Trim)
 	Lamps = { Hz = 7, Dim = 0.55 }, -- steps a second; how dark the others are

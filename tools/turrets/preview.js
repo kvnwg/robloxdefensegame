@@ -179,9 +179,18 @@ window.draw = i => { if (step) step(i); composer.render(); };
 window.lens = (canvas, i) => {
   const o = data.film && data.film.frames[i] && data.film.frames[i].lens; if (!o) return canvas;
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height;
-  x.filter = `saturate(${1 - o.grey * o.k}) contrast(${1 + o.contrast * o.k}) brightness(${1 - o.dark * o.k})`; x.drawImage(canvas, 0, 0); x.filter = 'none';
+  x.drawImage(canvas, 0, 0); const im = x.getImageData(0, 0, c.width, c.height), a = im.data, m = (1 + o.contrast * o.k), q = 127.5 - (127.5 + 255 * o.dark * o.k) * m, g = o.grey * o.k;
+  for (let j = 0; j < a.length; j += 4) { // (Brightness is added, then Contrast about the middle, then Saturation)
+    const R = Math.min(Math.max(a[j] * m + q, 0), 255), G = Math.min(Math.max(a[j + 1] * m + q, 0), 255), B = Math.min(Math.max(a[j + 2] * m + q, 0), 255), l = (R * .3 + G * .59 + B * .11) * g;
+    a[j] = R * (1 - g) + l; a[j + 1] = G * (1 - g) + l; a[j + 2] = B * (1 - g) + l;
+  }
+  x.putImageData(im, 0, 0);
   x.globalCompositeOperation = 'multiply'; x.globalAlpha = o.k; x.fillStyle = '#' + o.tint; x.fillRect(0, 0, c.width, c.height);
   x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#0c0b10'; const h = o.bars * o.k * c.height; x.fillRect(0, 0, c.width, h); x.fillRect(0, c.height - h, c.width, h);
+  if (o.run != null) { // (the bars as a strip of film: TurretFx.Lens HOLES, PITCH)
+    x.fillStyle = '#e8dec8'; const P = 1.2 / 18, r = ((o.run % 1) + 1) % 1;
+    for (let n = 0; n < 18; n++) for (const y of [h / 2, c.height - h / 2]) { x.beginPath(); x.roundRect(((n + .5 + r - 1) * P - .225 * P) * c.width, y - h * .21, .45 * P * c.width, h * .42, 5); x.fill(); }
+  }
   return c;
 };
 window.draw(0); window.done = true;

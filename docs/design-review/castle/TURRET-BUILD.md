@@ -381,6 +381,10 @@ end
    `s:Shake` does nothing below Mythic, `s:Screen()` is true for Infinite only. Don't plan a Common show that needs more.
    Infinite only as well: `s:Lens(seconds, { Grey, Tint, Dark, Contrast, Bars })` changes the whole picture for a moment (drained, tinted, darker, cinema bars): fades in and
    out, one at a time, then none for `TurretShow.Lens.Gap` (7) seconds; it never touches the zoom, which the hit-stop and the cutscenes own.
+   `Strip = { Back, Speed }` beside `Bars`: the bars are a strip of film whose holes run back, then on.
+   Film (`TurretFx.Replay`): a show that calls `s:Film()` every Step has the last 3 seconds of every turret on this client filmed (what they throw, send out or
+   reach with, and where the monsters were); `s:Replay(wait, window, seconds, look)` plays them again as blocks of light, `s:Echo(monster, ago, seconds, look)` lets one
+   monster run its way again and into itself. `Act.Films = true`: the turret itself is never on it. On the server `Services.TurretFilm` keeps where they hit (`Keep`, `Cut`).
 6. A wind-up (0.2 to 0.6 s), the hit, a settling down: squash, kick back, look pleased. One sound for each. Sound names are `Data.Audio.Sfx`: add
    new ones there, with ids the game already has.
 7. Held monsters (dancing, slipping, asleep, gone) need nothing from you: `TurretFx.Held` poses them from `HoldKind`. A new kind of holding gets
