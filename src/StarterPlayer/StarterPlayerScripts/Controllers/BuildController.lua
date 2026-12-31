@@ -6,6 +6,10 @@
 --  * Ground spots snap to GameConfig.Placement.GridSize (G / gamepad X / GRID button toggles it).
 --    Rooms snap edge to edge (glowing edges on placed rooms, the active one turns green). Turrets snap
 --    to free compatible room/platform slots within Placement.SlotSnap studs (glowing pads).
+--  * Free mounts (user request 2026-12-31, "let turrets stick to sides of walls"): pointing a turret at a wall or a room
+--    hangs it right there, at that height, on a bracket; pointing at a top stands it there (PlacementRules.MountAt /
+--    MountPlacement, spec { HostId, Mount }). A slot still pulls it in within Mounts.SlotMagnet studs. Where it can't
+--    go (a door, a neighbour, another turret) the ghost turns red and the status line says why.
 --  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius, war bell LureRadius,
 --    a brazier's reach (ItemStats.Compute with the entry's mutation and trait). Preview() tells LaunchPadController
 --    where a launch pad ghost stands, so it can draw the pad's arc.
@@ -47,6 +51,7 @@ local BuildUI = require(script.Parent.BuildUI)
 
 local P = GameConfig.Placement
 local SLOT_SNAP = P.SlotSnap or 4
+local SLOT_MAGNET = P.Mounts.SlotMagnet -- the same while pointing at a wall or a top a turret can go anywhere on
 local GRID = P.GridSize or 2
 local CHECK_INTERVAL = 0.05
 local FORCE_INTERVAL = 0.5
@@ -236,6 +241,60 @@ local function castRay(ray: Ray, ignore)
 	return nil
 end
 
+local targetRay -- defined below (where the pointer, finger or screen centre looks)
+
+-- the placed model a hit is on (nil: the ground, the map)
+local function hitModel(hit)
+	local pf = placedFolder()
+	if not (pf and hit.Instance:IsDescendantOf(pf)) then return nil end
+	local m = hit.Instance
+	while m.Parent ~= pf do
+		m = m.Parent
+	end
+	return m
+end
+
+-- What the pointer is on: point, surface normal, placed model (nil: the ground). For a turret a fortress is looked at
+-- room by room: its hitbox is as high as its highest tower, so without this the pointer stops in the air over its low
+-- rooms, its fallen ones and whatever stands on its deck.
+local function lookAt(s)
+	local ray = targetRay(s)
+	local from = ray.Origin
+	local hit = castRay(ray, s.Ignore)
+	local m = hit and hitModel(hit)
+	if s.Item.Category ~= "Turret" then
+		if not hit then return nil end
+		return hit.Position, hit.Normal, m
+	end
+	local point, normal, model, dist -- the nearest fortress room met so far
+	local function tryRooms(fort)
+		local p, n = PlacementRules.MountHit(fort, from, ray.Direction)
+		local d = p and (p - from).Magnitude
+		if p and (not dist or d < dist) then point, normal, model, dist = p, n, fort, d end
+	end
+	-- on a fortress's low roof in first person the eye is inside its hitbox, and a ray doesn't meet a box it starts in
+	local pf = placedFolder()
+	for _, f in ipairs(pf and pf:GetChildren() or {}) do
+		local hb = f:GetAttribute("Fortress") and f.PrimaryPart
+		if hb and not (s.Ignore and PlacementRules.Ignored(hb, s.Ignore)) then
+			local l, h = hb.CFrame:PointToObjectSpace(from), hb.Size / 2
+			if math.abs(l.X) < h.X and math.abs(l.Y) < h.Y and math.abs(l.Z) < h.Z then tryRooms(f) end
+		end
+	end
+	local first, firstModel = hit, m
+	local skip = s.Ignore and table.clone(s.Ignore) or {}
+	for _ = 1, 4 do -- through a few fortresses in a row at most
+		if not hit or (dist and dist <= (hit.Position - from).Magnitude) then break end
+		if not (m and m:GetAttribute("Fortress")) then return hit.Position, hit.Normal, m end
+		tryRooms(m)
+		table.insert(skip, m)
+		hit = castRay(ray, skip)
+		m = hit and hitModel(hit)
+	end
+	if point then return point, normal, model end
+	if not first then return nil end
+	return first.Position, first.Normal, firstModel
+end
 
 local function ringFor(item, entry)
 	local st = ItemStats.Compute(item, entry.Mutation, entry.Trait)
@@ -537,6 +596,15 @@ end
 
 ---------------------------------------------------------------- evaluation
 
+-- the structure a placed turret is mounted on (its ManHost attribute), or nil
+local function hostOf(turret)
+	local id = turret:GetAttribute("ManHost")
+	for _, m in ipairs(id and placedFolder() and placedFolder():GetChildren() or {}) do
+		if m:GetAttribute("PlacedId") == id then return m end
+	end
+	return nil
+end
+
 local function snapGrid(v: number): number
 	return math.round(v / GRID) * GRID
 end
@@ -557,6 +625,17 @@ local function evaluate(s)
 		local gh = s.Ghost.Model.PrimaryPart
 		local h = gh and gh.Size.Y or size.Y
 		cf = CFrame.new(hb.Position.X, hb.Position.Y - hb.Size.Y / 2 + h / 2, hb.Position.Z) * hb.CFrame.Rotation
+		-- one on a free mount: where the new one will hang (a bigger one sits further out), with its bracket
+		local hold
+		local face = hm:GetAttribute("MountFace")
+		local host = face and hostOf(hm)
+		if host then
+			local floor, mount, out = PlacementRules.MountFloor(item, host, { Face = face, U = hm:GetAttribute("MountU"), V = hm:GetAttribute("MountV") })
+			if floor then
+				cf = floor * CFrame.new(0, size.Y / 2, 0)
+				hold = { Item = item, Host = host, Result = { CFrame = cf, Size = size, Mount = mount, Out = out } }
+			end
+		end
 		local old = ItemCatalog.ById[hm:GetAttribute("ItemId")]
 		s.Valid, s.Spec = true, { SwapId = hm:GetAttribute("PlacedId") }
 		s.Reason = "Swap with " .. tostring(old and old.Name or "this turret")
@@ -571,7 +650,7 @@ local function evaluate(s)
 		s.SwapHL.Adornee = hm
 		s.SwapHL.Enabled = true
 		clearDeckPreview(s)
-		s.Ghost:Show(cf, nil, true, hm) -- (its ring's blind spots: from where that turret stands)
+		s.Ghost:Show(cf, nil, true, hm, hold) -- (its ring's blind spots: from where that turret stands)
 		ui.SetStatus(true, s.Reason)
 		return
 	end
@@ -579,19 +658,49 @@ local function evaluate(s)
 		s.SwapHL.Enabled = false
 	end
 
-	local best, bestD = nil, SLOT_SNAP
+	-- a turret pointed at a side or a top it can hang on or stand on (free mounts)
+	local mount, mountWhy
+	local normal = s.HitNormal
+	if item.Category == "Turret" and hm and hm.Parent and normal then
+		mount, mountWhy = PlacementRules.MountAt(item, hm, target, normal)
+	end
+
+	local best, bestD = nil, mount and SLOT_MAGNET or SLOT_SNAP
 	for _, slot in ipairs(s.Slots) do
-		local d = (slot.Pos - target).Magnitude
+		local off = slot.Pos - target
+		if mount and slot.Host == hm then
+			-- along the surface only: a wall slot stands a little out from its wall (the slots of the other sides don't count)
+			local out = off:Dot(normal)
+			if math.abs(out) < 2.5 then off -= normal * out end
+		end
+		local d = off.Magnitude
 		if d < bestD and slot.Host.Parent then
 			best, bestD = slot, d
 		end
 	end
 
+	local hold -- what the ghost's bracket hangs on (BuildGhost)
 	if best then
 		result, reason = PlacementRules.SlotPlacement(item, best.Host, best.Name, s.Ignore)
 		spec = { HostId = best.Host:GetAttribute("PlacedId"), Slot = best.Name }
 		cf = result and result.CFrame or CFrame.new(best.Pos + Vector3.new(0, size.Y / 2, 0))
 		s.ActiveMarker = tostring(spec.HostId) .. best.Name
+		hold = result and { Item = item, Host = best.Host, Result = result, Slot = best.Name }
+	elseif mount then
+		if hm:GetAttribute("Owner") == player.UserId then
+			result, reason = PlacementRules.MountPlacement(item, hm, mount, s.Ignore)
+		else
+			reason = "You can only mount on your own structures"
+		end
+		spec = { HostId = hm:GetAttribute("PlacedId"), Mount = mount }
+		if result then
+			cf = result.CFrame
+			hold = { Item = item, Host = hm, Result = result }
+		else
+			local floor, fit, out = PlacementRules.MountFloor(item, hm, mount)
+			cf = floor * CFrame.new(0, size.Y / 2, 0)
+			hold = { Item = item, Host = hm, Result = { CFrame = cf, Size = size, Mount = fit, Out = out } }
+		end
 	else
 		local x, z, rot = target.X, target.Z, s.Rot
 		if gridOn then
@@ -612,20 +721,29 @@ local function evaluate(s)
 			reason = "Point at a glowing slot on a room or platform"
 		else
 			result, reason = PlacementRules.GroundPlacement(item, x, z, rot, s.Ignore, baseY, stacked)
+			if not result and mountWhy then reason = mountWhy end -- (a fallen room, a wall inside a fortress)
 		end
 		spec = { X = x, Z = z, Rotation = rot }
 		cf = result and result.CFrame or (CFrame.new(x, target.Y + size.Y / 2, z) * CFrame.Angles(0, math.rad(rot), 0))
+	end
+
+	-- MOVE: the turrets mounted on it come along, so they have to fit there too
+	local from = s.Move and s.Move.Model.PrimaryPart
+	if result and from and #s.Move.Riders > 0 then
+		local fits, why = PlacementRules.RidersFit(from.CFrame, result.CFrame, size.Y / 2, s.Move.Riders, s.Ignore)
+		if not fits then result, reason = nil, why end
 	end
 
 	s.Valid = result ~= nil
 	s.Reason = reason
 	s.Spec = s.Valid and spec or nil
 	deckPreview(s, deckHost, result and result.CFrame or nil, size)
-	s.Ghost:Show(cf, result, s.Valid, best and best.Host or nil) -- (a slot: its ring shoots past that structure, D38)
+	-- (mounted: its ring shoots past that structure, D38)
+	s.Ghost:Show(cf, result, s.Valid, best and best.Host or mount and hm or nil, hold)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or tostring(reason or "Can't place here"))
 end
 
-local function targetRay(s)
+function targetRay(s)
 	local cam = workspace.CurrentCamera
 	if s.DragPos then
 		return cam:ViewportPointToRay(s.DragPos.X, s.DragPos.Y)
@@ -676,7 +794,8 @@ local function step(dt)
 		if not s.OnButton then
 			s.OnButton = true
 			if r and (not s.LastPos or (r.Target - s.Target).Magnitude > MOVE_EPS or r.HitModel ~= s.HitModel) then
-				s.Target, s.HitModel, s.LastPos, s.LastRot, s.LastCheck = r.Target, r.HitModel, r.Target, s.Rot, now
+				s.Target, s.HitModel, s.HitNormal = r.Target, r.HitModel, r.HitNormal
+				s.LastPos, s.LastRot, s.LastCheck = r.Target, s.Rot, now
 				evaluate(s)
 			end
 		elseif s.Target and (s.Rot ~= s.LastRot or now - s.LastCheck >= FORCE_INTERVAL) then
@@ -686,33 +805,25 @@ local function step(dt)
 		return
 	end
 	s.OnButton = false
-	local hit = castRay(targetRay(s), s.Ignore)
-	if not hit then
+	local point, normal, hm = lookAt(s)
+	if not point then
 		ui.SetStatus(false, "Point at the ground")
 		s.Valid, s.Spec = false, nil
 		return
 	end
-	s.Target = hit.Position
-	local hm = nil
-	local pf = placedFolder()
-	if pf and hit.Instance:IsDescendantOf(pf) then
-		hm = hit.Instance
-		while hm.Parent ~= pf do
-			hm = hm.Parent
-		end
-	end
-	local hitChanged = hm ~= s.HitModel
-	s.HitModel = hm
+	s.Target = point
+	local hitChanged = hm ~= s.HitModel or not s.HitNormal or normal:Dot(s.HitNormal) < 0.9
+	s.HitModel, s.HitNormal = hm, normal
 	local cand = s.RestCand
-	if not cand or cand.HitModel ~= hm or (hit.Position - cand.Target).Magnitude > MOVE_EPS then
-		s.RestCand = { Target = hit.Position, HitModel = hm, At = now }
+	if not cand or cand.HitModel ~= hm or (point - cand.Target).Magnitude > MOVE_EPS then
+		s.RestCand = { Target = point, HitModel = hm, HitNormal = normal, At = now }
 	elseif now - cand.At >= REST_SECONDS then
 		s.Rest = cand
 	end
-	local moved = hitChanged or not s.LastPos or (hit.Position - s.LastPos).Magnitude > MOVE_EPS or s.Rot ~= s.LastRot
+	local moved = hitChanged or not s.LastPos or (point - s.LastPos).Magnitude > MOVE_EPS or s.Rot ~= s.LastRot
 	local since = now - s.LastCheck
 	if (moved and since >= CHECK_INTERVAL) or since >= FORCE_INTERVAL then
-		s.LastPos, s.LastRot, s.LastCheck = hit.Position, s.Rot, now
+		s.LastPos, s.LastRot, s.LastCheck = point, s.Rot, now
 		evaluate(s)
 	end
 end
@@ -832,21 +943,17 @@ function BuildController.BeginMove(model)
 		Uid = "move:" .. id, ItemId = item.Id, Mutation = (mut ~= "" and mut) or nil,
 		Trait = model:GetAttribute("Trait"),
 	}
-	local ignore = { model }
-	local hb = model.PrimaryPart
+	local ignore, riders = { model }, {}
 	local placed = placedFolder()
-	if hb and placed and item.Category == "Structure" then
+	if placed and item.Category == "Structure" then
 		for _, m in ipairs(placed:GetChildren()) do
-			local p = m ~= model and m:IsA("Model") and m:GetAttribute("Category") == "Turret" and m.PrimaryPart
-			if p then
-				local lp = hb.CFrame:PointToObjectSpace(p.Position)
-				if math.abs(lp.X) <= hb.Size.X / 2 + 3 and math.abs(lp.Z) <= hb.Size.Z / 2 + 3 and lp.Y > -hb.Size.Y / 2 then
-					table.insert(ignore, m) -- mounted on it: moves with it
-				end
+			if m ~= model and m:IsA("Model") and m:GetAttribute("ManHost") == id then
+				table.insert(ignore, m) -- mounted on it, in a slot or on a side: moves with it
+				table.insert(riders, m)
 			end
 		end
 	end
-	BuildController.Begin(entry, { Move = { Id = id, Model = model, Ignore = ignore } })
+	BuildController.Begin(entry, { Move = { Id = id, Model = model, Ignore = ignore, Riders = riders } })
 end
 
 -- Groups of placeable bag items for the tray (one card per item + mutation).

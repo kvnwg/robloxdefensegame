@@ -20,6 +20,10 @@
 -- to"): a fortress carries stacked pieces (fortresses too) on its deck, the roof height of its plain rooms
 -- (Util.FortressDeck). It holds a piece up while a standing room is under it; its towers and keep under a piece are cut
 -- down to the deck and grow back when the piece goes (DECKS below).
+-- Free mounts (user request 2026-12-31, "let turrets stick to sides of walls"; GameConfig.Placement.Mounts,
+-- PlacementRules.MountPlacement): a mounted turret sits in a slot (o.Slot) or anywhere on a side or the top of its host
+-- (o.Mount = { Face, U, V } in the host's own space). Both live with the host the same way: SEATS below. A request
+-- carries { HostId, Slot } or { HostId, Mount }, and a turret's model tells clients its mount (MountFace, MountU, MountV).
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -131,6 +135,7 @@ end
 -- neighbour's footprint (wall-slot ledges and braces, ladder steps, tier crystals) are hidden, and
 -- shown again when that neighbour goes. Hitboxes, foundations and mounted turrets are untouched.
 local SEAM_PAD = 0.2
+local ON_TOP_DEPTH = 0.8 -- how far under a turret on a wall top its battlements are looked for (a wall's are lower than its hitbox)
 local placeOrder = 0
 local function connectable(obj)
 	return obj and not obj.Host and obj.Category == "Structure" and P.Connect.Kinds[obj.Kind] == true and obj.Model.Parent ~= nil
@@ -219,6 +224,13 @@ local function refreshSeams(obj)
 			end
 		end
 	end
+	-- turrets standing on its top (free mounts): the battlements, spikes and crystals under them give way
+	local onTop = {}
+	for _, ch in pairs(obj.Children) do
+		if ch.Mount and ch.Mount.Face == "Top" and not ch.Dead then
+			table.insert(onTop, { CFrame = ch.CFrame * CFrame.new(0, -ON_TOP_DEPTH / 2, 0), Size = ch.Size + Vector3.new(0, ON_TOP_DEPTH, 0) })
+		end
+	end
 	local passages = obj.Model:FindFirstChild("Passages")
 	for _, part in ipairs(obj.Model:GetDescendants()) do
 		if part:IsA("BasePart") and part ~= hb and part.Name ~= "Foundation" and part:GetAttribute("PassT") == nil
@@ -231,6 +243,12 @@ local function refreshSeams(obj)
 			if not hide and isPost(part) then
 				for _, o in ipairs(near) do
 					if (o.Order or 0) < (obj.Order or 0) and postNear(o, part) then hide = true break end
+				end
+			end
+			-- (only what is not solid: a hidden part stops colliding)
+			if not hide and #onTop > 0 and not part.CanCollide and part:GetAttribute("SeamC") ~= true then
+				for _, b in ipairs(onTop) do
+					if insideBox(part.Position, b.CFrame, b.Size) then hide = true break end
 				end
 			end
 			setSeamHidden(part, hide)
@@ -984,13 +1002,63 @@ local function markRings(obj)
 	end
 end
 
--- Creates the model and registers it (no checks; callers validate).
+---------------------------------------------------------------- SEATS
+-- Where a mounted turret sits: { Slot = "Slot_Roof_1" } or { Mount = { Face, U, V } } (a placed turret, a record of one or
+-- a request all carry the two fields).
+
+-- the seat's placement on hostModel. again: it sat there already (its host moved, fell, was rebuilt or loaded): a free
+-- mount goes to the nearest place it still has there (a room cut down to the deck is lower) and asks for no new room
+local function seatPlacement(item, hostModel, seat, ignore, again)
+	if seat.Mount == nil then return PlacementRules.SlotPlacement(item, hostModel, seat.Slot, ignore) end
+	local mount, why = seat.Mount, nil
+	if again then
+		mount, why = PlacementRules.MountRefit(item, hostModel, mount)
+		if not mount then return nil, why end
+	end
+	return PlacementRules.MountPlacement(item, hostModel, mount, ignore, again)
+end
+
+-- the request that puts item where the placed turret o is (a swap, an upgrade): on a free mount as near as its size allows
+local function specFor(o, item)
+	if o.Host then
+		return { HostId = o.Host.Id, Slot = o.Slot,
+			Mount = o.Mount and (PlacementRules.MountRefit(item, o.Host.Model, o.Mount) or o.Mount) or nil }
+	end
+	local _, ry = o.CFrame:ToEulerAnglesYXZ()
+	return { X = o.CFrame.X, Z = o.CFrame.Z, Rotation = math.deg(ry) }
+end
+
+-- the fortress room of o that ch is mounted on (its index), or nil
+local function roomOf(o, ch)
+	if not o.Cells then return nil end
+	if ch.Mount then return PlacementRules.MountCell(o.Model, ch.Mount) end
+	local hb = o.Model.PrimaryPart
+	local a = ch.Slot and hb and hb:FindFirstChild(ch.Slot)
+	return a and a:GetAttribute("Cell") or nil
+end
+
+-- a turret's record: what DropTurret, Fall, Move and Remount need to put it down again
+local function recordOf(c)
+	return { Entry = keepEntry(c), Item = c.Item, Kills = c.Kills, Owner = c.Owner, CFrame = c.CFrame, Size = c.Size,
+		Slot = c.Slot, Mount = c.Mount }
+end
+
+-- the attribute on the host's model that says a turret is mounted there (slots: SlotPlacement; the tags: any "Used_")
+local function usedKey(o)
+	return "Used_" .. (o.Slot or "Mount_" .. string.gsub(o.Id, "%W", ""))
+end
+
+-- Creates the model and registers it (no checks; callers validate). result.Mount: a free mount on host (slot nil).
 local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	local stats = ItemStats.Compute(item, entry.Mutation, entry.Trait)
 	local model = ItemModels.Build(item, entry.Mutation)
 	local startHp = (stats.Health or 1) * math.clamp(tonumber(entry.HealthFrac) or 1, 0.01, 1) -- picked-up items keep their damage
 	model:PivotTo(result.CFrame)
 	addFoundation(model, result, item)
+	if host then -- what holds it on a wall, in the wall's own look (part of the turret's model: it goes where the turret goes)
+		local bracket = PlacementRules.BracketFor(item, host.Model, result, slot)
+		if bracket then bracket.Parent = model end
+	end
 	local id = HttpService:GenerateGUID(false)
 	model.Name = item.Id
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -1000,6 +1068,10 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 		Mutation = entry.Mutation or "", Trait = entry.Trait or "", Kills = 0,
 		SellValue = math.floor((tonumber(entry.SellValue) or 0) * (GameConfig.Selling.PlacedSellFrac or 1)),
 	}) do model:SetAttribute(k, v) end
+	local mount = host and result.Mount or nil
+	if mount then
+		for k, v in pairs(mount) do model:SetAttribute("Mount" .. k, v) end
+	end
 	for k, v in pairs(extra or {}) do model:SetAttribute(k, v) end -- set before parenting, so clients see them at once
 
 	local obj = {
@@ -1007,7 +1079,7 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 		Health = startHp, MaxHealth = stats.Health or 1,
 		Category = item.Category, Kind = item.Kind or "Turret",
 		CFrame = result.CFrame, Size = result.Size, Children = {},
-		Host = host, Slot = slot, Kills = 0, StackedOn = result.StackedOn,
+		Host = host, Slot = slot, Mount = mount, Kills = 0, StackedOn = result.StackedOn,
 	}
 	if item.Fortress then
 		model:SetAttribute("Fortress", true)
@@ -1029,7 +1101,8 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	obj.Attract = (stats.AttractRadius or 0) > 0 and stats.AttractRadius or nil
 	if host then
 		host.Children[id] = obj
-		host.Model:SetAttribute("Used_" .. slot, true)
+		host.Model:SetAttribute(usedKey(obj), true)
+		if mount and mount.Face == "Top" then refreshSeams(host) end -- battlements under it give way
 	end
 	model.Parent = folder
 	placed[id] = obj
@@ -1043,8 +1116,8 @@ local function spawnPlaced(player, entry, item, result, host, slot, extra)
 	return obj
 end
 
--- Returns ok, message.
-function PlacementService:Place(player, uid, spec)
+-- Returns ok, message. again (the server's own swaps only): something sat on that free mount a moment ago (seatPlacement).
+function PlacementService:Place(player, uid, spec, again: boolean?)
 	if not runActive() then return false, "No run in progress" end
 	local st = RunPlayerService:Get(player)
 	if not st or type(uid) ~= "string" or type(spec) ~= "table" then return false, "Bad request" end
@@ -1077,7 +1150,7 @@ function PlacementService:Place(player, uid, spec)
 		host = placed[spec.HostId]
 		if not host then return false, "That spot is gone" end
 		if host.Owner ~= player then return false, "You can only mount on your own rooms" end
-		result, reason = PlacementRules.SlotPlacement(item, host.Model, spec.Slot)
+		result, reason = seatPlacement(item, host.Model, spec, nil, again)
 	else
 		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
 		if not x or not z then return false, "Bad position" end
@@ -1095,7 +1168,7 @@ function PlacementService:Place(player, uid, spec)
 	local removed = RunPlayerService:RemoveItems(player, { uid })
 	if #removed == 0 then return false, "Item not in your inventory" end
 
-	spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
+	spawnPlaced(player, entry, item, result, host, host and not result.Mount and spec.Slot or nil)
 	self:SyncLimits(player)
 	-- quest progress (items picked up and placed again don't count twice)
 	if not entry.WasPlaced then
@@ -1119,7 +1192,10 @@ function PlacementService:Remove(obj, returnToOwner: boolean)
 	if obj.Category == "Structure" then sightChanged() end
 	if obj.Host then
 		obj.Host.Children[obj.Id] = nil
-		if obj.Host.Model.Parent then obj.Host.Model:SetAttribute("Used_" .. obj.Slot, nil) end
+		if obj.Host.Model.Parent then
+			obj.Host.Model:SetAttribute(usedKey(obj), nil)
+			if obj.Mount and obj.Mount.Face == "Top" and not clearing then refreshSeams(obj.Host) end
+		end
 	end
 	obj.Dead = true
 	obj.Model:Destroy()
@@ -1184,22 +1260,22 @@ function PlacementService:Fall(o)
 	local attrs = { FallDrop = h, FallAt = workspace:GetServerTimeNow() }
 	local kids, ignore = {}, { o.Model }
 	for _, c in pairs(o.Children) do
-		table.insert(kids, { Entry = keepEntry(c), Item = c.Item, Slot = c.Slot, Kills = c.Kills, Owner = c.Owner })
+		table.insert(kids, recordOf(c))
 		table.insert(ignore, c.Model)
 	end
 	local new = spawnPlaced(o.Owner, keepEntry(o), o.Item, result, nil, nil, attrs)
 	new.Kills = o.Kills or 0
 	new.Model:SetAttribute("Kills", new.Kills)
-	local fallen = { new }
+	local fallen, loose = { new }, {}
 	for _, k in ipairs(kids) do
-		local r = PlacementRules.SlotPlacement(k.Item, new.Model, k.Slot, ignore)
+		local r = seatPlacement(k.Item, new.Model, k, ignore, true)
 		if r then
 			local c = spawnPlaced(k.Owner, k.Entry, k.Item, r, new, k.Slot, attrs)
 			c.Kills = k.Kills or 0
 			c.Model:SetAttribute("Kills", c.Kills)
 			table.insert(fallen, c)
-		elseif RunPlayerService:Get(k.Owner) then
-			RunPlayerService:AddItem(k.Owner, k.Entry)
+		else
+			table.insert(loose, k) -- (something is in its way down here: it drops by itself, below)
 		end
 	end
 	-- out of the whole model, ledges and trim included (the hitbox is smaller than the art)
@@ -1207,6 +1283,13 @@ function PlacementService:Fall(o)
 	movePlayersOut(bcf, bsize, riding)
 	o.Model:SetAttribute("Replaced", true) -- (clients: not picked up, no pickup sound)
 	self:Remove(o, false) -- the old copy goes; pieces that stood only on it fall onto the new one
+	for _, k in ipairs(loose) do
+		if runActive() then
+			self:DropTurret(k)
+		elseif RunPlayerService:Get(k.Owner) then -- (a checkpoint loading: nothing drops yet)
+			RunPlayerService:AddItem(k.Owner, k.Entry)
+		end
+	end
 
 	-- the landing knocks off health; a piece it breaks goes when it hits the ground
 	local frac = math.clamp(h * (FALL.DamagePerStud or 0.025), 0, FALL.MaxDamageFrac or 0.5)
@@ -1232,15 +1315,15 @@ end
 
 -- Turrets mounted on a structure that is being destroyed (user request 2026-12-15: "if the structure that a turret is
 -- on dies, the turret just lands onto the next thing underneath it"). TakeMounted records them before the structure
--- goes; DropTurret puts one back where it lands: the nearest free roof slot of the owner's structure under it, else the
--- ground there or just beside (Fall.TurretSearch), else its owner's bag. It drops with the falling-stack animation
--- (FallDrop / FallAt) and takes the same fall damage.
+-- goes; DropTurret puts one back where it lands: the nearest free roof slot of the owner's structure under it, else its
+-- top right there (a free mount), else the ground there or just beside (Fall.TurretSearch), else its owner's bag. It
+-- drops with the falling-stack animation (FallDrop / FallAt) and takes the same fall damage.
 function PlacementService:TakeMounted(obj)
 	local list = {}
 	if clearing then return list end
 	for _, c in pairs(obj.Children) do
 		if c.Category == "Turret" and not c.Dead then
-			table.insert(list, { Entry = keepEntry(c), Item = c.Item, Kills = c.Kills, Owner = c.Owner, CFrame = c.CFrame, Size = c.Size })
+			table.insert(list, recordOf(c))
 		end
 	end
 	return list
@@ -1278,6 +1361,11 @@ function PlacementService:DropTurret(d)
 		for _, a in ipairs(slots) do
 			local r = PlacementRules.SlotPlacement(d.Item, below.Model, a.Name)
 			if r then result, host, slot = r, below, a.Name break end
+		end
+		if not result then -- no free slot (a wall has none): anywhere on its top where it lands
+			local mount = PlacementRules.MountAt(d.Item, below.Model, Vector3.new(x, belowTop, z), Vector3.yAxis)
+			local r = mount and PlacementRules.MountPlacement(d.Item, below.Model, mount)
+			if r then result, host = r, below end
 		end
 	end
 	if not result then
@@ -1483,19 +1571,13 @@ function PlacementService:EquipBest(player)
 		local o = m.o
 		local i, b = nextBetter(m.s, o.Item.Id)
 		if not i then break end
-		local spec
-		if o.Host then
-			spec = { HostId = o.Host.Id, Slot = o.Slot }
-		else
-			local _, ry = o.CFrame:ToEulerAnglesYXZ()
-			spec = { X = o.CFrame.X, Z = o.CFrame.Z, Rotation = math.deg(ry) }
-		end
+		local spec, oldSpec = specFor(o, b.it), specFor(o, o.Item)
 		local free = player:GetAttribute("InventoryMax") - #st.Inventory
 		if free < 1 or next(o.Children) ~= nil then continue end
 		local oldId = o.Item.Id
 		self:Remove(o, true)
 		placedIds[oldId] = nil
-		local ok = self:Place(player, b.e.Uid, spec)
+		local ok = self:Place(player, b.e.Uid, spec, true)
 		if ok then
 			used[i] = true
 			placedIds[b.it.Id] = true
@@ -1503,7 +1585,7 @@ function PlacementService:EquipBest(player)
 		else
 			-- put the old one back where it was
 			for _, e in ipairs(st.Inventory) do
-				if e.ItemId == oldId then self:Place(player, e.Uid, spec) break end
+				if e.ItemId == oldId then self:Place(player, e.Uid, oldSpec, true) break end
 			end
 			placedIds[oldId] = true
 		end
@@ -1546,23 +1628,17 @@ function PlacementService:Swap(player, uid, placedId)
 	for _, e in ipairs(st.Inventory) do if e.Uid == uid then entry = e break end end
 	local item = entry and ItemCatalog.Get(entry.ItemId)
 	if not item or item.Category ~= "Turret" then return false, "Only turrets can be swapped" end
-	local spec
-	if o.Host then
-		spec = { HostId = o.Host.Id, Slot = o.Slot }
-	else
-		local _, ry = o.CFrame:ToEulerAnglesYXZ()
-		spec = { X = o.CFrame.X, Z = o.CFrame.Z, Rotation = math.deg(ry) }
-	end
+	local spec, oldSpec = specFor(o, item), specFor(o, o.Item)
 	local e = o.Entry
 	local back = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true,
 		HealthFrac = (o.Health < o.MaxHealth) and math.clamp(o.Health / o.MaxHealth, 0.01, 1) or nil, CellFracs = cellFracs(o),
 		RunStatId = e.RunStatId } -- keeps its Run Stats damage (RunStatsService)
 	self:Remove(o, false)
-	local ok, msg = self:Place(player, uid, spec)
+	local ok, msg = self:Place(player, uid, spec, true)
 	local returned = RunPlayerService:AddItem(player, back)
 	if not ok then
 		-- doesn't fit there: put the old one back where it was
-		if returned then self:Place(player, returned.Uid, spec) end
+		if returned then self:Place(player, returned.Uid, oldSpec, true) end
 		return false, msg or "It doesn't fit there"
 	end
 	return true, "Swapped"
@@ -1583,8 +1659,9 @@ function PlacementService:Pickup(player, id)
 end
 
 -- Moves one of the player's placed things to a new spot (MOVE on the select card, user request 2026-12-14).
--- spec is a PlaceRequest spec ({ X, Z, Rotation } or { HostId, Slot }). It keeps its health and kills, turrets
--- mounted on a moved room move with it, and it never passes through the bag (no cap or bag-space checks).
+-- spec is a PlaceRequest spec ({ X, Z, Rotation }, { HostId, Slot } or { HostId, Mount }). It keeps its health and
+-- kills, turrets mounted on a moved structure move with it (a spot where one of them would run into something is
+-- refused), and it never passes through the bag (no cap or bag-space checks).
 -- Pieces stacked on top of it have to be moved first. Returns ok, message.
 function PlacementService:Move(player, id, spec)
 	if not runActive() then return false, "No run in progress" end
@@ -1607,7 +1684,7 @@ function PlacementService:Move(player, id, spec)
 		host = placed[spec.HostId]
 		if not host then return false, "That spot is gone" end
 		if host == obj or host.Owner ~= player then return false, "You can only mount on your own rooms" end
-		result, reason = PlacementRules.SlotPlacement(item, host.Model, spec.Slot, ignore)
+		result, reason = seatPlacement(item, host.Model, spec, ignore)
 	else
 		local x, z, rot = tonumber(spec.X), tonumber(spec.Z), tonumber(spec.Rotation) or 0
 		if not x or not z then return false, "Bad position" end
@@ -1621,24 +1698,27 @@ function PlacementService:Move(player, id, spec)
 	end
 	if not result then return false, reason end
 
-	local kids = {}
+	local kids, riders = {}, {}
 	for _, c in pairs(obj.Children) do
-		table.insert(kids, { Entry = keepEntry(c), Item = c.Item, Slot = c.Slot, Kills = c.Kills })
+		table.insert(kids, recordOf(c))
+		table.insert(riders, c.Model)
 	end
+	local fits, why = PlacementRules.RidersFit(obj.CFrame, result.CFrame, obj.Size.Y / 2, riders, ignore)
+	if not fits then return false, why end
 	local entry, kills = keepEntry(obj), obj.Kills
 	self:Remove(obj, false) -- off the map, nothing to the bag (everything is placed again below)
 
-	local new = spawnPlaced(player, entry, item, result, host, host and spec.Slot or nil)
+	local new = spawnPlaced(player, entry, item, result, host, host and not result.Mount and spec.Slot or nil)
 	new.Kills = kills or 0
 	new.Model:SetAttribute("Kills", new.Kills)
 	for _, k in ipairs(kids) do
-		local r = PlacementRules.SlotPlacement(k.Item, new.Model, k.Slot)
+		local r = seatPlacement(k.Item, new.Model, k, nil, true)
 		if r then
 			local c = spawnPlaced(player, k.Entry, k.Item, r, new, k.Slot)
 			c.Kills = k.Kills or 0
 			c.Model:SetAttribute("Kills", c.Kills)
 		else
-			RunPlayerService:AddItem(player, k.Entry) -- (can't happen: same room, same slot) back to the bag
+			RunPlayerService:AddItem(player, k.Entry) -- (can't happen: RidersFit said it fits) back to the bag
 		end
 	end
 	self:SyncLimits(player)
@@ -1677,12 +1757,10 @@ function PlacementService:CollapseCell(o, c)
 	c.Dead, c.Health = true, 0
 	sightChanged() -- (a fallen room and its rubble don't block turrets)
 	local drops, gone = {}, {}
-	local hb = o.Model.PrimaryPart
 	for _, ch in pairs(o.Children) do
-		local a = ch.Slot and hb and hb:FindFirstChild(ch.Slot)
-		if a and a:GetAttribute("Cell") == c.Index and not ch.Dead then
+		if not ch.Dead and roomOf(o, ch) == c.Index then
 			if ch.Category == "Turret" then
-				table.insert(drops, { Entry = keepEntry(ch), Item = ch.Item, Kills = ch.Kills, Owner = ch.Owner, CFrame = ch.CFrame, Size = ch.Size })
+				table.insert(drops, recordOf(ch))
 			end
 			table.insert(gone, ch)
 		end
@@ -1812,6 +1890,7 @@ function PlacementService:Serialize(player)
 			ItemId = obj.Entry.ItemId, Mutation = obj.Entry.Mutation, Trait = obj.Entry.Trait, SellValue = obj.Entry.SellValue,
 			HealthFrac = math.clamp(obj.Health / obj.MaxHealth, 0.01, 1), CellFracs = cellFracs(obj),
 			X = cf.X, Z = cf.Z, Rotation = math.deg(ry), Host = obj.Host and keyOf[obj.Host] or nil, Slot = obj.Slot,
+			Mount = obj.Mount and { Face = obj.Mount.Face, U = obj.Mount.U, V = obj.Mount.V } or nil,
 			BaseY = (not obj.Host) and (cf.Y - obj.Size.Y / 2 + sunkBy(obj)) or nil, -- keeps connected floors level
 			Stacked = obj.StackedOn ~= nil or nil,
 		})
@@ -1854,12 +1933,12 @@ function PlacementService:Restore(player, list)
 			local host = e.Host and made[e.Host]
 			local result
 			if e.Host then
-				result = host and PlacementRules.SlotPlacement(item, host.Model, e.Slot)
+				result = host and seatPlacement(item, host.Model, e, nil, true)
 			else
 				result = PlacementRules.GroundPlacement(item, e.X, e.Z, e.Rotation or 0, nil, tonumber(e.BaseY), e.Stacked == true)
 			end
 			if result then
-				made[i] = spawnPlaced(player, entry, item, result, host, host and e.Slot or nil)
+				made[i] = spawnPlaced(player, entry, item, result, host, host and not result.Mount and e.Slot or nil)
 			else
 				RunPlayerService:AddItem(player, entry) -- spot no longer valid: give it back
 			end
@@ -1898,10 +1977,8 @@ function PlacementService:FlushDecks()
 				if not c.Dead and (c.Deck == true) ~= w then
 					rebuildCell(o, c, w)
 					table.insert(w and down or up, c.Index)
-					local hb = o.Model.PrimaryPart
 					for _, ch in pairs(o.Children) do
-						local a = ch.Slot and hb and hb:FindFirstChild(ch.Slot)
-						if a and a:GetAttribute("Cell") == c.Index then table.insert(moves, ch) end
+						if roomOf(o, ch) == c.Index then table.insert(moves, ch) end
 					end
 				end
 			end
@@ -1918,16 +1995,21 @@ end
 
 -- A turret whose roof moved (its fortress room cut down or grown back) is mounted again on the same slot at the new
 -- height, with its health and kills (it slides down or up: FallDrop, negative = up). One that doesn't fit there any
--- more drops like one from a fallen room (DropTurret).
+-- more drops like one from a fallen room (DropTurret). One on a room's side stays as it is unless the room ends under it.
 function PlacementService:Remount(ch)
 	local host = ch.Host
 	if ch.Dead or not host or host.Dead or placed[ch.Id] ~= ch then return end
-	local d = { Entry = keepEntry(ch), Item = ch.Item, Kills = ch.Kills, Owner = ch.Owner, CFrame = ch.CFrame, Size = ch.Size }
+	if ch.Mount then
+		local floor = PlacementRules.MountFloor(ch.Item, host.Model, ch.Mount)
+		local hb = ch.Model.Parent and ch.Model.PrimaryPart
+		if floor and hb and ((floor * CFrame.new(0, ch.Size.Y / 2, 0)).Position - hb.Position).Magnitude < 0.05 then return end
+	end
+	local d = recordOf(ch)
 	local slot = ch.Slot
 	local bottom = ch.CFrame.Y - ch.Size.Y / 2
 	ch.Model:SetAttribute("Replaced", true) -- (clients: not picked up, no pickup sound)
 	self:Remove(ch, false)
-	local r = PlacementRules.SlotPlacement(d.Item, host.Model, slot)
+	local r = seatPlacement(d.Item, host.Model, d, nil, true)
 	if not r then
 		self:DropTurret(d)
 		return
@@ -1966,8 +2048,8 @@ end
 
 ---------------------------------------------------------------- FLOATING TURRETS
 -- A safety net (user report 2026-12-19, "there''s three turrets in the skym remove them"). A placed turret always
--- stands on something: a mounted one on its slot (what it is mounted on still placed, the slot still there and not on
--- a fallen fortress room, its floor at the slot), a ground one on the ground (its floor, or the foot of its
+-- stands on something: a mounted one on its slot or free mount (what it is mounted on still placed, the spot still
+-- there and not on a fallen fortress room, its floor at the spot), a ground one on the ground (its floor, or the foot of its
 -- foundation, at or under the terrain beneath it). FloatingTurrets(fix) lists every turret that doesn't, and every
 -- model in workspace.Placed the server no longer tracks (it would never shoot, sell or go away). With fix: a turret
 -- whose slot is still good is mounted on it again (Remount); any other drops as off a destroyed structure (DropTurret:
@@ -1998,6 +2080,16 @@ local function floatingWhy(o)
 	if o.Host then
 		local h = o.Host
 		if h.Dead or placed[h.Id] ~= h or not h.Model.Parent then return "what it was mounted on is gone", false end
+		if o.Mount then -- on a side or a top: held by its bracket, at its mount's height
+			local floor, why = PlacementRules.MountFloor(o.Item, h.Model, o.Mount)
+			if not floor then return "its mount is gone (" .. tostring(why) .. ")", false end
+			if moved then return moved, true end
+			local gap = bottom - floor.Y
+			if math.abs(gap) > FLOAT_TOL then
+				return ("%.1f studs %s its mount"):format(math.abs(gap), gap > 0 and "over" or "under"), true
+			end
+			return nil
+		end
 		local a = h.Model.PrimaryPart and h.Model.PrimaryPart:FindFirstChild(o.Slot or "")
 		if not (a and a:IsA("Attachment")) then return "its slot is gone", false end
 		if a:GetAttribute("Down") then return "its fortress room has fallen", false end -- (it hangs where the roof was)
@@ -2033,10 +2125,11 @@ function PlacementService:FloatingTurrets(fix: boolean?)
 			local did = (fix and not canFix) and ": not moved (no run)" or ""
 			if canFix and slotMoved then
 				table.insert(remount, o)
-				did = ": mounted on its slot again"
+				did = ": mounted there again"
 			elseif canFix then
-				table.insert(drops, { Entry = keepEntry(o), Item = o.Item, Kills = o.Kills, Owner = o.Owner,
-					CFrame = hb and hb.CFrame or o.CFrame, Size = o.Size }) -- it falls from where it is seen
+				local d = recordOf(o)
+				d.CFrame = hb and hb.CFrame or o.CFrame -- it falls from where it is seen
+				table.insert(drops, d)
 				if o.Model then o.Model:SetAttribute("Replaced", true) end -- (clients: no pickup sound)
 				self:Remove(o, false)
 				did = ": dropped"

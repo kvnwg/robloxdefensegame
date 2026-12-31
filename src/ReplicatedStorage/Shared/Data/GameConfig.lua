@@ -349,6 +349,33 @@ return {
 		GridSize = 2,             -- build mode snaps ground spots to this grid (studs)
 		GridSnapDefault = true,   -- grid snap on when build mode opens (G / GRID button toggles)
 		SlotSnap = 4,             -- turrets snap to a free room/platform slot within this distance (studs)
+		-- Free mounts (user request 2026-12-31, "make sure u add palces to actually put the turrets, let turrets stick to
+		-- sides of walls"): a turret hangs on the outside of any wall face, on a bracket, at the height you point at, or
+		-- stands anywhere on a flat top. Every turret can, whatever its size. The maths is Util.MountMath, the checks
+		-- PlacementRules.MountPlacement; the roof and wall slots stay and pull a turret in as magnets.
+		Mounts = {
+			Enabled = true,
+			Grid = 1,               -- studs: a mount's U and V snap to this (from the middle of the face or the fortress room)
+			MinHeight = 5,          -- a side mount's floor is at least this far above the structure's floor (as high as fits on
+			                        -- a lower wall), so people and monsters on foot pass under it
+			-- where turrets may go, by structure kind: "All" its four sides and its top, "Top" only its top (a platform's
+			-- sides are open). Fortresses go by their Kind, room by room. A kind missing here takes no free mounts.
+			Kinds = { Wall = "All", Barricade = "All", Room = "All", Platform = "Top" },
+			-- studs kept free along the edge of a top where the turret fits inside (battlements, railings)
+			TopInset = { Room = 1.6, Platform = 0.6, Fortress = 1.6 },
+			SlotMagnet = 1.5,       -- pointing this close to a free slot puts the turret in the slot
+			DoorMargin = 0.6,       -- studs kept clear round a door (its frame)
+			-- a fortress's towers have a parapet that sticks out near their roof: a turret whose body reaches the band From
+			-- studs under the roof hangs Out studs further out, clear of it (ItemModels FORT_LOOK.Parapet)
+			Parapet = { Out = 0.7, From = 2.3 },
+			GroundTolerance = 0.25, -- a hill may reach this far over a side mount's floor
+			Clear = 1.5,            -- studs kept free under a side mount's floor when it is put up: room for its bracket
+			-- the bracket (ItemModels.Bracket): a shelf as wide as the turret on two corbels. Shelf / Corbel: how thick the
+			-- shelf is and how far the corbels hang under it, x the turret's width, between Min and Max studs. Into: studs it
+			-- reaches into the wall
+			Bracket = { Shelf = 0.11, ShelfMin = 0.5, ShelfMax = 1, Corbel = 0.3, CorbelMin = 1.2, CorbelMax = 2.4, Into = 1 },
+			LedgeWidth = 4.4,       -- a room's wall-slot ledge: a wider turret gets a bracket round it and sits further out
+		},
 		MaxPlacedPerPlayer = 80,
 		EnemyAttackRange = 1.5,   -- gap at which enemies hit a structure
 		MendingRegenFraction = 0.01, -- base regen (fraction of max HP/s) for a Regen trait on an item with 0 regen (turrets only: structures don't heal since 2026-12-19)

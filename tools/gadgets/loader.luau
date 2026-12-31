@@ -52,6 +52,7 @@ end
 scan("src/ReplicatedStorage")
 local cache = {}
 local requireInst
+local patch = {} -- [part of a path] = function(source) -> source: a test's own changes to a module before it loads
 local function node(path, name, parent)
 	local isDir = DIRS[path] == true
 	local inst
@@ -75,6 +76,9 @@ requireInst = function(inst)
 	local src = FILES[path] or error("no module at " .. path)
 	-- (Lune has no Attachment.WorldCFrame: the fortress builder reads it for its roof slots)
 	if string.find(path, "ItemModels.lua", 1, true) then src = string.gsub(src, "a%.WorldCFrame", "(a.Parent.CFrame * a.CFrame)") end
+	for name, fix in pairs(patch) do
+		if string.find(path, name, 1, true) then src = fix(src) end
+	end
 	local moduleEnv = setmetatable({}, { __index = function(_, k) local v = env[k] if v ~= nil then return v end return _G[k] end })
 	for k, v in pairs(env) do moduleEnv[k] = v end
 	moduleEnv.script, moduleEnv.require = inst, requireInst
@@ -94,4 +98,4 @@ env.game = setmetatable({}, { __index = function(t, k)
 end })
 env.workspace = {}
 
-return { requireInst = requireInst, shared = shared, env = env, roblox = roblox, luau = luau, fs = fs }
+return { requireInst = requireInst, shared = shared, env = env, roblox = roblox, luau = luau, fs = fs, patch = patch }

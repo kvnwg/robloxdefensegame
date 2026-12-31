@@ -6,7 +6,8 @@ Plan and review: docs/design-review/turret-designs/.
 
 Scale: model and hitbox size per rarity tier (1 = the 4 x 5 x 4 stud base turret). The model is built at scale 1
 and scaled with Model:ScaleTo, so aim pivots, the muzzle and particles grow with it.
-WallMountMaxScale: turrets bigger than this can't hang on room walls (ItemCatalog drops "Wall" from their Mounts).
+(Every size can hang on a wall since 2026-12-31: free mounts, GameConfig.Placement.Mounts, with a bracket that grows
+with the turret. Until then WallMountMaxScale 1.35 kept Legendary and bigger ones off them.)
 ById: Design = a builder in Util.TurretDesigns, Variant = that builder's variant switch (optional).
 Turrets not listed here use the standard archetype for their Projectile (ItemModels).
 ]]
@@ -16,7 +17,6 @@ return {
 		Common = 1, Uncommon = 1.05, Rare = 1.15, Epic = 1.3, Legendary = 1.5,
 		Mythic = 1.7, Divine = 1.9, Celestial = 2.1, Cosmic = 2.35, Infinite = 2.6,
 	},
-	WallMountMaxScale = 1.35,
 
 	ById = {
 		-- Epic: steampunk & craft
