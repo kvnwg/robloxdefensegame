@@ -39,6 +39,7 @@ function Cockpit.Open(W, o)
 	env.TweenInfo = { new = function(t, style, dir) return { Time = t or 1, Style = style and style.Name or "Quad", Dir = dir and dir.Name or "Out" } end }
 	env.Random = { new = function(seed) return rbx.Random.new(seed or 5) end }
 	local tweens = {}
+	S.ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end } -- (Cockpit.Man has a real one)
 	S.TweenService = { Create = function(_, obj, info, goals)
 		local tw = { Completed = W.Signal() }
 		function tw.Completed:Once(fn) local c; c = self:Connect(function(...) c:Disconnect() fn(...) end) return c end
@@ -218,9 +219,9 @@ function Cockpit.Man(W)
 		root.Anchored = false
 		p:SetAttribute("Manning", nil)
 	end
-	function G.Key(name, down)
+	function G.Key(name, down, input) -- (input: which key it was, for an action with several)
 		local b = G.Binds[name]
-		return b and b.Fn(name, down and Enum.UserInputState.Begin or Enum.UserInputState.End, nil)
+		return b and b.Fn(name, down and Enum.UserInputState.Begin or Enum.UserInputState.End, input)
 	end
 	return G
 end

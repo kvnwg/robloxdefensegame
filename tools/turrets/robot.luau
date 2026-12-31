@@ -214,6 +214,55 @@ function Brains.HungryChest(W, obj, how, rng)
 	end
 end
 
+-- watches the ball roll along the flipper and flips when it points at the most of them; the average one is early or late, or asleep
+function Brains.PinballCannon(W, obj, how, rng)
+	local Table = W.req("ReplicatedStorage/Shared/Util/PinTable")
+	local perfect = how == "Perfect"
+	local plan, down, yaw, since = {}, { 0, 0 }, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local C, P, list = t.Pin, t.A.Pilot, t:Seen()
+		if not C then
+			if #list == 0 then return nil end
+			local x, z = thick(list, 14)
+			yaw = math.atan2(-(x - t.Foot.X), -(z - t.Foot.Z)) + 0.02 * rng:NextNumber()
+			return { X = yaw, Y = 0, Left = now % 0.5 < 0.1, Right = false } -- (a flip, and the table comes)
+		end
+		-- (hardly anybody on this side: the table over there)
+		local x, z = thick(list, 14)
+		if x then
+			local want = math.atan2(-(x - t.Foot.X), -(z - t.Foot.Z))
+			if math.cos(want - C.T.Yaw) >= math.cos(math.rad(P.Turn + 12)) then since, yaw = now, C.T.Yaw elseif now - since > 1.5 and #C.Balls == 0 then yaw = want end
+		end
+		for _, b in ipairs(C.Balls) do
+			local F = b.Fall
+			local s = now - b.Drop
+			if F.On and s >= F.On and s <= F.Off then
+				local mine = plan[F]
+				if not mine then
+					local best, at = -1, 0.5
+					for i = 0, 10 do
+						local u = F.U + (1 - F.U) * i / 11.5
+						local bx, bv = Table.On(C.T, F.Side, u)
+						local n = Table.Meets(C.T, Table.Way(C.T, bx, bv, Table.Aim(F.Side, u)), list, P.Near)
+						if n > best then best, at = n, u end
+					end
+					if not perfect then
+						at = math.clamp(at + 0.5 * (rng:NextNumber() - 0.5), F.U + 0.05, 0.97)
+						if rng:NextNumber() < 0.14 then at = 9 end
+					end
+					mine = at
+					plan[F] = at
+				end
+				local _, _, _, u = Table.At(C.T, F, s)
+				if u and u >= mine then down[F.Side] = now + 0.09 end
+			end
+		end
+		return { X = yaw or C.T.Yaw, Y = 0, Left = now < down[1], Right = now < down[2], Since = now - C.T0 }
+	end
+end
+
 function Brains.GiantToaster(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, look, down, till = nil, nil, 0, false, 0
