@@ -1,8 +1,13 @@
 --!nocheck
 -- dump_data.luau: loads the game's real data modules (src/ReplicatedStorage/Shared) outside Studio with Lune and
 -- writes them as JSON for the balance simulator. Run from the repo root:
---   lune run tools/balance/dump_data.luau > tools/balance/out/data.json
+--   lune run tools/balance/dump_data.luau [old|new] > tools/balance/out/data.json
+-- old / new: with the old or the new turrets, whatever GameConfig.NewTurrets says (model.py reads another file with the
+-- environment variable BALANCE_DATA). With the new ones, a turret that is in the list of TURRET-BUILD.md but has no module yet
+-- is made up from its line there (odds, DPS by the game's formula, the reach of its tier's others) and marked Planned.
 -- The module loader (Roblox stubs, the instance tree over src/) is in loader.luau.
+local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 local L = require("./loader")
 local shared, requireInst = L.shared, L.require
@@ -40,10 +45,42 @@ local function clean(v, depth)
 	return nil
 end
 
+local GameConfig = req(Data.GameConfig)
+if process.args[1] == "old" or process.args[1] == "new" then GameConfig.NewTurrets = process.args[1] == "new" end
 local ItemCatalog = req(Util.ItemCatalog)
-local items = {}
+local items, known, reach = {}, {}, {}
 for _, it in ipairs(ItemCatalog.All) do
 	table.insert(items, clean(it))
+	known[it.Id] = true
+	if it.Act then
+		local r = reach[it.Rarity] or { N = 0, Sum = 0 }
+		reach[it.Rarity] = r
+		r.N += 1
+		r.Sum += it.Act.Range
+	end
+end
+if GameConfig.NewTurrets then
+	local Rarities, TurretRules = req(Data.Rarities), req(Util.TurretRules)
+	local SUFFIX = { K = 1e3, M = 1e6, B = 1e9, T = 1e12, Qa = 1e15, Qi = 1e18, Sx = 1e21, Sp = 1e24 }
+	local range = 40 -- (a tier with none yet: the one below it)
+	for line in fs.readFile("docs/design-review/castle/TURRET-BUILD.md"):gmatch("[^\n]+") do
+		local id, w, n, suf, marks = line:match("^| ?%w* ?| (%u%w+)([^|]*) | ([%d%.]+)(%a*) |.*| ?([HMCGS ]-) ?|$")
+		if id then
+			local chance = tonumber(n) * (suf ~= "" and SUFFIX[suf] or 1)
+			local rarity = Rarities.FromChance(chance)
+			local r = reach[rarity.Id]
+			range = r and r.Sum / r.N or range
+			if not known[id] then
+				local tags = {}
+				if marks:find("H") then table.insert(tags, { Key = "Hold" }) end
+				if marks:find("M") then table.insert(tags, { Key = "Move" }) end
+				local it = { Id = id, Name = (id:gsub("(%l)(%u)", "%1 %2"):gsub("(%u)(%u%l)", "%1 %2")), Category = "Turret", Kind = "Turret", Chance = chance, Rarity = rarity.Id,
+					World = tonumber(w:match("W(%d)")), Planned = true, Act = { Every = 1, Range = range, Tags = tags } }
+				TurretRules.Apply(it, rarity)
+				table.insert(items, clean(it))
+			end
+		end
+	end
 end
 local out = {
 	items = items,
@@ -54,12 +91,13 @@ local out = {
 	upgradeTree = clean(req(Data.UpgradeTree).List or req(Data.UpgradeTree)),
 	rebirthStats = clean(req(Data.RebirthStats)),
 	indexRewards = clean(req(Data.IndexRewards)),
-	gameConfig = clean(req(Data.GameConfig)),
+	gameConfig = clean(GameConfig),
 	mutations = clean(req(Data.Mutations).List),
 	traits = clean(req(Data.Traits).List),
 	rollMultipliers = clean(req(Data.RollMultipliers)),
 	rarities = clean(req(Data.Rarities).List),
 	turretRoles = clean(req(Data.TurretRoles)),
+	turretActRules = clean(req(Data.TurretActRules)), -- the new turrets' DPS and purse
 	augments = clean(req(Data.Augments)),
 	monetization = clean(req(Data.Monetization)),
 	potionDrops = clean(req(Data.PotionDrops)),

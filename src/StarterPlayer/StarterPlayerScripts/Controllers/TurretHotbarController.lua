@@ -85,7 +85,7 @@ local function weakestPlaced()
 				local it = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
 				if it then
 					n += 1
-					weakest = math.min(weakest, (score({ Mutation = m:GetAttribute("Mutation"), Trait = m:GetAttribute("Trait") }, it)))
+					weakest = math.min(weakest, TurretPower.Placed(it, m))
 				end
 			end
 		end

@@ -600,8 +600,15 @@ built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone b
 - **Balance:** the crowd is about 3.2x as dense with one side, 1.75x with two, 1.25x with three. Old area turrets gain x1.75 to x3.2 from it, so waves 1 to 25 are easier until the
   balance model is fitted again (with the switch to the new turrets).
 
-### Preparing the switch from the old turrets to the new ones (2026-12-31, in `src/`, not in Studio yet; D40)
-`docs/design-review/castle/SWITCH.md`. `GameConfig.NewTurrets` is still false; nothing visible changes until it is true.
+### The switch from the old turrets to the new ones (2026-12-31, in `src/`, not in Studio yet; D40)
+`docs/design-review/castle/SWITCH.md` (part A what the line does, part B the numbers). `GameConfig.NewTurrets` is true since the evening of 2026-12-31.
+- **Numbers fitted with it** (balance model, `REPORT.md`): each tier's crowd factor (`TurretActRules.Dps.Crowd`), monster health in every world (last bosses 3 to 8 times the health),
+  dice prices from Starsteel on, `StructureDamageMult` 0.032, Swamp's co-op Luck 15T. Rebirths at 0.8, 3.3, 7.0, 14.3, 27.4 h; the first run ends at the wave-30 boss.
+- **Alone:** every Divine or rarer turret cleared Grasslands waves 15, 65, 99 and 100 in the real wave code (321 runs, at night, from the roof and the ground).
+- **Reaching everybody:** what works along the ground also reaches a flyer above it (`TurretActs` touches). Chess Master and Pop-Up Book go up over their own roof when most hover there
+  (`Util.ActAim` Over, Thick), the Tornado Jar climbs over its own building (`castle/turrets/over-the-roof.jpg`).
+- The trait Explosive on a new turret: +10% damage and blasts 30% wider (`Traits` Act, `Stats.Blast`). `TurretPower.Placed` ranks a grown Dragon Egg by what it has grown to.
+- Tools: `tools/balance/act_fit.py`, `act_share.luau`; `tools/turrets/replay.luau`.
 - `Util.ItemCatalog`: with the switch on the 88 old turrets are only in `ItemCatalog.Old`, so every list, roll, bag and admin tab treats them as removed items; `StandIn(id, world)`
   = the turret of that world with the nearest odds.
 - Saves: `RemovedItemsVersion` 3 (only with the switch on) clears them from checkpoint bags, the Index and the rarest pull. Old turrets STANDING in a checkpoint come back as their

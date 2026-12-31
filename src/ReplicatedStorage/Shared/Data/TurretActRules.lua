@@ -7,10 +7,10 @@ return {
 	--   DPS = Balance.BaseDps x Chance ^ Exponent x TierDpsMult x FireRateMult x DamageMult (Data.TurretRoles.Balance, as
 	--         before) x Crowd[tier] x Soft
 	Dps = {
-		-- what the old turrets of each tier did in a crowd over their single-target DPS (tools/turrets/dps_table.luau old),
-		-- smoothed, so the game's balance stays where it was
-		Crowd = { Common = 1.3, Uncommon = 1.5, Rare = 1.7, Epic = 3, Legendary = 3, Mythic = 3.3, Divine = 4.5,
-			Celestial = 4.7, Cosmic = 5, Infinite = 7 },
+		-- fitted (tools/balance/act_fit.py; nobody edits them by hand): the best new turrets of a bag do as much to a horde as
+		-- the best old ones did by the balance model's count, and a rarer turret always has more DPS
+		Crowd = { Common = 1.9, Uncommon = 2.2, Rare = 2.5, Epic = 4.1, Legendary = 4.2, Mythic = 4.9, Divine = 5.6,
+			Celestial = 6.2, Cosmic = 6.2, Infinite = 6.2 },
 		Soft = { Hold = 0.75, Move = 0.9 }, -- turrets that hold or move monsters (Act.Tags) hit softer
 	},
 
