@@ -3,9 +3,12 @@
 -- through its time runs home, and what it had left goes back into the purse.
 -- Shows: Hop(chicken's number, from the hatch, to the ground, seconds); Run(number, from, a monster or its home, studs a second,
 -- seconds it stays out at most) for every new way (Services.TurretHelpers); Egg(number, where, seconds till it goes off); Bang(where, how wide, hits).
+-- An egg beside a monster that somebody else set on fire (t:FireAt, only with GameConfig.Combos) goes off at once, and harder.
 -- Piloted (Act.Pilot) the hens run a line the pilot draws (t.Trail) and leave an egg at each of its points.
 -- Shows: Rush(the points of the line, seconds until they are at the first, seconds along it); Crack(monsters it hits, seconds from bang to bang).
-local PilotMath = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMath)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local PilotMath = require(Shared.Util.PilotMath)
+local HOT = require(Shared.Data.Combos).SetOff.Food
 local V3 = Vector3.new
 local ChickenCoop = {}
 
@@ -25,8 +28,11 @@ function ChickenCoop.Act(t)
 		end,
 		OnFall = function(h)
 			local at = h.At
-			t:Show("Egg", h.No, at, A.Fuse)
-			t:Later(A.Fuse, function()
+			local fuse = t:FireAt(at, HOT.Reach) and HOT.Fuse or A.Fuse
+			t:Show("Egg", h.No, at, fuse)
+			t:Later(fuse, function()
+				local fire = t:FireAt(at, HOT.Reach)
+				if fire then t:Cooked(fire, at, A.Blast, shot.Left) end
 				local n = t:Blast(at, A.Blast, shot.Left, { Shot = shot, Kind = "Egg" })
 				t:Done(shot)
 				t:Show("Bang", at, A.Blast, n)
@@ -69,6 +75,13 @@ local function crack(t, L, now)
 	L.Shot.Of = math.max(on, 1)
 	L.Each = L.Shot.Total / math.max(on, 1)
 	t:Show("Crack", on, P.Chain)
+	for _, at in ipairs(L.Eggs) do -- (the first of them that lies beside a fire)
+		local fire = t:FireAt(at, HOT.Reach)
+		if fire then
+			t:Cooked(fire, at, P.Radius + P.Gap, L.Shot.Total)
+			break
+		end
+	end
 	if p.Playing then p:Score(on / math.clamp(there, 1, P.Full), on > 0 and P.Score.Hit or P.Score.Miss) end
 end
 
