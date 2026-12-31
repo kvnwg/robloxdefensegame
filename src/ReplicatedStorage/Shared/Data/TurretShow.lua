@@ -22,7 +22,15 @@ return {
 
 	-- What the server writes on a monster (docs/design-review/castle/TURRET-BUILD.md, "Show messages"). The only place these
 	-- names are written on the client.
-	Attr = { Kind = "HoldKind", Until = "HoldUntil", Shrug = "ShrugAt", Burn = "BurnUntil", Soak = "SoakUntil" },
+	Attr = { Kind = "HoldKind", Until = "HoldUntil", Shrug = "ShrugAt", Burn = "BurnUntil", Soak = "SoakUntil",
+		Tiny = "TinyUntil", TinyTo = "TinyTo" }, -- (shrunk until then, to this share of its size)
+
+	-- Shrunk monsters (Controllers.TurretFx.Tiny)
+	Tiny = {
+		Seconds = 0.42, Wobble = 9, -- how long it takes, down and up again, and how much it wobbles
+		Hz = 24, MaxAFrame = 8,     -- changes of size: a monster's a second, all monsters' a frame
+		Radius = 150,               -- farther from the camera than this it is one change
+	},
 
 	-- How held monsters look (Controllers.TurretFx.Held). Times in seconds, lengths x the monster's size, angles in degrees.
 	Held = {
@@ -33,6 +41,7 @@ return {
 		BackSeconds = 0.5,          -- the tumble it comes back with
 		BackHigh = 1.6,
 		LandSeconds = 0.45,         -- one a show carried to the end gets up again
+		Upside = { High = 14, Fall = 0.35 }, -- falling up (Snow Globe): studs; how much of the time each fall takes
 		ShrugSeconds = 0.35, ShrugBy = 0.13,
 		Marks = 14, MarkHz = 4, MarkRadius = 120, -- burning and soaked monsters: how many, how often, how near
 	},

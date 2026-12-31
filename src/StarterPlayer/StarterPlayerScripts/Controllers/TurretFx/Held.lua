@@ -1,19 +1,21 @@
 -- TurretFx Held: a monster that something holds has to look held (user request 2026-12-31: turrets make monsters dance, slip,
 -- fall asleep ...). The server writes the kind and until when on the monster (Data.TurretShow.Attr); this poses it:
 --   Dance (to a beat all dancers share, four styles), Slip (on its back, feet in the air), Sleep, Stuck (pulls at its feet),
---   Float (hangs in the air, paddling), Shake, Bell (dazed), Dizzy, Freeze; a kind it doesn't know looks Stuck.
+--   Float (hangs in the air, paddling), Shake, Bell (dazed), Dizzy, Freeze, Upside (falls up, bumps its head, falls down); a
+--   kind it doesn't know looks Stuck.
 --   Gone: eaten, lifted, binned. The model is hidden and comes back with a tumble and a puff where the server puts it. It is
 --   shown again when the time passes, the attribute goes, or after GoneMax seconds, whatever happens (not when it dies in there).
 --   A show may draw it meanwhile (Held.Carry, s:Carry): hanging on a hook, flying through the air, half in a mouth. It is the
 --   monster itself, bent there from its Root, which the server leaves where it was until it comes back.
 --   ShrugAt: it shook a hold off (a short shake), so it doesn't look like a bug.
--- Also small flames on burning monsters and drips on soaked ones. EnemyAnimController asks Of / Body / Joint for every
+-- Also small flames on burning monsters, drips on soaked ones, and shrunk ones (TurretFx.Tiny). EnemyAnimController asks Of / Body / Joint for every
 -- monster it poses; monsters nothing holds cost one table look-up there.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Show = require(RS.Shared.Data.TurretShow)
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
+local Tiny = require(script.Parent.Tiny)
 
 local CFG, ATTR = Show.Held, Show.Attr
 local ANG, CF = CFrame.Angles, CFrame.new
@@ -122,6 +124,24 @@ POSES.Freeze = {
 	Joint = function(_, j) return j.V end, -- stiff as it was
 }
 
+-- down is up: it falls up, turning over, stands there on its head's height with its feet to the sky, and falls down again
+POSES.Upside = {
+	Whole = true, After = "Land", -- (no easing in and out: it starts and ends on the ground; then it lies there for a moment)
+	Body = function(h, t, s, now)
+		local U = CFG.Upside
+		local fall = U.Fall * math.max(h.Until - h.From, 0.05)
+		local up, down = clamp(t / fall, 0, 1), clamp((h.Until - now) / fall, 0, 1)
+		local high = math.min(up * up, 1 - (1 - down) ^ 2)
+		local since = t - fall
+		if since > 0 and down >= 1 then -- (a bounce, then it drifts there)
+			high -= 0.09 * abs(sin(since * 9)) * math.max(1 - since * 2, 0) + 0.02 * (1 + sin(since * 4 + h.Style))
+		end
+		local over = up * up * (3 - 2 * up)
+		return CF(0, (U.High - h.Style * 0.5) * high, 0) * about(h, ANG(PI * over * (h.Turn > 0 and 1 or -1) + rad(14) * sin(t * 6 + h.Style) * over, 0, rad(16) * sin(t * 4.3 + h.Style) * over))
+	end,
+	Joint = function(_, j, _, t) return 0.95 * sin(t * 13 + j.Ph * 1.3) end,
+}
+
 -- it comes back: thrown up and over, and lands on its feet
 POSES.Back = {
 	Body = function(h, t, s)
@@ -172,7 +192,7 @@ function Held.Of(model)
 end
 
 local function weight(h, now: number): number
-	if h.Kind == "Back" or h.Kind == "Land" then return 1 end
+	if h.Kind == "Back" or h.Kind == "Land" or h.Pose and h.Pose.Whole then return 1 end
 	return math.min(clamp((now - h.From) / CFG.In, 0, 1), clamp((h.Until - now) / CFG.Out, 0, 1))
 end
 
@@ -243,6 +263,7 @@ local function record(model)
 	slots += 1
 	local size = tonumber(model:GetAttribute("Scale")) or 1
 	local high = tonumber(model:GetAttribute("RootHeight")) or 1.5 * size -- the Root over the ground
+	local tiny = tonumber(model:GetAttribute("TinyNow")) or 1 -- (shrunk: its joints hang lower)
 	local feet, hang, body = high, CFrame.identity, nil
 	local arms, legs = 0, 0
 	for _, d in ipairs(model:GetDescendants()) do
@@ -252,6 +273,7 @@ local function record(model)
 			if string.find(d.Name, "Shoulder") then arms += 1 elseif anim == "Swing" then legs += 1 end
 		end
 	end
+	size, high = size * tiny, high * tiny
 	if model:GetAttribute("Rig") == "Fly" then feet, high = size, size end -- (it only sags a little: it stays in the air)
 	return { Model = model, Off = {}, Hang = hang, Body = body, Size = size, Style = slots % 4 + 1, Turn = slots % 2 == 0 and 0.5 or -0.5, Feet = feet,
 		Mid = math.max(high - feet, 0), Long = tonumber(model:GetAttribute("Radius")) or size, Quad = arms == 0 and legs >= 4 }
@@ -282,6 +304,11 @@ local function finish(h, now: number)
 		h.Kind, h.Pose, h.From, h.Until, h.Seen = kind, POSES[kind], now, now + CFG[kind .. "Seconds"], nil
 		carries[h.Model] = nil
 		if kind == "Back" then puff(h) end
+		return
+	end
+	local after = h.Pose and h.Pose.After
+	if after and now >= h.Until - 0.1 then
+		h.Kind, h.Pose, h.From, h.Until = after, POSES[after], now, now + CFG[after .. "Seconds"]
 		return
 	end
 	h.Kind, h.Pose = nil, nil
@@ -372,6 +399,7 @@ function Held.Step(dt: number)
 			end
 		end
 	end
+	Tiny.Step(workspace:GetServerTimeNow())
 	markAcc += dt
 	if markAcc >= 1 / CFG.MarkHz then
 		markAcc = 0
@@ -390,14 +418,17 @@ function Held.Watch(model)
 	for _, name in ipairs({ ATTR.Burn, ATTR.Soak }) do
 		table.insert(list, model:GetAttributeChangedSignal(name):Connect(function() readMarks(model) end))
 	end
+	table.insert(list, model:GetAttributeChangedSignal(ATTR.Tiny):Connect(function() Tiny.Read(model) end))
 	Held.Read(model)
 	readMarks(model)
+	Tiny.Read(model)
 end
 
 function Held.Unwatch(model)
 	for _, c in ipairs(watching[model] or {}) do c:Disconnect() end
 	watching[model] = nil
 	marked[model] = nil
+	Tiny.Drop(model)
 	drop(model)
 end
 

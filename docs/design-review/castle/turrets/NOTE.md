@@ -97,3 +97,46 @@ scripts outside Studio. **Not seen in Studio yet**, and not heard: the sounds ar
 - The slip on the peel and the glove's throw move the real monster; what it does with its body meanwhile (falling over, legs up) is the
   engine's pose, seen here on stand-in goblins only.
 - Jack hangs low over the crowd: from the side the front monsters cover his chin.
+
+# Eight more: six Mythics and two Divines (2026-12-31)
+`group-2b.jpg` (real sizes beside a Common, the phone, from the wall, the first two fights) and `group-2b-2.jpg` (the other six fights): Dice
+Thrower, Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Grave Digger, Ghost Train and Snow Globe, from the game's own scripts
+outside Studio. **Not seen in Studio yet**, and not heard.
+
+## Is it another league than a Common?
+- Standing still: the five Commons so far are 5 to 7.5 studs tall and stand on the bare ground. These Mythics are 9 to 12.5 studs, on a
+  gold and red foot with stones, with a scene of their own on it (a board game, a study, a graveyard). The Ghost Train is 15 studs tall and
+  the Snow Globe 11.7, but wider than all the others, on a gold and white foot.
+- In a fight: a Common slaps one spot. A Mythic's show is as wide as the lane (the fist, the wave, the shovel, the light). A Divine does
+  something to the whole lane: a railway through all of it, a globe as big as a house over it.
+- On the phone each has its own outline: cup, poster, big shoulders and turban, duck, lamp shade, top hat and shovel, clock tower, globe.
+
+## What the rounds changed
+- **Dice Thrower.** 1: purple too dark, the gold band broke through the staves, the fire looked like one dented box: brighter, wider,
+  fire of many cubes. 2: kept. 3 (a 1 and a 6 looked at on their own): the six is a show; the 1 was a grey disc nobody would see:
+  a sad little cloud that rises, stops and sinks, and the one dot burns out grey.
+- **Wanted Poster.** 1: the sheriff was thin, his guns two gold planks, his shots pale: bigger, real revolvers, thick golden traces that jump
+  on, high noon with a tumbleweed. 2: bigger, he hid half the word: the poster hangs higher. 3 (from the wall): its back was one blank gold
+  board: paper in a frame on two crossed beams.
+- **Genie Lamp.** 1: the lamp was a stack of coins, he was slim: a real belly and spout, broad shoulders. 2: his golden players were small:
+  bigger. 3: from the lane the fist was a pile of pink boxes, then, with round rings, a layer cake: gaps between the fingers, knuckles that
+  stick out, a cuff with a stone, a wrist of round puffs of smoke.
+- **Giant Bathtub.** 1: the shower stuck in the duck's head, and the duck stayed at the wall while its wave rolled off (an error): it rides
+  on the crest and grows to twice its size. 2 (phone): the wave was drawn wider than it hits: fitted.
+- **Shrink Lamp.** 1: bulb and lining white on white, green light on green grass: rings in the shade, yellow-green light, a white ring that
+  falls in on them. 2 (phone, a player running about among them): kept. 3 (from the wall): the lower book flickered: put right.
+- **Grave Digger.** 1: coat too dark, the cross looked like a visor, and the dead were lost in the crowd: a third bigger, a green heart, a
+  ring under each, a shaft of light where one climbs out. 2 (close, phone): kept.
+- **Ghost Train.** 1: bare sides, and the passengers' caps hid them from above: columns, side windows, smaller caps. 2 (from the wall): a blank
+  clock, a black hole, a wagon stuck out of the back: a clock face and a ticket window there, wagons drawn from the mouth on.
+- **Snow Globe.** 1: milky glass, icicles like tape, snow patches like paper: clearer, a snowflake seal instead, softer patches. 2 (close,
+  phone, from the wall): kept. 3: the glints on the big glass looked like loose slabs in the air: gone.
+
+## Known
+- Only 30% of the living monsters can be held at once (Data.Grit): in the Snow Globe some fall up and the rest stand in it and look on.
+- From the lane the genie's wrist of smoke is a little like ice cream (seen in still pictures only).
+- These eight were looked at from the wall, where the player stands, which found faults in three of them. The groups before were not.
+
+## Still to look at in Studio
+Real monsters made small (union parts, moving pictures on their joints) and what that costs with 40 of them; the big glass globe over a real
+horde (many see-through parts in front of each other); the train's frame time; how it feels to stand under the globe; every sound.

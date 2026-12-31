@@ -3,6 +3,7 @@
 -- TurretFx, the shows and the real EnemyAnimController. Run from the repo root:
 --   lune run tools/turrets/show_tests.luau        all of it (2 minutes), or in 4 parts at the same time (each half a minute):
 --   for i in 1 2 3 4; do lune run tools/turrets/show_tests.luau $i/4 & done; wait
+--   lune run tools/turrets/show_tests.luau <Id> [Id ...]    G for these turrets only
 --   A. messages: unknown turrets and names are skipped, one bad message doesn't stop the rest
 --   B. the first three shows with their act's messages: no warning, everything comes down again, no Instance made once warm
 --   C. one BulkMoveTo a frame for all turrets; far ones less often, ones out of view not at all
@@ -23,6 +24,9 @@ local Rules = W.Shared("Data", "TurretActRules")
 
 local PART, PARTS = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
 PART, PARTS = tonumber(PART), tonumber(PARTS)
+local ONLY = not PART and {} or nil -- (Ids: only their part of G)
+for _, id in ipairs(ONLY and process.args or {}) do ONLY[id] = true end
+PART, PARTS = PART or 1, PARTS or 1
 local pass, fail = 0, 0
 local function check(name, cond, detail)
 	if cond then pass += 1 return end
@@ -230,7 +234,7 @@ do
 		m:SetAttribute("HoldUntil", W.Now + seconds)
 		m:SetAttribute("HoldKind", kind)
 	end
-	for _, kind in ipairs({ "Dance", "Slip", "Sleep", "Stuck", "Float", "Shake", "Bell", "Dizzy", "Freeze", "SomethingNew" }) do
+	for _, kind in ipairs({ "Dance", "Slip", "Sleep", "Stuck", "Float", "Shake", "Bell", "Dizzy", "Freeze", "Upside", "SomethingNew" }) do
 		local m = W.Monster(V(0, 0, -10))
 		run(0.2)
 		local body = m:FindFirstChild("Body")
@@ -283,6 +287,32 @@ do
 	m.Parent = nil
 	run(0.1)
 	check("one that died in there stays hidden", not shown(m) and W.Held.Of(m) == nil)
+
+	-- shrunk (TurretFx.Tiny): small, its feet on the ground, and as big as before when the time is up
+	for _, size in ipairs({ 1, 3 }) do
+		local t = W.Monster(V(0, 0, -10), 0, { Size = size })
+		run(0.2)
+		local leg, head = t:FindFirstChild("Leg"), t:FindFirstChild("Head")
+		local function sole() return leg.CFrame.Position.Y - leg.Size.Y / 2 end
+		local tall, low = head.CFrame.Position.Y, sole()
+		t:SetAttribute("TinyTo", 0.36)
+		t:SetAttribute("TinyUntil", W.Now + 1.5)
+		run(1)
+		check("tiny: " .. size .. " is small", math.abs(head.CFrame.Position.Y / tall - 0.36) < 0.05, head.CFrame.Position.Y / tall)
+		check("tiny: its feet are on the ground", math.abs(sole() - low) < 0.15 * size, sole())
+		check("tiny: its walk knows", t:GetAttribute("TinyNow") and math.abs(t:GetAttribute("TinyNow") - 0.36) < 0.01, t:GetAttribute("TinyNow"))
+		hold(t, "Slip", 0.4)
+		run(0.3)
+		check("tiny: held while it is small, near the ground", head.CFrame.Position.Y < 0.6 * tall and head.CFrame.Position.Y > -0.1, head.CFrame.Position.Y)
+		run(1)
+		check("tiny: big again", math.abs(head.CFrame.Position.Y / tall - 1) < 0.06 and t:GetAttribute("TinyNow") == nil and next(W.Tiny.List) == nil, head.CFrame.Position.Y / tall)
+		t:SetAttribute("TinyUntil", W.Now + 9)
+		run(0.6)
+		t:SetAttribute("TinyUntil", nil)
+		run(0.6)
+		check("tiny: the server ends it", math.abs(head.CFrame.Position.Y / tall - 1) < 0.06, head.CFrame.Position.Y / tall)
+		t:Destroy()
+	end
 
 	local s = W.Monster(V(0, 0, -10))
 	run(0.2)
@@ -386,8 +416,8 @@ do
 	local acts = fs.readDir("src/ServerScriptService/Services/Acts")
 	table.sort(acts)
 	for n, f in ipairs(acts) do
-		if n % PARTS ~= PART % PARTS then continue end -- (each part takes its share of the turrets)
 		local id = f:match("^(%w+)%.lua$")
+		if ONLY and not ONLY[id] or n % PARTS ~= PART % PARTS then continue end -- (each part takes its share of the turrets)
 		local show = fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretShows/" .. id .. ".lua") and W.Require("TurretShows." .. id)
 		if not show then print("(" .. id .. " has an act and no show yet)") continue end
 		for i, high in ipairs({ 9, 0, 9 }) do -- (the third time a lone boss: what does it do with what is too heavy?)

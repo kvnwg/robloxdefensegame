@@ -184,18 +184,32 @@ if real then S.wall, S.light = wall, { 0, 4, -14, 46 } end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
 if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
+-- CAM="x,y,z": the camera stands there (CAM="9,19,24" = what the player on the wall sees)
+local stands = process.env.CAM and process.env.CAM:split(",")
+if stands then S.cam = { tonumber(stands[1]), tonumber(stands[2]), tonumber(stands[3]) } end
 W.Camera.CFrame = roblox.CFrame.lookAt(V(table.unpack(S.cam)), V(table.unpack(S.at)))
 W.Camera.FieldOfView = S.fov
 local onStep
 if real then
+	-- RUN="26": the player runs about so many studs in front of the wall
 	-- AWAY="1-2.5,4-5.5": in these seconds the camera looks the other way (Garden Gnomes), and the server is told so
 	local away = {}
 	for a, b in (process.env.AWAY or ""):gmatch("([%d.]+)%-([%d.]+)") do table.insert(away, { tonumber(a), tonumber(b) }) end
 	local here = W.Camera.CFrame
 	local there = here * CF(0, 0, 0) * roblox.CFrame.Angles(0, PI, 0)
 	local step, R = require("./replay")(W, real, { Height = high, Health = tonumber(process.env.HEALTH),
-		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.BOSS) })
+		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
+		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN) })
 	onStep = function(t, dt)
+		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
+			R.Said = R.Got[process.env.SAY]
+			local what = {} -- (its numbers and words)
+			for i = 3, 10 do
+				local v = R.Last and R.Last[i]
+				if type(v) == "number" or type(v) == "string" then table.insert(what, type(v) == "number" and string.format("%.3g", v) or v) end
+			end
+			print(string.format("%s at %.2f (%s)", process.env.SAY, t, table.concat(what, " ")))
+		end
 		if #away > 0 then
 			local off = false
 			for _, a in ipairs(away) do off = off or t >= a[1] and t < a[2] end

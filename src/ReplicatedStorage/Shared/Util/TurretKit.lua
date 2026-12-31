@@ -103,6 +103,19 @@ function TurretKit:At(x: number, y: number, z: number): (number, number, number)
 	return o.X + (x - o.X) * o.F, o.Y + (y - o.Y) * o.F, o.Z + (z - o.Z) * o.F
 end
 
+-- Everything written after this comes out turned about the point x, y, z (parts, groups with their axes, the muzzle); k:Tilt()
+-- ends it. Write a cup standing upright, then lean the whole of it. Degrees, as in o.rx, o.ry, o.rz.
+function TurretKit:Tilt(x: number?, y: number?, z: number?, rx: number?, ry: number?, rz: number?)
+	self.Tilted = x and CFrame.new(x, y, z) * CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0)) * CFrame.new(-x, -y, -z) or nil
+end
+-- ... and turned on by ry degrees about the leaning upright through that point (the staves of a leaning cup)
+function TurretKit:Turn(x: number, y: number, z: number, ry: number)
+	self.Tilted = (self.Tilted or CFrame.identity) * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(ry), 0) * CFrame.new(-x, -y, -z)
+end
+function TurretKit:Lean(cf: CFrame): CFrame
+	return CFrame.new(0, self.Y0, 0) * (self.Tilted and self.Tilted * cf or cf)
+end
+
 -- One part. size is what you see; axis (discs) = the way its flat faces look.
 -- o = { rx, ry, rz (degrees, about its own middle), mat (Enum.Material), glow (true: Neon), transp, refl, solid, shadow }
 local AXIS = { Y = CFrame.Angles(0, 0, math.pi / 2), X = CFrame.new(), Z = CFrame.Angles(0, math.pi / 2, 0) }
@@ -114,10 +127,11 @@ local function make(self, class, shape, group, name, x, y, z, size, colour, o, a
 	x, y, z = self:At(x, y, z)
 	if self.Zoomed then size *= self.Zoomed.F end
 	p.Size = size
-	local cf = CFrame.new(x, y + self.Y0, z)
+	local cf = CFrame.new(x, y, z)
 	if o.rx or o.ry or o.rz then
 		cf *= CFrame.Angles(math.rad(o.rx or 0), math.rad(o.ry or 0), math.rad(o.rz or 0))
 	end
+	cf = self:Lean(cf)
 	p.CFrame = axis and cf * axis or cf
 	p.Color = self:Shade(colour)
 	p.Material = o.glow and NEON or o.mat or SP
@@ -292,8 +306,9 @@ function TurretKit:Group(name: string, parent: string?, x: number, y: number, z:
 	m.Name = name
 	m:SetAttribute("Group", true)
 	x, y, z = self:At(x, y, z)
-	local cf = CFrame.new(x, y + self.Y0, z)
+	local cf = CFrame.new(x, y, z)
 	if turn then cf *= CFrame.Angles(math.rad(turn.rx or 0), math.rad(turn.ry or 0), math.rad(turn.rz or 0)) end
+	cf = self:Lean(cf)
 	if not self.Loose then
 		local a = Instance.new("Attachment")
 		a.Name = "Pivot_" .. name
@@ -317,7 +332,7 @@ end
 -- Where its shots leave (at rest).
 function TurretKit:Muzzle(x: number, y: number, z: number)
 	x, y, z = self:At(x, y, z)
-	self.MuzzleAt = Vector3.new(x, y + self.Y0, z)
+	self.MuzzleAt = self:Lean(CFrame.new(x, y, z)).Position
 end
 
 -- Only for a turret that glows by nature (a lamp, lava, a disco ball). One a turret at most.

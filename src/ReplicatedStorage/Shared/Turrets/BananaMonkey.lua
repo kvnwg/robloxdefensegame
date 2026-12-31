@@ -15,6 +15,7 @@ return {
 		-- its own numbers
 		FlySpeed = 55, FlyMin = 0.45, -- studs a second in the air, and the shortest flight
 		Splat = 2.6,          -- studs round where it lands
+		Grab = 6,             -- studs round where a gunner points: a monster in there gets it
 		Part = 0.6,           -- the share of a banana that hits at once; the rest waits in the peel
 		EatEvery = 3, EatPart = 0.35, -- every third it eats first: the peel alone splats less and slips more
 		Munch = 0.45,         -- seconds it chews

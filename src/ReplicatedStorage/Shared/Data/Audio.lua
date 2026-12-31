@@ -263,6 +263,73 @@ Audio.Sfx = {
 	FlingThrow   = { Id = id(137418155440140), Volume = 0.6, Speed = 1.8, Pitch = 0.05, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: let go
 	FlingLand    = { Id = id(1837830640), Volume = 0.5, Speed = 1.25, Pitch = 0.05, Gap = 0.15, Layer = "FishDust" }, -- BOOM-Mid Boom 04 (APM), fast: it lands in the pack
 
+	-- group 2b (2026-12-31): Dice Thrower, Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Grave Digger, Ghost Train, Snow Globe.
+	-- Need a listen too
+	DiceRattle   = { Id = id(9119912427), Volume = 0.4, Speed = 2.1, Pitch = 0.2, Gap = 0.05, Layer = "DiceShake" }, -- Table Impact Drop (PSE), very fast: a die in a cup
+	DiceShake    = { Id = id(9116785204), Volume = 0.4, Speed = 0.8, Pitch = 0.08, Gap = 0.2 },      -- Metal Ratchet Small Ratchet Clicks (PSE), low: rattle, rattle
+	DiceThrow    = { Id = id(137081214744553), Volume = 0.6, Speed = 0.7, Pitch = 0.05, Gap = 0.2 }, -- whoosh, low: out it goes
+	DiceLand     = { Id = id(1837830640), Volume = 0.6, Speed = 1.15, Pitch = 0.05, Gap = 0.15, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): as heavy as it looks
+	DiceBang     = { Id = id(138533090376585), Volume = 0.5, Pitch = 0.04, Gap = 0.05, Pool = 6 },   -- Explosion Blast Impact Boom: each one a little higher
+	DicePuff     = { Id = id(9125640290), Volume = 0.6, Speed = 0.55, Gap = 0.2 },                   -- Magic Poofs (PSE), low: one sad puff
+	DiceAgain    = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Gap = 0.3 },                   -- Roblox_UI_Cute_Pop: a six, again!
+	WantedShot   = { Id = id(9117399569), Volume = 0.34, Speed = 0.9, Pitch = 0.08, Gap = 0.05 },    -- Pistol Single Shots 1 (PSE): bang
+	WantedPing   = { Id = id(9125819208), Volume = 0.16, Speed = 2.3, Pitch = 0.2, Gap = 0.12 },     -- Robot Impact Metal Clangs (PSE), very high: ricochet
+	WantedNoon   = { Id = id(81975878080511), Volume = 0.8, Speed = 0.5, Gap = 0.5 },                -- VC spin chime 5, slowed: the clock strikes noon
+	WantedBang   = { Id = id(118395612976324), Volume = 0.3, Speed = 1.7, Pitch = 0.1, Gap = 0.05, Pool = 6 }, -- Cannon Blast, fast: he means it
+	WantedNew    = { Id = id(9114026047), Volume = 4, Speed = 1, Gap = 0.3 },                        -- Date Stamp Big Office Impact (PSE): stamped, WANTED
+	WantedPaid   = { Id = id(9121189379), Volume = 3, Speed = 0.9, Gap = 0.3, Layer = "Sell" },      -- coins clinking + Cash Register: the reward
+	GenieWish    = { Id = id(9116394545), Volume = 3, Speed = 1.05, Gap = 0.5, Layer = "GeniePoof" }, -- Magic Glows chiming hits (PSE): your wish is my command
+	GeniePoof    = { Id = id(9125640290), Volume = 0.5, Speed = 0.75, Pitch = 0.1, Gap = 0.1 },      -- Magic Poofs (PSE), low: out of thin air
+	GenieRise    = { Id = id(1837834264), Volume = 0.35, Speed = 5, Gap = 0.3 },                     -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: it comes down (its stop meets the landing)
+	GenieFist    = { Id = id(1837830640), Volume = 0.9, Speed = 0.9, Pitch = 0.04, Gap = 0.2, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): the fist
+	GenieClang   = { Id = id(9125819208), Volume = 0.6, Speed = 0.72, Pitch = 0.1, Gap = 0.06, Pool = 5 }, -- Robot Impact Metal Clangs (PSE), low: an anvil
+	GenieWhirl   = { Id = id(137081214744553), Volume = 0.3, Speed = 1.45, Pitch = 0.1, Gap = 0.12 }, -- whoosh, fast: two swords go round
+	GenieClap    = { Id = id(9113225986), Volume = 0.5, Speed = 1.1, Pitch = 0.06, Gap = 0.12 },     -- Axe Impact Thuddy Hits (PSE): CLAP
+	TubBlow      = { Id = id(15675055424), Volume = 0.3, Speed = 1.25, Pitch = 0.15, Gap = 0.2 },    -- Roblox_UI_Cute_Pop: bubbles float off
+	TubPop       = { Id = id(72264591133889), Volume = 0.3, Speed = 1.7, Pitch = 0.2, Gap = 0.05, Pool = 5 }, -- ui-pop-sound, high: a bubble pops
+	TubTip       = { Id = id(9125819208), Volume = 0.4, Speed = 0.55, Gap = 0.3 },                   -- Robot Impact Metal Clangs (PSE), very low: the tub groans over
+	TubPour      = { Id = id(137418155440140), Volume = 0.7, Speed = 1.3, Gap = 0.3 },               -- WX_Wind_Gust_Strong_02, fast: the water goes over the edge
+	TubWave      = { Id = id(137418155440140), Volume = 0.9, Speed = 0.8, Gap = 0.5, Layer = "FrogSplat" }, -- WX_Wind_Gust_Strong_02, low: here comes the wave
+	TubSplash    = { Id = id(9125640290), Volume = 0.45, Speed = 0.65, Pitch = 0.12, Gap = 0.08 },   -- Magic Poofs (PSE), low: splash
+	TubQuack     = { Id = id(9113980319), Volume = 0.7, Speed = 3.1, Pitch = 0.06, Gap = 0.2 },      -- Giant Crab Monster Roar Growl 1 (PSE), very fast: QUACK
+	TubSquash    = { Id = id(1837830640), Volume = 0.6, Speed = 1.4, Gap = 0.2, Layer = "TubSqueak" }, -- BOOM-Mid Boom 04 (APM), fast: a very big duck comes down
+	TubSqueak    = { Id = id(72264591133889), Volume = 0.6, Speed = 0.7, Gap = 0.2 },                -- ui-pop-sound, low: and squeaks
+	TubPlop      = { Id = id(15675055424), Volume = 0.5, Speed = 0.6, Gap = 0.3 },                   -- Roblox_UI_Cute_Pop, low: plop, back in the tub
+	ShrinkClick  = { Id = id(15675032796), Volume = 0.6, Speed = 0.7, Gap = 0.3 },                   -- Roblox_UI_Small_Click, low: the lamp goes on, or off
+	ShrinkZap    = { Id = id(120147902163457), Volume = 0.34, Speed = 0.6, Pitch = 0.08, Gap = 0.12, Layer = "ShrinkDown" }, -- Retro Pew, slowed: a shrink ray
+	ShrinkDown   = { Id = id(9116394545), Volume = 1.2, Speed = 1.7, Pitch = 0.1, Gap = 0.2 },       -- Magic Glows chiming hits (PSE), fast: down to nothing
+	ShrinkPop    = { Id = id(15675055424), Volume = 0.3, Speed = 1.6, Pitch = 0.2, Gap = 0.08 },     -- Roblox_UI_Cute_Pop, high: one is small
+	ShrinkSqueak = { Id = id(72264591133889), Volume = 0.6, Speed = 2.1, Pitch = 0.2, Gap = 0.05, Pool = 5 }, -- ui-pop-sound, very high: squeak, underfoot
+	ShrinkFizz   = { Id = id(9125640290), Volume = 0.14, Speed = 1.7, Pitch = 0.2, Gap = 0.35 },     -- Magic Poofs (PSE), fast, soft: the light burns
+	DigSwing     = { Id = id(137081214744553), Volume = 0.6, Speed = 0.55, Pitch = 0.05, Gap = 0.2 }, -- whoosh, very low: the shovel comes round
+	DigWhack     = { Id = id(9125819208), Volume = 0.7, Speed = 0.8, Pitch = 0.1, Gap = 0.2, Layer = "LogThud" }, -- Robot Impact Metal Clangs (PSE): CLANG
+	DigScoop     = { Id = id(9119912427), Volume = 0.6, Speed = 0.7, Pitch = 0.08, Gap = 0.2 },      -- Table Impact Drop (PSE), low: into the earth
+	DigFling     = { Id = id(137081214744553), Volume = 0.45, Speed = 0.9, Pitch = 0.06, Gap = 0.2 }, -- whoosh: a gravestone goes
+	DigSmash     = { Id = id(1837830640), Volume = 0.6, Speed = 1.25, Pitch = 0.06, Gap = 0.15, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM), fast: and lands
+	DigRise      = { Id = id(9114858583), Volume = 0.7, Speed = 0.6, Gap = 0.3, Layer = "DigGroan" }, -- Ice Crackle Large Block Cracks (PSE), low: the earth opens
+	DigGroan     = { Id = id(9113980319), Volume = 0.35, Speed = 0.75, Pitch = 0.08, Gap = 0.3 },    -- Giant Crab Monster Roar Growl 1 (PSE), low: somebody gets up
+	DigClaw      = { Id = id(9119912427), Volume = 0.2, Speed = 2.6, Pitch = 0.25, Gap = 0.08, Pool = 5 }, -- Table Impact Drop (PSE), very fast: bones
+	DigRest      = { Id = id(9119912427), Volume = 0.4, Speed = 1.8, Pitch = 0.2, Gap = 0.1, Layer = "GeniePoof" }, -- the same: they fall to bits
+	DigCaw       = { Id = id(9113980319), Volume = 0.16, Speed = 2.5, Pitch = 0.1, Gap = 2 },        -- Giant Crab Monster Roar Growl 1 (PSE), very fast, soft: his crow
+	TrainHorn    = { Id = id(6875748361), Volume = 0.55, Speed = 1.9, Gap = 0.5, Layer = "TrainHorn2" }, -- Viking War Horn, fast: HOOOT
+	TrainHorn2   = { Id = id(6875748361), Volume = 0.4, Speed = 2.4, Gap = 0.5 },                    -- the same, a third higher: a train has two
+	TrainTrack   = { Id = id(9125819208), Volume = 0.12, Speed = 1.9, Pitch = 0.1, Gap = 0.05, Pool = 5 }, -- Robot Impact Metal Clangs (PSE), high: rail after rail
+	TrainOut     = { Id = id(137418155440140), Volume = 0.9, Speed = 1.1, Gap = 0.5, Layer = "LogThud" }, -- WX_Wind_Gust_Strong_02: out of the tunnel
+	TrainChuff   = { Id = id(9125640290), Volume = 0.4, Speed = 0.6, Pitch = 0.06, Gap = 0.08, Pool = 5 }, -- Magic Poofs (PSE), low: chuff, chuff, chuff
+	TrainHit     = { Id = id(9113225986), Volume = 0.4, Speed = 0.9, Pitch = 0.15, Gap = 0.08, Pool = 5 }, -- Axe Impact Thuddy Hits (PSE): run over
+	TrainGone    = { Id = id(9116394545), Volume = 1.6, Speed = 0.7, Gap = 0.5, Layer = "GeniePoof" }, -- Magic Glows chiming hits (PSE), low: gone, as if it never was
+	GhostOut     = { Id = id(1837834264), Volume = 0.1, Speed = 7, Pitch = 0.15, Gap = 0.2 },        -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: whooo
+	GhostBoo     = { Id = id(9125640290), Volume = 0.4, Speed = 1.1, Pitch = 0.2, Gap = 0.08, Pool = 5 }, -- Magic Poofs (PSE): BOO
+	SnowPuff     = { Id = id(9125640290), Volume = 0.4, Speed = 0.9, Pitch = 0.12, Gap = 0.15 },     -- Magic Poofs (PSE): a cloud puffs off
+	SnowFlurry   = { Id = id(137418155440140), Volume = 0.5, Speed = 1.7, Pitch = 0.12, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: and blows
+	GlobeFly     = { Id = id(137081214744553), Volume = 0.8, Speed = 0.42, Gap = 0.5 },              -- whoosh, very low: something huge turns over
+	GlobeLand    = { Id = id(1837830640), Volume = 0.8, Speed = 0.95, Gap = 0.5, Layer = "GlobeGlass" }, -- BOOM-Mid Boom 04 (APM): down it comes
+	GlobeGlass   = { Id = id(9114858583), Volume = 0.6, Speed = 1.35, Pitch = 0.05, Gap = 0.3 },     -- Ice Crackle Large Block Cracks (PSE): glass on stone
+	GlobeUp      = { Id = id(9116394545), Volume = 1.8, Speed = 0.8, Gap = 0.5 },                    -- Magic Glows chiming hits (PSE), low: down is up
+	GlobeBump    = { Id = id(9113225986), Volume = 0.6, Speed = 1.25, Gap = 0.3, Layer = "GlobeTink" }, -- Axe Impact Thuddy Hits (PSE): heads
+	GlobeTink    = { Id = id(9125819208), Volume = 0.3, Speed = 2, Pitch = 0.1, Gap = 0.2 },         -- Robot Impact Metal Clangs (PSE), high: on glass
+	GlobeFall    = { Id = id(1837830640), Volume = 0.8, Speed = 1.15, Gap = 0.5, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): and down again
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot
