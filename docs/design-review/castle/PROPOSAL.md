@@ -4,11 +4,16 @@ User, 2026-12-31: "the structures don't work togther and neither do the turrets,
 "it has to make sense, like a turret that drops logs that roll is increased damage by being higher up", "i want it to
 feel like a gaem where u can actualyl build a sick looking castle with the stuctures u get. if u have to twist the rules
 of how structures get used, how they are rolled, propose them to me". Then, after reading the first version: "but what i
-also want to give the players is freedom. where they can build their unique looking castles as well" (this version).
+also want to give the players is freedom. where they can build their unique looking castles as well". Then: "first, i want
+u to explain to me how it works. how they latch on to eachother, and if i go inside, is there a way to walk through from
+one part to another", "made of voxels and actualyl crumble as they are being destroyed, and then rebuild when they regen",
+"even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on from that
+piece" (this version: "How parts join" and "Cubes" below).
 
-Pictures: `free.jpg` (three players, the same kit), `grow.jpg` (one castle growing through a run) and `combos.jpg` (the
+Pictures: `latch.jpg`, `inside.jpg` and the clip `crumble.mp4` (how it works, in cubes), `free.jpg` (three players, the same kit), `grow.jpg` (one castle growing through a run) and `combos.jpg` (the
 combos). They are concept pictures drawn
-outside the game (`concept/`: `npm i three@0.169`, then `node shot.js`), not screenshots.
+outside the game (`concept/`: `npm i three@0.169`, then `node shot.js` for the brick ones and `node voxel_shot.js` for the cube ones; the
+brick look of the older three is replaced by cubes), not screenshots.
 
 ## Why it feels lame now
 - You may place 3 structures, and each is already a finished building. Nobody can build a castle out of 3 buildings.
@@ -22,11 +27,58 @@ outside the game (`concept/`: `npm i three@0.169`, then `node shot.js`), not scr
 | 2. How much | 3 structures, +1 every 25 waves | castle size: 12 parts, +1 every 2 waves, 60 at the end. The old 3 slots (+1 every 25 waves) become slots for special rooms |
 | 3. What a structure roll gives | one finished building | a **style** (a whole look for every shape, and what its material does) or a special room. Rolling one you have makes the castle a level tougher, so no roll is wasted |
 | 4. Strength and looks | the same thing | apart. Your best roll sets how tough the whole castle is. What each part looks like is your choice |
-| 5. When a part breaks | gone for good | gone until the wave ends; you can put it back in the break. Its place in the castle size stays used until then, so you can't spam walls in a fight |
+| 5. When a part breaks | gone for good | it crumbles cube by cube, stays down until the wave ends, then builds itself back up, free. Its place in the castle size stays used meanwhile, so you can't spam walls in a fight |
 | 6. Where monsters go | straight at you, through whatever is in the way | to your gate, if your walls close. No gate: the weakest wall. So you choose where the fight happens |
 | 7. After the run | the castle is lost | save the design, and put it back up in the next run |
 
 Rolling itself (odds, Luck, tiers, cutscenes) and the turret slots (3, +1 every 25 waves, +1 a rebirth) don't change.
+
+## How parts join (`latch.jpg`, `inside.jpg`)
+**Latching on.** Drag a part near another one. Its ghost jumps flush to the nearest side and turns to line up; green
+means it fits, red means it doesn't. Let go and it clicks on, with a thud and a flash along the seam.
+- Every side of every part joins every other side, in any style. Along a side it slides in 4-stud steps, so parts don't
+  have to be centred.
+- Point at the top of a part to stack on it. It may stick out over the edge by up to half its width.
+- Parts that touch hold together: at corners the doubled posts become one, so there are no gaps and no overlaps.
+- A part needs something under it, or a neighbour it is joined to that stands. When its last support goes, it falls, and
+  what stood on it goes down with it (as stacks do today).
+
+**Walking through.** Yes, from one end to the other and up to the top without going outside:
+
+| Part | Inside |
+|---|---|
+| Room, tower floor, keep | hollow, with a floor |
+| Wall, slanted and round walls | solid, with a walk along the top |
+| Gate | a passage under it and a walk over it; it opens for players, never for monsters |
+| Bridge | you walk over it |
+
+- Two hollow parts side by side: a doorway opens in the shared wall by itself (they must touch over at least 4 studs).
+- One on top of the other: a hatch and a ladder by themselves.
+- A tower beside a wall: a door onto the wall walk. A flat roof is a floor you can walk on.
+- Tap a doorway in a break to wall it up, or to open it again.
+- Doorways never let monsters in. They have to break the part. When a room falls, the doorway of the next room shuts with
+  bars, so the next room still has to be broken too.
+
+(The game already makes doorways and ladders between rooms today, D11 "Ways between rooms". Walls, towers and bridges are
+new.)
+
+## Cubes: crumbling and building back up (`crumble.mp4`)
+- **Everything is cubes,** about 1.5 studs each, like the monsters. A room with its roof is roughly 230 cubes, a wall about 150.
+- **What stands is what's left.** At 60% health, 60% of the cubes stand. They break off nearest to where the part is hit,
+  tumble down, bounce and shrink away. Boss hits and explosions throw out a whole chunk at once.
+- **Nothing floats.** A column goes from its top down. If a turret or another part stands on it, the corner posts and the
+  floor that carry it go last.
+- **It blocks until the last cube.** The last 5% is always one row of cubes along the ground, right across the part. To
+  monsters on foot the part is as wide as when it was whole until its health is 0: nobody squeezes past, climbs over or
+  walks through. A monster that started on a part stays on it until it is gone, then moves on. (Flyers fly over and ghosts
+  pass through, as today.)
+- **Turrets see over the stump.** Shots pass where the cubes are gone, so a broken wall also stops hiding what's behind it.
+- **Between waves it builds itself back up,** from the ground up, in about 3 seconds: the cubes fly back in and flash as
+  they land. Damaged parts fill in, fallen ones come back whole. During a fight nothing heals ("remove regen on
+  structures", 2026-12-19). Turrets that were destroyed stay gone.
+- **How it stays fast:** a whole part is drawn as a few big blocks that look like cubes. It only splits into real cubes when
+  it is hit, on each player's own screen, with a cap on cubes and falling cubes at once (lower on phones). The server only
+  keeps the health and one box.
 
 ## Freedom: every castle looks like its owner's
 The first version had one tap turn the whole castle into the best material. Everyone would have ended up with the same
@@ -119,6 +171,7 @@ draws a line to what it works with, so you see it before you drop it.
 - Falling stacks, rooms you can walk through, turrets needing a clear line (D38) and manning a turret stay.
 
 ## Order of work
+0. The cube test (see Risks): one wall and one tower that crumble and build back up.
 1. The shapes, free building, castle size, the gate rule and rebuilding in the break, with the first 4 styles (timber,
    stone, sandstone, marble). The castle look and the building itself come first: screenshots, a phone test and critique
    rounds before any combo.
@@ -133,8 +186,9 @@ draws a line to what it works with, so you see it before you drop it.
   the part before it's placed, and dragging a wall out in one go. Tested on the phone view in step 1.
 - **Silly shapes that cheat:** a castle monsters can't reach, or a maze that never ends. The rule stays that monsters break
   what's in their way, and flyers reach every roof.
-- **Lag:** 60 parts must not cost more than today's biggest set-ups (three Infinite fortresses are 27 big rooms). Parts are
-  few-block models, and each step is measured in Studio at 300 monsters.
+- **Lag:** 60 parts must not cost more than today's biggest set-ups (three Infinite fortresses are 27 big rooms). Cubes are
+  the biggest risk in this plan. So step 0 is a test in Studio before anything else: 60 parts, 5 of them crumbling, 300
+  monsters, on desktop and phone view. If it's too slow, the cubes get bigger (2 studs) before anything else is cut.
 - **Too strong:** rebuilding for free and combos both help the player, so numbers stay low until step 6.
 - **Old checkpoints:** a run saved before the change can't be turned into a castle. Its structures are removed and its
   turrets go back to the bag.
