@@ -49,6 +49,8 @@ function PilotAim.Glide(k, dt: number): CFrame
 	local gx, gz = right * k.P.Glide[1], up * k.P.Glide[2]
 	G.X += -dir.Z * gx + dir.X * gz
 	G.Z += dir.X * gx + dir.Z * gz
+	local back = G.X * dir.X + G.Z * dir.Z + CAM.Back * 0.2 * k.Scale
+	if back < 0 then G.X, G.Z = G.X - dir.X * back, G.Z - dir.Z * back end -- (no farther back than the lower edge of the picture; it turns to where you want to go)
 	local far = math.sqrt(G.X * G.X + G.Z * G.Z)
 	if far > k.Range then G.X, G.Z, far = G.X * k.Range / far, G.Z * k.Range / far, k.Range end
 	k.Spot = k.S:Ground(k.Foot.X + G.X, k.Foot.Z + G.Z)
@@ -68,7 +70,10 @@ function PilotAim.Glide(k, dt: number): CFrame
 	G.Far += (math.max(far, 10) - G.Far) * (1 - math.exp(-turn * dt))
 	k.Yaw, k.Pitch = G.Look, 0
 	dir = PilotMath.Dir(G.Look)
-	local eye = k.Foot - dir * CAM.Back * k.Scale + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale) + Vector3.new(0, CAM.Up * k.Scale, 0)
+	-- (the two far apart, one in front and one behind it: from higher up there is room for both)
+	local apart = k.Also and math.clamp((k.Spot - k.Also).Magnitude - 16, 0, 24) or 0
+	G.Lift = (G.Lift or 0) + (apart * 1.5 - (G.Lift or 0)) * (1 - math.exp(-4 * dt))
+	local eye = k.Foot - dir * CAM.Back * k.Scale + Vector3.new(-dir.Z, 0, dir.X) * ((CAM.Side or 0) * k.Scale) + Vector3.new(0, CAM.Up * k.Scale + G.Lift, 0)
 	local see = Vector3.new(k.Foot.X, k.Spot.Y, k.Foot.Z) + dir * G.Far
 	k.Far = see
 	return CFrame.lookAt(eye, see + dir * G.Far * ((CAM.See or 1) - 1))

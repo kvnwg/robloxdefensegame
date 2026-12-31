@@ -298,7 +298,7 @@ end
 -- what the button does right now (nil: what Act.Pilot.Keys says)
 function PilotHud.Label(text: string?)
 	if not ui or not shown then return end
-	text = text or shown.P.Keys.Button or ""
+	text = text or shown.P.Keys.Button or shown.P.Keys.Left or ""
 	if text == shown.Label then return end
 	shown.Label = text
 	ui.Act.Text = text

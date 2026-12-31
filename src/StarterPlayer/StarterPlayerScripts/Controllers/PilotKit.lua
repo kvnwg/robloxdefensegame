@@ -427,7 +427,10 @@ function Kit:_fill(cf: CFrame, fov: number, far: Vector3, size: Vector2, dt: num
 	end
 	local t = most
 	local tilt = (low + math.atan(a * t) + high - math.atan(b * t)) / 2
-	if near then tilt = math.min(tilt, near + math.atan(a * t)) end -- (no room for all of it: the far end goes)
+	if near then -- (no room for all of it: the far end goes; if there still isn't, k.Also stays and not the pointer)
+		tilt = math.min(tilt, near + math.atan(a * t))
+		tilt = math.max(tilt, up(self.Also + dir * F.Front) - math.atan(b * t))
+	end
 	local k = (self.FillNow or not self.Tilted) and 1 or 1 - math.exp(-F.Follow * dt)
 	self.FillNow = false
 	self.Tilted, self.Zoomed = (self.Tilted or 0) + (tilt - (self.Tilted or 0)) * k, (self.Zoomed or 0) + (t - (self.Zoomed or 0)) * k

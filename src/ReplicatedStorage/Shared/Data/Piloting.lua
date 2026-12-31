@@ -17,7 +17,7 @@ local Piloting = {}
 -- the pilot's client tells the server where the pointer is (only while it moves)
 Piloting.Send = {
 	Hz = 20,            -- at most so often a second; the server drops what comes more than 3 times as often
-	Buttons = 14,       -- presses and releases a second the server takes
+	Buttons = 24,       -- presses and releases a second the server takes (somebody quick clicks 10 times a second)
 	HeldSlack = 0.25,   -- how long a button was held: the client's word counts when it is this close to the server's own clock (lag)
 	Moved = { Yaw = 0.01, Point = 0.25, Lever = 0.04 }, -- less than this is not a move
 }
