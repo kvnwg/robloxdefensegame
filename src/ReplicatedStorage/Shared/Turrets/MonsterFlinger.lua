@@ -30,7 +30,7 @@ return {
 		-- piloted (Data.Piloting): hold to grab one and whirl it round, let go when it points at the others
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "LOOK", Button = "FLING", Hold = true },
-			Crowd = 1.13,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.16,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 3.6, Y = 0, Z = 1.6 }, -- beside its tub
 			Word = { X = 0.27, Y = 0.56 }, -- where the words come up: on the free side
 			Grab = 0.18,          -- seconds from the press till the trunk is there

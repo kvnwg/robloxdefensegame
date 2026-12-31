@@ -134,22 +134,22 @@ others, so that the best moments are in the pictures). Shared by the ways that p
 (the camera over the shoulder, the spot in the middle of the picture) and `Util.PilotMoves` (something that goes after your pointer, the same on
 the server and here).
 
-What they do against the same turret with nobody on it, over the same three hordes (`bench.luau <Id> -pAll`, measured on a copy with the other
-builder's 51f20c9; Crowd of the hive went from 1 to 0.97 and of the Fisherman from 1.05 to 1.07 after it; mean of walls 0, 8 and 24 studs high):
+What they do against the same turret with nobody on it, as in the table above (`bench.luau <Id> -pAll`, walls 0 / 8 / 24 studs high; the hive over six
+hordes instead of two, see there):
 
-| | Nothing (idle) | Average hands | Perfect hands |
-|---|---|---|---|
-| The Fisherman | 1.48x | 1.99x | 2.05x |
-| Jack-in-the-Box | 1.50x | 1.91x | 2.15x |
-| Hornet Hive | 1.55x | 1.85x | 2.25x |
-| The Frog King | 1.54x | 1.99x | 2.20x |
-| Monster Flinger | 1.50x | 1.90x | 2.12x |
-| Junk Cannon | 1.49x | 1.88x | 2.15x |
-| Hot Potato | 1.51x | 1.92x | 2.19x |
-| Disco Ball | 1.49x | 1.98x | 2.13x |
-| Garden Gnomes | 1.50x | 1.97x | 2.17x |
-| Paint Popper | 1.50x | 1.95x | 2.00x |
-| Human Cannonball | 1.50x | 1.91x | 2.18x |
+| | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| The Fisherman | 1.03 | 1.52 / 1.61 / 1.54 | 1.99 / 2.06 / 2.02 | 2.00 / 2.12 / 2.09 |
+| Jack-in-the-Box | 0.95 | 1.60 / 1.48 / 1.48 | 2.02 / 1.88 / 1.88 | 2.28 / 2.12 / 2.09 |
+| Hornet Hive | 1 | 1.42 / 1.43 / 1.51 | 1.80 / 1.78 / 1.86 | 2.23 / 2.15 / 2.24 |
+| The Frog King | 1.2 | 1.54 / 1.53 / 1.55 | 1.89 / 1.91 / 1.96 | 2.24 / 2.18 / 2.21 |
+| Monster Flinger | 1.16 | 1.54 / 1.52 / 1.53 | 1.92 / 1.97 / 1.89 | 2.20 / 2.16 / 2.21 |
+| Junk Cannon | 1.19 | 1.50 / 1.50 / 1.49 | 1.91 / 1.92 / 1.87 | 2.22 / 2.13 / 2.13 |
+| Hot Potato | 1.17 | 1.52 / 1.50 / 1.50 | 1.97 / 2.00 / 1.97 | 2.22 / 2.17 / 2.17 |
+| Disco Ball | 1.25 | 1.49 / 1.49 / 1.50 | 2.01 / 1.95 / 1.99 | 2.13 / 2.12 / 2.13 |
+| Garden Gnomes | 1.13 | 1.50 / 1.51 / 1.51 | 1.99 / 1.97 / 1.94 | 2.22 / 2.16 / 2.17 |
+| Paint Popper | 1.21 | 1.48 / 1.49 / 1.51 | 1.91 / 1.97 / 1.94 | 2.02 / 2.00 / 1.97 |
+| Human Cannonball | 1.21 | 1.50 / 1.51 / 1.51 | 1.93 / 1.95 / 1.87 | 2.20 / 2.15 / 2.15 |
 
 **On a phone** nothing the pilot has to look at lies under a button: the menu tiles are top left, the round button bottom left, GET OFF bottom
 right, the gauge and the roll bar in the middle below. Every way was checked against them in its phone picture; where they need another
@@ -180,12 +180,15 @@ crowd, the ring shows where and how wide.
 ## Hornet Hive: the swarm is your cursor
 No button. The picture stands still and your hand sweeps the swarm over the lane, like a cursor. The hornets come after it in a string; whoever
 they brush is stung and gets a red bump on the head, and can't be stung again until it is gone (1.1 seconds). So you are always on to those
-without one. Every 150 stings bring a hornet more (a kill counts for less than it does without a pilot, he kills far more) and the swarm gets wider. Unlike the laser dot of the cat (which sends her somewhere) and the whistle of
+without one. Every 150 stings and every 2 kills bring a hornet more and the swarm gets wider (by itself every kill does; hands off, with you on it, every 10). Unlike the laser dot of the cat (which sends her somewhere) and the whistle of
 the coop, there is nothing to wait for: it is as good as your sweep.
 - **Round 1:** the camera over the shoulder swam about with every sweep, and the nest stood in front of the lane. The picture stands still now
   and only comes along when the swarm wanders off (`PilotAim.Glide`), with the nest at the bottom right. The hornets were specks: 1.6 times as big.
 - **Round 2:** you couldn't tell who had been stung already, which is the whole game: the bumps. The streak behind the swarm was all but
   invisible, and "BZZZZZT!" stood on the nest: it comes up left of it.
+- **What it pays** jumped about between the heights (idle 1.34x to 1.67x). It isn't the height, it is luck: in the bench's horde, which is far too big for
+  one turret, the hive with nobody on it kills 2 to 4 in a minute, and every one of them is a hornet more. Over six hordes instead of two it is even.
+  Against a horde it can clear it is full after 8 kills with or without you: idle 1.6x, perfect 2.0x.
 - Open: whoever walks right under the nest is hidden behind it for the pilot.
 
 ## The Frog King: you are the tongue, and the belly

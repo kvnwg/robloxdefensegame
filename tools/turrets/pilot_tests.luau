@@ -690,7 +690,7 @@ if table.find(WAYS, "HornetHive") then
 	W.Spawn({ Health = 1, Speed = 0.001, At = V3(-40, 0, -10) })
 	local before = act.Kills
 	steps(W, 1.5)
-	ok(near(act.Kills, before + 1 / P.Hatch + 1 / P.Stings, 1e-6), "a kill counts (%.3f)", act.Kills - before)
+	ok(near(act.Kills, before + 1 / P.Hatch[2] + 1 / P.Stings, 1e-6), "a kill counts (%.3f)", act.Kills - before)
 	act.Kills = 0.99
 	W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-40, 0, -10) })
 	steps(W, 3)
