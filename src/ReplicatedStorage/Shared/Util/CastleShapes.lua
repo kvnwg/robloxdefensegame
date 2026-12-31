@@ -419,6 +419,10 @@ local function jetties(add, styleName: string, ways, S)
 			end
 			for _, u in ipairs(list) do
 				local free = u >= a and u + 2 <= b and far[u - from + 1] > 0 and far[u - from + 2] > 0
+				for _, gun in ipairs(ways.Guns and ways.Guns[s] or {}) do -- (a turret hangs there: no bracket in it, nor right beside it)
+					local g = fromLeft(s, gun[1], gun[2] - gun[1], w, d)
+					free = free and (u + 2 < g or u > g + gun[2] - gun[1] or gun[3] <= Masonry.JettyFoot(min(far[u - from + 1], far[u - from + 2])))
+				end
 				for _, door in ipairs(doorsOn(ways, s, w, d)) do free = free and (u + 2 < door[1] or u > door[1] + (door.Wide or DOOR)) end
 				if free then table.insert(posts, u - from) end
 			end
