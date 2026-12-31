@@ -320,6 +320,15 @@ Audio.Sfx = {
 	TrainGone    = { Id = id(9116394545), Volume = 1.6, Speed = 0.7, Gap = 0.5, Layer = "GeniePoof" }, -- Magic Glows chiming hits (PSE), low: gone, as if it never was
 	GhostOut     = { Id = id(1837834264), Volume = 0.1, Speed = 7, Pitch = 0.15, Gap = 0.2 },        -- REVERSE HARD STOP-Noise Build 03 (APM), very fast: whooo
 	GhostBoo     = { Id = id(9125640290), Volume = 0.4, Speed = 1.1, Pitch = 0.2, Gap = 0.08, Pool = 5 }, -- Magic Poofs (PSE): BOO
+	SnowPuff     = { Id = id(9125640290), Volume = 0.4, Speed = 0.9, Pitch = 0.12, Gap = 0.15 },     -- Magic Poofs (PSE): a cloud puffs off
+	SnowFlurry   = { Id = id(137418155440140), Volume = 0.5, Speed = 1.7, Pitch = 0.12, Gap = 0.2 }, -- WX_Wind_Gust_Strong_02, fast: and blows
+	GlobeFly     = { Id = id(137081214744553), Volume = 0.8, Speed = 0.42, Gap = 0.5 },              -- whoosh, very low: something huge turns over
+	GlobeLand    = { Id = id(1837830640), Volume = 0.8, Speed = 0.95, Gap = 0.5, Layer = "GlobeGlass" }, -- BOOM-Mid Boom 04 (APM): down it comes
+	GlobeGlass   = { Id = id(9114858583), Volume = 0.6, Speed = 1.35, Pitch = 0.05, Gap = 0.3 },     -- Ice Crackle Large Block Cracks (PSE): glass on stone
+	GlobeUp      = { Id = id(9116394545), Volume = 1.8, Speed = 0.8, Gap = 0.5 },                    -- Magic Glows chiming hits (PSE), low: down is up
+	GlobeBump    = { Id = id(9113225986), Volume = 0.6, Speed = 1.25, Gap = 0.3, Layer = "GlobeTink" }, -- Axe Impact Thuddy Hits (PSE): heads
+	GlobeTink    = { Id = id(9125819208), Volume = 0.3, Speed = 2, Pitch = 0.1, Gap = 0.2 },         -- Robot Impact Metal Clangs (PSE), high: on glass
+	GlobeFall    = { Id = id(1837830640), Volume = 0.8, Speed = 1.15, Gap = 0.5, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): and down again
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
