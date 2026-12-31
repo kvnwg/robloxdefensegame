@@ -1675,6 +1675,13 @@ Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `Ga
 8. Gamepad: R2 places, the d-pad picks floors and shapes.
 9. No MAN TURRET card or other prompt while building. Frame time with 60 parts, desktop and phone.
 10. How the snap, the drop and the sounds feel is for the user to judge.
+11. **First opening, nothing built:** the camera is above, a green wall hangs in the middle of the plaza, red arrows and a pin show where the monsters come from. Click: it stands.
+12. **Camera:** fly, turn, zoom, V down and up; the character stands still; DONE: the camera is over you as before. Start a wave while above and get hit: you are on foot again. A rare-pull cutscene while above.
+13. **Floors:** two storeys, floor 1: the upper one is see-through, you can point through it.
+14. **Toughness:** ADMIN > ITEMS a Rare, then a Legendary structure: the number climbs, the picture changes; roll one that is better: "CASTLE a -> b" under the roll slot.
+15. **ROLLED (key 8):** place, move and bag a ring and a bell. A rolled wall can't be placed; SELL UNUSED takes it.
+16. CONTINUE an old checkpoint with rolled walls and turrets on them: walls gone, turrets in the bag, rings where they stood.
+17. **Switch off again:** the TURRETS and STRUCTURES panels (pictures, numbers, SELL UNUSED), normal placing, dragging from the hotbar and MOVE are exactly as before (their code was moved).
 
 ### Castle step 1: the rules (2026-12-31, D39)
 Look: `docs/design-review/castle/step1.jpg`. It shows plain boxes on purpose.
