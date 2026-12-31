@@ -163,6 +163,22 @@ do
 	ok(near(lost(list) / d, 7.5, 1e-6), "6 s over 5 monsters with Full 4 lands 7.5 s (%.4f)", lost(list) / d)
 	for i = 1, 4 do ok(near((1e12 - list[i].Health) / d, 1.5, 1e-6), "each its 1.5 s") end
 	clean(W, "blast")
+	-- a straight line ends at a wall, unless the turret lobs (D38)
+	for _, lob in ipairs({ false, true }) do
+		local L = world(item("Lance", { Every = 1, Lob = lob, Full = 1 }), { Act = function(t)
+			t.Saw = #t:Seen()
+			t:Line(t.Pos, V3(0, t.Pos.Y, -58), 4, 1)
+			return 1
+		end })
+		local front = L.Spawn({ Health = 1e12, Speed = 0.001, At = V3(0, 0, -20) })
+		local behind = L.Spawn({ Health = 1e12, Speed = 0.001, At = V3(0, 0, -45) })
+		L.Wall({ X = 0, Z = -32, W = 30, H = 14, D = 4 })
+		local o = L.Turret1("Lance", {})
+		steps(L, 5)
+		ok(front.Health < 1e12 and (behind.Health < 1e12) == lob, "a line %s", lob and "over the wall hits both" or "stops at the wall")
+		ok(L.Acts:Get(o).Saw == (lob and 2 or 1), "it sees %d", L.Acts:Get(o).Saw)
+		clean(L, "line")
+	end
 	-- overkill hops, and stays under the limits
 	local W2 = world(item("Hopper", { Every = 1, Bank = 20, Full = 1 }, { Chance = 2e6 }), { Act = function(t)
 		t:Hurt(t:Pick("First"), 1.2)
@@ -481,6 +497,22 @@ do
 	ok(sent == 0, "nobody within 600 studs: nothing is sent (%d)", sent)
 	H.rbx.OnSend = nil
 	clean(W, "shows")
+end
+
+---------------------------------------------------------------- the example in TURRET-BUILD.md "Writing an act"
+section("the example in the contract")
+do
+	local doc = require("@lune/fs").readFile("docs/design-review/castle/TURRET-BUILD.md")
+	local code = doc:match("```lua\n(.-)```")
+	local pop = require("@lune/luau").load(code, { debugName = "Popgun" })()
+	local W = world(item("Popgun", { Every = 1.2, Blast = 7, Fly = 0.6 }), pop)
+	local list = crowd(W, 20, 1e12)
+	local obj = W.Turret1("Popgun", {})
+	steps(W, 40)
+	local share = lost(list) / W.DpsOf("Popgun") / 41
+	ok(share >= 0.75 and share <= 1.25, "it runs and does %.2f of its DPS", share)
+	ok(W.Acts:Get(obj) ~= nil, "and keeps running")
+	clean(W, "example")
 end
 
 ---------------------------------------------------------------- an act that breaks

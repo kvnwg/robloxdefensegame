@@ -1,7 +1,7 @@
 --!nocheck
 -- bench.luau: what a new turret really does (docs/design-review/castle/TURRET-BUILD.md "Names both sides share"). Runs its real act
 -- through the real engine, EnemyService and Grit (harness.luau) against made-up hordes, and checks it against its number.
---   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v]       from the repo root; -v lists its show messages
+--   lune run tools/turrets/bench.luau <Id|all> [more Ids] [-v] [-s<seed>]    from the repo root; -v lists its show messages
 -- For wall heights 0, 8 and 24: 300 small monsters (health = 1.5 s of its DPS), 10 big ones (8x) and a boss walk in over
 -- 45 s; those that stand at the wall for 7 s have got through. Then a lone boss, a crowd far tougher than the turret, and a
 -- wave that is easy for it.
@@ -12,7 +12,7 @@ local H = require("./harness")
 local realClock = os.clock
 local DT = 1 / 30
 
-local bad = 0
+local bad, seed = 0, 1
 local function row(ok, fmt, ...)
 	if not ok then bad += 1 end
 	print((ok and "  ok    " or "  FAIL  ") .. fmt:format(...))
@@ -20,7 +20,7 @@ end
 
 -- One run. o = { Height, Kind = "Horde" | "Boss" | "Tough", Seconds, Seed } -> what was measured
 local function run(id, o)
-	local W = H.World({ Wave = 25, Seed = o.Seed or 1, Player = H.rbx.Vector3.new(0, 3, 60) })
+	local W = H.World({ Wave = 25, Seed = o.Seed or seed, Player = H.rbx.Vector3.new(0, 3, 60) })
 	local V3 = W.V3
 	W.StartTurrets()
 	local item = assert(W.Catalog.Get(id), "no turret " .. id)
@@ -208,12 +208,12 @@ end
 
 local ids, verbose = {}, false
 for _, a in ipairs(process.args) do
-	if a == "-v" then verbose = true elseif a == "all" then
+	if a == "-v" then verbose = true elseif a:match("^%-s%d+$") then seed = tonumber(a:sub(3)) elseif a == "all" then
 		for _, item in ipairs(H.World().Catalog.Everything) do if item.Act then table.insert(ids, 1, item.Id) end end
 	else table.insert(ids, a) end
 end
 if #ids == 0 then
-	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v]")
+	print("usage: lune run tools/turrets/bench.luau <Id|all> [-v] [-s<seed>]")
 	process.exit(1)
 end
 for _, id in ipairs(ids) do check(id, verbose) end

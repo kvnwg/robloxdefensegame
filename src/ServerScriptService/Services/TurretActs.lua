@@ -19,6 +19,7 @@ local Data, Util = Shared:WaitForChild("Data"), Shared:WaitForChild("Util")
 local Rules = require(Data:WaitForChild("TurretActRules"))
 local TurretRoles = require(Data:WaitForChild("TurretRoles"))
 local TurretRules = require(Util:WaitForChild("TurretRules"))
+local TurretSight = require(Util:WaitForChild("TurretSight"))
 local ActPath = require(Util:WaitForChild("ActPath"))
 local RunState = RS:WaitForChild("RunState")
 
@@ -372,8 +373,17 @@ function T:Blast(point: Vector3, r: number, seconds: number, opts): (number, num
 	return self:Share(self:Near(point, r), seconds, o)
 end
 
--- Everything within width / 2 studs of the line from a to b, `seconds` in all.
+-- Where a straight shot from its eye to a point ends (D38): at the first structure in the way, else at the point.
+function T:Stop(point: Vector3): Vector3
+	if self.Item.Lob then return point end
+	local k = TurretSight.FirstHit(Kit.View(self.Obj, Kit.Of(self.Obj), self.Range), point.X, point.Y, point.Z)
+	return k and self.Pos:Lerp(point, k) or point
+end
+
+-- Everything within width / 2 studs of the line from a to b, `seconds` in all. A turret that doesn't lob or fly shoots it from
+-- its eye or muzzle: it ends at the first wall (Stop).
 function T:Line(a: Vector3, b: Vector3, width: number, seconds: number, opts): (number, number)
+	b = self:Stop(b)
 	local o = opts and table.clone(opts) or {}
 	o.From = o.From or a
 	return self:Share(self:Along(a, b, width), seconds, o)
