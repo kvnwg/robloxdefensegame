@@ -11,6 +11,7 @@ return {
 	-- What all shows together may move on one client (Controllers.TurretFx.Director).
 	Budget = {
 		Desktop = 900, Phone = 500, Low = 400, -- parts in a frame (Low: Settings > Performance, on any device)
+		Share = 0.92,         -- it hands out so much of that: what begins all of a sudden fits into the rest
 		-- What a show gives up, step by step, once that isn't enough: it is posed in every so many frames; this share of its loose cubes and
 		-- dust; its small movements in steps so much coarser than a pixel. Costs = about what is left of its cost (for reckoning only).
 		Levels = {

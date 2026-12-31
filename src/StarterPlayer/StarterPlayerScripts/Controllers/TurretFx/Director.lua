@@ -122,7 +122,7 @@ local function decide(stages, now: number)
 	Director.Full = total
 	table.sort(list, before)
 	-- other players' first, all of them a step before any of them two, then yours; the least important one of them first
-	local budget = Director.Budget()
+	local budget = Director.Budget() * B.Share
 	for step = 1, #LEVELS + B.OwnMost do
 		local own = step > #LEVELS
 		local level = own and step - #LEVELS or step
