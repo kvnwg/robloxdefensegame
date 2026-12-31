@@ -815,6 +815,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		for _, e in ipairs(list) do tallest = max(tallest, CastleFurniture.Piece(e.Id, room.Style, room.Tier).Size.Y) end
 		local rise = min(S.Rise, (tall - S.From - tallest) / (long - 1))
 		local n = 0
+		boxesLeft += Data.Limits.Spiral
 		for k = 0, long - 1 do
 			pause()
 			local j = (back and from + long - 1 - k or from + k) % 16
@@ -823,10 +824,9 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 			local at = { j * EIGHTH, R.Radius - 0.05, 0, floor(j / 4 + 0.5) % 4 + 1, 2 * j }
 			local y0 = R.Bottom + S.From + k * rise
 			local rect = rectAt(at, piece.Size.X, piece.Size.Z)
-			if hidesRound(at, piece.Size.X, y0, y0 + piece.Size.Y) <= 0 and freeRound(boxRound(rect, y0, y0 + piece.Size.Y), rect, 0) then
+			if hidesRound(at, piece.Size.X, y0, y0 + piece.Size.Y) <= 0 and freeRound(boxRound(rect, y0, y0 + piece.Size.Y), rect, -0.15) then -- (their front corners meet a little)
 				putRound(id, piece, at, y0 + piece.Size.Y / 2, "Spiral")
-				piecesLeft += 1 -- (they don't count, and have boxes of their own)
-				boxesLeft += #piece.Boxes
+				piecesLeft += 1 -- (they don't count)
 				n += 1
 			end
 		end
@@ -1181,7 +1181,7 @@ function CastleFurniture.Room(room, theme: string?, seed: any)
 		some(T.Rug, 1 - there.Rug, lay, "rug")
 		some(T.Ceiling, 1 - there.Ceiling, dangle, "ceiling")
 		wallLeft = some(T.Wall, wallLeft, hang, "wall")
-		some(Data.Shared.Wall, min(wallLeft, L.SharedWall), hang, "wall2")
+		some(T.Own and {} or Data.Shared.Wall, min(wallLeft, L.SharedWall), hang, "wall2")
 		local tops = count("Top") - there.Top
 		local hosts = {}
 		for _, p in ipairs(placed) do

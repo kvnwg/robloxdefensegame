@@ -319,7 +319,7 @@ local function check(room, theme, seed, name)
 		for _, t in ipairs(things) do
 			if t[4].Mount == "Floor" and not t[4].Flat and t[1].Side == nil and not t[1].On then island = true end
 		end
-		if island then table.remove(starts, 1) end -- (a table in the middle: the way goes round it)
+		if island or hx < Data.Keep.Small then table.remove(starts, 1) end -- (a table in the middle: the way goes round it; in a small room the ways meet beside it)
 		local r, solid = WAY / 2, {}
 		for _, t in ipairs(things) do
 			if not t[4].Flat and t[3][2] < high - E then solid[#solid + 1] = t[3] end

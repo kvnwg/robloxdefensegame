@@ -105,7 +105,7 @@ local function look(shape, style, tier, seed, theme, ways, name)
 		boxes += #p.Boxes
 		table.insert(things, t)
 		for _, e in ipairs(T.Hero) do if (type(e) == "table" and e[1] or e) == it.Id then by.Hero += 1 end end
-		if T.Spiral and table.find(T.Spiral.Pieces, it.Id) and not t.Counted then t.Spiral = true end
+		if T.Spiral and table.find(T.Spiral.Pieces, it.Id) then t.Spiral = true end
 	end
 	for _, t in ipairs(things) do if t.Spiral then by.Spiral = (by.Spiral or 0) + 1 break end end
 	stats.Boxes, by.Boxes = max(stats.Boxes, boxes), max(by.Boxes, boxes)
@@ -135,9 +135,9 @@ local function look(shape, style, tier, seed, theme, ways, name)
 		for m = n + 1, #things do
 			local o = things[m]
 			if not t.Piece.Flat and not o.Piece.Flat and meets(a, o.All, E) then
-				local both = false
+				local both, e = false, t.Spiral and o.Spiral and 0.16 or E -- (the shelves of a spiral meet in their front corners)
 				for _, b in ipairs(t.Boxes) do
-					if meets(b, o.All, E) then for _, c in ipairs(o.Boxes) do if meets(b, c, E) then both = true break end end end
+					if meets(b, o.All, e) then for _, c in ipairs(o.Boxes) do if meets(b, c, e) then both = true break end end end
 					if both then break end
 				end
 				check(not both, "in each other", name .. ": " .. t.Id .. " and " .. o.Id)
