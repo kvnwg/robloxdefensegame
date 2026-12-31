@@ -629,7 +629,7 @@ function CastleBuildUI.Create(on)
 		moveGrip.Visible, pullGrip.Visible = move ~= nil, pull ~= nil
 		if move then -- (never over the shelf and the name on it, never off the screen)
 			local vp, r = gui.AbsoluteSize, HANDLE.Size / 2 + SP.XS
-			local low = rest[shelf][2] - (SH.Up + 30) * k - r
+			local low = rest[shelf][2] - (SH.Up + (rolled.On and 46 or 30)) * k - r -- (what was rolled has two lines)
 			if beside and move.Y > low + 4 then move = beside end
 			move = Vector2.new(math.clamp(move.X, r, vp.X - r), math.clamp(move.Y, r, low))
 			if pull then pull = Vector2.new(math.clamp(pull.X, r, vp.X - r), math.clamp(pull.Y, r, low)) end
