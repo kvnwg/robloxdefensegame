@@ -4,6 +4,7 @@
 -- sticks, A / D), the button, the sending (Services.PilotService) and the screen (PilotHud); the way says what they mean.
 --
 -- A way: { Start(k), Step(k, dt) -> camera CFrame, field of view, the point that must stay in sight; Press(k), Release(k, held), Stop(k),
+--   Since(k) -> seconds (when a press is about a moment: how long ago what you see began; the server's Press gets it),
 --   On = { <Show message> = fn(k, args...) } }   On gets the server's messages for this turret first; true = "I have shown that already"
 -- What it works with, k (a way keeps its own things in it too, but not under the kit's names: see k = setmetatable below):
 --   k.S, k.Show        the turret's stage (TurretFx.Stage) and its show module; k.A, k.P = Item.Act and Act.Pilot; k.Foot, k.Scale
@@ -174,7 +175,7 @@ function PilotKit.Button(down: boolean)
 		k:Let()
 	elseif not k.Held and not menuOpen() and not cutsceneUp() then
 		k.Held, k.HeldAt = true, os.clock()
-		k:_button(true)
+		k:_button(true, safe(k, "Since", k.Way.Since, k))
 		PilotHud.Press(true)
 		safe(k, "Press", k.Way.Press, k)
 	end

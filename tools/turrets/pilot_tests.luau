@@ -762,6 +762,89 @@ if table.find(WAYS, "Mousetrap") then
 	clean(W, "trap")
 end
 
+if table.find(WAYS, "LogRoller") then
+	print("a tower of logs")
+	local W = world("LogRoller")
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, m in ipairs(got) do if m[1] == name then table.insert(l, m) end end return l end
+	local n = 0
+	local yaw = M.Yaw(V3(0, 0, -1))
+	-- press when the one on the hook has been hanging there so long (nil: say nothing); said: what the client claims
+	local function drop(at, said)
+		while W.Clock() - act.Hung < at do steps(W, 1 / 30) end
+		n += 1
+		send(W, "ManButton", W.Player, true, n, yaw, 0, said or W.Clock() - act.Hung)
+		steps(W, 1 / 30)
+		n += 1
+		send(W, "ManButton", W.Player, false, n, yaw, 0, 0.03)
+		steps(W, 1 / 30)
+	end
+	local function round(i) return P.Swing[1] + (P.Swing[2] - P.Swing[1]) * (i - 1) / (P.Logs - 1) end
+	for i = 1, 10 do W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(i % 4 * 2 - 3, 0, -14 - i) }) end
+	n += 1
+	send(W, "ManPilot", W.Player, n, yaw, 0) -- (wakes the pilot, and he the crane)
+	steps(W, 0.1)
+	ok(act.Hung and #all("Crane") == 1, "the crane comes up")
+	table.clear(got)
+	act.Pile, act.Lean, act.Goes = {}, 0, nil
+	for i = 1, P.Logs do drop(round(i) / 4, round(i) / 4) end
+	local drops = all("Drop")
+	ok(#drops == P.Logs, "four presses, %d logs", #drops)
+	local worst = 0
+	for _, d in ipairs(drops) do worst = math.max(worst, math.abs(d[3])) end
+	ok(worst < 0.01, "in the middle: %.3f off", worst)
+	ok(#all("Timber") == 0, "they lie there for a moment")
+	local before = W.Pilots:Of(W.Player).Skill
+	ok(before >= P.Score.Drop * 2.8, "straight ones count (%.2f)", before)
+	steps(W, P.Timber + 0.1)
+	local go = all("Timber")[1]
+	ok(go and #go[2] == P.Logs and not go[4], "the last one sets all of them rolling")
+	if go then
+		local straight, dir = true, M.Dir(yaw)
+		for _, l in ipairs(go[2]) do
+			local way = l[3]
+			local d = way[#way] - way[1]
+			straight = straight and d.Magnitude > 10 and d.Unit:Dot(dir) > 0.99
+		end
+		ok(straight, "all of them the way it points")
+	end
+	local top = 0
+	for _ = 1, 30 do
+		steps(W, 0.1)
+		top = math.max(top, W.Pilots:Of(W.Player).Skill)
+	end
+	ok(#all("Break") >= P.Logs and top > before + 0.05, "and what they roll over counts (%.2f)", top)
+	-- one that is far off takes the pile down with it, and it still rolls: funny, not lost
+	table.clear(got)
+	drop(round(1) / 4, round(1) / 4)
+	drop(round(2) / 2, round(2) / 2)
+	local d = all("Drop")
+	ok(#d == 2 and math.abs(d[2][3]) > 0.95 and d[2][4], "one right at the side slips")
+	steps(W, P.Timber + 0.1)
+	go = all("Timber")[1]
+	ok(go and #go[2] == 2 and go[4] == true, "and the pile comes down, all over the place")
+	-- a client that says something else than the clock allows isn't believed
+	steps(W, 1)
+	table.clear(got)
+	drop(round(1), round(1) / 4)
+	d = all("Drop")[1]
+	ok(d and math.abs(d[3]) > 0.6, "a lie about the swing (%.2f off)", d and d[3] or 0)
+	steps(W, 1.5)
+	table.clear(got)
+	-- hammering: only what hangs on the hook drops
+	for i = 1, 60 do
+		n += 1
+		send(W, "ManButton", W.Player, i % 2 == 1, n, yaw, 0, 0)
+		steps(W, 1 / 30)
+	end
+	ok(#all("Drop") <= 2 / P.Next + 1, "30 presses in 2 s drop %d", #all("Drop"))
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

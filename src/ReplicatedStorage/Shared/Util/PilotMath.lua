@@ -79,6 +79,11 @@ function PilotMath.Timing(held: number, W, quick: number?): (string, number)
 	return "Golden", 1
 end
 
+-- Something that hangs and swings from side to side, `seconds` there and back: -1 to 1, 0 = the middle. It starts at one side.
+function PilotMath.Swing(since: number, seconds: number): number
+	return math.cos(since / seconds * TAU)
+end
+
 -- Skill after something that went `well` (0 to 1) and counts `weight` (0 to 1).
 function PilotMath.Score(skill: number, well: number, weight: number): number
 	return math.clamp(skill + (math.clamp(well, 0, 1) - skill) * math.clamp(weight, 0, 1), 0, 1)

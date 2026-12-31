@@ -12,10 +12,12 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Wobbly Tube Man | `tubeman-desktop.jpg` | `tubeman-phone.jpg` | `tubeman-others.jpg` |
 | Rock Goat | `goat-desktop.jpg` | `goat-phone.jpg` | `goat-others.jpg` |
 | Spring Glove | `glove-desktop.jpg` | `glove-phone.jpg` | `glove-others.jpg` |
+| Log Roller | `logs-desktop.jpg` | `logs-phone.jpg` | `logs-others.jpg` |
 | Giant Mousetrap | `trap-desktop.jpg` | `trap-phone.jpg` | `trap-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
-3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9).
+3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
+Log Roller 4 4.9 5.6 7.3 7.7 8.7).
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -57,6 +59,14 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
   third of the picture was sky. Words can hang over a point of the world now (`k:Word(..., at)`), the cheese is a yellow ring round the board that gets
   thinner and blinks red at the end, and the camera is 5 studs higher.
 - Round 2: only 4 monsters fit on it (they keep 4 to 5 studs apart), so there was nothing to be greedy for. The pilot's trap is 1.7x as big: 6 to 11.
+
+**Log Roller**
+- Round 1: the logs piled up in front of him, where they lie when he works alone, so his own back hid the one thing to look at. -> The pile has a deck and a
+  crane beside him.
+- Round 2: now the crane stood in front of the crowd. -> Its post is on the far side and the camera looks between the pile and him: the pile left, the lane and
+  the crowd in the middle, the pilot right.
+- Round 3: on a phone the gauge lay over the lowest log, and the word on the crowd. -> The camera is further back and looks lower; the word stands beside the
+  pile.
 
 ## Still open
 - The word ("AVALANCHE!") lies over the crowd for 0.8 s on phones. Left so: it is what you just did.

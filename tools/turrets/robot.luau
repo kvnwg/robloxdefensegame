@@ -2,7 +2,7 @@
 -- robot.luau: a robot that pilots a turret its own way (docs/design-review/piloting/PLAN.md): what a player's hands would do, for the bench,
 -- pilot_tests and the films. A brain looks at the real server's monsters and says where it wants the pointer and whether it holds the button.
 --   local Robot = require("./robot")
---   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down } or nil (hands in the lap)
+--   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down, Since } or nil (hands in the lap)
 --   local r = Robot.On(W, obj, how, { Lag = 0.06, Seed }) -> gets on (without ManningService); r.Step(dt), r.Off(), r.Pilot
 -- Average = a player who is all right at it: reacts late, aims a bit off, times it so-so.
 local Robot = {}
@@ -255,6 +255,34 @@ function Brains.Mousetrap(W, obj, how, rng)
 	end
 end
 
+-- a tower of logs: a press as the one on the hook comes past the middle; an average one is up to 0.15 s off
+function Brains.LogRoller(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local yaw, look, upAt, hung, at = nil, 0, 0, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.5)
+			local x, z = thick(t:Seen(), 8)
+			if x then yaw = M.Yaw(W.V3(x - t.Foot.X, 0, z - t.Foot.Z)) + (perfect and 0 or 0.3 * (rng:NextNumber() - 0.5)) end
+		end
+		if not yaw then return nil end
+		if not t.Hung then return { X = yaw, Y = 0, Down = now % 1 < 0.1 } end -- (the first press wakes the crane)
+		if t.Hung ~= hung then
+			hung = t.Hung
+			local n = #t.Pile + 1
+			local round = P.Swing[1] + (P.Swing[2] - P.Swing[1]) * (n - 1) / (P.Logs - 1)
+			at = round * (perfect and 0.25 or 0.25 + (rng:NextNumber() < 0.4 and 0.5 or 0)) + (perfect and 0.01 or 0.16) * (rng:NextNumber() + rng:NextNumber() - 1)
+		end
+		local since = now - t.Hung
+		if not t.Goes and since >= at and now > upAt then upAt = now + 0.08 end
+		return { X = yaw, Y = 0, Down = now < upAt, Since = since }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
@@ -272,7 +300,7 @@ function Robot.Hands(W, player, think, lag)
 				was = h.Down
 				n += 1
 				if was then downAt = now end
-				table.insert(wire, { At = now + lag, Name = "ManButton", was, n, h.X, h.Y, not was and now - downAt or nil })
+				table.insert(wire, { At = now + lag, Name = "ManButton", was, n, h.X, h.Y, was and h.Since or not was and now - downAt or nil })
 			end
 			if now >= nextSend and (not last or last.X ~= h.X or last.Y ~= h.Y) then
 				nextSend, last = now + SEND, h
