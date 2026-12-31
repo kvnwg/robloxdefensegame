@@ -66,6 +66,35 @@ section("LogRoller", "a log rolls under a hornet and gets it", function()
 	clean(W, "logs")
 end)
 
+section("TornadoJar", "the tornado climbs over its own building, not through other walls", function()
+	local function try(what, crowdAt, o, most, wall)
+		local W = fresh()
+		local dps = W.DpsOf("TornadoJar")
+		local hall = W.Wall({ X = 0, Z = 0, W = 24, H = 8, D = 24 })
+		if wall then W.Wall(wall) end
+		W.Turret1("TornadoJar", { X = 0, Z = -8, Y = 8, Host = hall, Slot = 1 })
+		-- it comes out at the front first
+		local bait = W.Spawn({ Health = 1e30, Speed = 0.001, At = V3(0, 0, -22) })
+		steps(W, 3)
+		W.Enemy:Damage(bait, 1e30)
+		local list = {}
+		for i = 1, 8 do
+			local s = { Health = dps * 1e4, Speed = 0.001, At = V3(crowdAt[1] + (i % 3 - 1) * 2, 0, crowdAt[2] + (i // 3 - 1) * 2) }
+			for k, v in pairs(o or {}) do s[k] = v end
+			list[i] = W.Spawn(s)
+		end
+		steps(W, 15)
+		local share = lost(list) / dps / 15
+		if most then ok(share < most, "%s: %.2f of its DPS, at most %.2f", what, share, most)
+		else ok(share > 0.4, "%s: %.2f of its DPS", what, share) end
+		clean(W, "tornado, " .. what)
+	end
+	try("flyers over its own roof", { 0, 3 }, { Flying = true, Size = 0.7 })
+	try("a crowd behind its own building", { 0, 22 })
+	try("a crowd in front", { 0, -30 })
+	try("a crowd behind somebody else's wall", { 0, -52 }, nil, 0.1, { X = 0, Z = -34, W = 90, H = 10, D = 4 })
+end)
+
 section("CastleGiant", "two arms wake the tower", function()
 	local W = fresh()
 	local dps = W.DpsOf("CastleGiant")
