@@ -1,15 +1,19 @@
 -- Furniture: the alchemist's lab. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) from the front.
 return {
 	AlchemyBench = { -- green goes through the pipe and comes out purple. Nobody knows why
-		Mount = "Floor", Size = { 13, 15, 6 }, Solid = { 0, 0, 0, 13, 6, 6 }, Spot = "Middle", Tops = { { 0, 6, 0, 3, 4 } },
+		Mount = "Floor", Size = { 14, 23, 7 }, Solid = { 0, 0, 0, 14, 7, 7 }, Spot = "Middle", Tops = { { 0, 7, 1, 3, 4 } }, Cover = true,
 		Draw = function(v)
 			local b = v.box
-			v.legs(0, 0, 13, 6, 5, "wood-1") b(0, 5, 0, 13, 1, 6, "wood") b(1, 1, 1, 11, 1, 4, "wood-1") b(2, 2, 2, 2, 2, 2, "accent") b(5, 2, 1, 4, 1, 3, "cloth") b(5, 3, 1, 3, 1, 3, "paper") b(10, 2, 2, 1, 2, 1, "goo")
-			-- burner and flask
-			b(4, 6, 2, 3, 1, 3, "iron") b(5, 7, 3, 1, 1, 1, "fire") v.dot(4, 7, 2, "iron") v.dot(6, 7, 2, "iron") v.dot(4, 7, 4, "iron") v.dot(6, 7, 4, "iron")
-			b(3, 8, 1, 5, 2, 5, "goo") b(4, 10, 2, 3, 1, 3, "sky") b(5, 11, 3, 1, 3, 1, "sky") b(5, 14, 3, 1, 1, 1, "copper")
-			b(6, 14, 3, 5, 1, 1, "copper") b(10, 12, 3, 1, 3, 1, "copper") b(11, 12, 3, 1, 1, 1, "copper") b(11, 10, 3, 1, 2, 1, "copper")
-			b(10, 6, 2, 3, 2, 3, "violet") b(10, 8, 2, 3, 1, 3, "sky") b(11, 9, 3, 1, 1, 1, "sky") b(8, 6, 0, 2, 1, 3, "paper") v.dot(8, 6, 1, "ink") v.dot(9, 6, 2, "red") b(8, 6, 4, 1, 3, 1, "heart") v.dot(8, 9, 4, "wood-1")
+			v.legs(0, 0, 14, 7, 6, "wood-1") b(0, 6, 0, 14, 1, 7, "wood") b(1, 1, 1, 12, 1, 5, "wood-1") b(2, 2, 2, 3, 2, 3, "accent") b(2, 4, 3, 2, 1, 2, "soil") b(6, 2, 1, 5, 1, 3, "cloth") b(6, 3, 1, 4, 1, 3, "paper") b(6, 4, 2, 4, 1, 2, "red-1") b(12, 2, 2, 1, 3, 1, "goo")
+			b(0, 7, 6, 14, 12, 1, "wood-2") b(0, 19, 3, 14, 1, 4, "wood+1") b(0, 20, 6, 14, 1, 1, "wood-1") b(0, 7, 6, 1, 13, 1, "wood-1") b(13, 7, 6, 1, 13, 1, "wood-1") b(1, 12, 5, 2, 3, 1, "paper") b(1, 13, 5, 1, 1, 1, "red") b(2, 14, 5, 1, 1, 1, "ink")
+			-- the burner and the big flask
+			b(4, 7, 1, 5, 1, 5, "iron") b(5, 8, 2, 3, 1, 3, "fire") for _, x in ipairs({ 4, 8 }) do for _, z in ipairs({ 1, 5 }) do b(x, 8, z, 1, 1, 1, "iron") end end
+			v.ball(3, 9, 0, 7, 7, 6, "goo") b(4, 14, 1, 5, 1, 4, "sky") b(5, 15, 2, 3, 1, 2, "sky") b(6, 16, 2, 1, 2, 2, "sky") b(4, 12, 0, 1, 1, 1, "goo+2") b(5, 11, 0, 1, 2, 1, "white") v.dot(7, 12, 0, "goo+3")
+			-- the pipe, round and round, into the jar
+			b(6, 18, 2, 6, 1, 2, "copper") b(11, 11, 2, 1, 7, 2, "copper-1") for y = 12, 16, 2 do b(10, y, 1, 3, 1, 4, "copper") end
+			b(10, 7, 1, 4, 3, 4, "violet") b(10, 10, 1, 4, 1, 4, "sky") b(9, 7, 0, 1, 1, 1, "paper")
+			-- the shelf
+			b(1, 20, 4, 2, 2, 2, "goo") b(1, 22, 4, 1, 1, 1, "wood-1") b(4, 20, 4, 3, 2, 2, "bone") b(4, 21, 4, 1, 1, 1, "ink") b(6, 21, 4, 1, 1, 1, "ink") b(8, 20, 4, 1, 3, 1, "heart") b(10, 20, 4, 2, 2, 2, "accent") b(12, 20, 5, 1, 2, 1, "sky")
 		end,
 	},
 	Cauldron = { -- the frog is the test subject and also the assistant

@@ -1,31 +1,32 @@
 -- Furniture: the library. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) as seen from the front.
 return {
 	Bookcase = { -- a skull keeps the place between two books
-		Mount = "Floor", Size = { 8, 18, 4 }, Solid = true,
+		Mount = "Floor", Size = { 8, 23, 4 }, Solid = true,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 0, 1, 17, 4, "wood") b(7, 0, 0, 1, 17, 4, "wood") b(1, 0, 3, 6, 17, 1, "wood-3")
-			for _, y in ipairs({ 4, 8, 12, 16 }) do b(1, y, 0, 6, 1, 4, "wood+1") end
-			b(0, 0, 0, 8, 1, 4, "wood-1") b(0, 17, 0, 8, 1, 4, "wood-1") b(3, 17, 0, 2, 1, 1, "trim")
-			v.books(1, 1, 1, 6, 3, 2, 3) v.books(1, 5, 1, 6, 3, 2, 8) v.books(1, 13, 1, 6, 3, 2, 5) v.books(4, 9, 1, 3, 3, 2, 12)
-			b(1, 9, 0, 3, 3, 3, "bone") b(1, 10, 0, 1, 1, 1, "ink") b(3, 10, 0, 1, 1, 1, "ink") b(1, 9, 0, 1, 1, 1, "bone-2") v.dot(3, 9, 0, "bone-2")
+			b(0, 0, 0, 1, 22, 4, "wood") b(7, 0, 0, 1, 22, 4, "wood") b(1, 0, 3, 6, 22, 1, "wood-3")
+			for _, y in ipairs({ 5, 9, 13, 17, 21 }) do b(1, y, 0, 6, 1, 4, "wood+1") end
+			b(0, 0, 0, 8, 1, 4, "wood-1") b(0, 22, 0, 8, 1, 4, "wood-1") b(3, 22, 0, 2, 1, 1, "trim")
+			v.books(1, 1, 1, 6, 4, 2, 3) v.books(1, 6, 1, 6, 3, 2, 8) v.books(1, 14, 1, 6, 3, 2, 5) v.books(1, 18, 1, 4, 3, 2, 27) v.books(4, 10, 1, 3, 3, 2, 12)
+			b(1, 10, 0, 3, 3, 3, "bone") b(1, 11, 0, 1, 1, 1, "ink") b(3, 11, 0, 1, 1, 1, "ink") b(1, 10, 0, 1, 1, 1, "bone-2") v.dot(3, 10, 0, "bone-2") b(5, 18, 1, 2, 1, 2, "copper") b(5, 19, 1, 1, 1, 1, "copper")
 		end,
 	},
-	LadderCase = { -- more books than anyone needs, a ladder on rails, a cat that lives on top
-		Mount = "Floor", Size = { 13, 18, 7 }, Solid = { 0, 0, 3, 13, 18, 4 }, Spot = "Middle", Cover = true,
+	LadderCase = { -- books up to the beams, a ladder on rails, a cat that has a shelf of its own
+		Mount = "Floor", Size = { 14, 26, 8 }, Solid = { 0, 0, 4, 14, 26, 4 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			for _, x in ipairs({ 0, 6, 12 }) do b(x, 0, 3, 1, 15, 4, "wood") end
-			b(0, 0, 6, 13, 15, 1, "wood-3") b(0, 0, 3, 13, 1, 4, "wood-1") b(0, 14, 2, 13, 1, 5, "wood-1") b(0, 13, 2, 13, 1, 1, "trim")
-			for _, y in ipairs({ 3, 7, 11 }) do b(1, y, 3, 11, 1, 4, "wood+1") end
-			v.books(1, 1, 4, 5, 2, 2, 21) v.books(1, 4, 4, 5, 3, 2, 4) v.books(1, 8, 4, 5, 3, 2, 15) v.books(1, 12, 4, 5, 2, 2, 7)
-			v.books(7, 1, 4, 5, 2, 2, 31) v.books(7, 4, 4, 5, 3, 2, 18) v.books(7, 8, 4, 5, 3, 2, 9) v.books(7, 12, 4, 5, 2, 2, 26)
-			for _, x in ipairs({ 8, 11 }) do b(x, 0, 0, 1, 5, 1, "wood+2") b(x, 5, 1, 1, 8, 1, "wood+2") end
-			for _, y in ipairs({ 2, 4 }) do b(9, y, 0, 2, 1, 1, "wood+1") end
-			for _, y in ipairs({ 6, 8, 10, 12 }) do b(9, y, 1, 2, 1, 1, "wood+1") end
+			b(0, 0, 7, 14, 25, 1, "wood-3") b(0, 0, 3, 14, 1, 5, "wood-1") b(0, 1, 3, 14, 4, 4, "wood") -- drawers at the foot
+			for i, x in ipairs({ 1, 5, 10 }) do b(x, 2, 3, 3, 2, 1, "wood-1") v.dot(x + 1, 3, 2, "trim") end b(5, 2, 2, 3, 2, 1, "wood+1") b(5, 4, 2, 2, 1, 1, "paper")
+			for _, x in ipairs({ 0, 6, 13 }) do b(x, 5, 4, 1, 20, 3, "wood") end
+			for _, y in ipairs({ 5, 10, 14, 19 }) do b(0, y, 4, 14, 1, 3, "wood+1") end b(0, 24, 3, 14, 1, 5, "wood-1") b(1, 25, 4, 12, 1, 4, "wood") b(0, 23, 3, 14, 1, 1, "trim") b(6, 25, 3, 2, 1, 1, "trim")
+			v.books(1, 6, 5, 5, 4, 2, 21) v.books(1, 11, 5, 5, 3, 2, 4) v.books(1, 15, 5, 5, 4, 2, 15) v.books(1, 20, 5, 5, 3, 2, 7)
+			v.books(7, 6, 5, 6, 4, 2, 31) v.books(7, 15, 5, 6, 4, 2, 9) v.books(7, 20, 5, 6, 3, 2, 26) v.books(11, 11, 5, 2, 3, 2, 18)
+			-- the ladder
+			for _, x in ipairs({ 8, 11 }) do b(x, 0, 0, 1, 8, 1, "wood+2") b(x, 8, 1, 1, 8, 1, "wood+2") b(x, 16, 2, 1, 7, 1, "wood+2") end
+			for y = 2, 20, 2 do b(9, y, y // 8, 2, 1, 1, "wood+1") end
 			-- the cat
-			b(2, 15, 3, 4, 2, 2, "soot") b(1, 15, 3, 2, 2, 2, "soot") b(1, 17, 4, 1, 1, 1, "soot") v.dot(3, 17, 4, "soot") b(1, 16, 3, 1, 1, 1, "yellow") v.dot(2, 15, 3, "pink") b(6, 11, 2, 1, 5, 1, "soot")
-			b(9, 15, 4, 3, 1, 2, "cloth") b(9, 16, 4, 3, 1, 2, "accent")
+			b(7, 11, 4, 4, 2, 3, "soot") b(7, 12, 4, 2, 2, 2, "soot") b(7, 12, 4, 1, 1, 1, "yellow") b(8, 12, 4, 1, 1, 1, "yellow") b(9, 9, 3, 1, 3, 1, "soot")
+			b(4, 6, 3, 2, 1, 1, "paper") b(1, 11, 4, 1, 2, 1, "white") v.dot(1, 13, 4, "flame")
 		end,
 	},
 	ReadingChair = { -- wings to fall asleep between; the book fell asleep first

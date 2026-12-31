@@ -1,15 +1,18 @@
 -- Furniture: the trophy room. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep) from the front.
 return {
-	DragonSkull = { -- the light in the eyes came with it
-		Mount = "Floor", Size = { 12, 14, 8 }, Solid = { 1, 0, 1, 10, 10, 7 }, Spot = "Middle", Cover = true,
+	DragonSkull = { -- the light in the eyes came with it. So did the boot
+		Mount = "Floor", Size = { 14, 20, 13 }, Solid = { 1, 0, 2, 12, 13, 11 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			b(1, 0, 2, 10, 1, 6, "wood-1") b(2, 1, 3, 8, 2, 5, "wood") b(4, 1, 2, 4, 1, 1, "trim")
-			b(3, 4, 0, 6, 2, 6, "bone") b(2, 5, 3, 8, 5, 5, "bone") b(3, 6, 0, 6, 1, 4, "bone+1") b(3, 10, 4, 6, 1, 4, "bone+1") b(3, 3, 1, 6, 1, 6, "bone-1")
-			b(2, 7, 3, 3, 2, 1, "ink") b(7, 7, 3, 3, 2, 1, "ink") b(3, 7, 3, 1, 1, 1, v.pick("ember", "ember", "glow")) b(8, 7, 3, 1, 1, 1, v.pick("ember", "ember", "glow")) v.dot(4, 6, 0, "ink") v.dot(7, 6, 0, "ink")
-			for _, x in ipairs({ 3, 5, 6, 8 }) do v.dot(x, 3, 0, "white") v.dot(x, 4, 0, "white") end b(4, 4, 0, 1, 1, 1, "ink") b(7, 4, 0, 1, 1, 1, "ink")
-			b(1, 9, 5, 1, 2, 2, "bone-2") b(0, 10, 6, 1, 3, 2, "bone-2") b(0, 13, 7, 1, 1, 1, "bone-1") b(10, 9, 5, 1, 2, 2, "bone-2") b(11, 10, 6, 1, 3, 2, "bone-2") b(11, 13, 7, 1, 1, 1, "bone-1") b(5, 11, 5, 2, 1, 3, "bone-2")
-			b(9, 5, 3, 1, 1, 1, "ink") b(2, 5, 3, 1, 1, 1, "ink")
+			b(1, 0, 3, 6, 1, 10, "wood-1") b(2, 1, 4, 5, 2, 9, "wood") b(5, 1, 3, 2, 2, 1, "trim")
+			b(3, 3, 1, 4, 1, 11, "bone-1") b(3, 4, 7, 4, 3, 5, "bone-1") b(4, 4, 2, 3, 2, 5, "ink")
+			b(3, 6, 0, 4, 3, 7, "bone") b(4, 9, 1, 3, 2, 6, "bone+1") b(6, 11, 3, 1, 1, 4, "bone+1") b(4, 8, 0, 1, 1, 1, "ink") b(4, 10, 1, 1, 1, 1, "bone")
+			b(3, 4, 0, 1, 2, 1, "white") b(5, 5, 0, 1, 1, 1, "white") b(3, 5, 3, 1, 1, 1, "white") b(3, 4, 5, 1, 2, 1, "white") b(3, 4, 2, 1, 1, 1, "white") b(6, 4, 1, 1, 1, 1, "white")
+			b(2, 7, 6, 5, 7, 7, "bone") b(3, 14, 7, 4, 1, 6, "bone+1") b(2, 10, 6, 3, 3, 1, "ink") b(2, 10, 6, 1, 2, 3, "ink") b(3, 11, 6, 1, 1, 1, v.pick("ember", "ember", "glow")) b(2, 13, 5, 4, 1, 2, "bone-1") b(1, 8, 9, 1, 3, 2, "bone-1")
+			b(1, 12, 8, 2, 3, 3, "bone-2") b(0, 14, 9, 2, 3, 3, "bone-2") b(0, 17, 10, 1, 2, 2, "bone-1") b(0, 19, 11, 1, 1, 1, "bone") b(6, 15, 8, 1, 1, 5, "bone-2") b(6, 16, 10, 1, 1, 3, "bone-2")
+			v.mirror()
+			b(8, 10, 1, 1, 1, 3, "bone-2") b(7, 11, 5, 1, 1, 2, "bone-2") b(10, 7, 6, 1, 2, 1, "bone-2") -- cracks
+			b(6, 4, 0, 2, 1, 3, "brown") b(6, 5, 2, 2, 1, 2, "brown-1") b(11, 14, 8, 1, 2, 1, "white") v.dot(11, 16, 8, "flame")
 		end,
 	},
 	TrophyCase = { -- first, first, first, and one for taking part

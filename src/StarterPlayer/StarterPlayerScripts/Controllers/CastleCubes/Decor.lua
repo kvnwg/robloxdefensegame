@@ -154,8 +154,6 @@ local function bits(pc, cf: CFrame) -- it breaks into a few cubes of its own col
 end
 
 ---------------------------------------------------------------- a room
-local SIDES = { true } -- open to begin with: 1, the front, where the door is
-
 -- What stands in a room is worked out over a few frames (Data.Bake.Slice seconds in each). false: the room went meanwhile
 local function furnish(room): boolean
 	local rec = room.Rec
@@ -172,10 +170,10 @@ local function furnish(room): boolean
 			began = os.clock()
 		end
 	end
-	local style, tier = cubes.Style, m:GetAttribute("Tier") or 1
+	local style, tier, ways = cubes.Style, m:GetAttribute("Tier") or 1, cubes.Ways
 	local list = ask("Room", {
 		Size = inside.Size, Wall = inside.Wall, Floor = inside.Floor, Ground = inside.Ground, Window = inside.Window, Beams = inside.Beams,
-		Style = style, Tier = tier, Open = SIDES, Pause = pause,
+		Style = style, Tier = tier, Open = ways, Hatch = (ways.Hatch or ways.HatchBelow) and inside.HatchAt or nil, Pause = pause,
 	}, m:GetAttribute("Theme"), m:GetAttribute("Seed") or 0)
 	for _, r in ipairs(list or {}) do
 		pause()

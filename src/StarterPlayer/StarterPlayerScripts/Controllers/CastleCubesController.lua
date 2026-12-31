@@ -6,6 +6,9 @@
 -- A part is a Model tagged Data.CastleParts.Tag whose PrimaryPart is its solid box (invisible, front = -Z). The server
 -- only sets attributes on it; everything you see is drawn here, on this player's machine:
 --   Shape "Wall" | "Room", Style, Seed (number), Roof "Battlements" | "Pointed" | "Flat"
+--   Open (string)           a room's sides with a doorway, "1,3" (1 = front, 2 = right, 3 = back, 4 = left; "" = none; missing =
+--                           the front); the others have a window
+--   Hatch, HatchBelow       true = a hole in its ceiling and a ladder up; a hole in its floor, over the ladder of the room below
 --   Health, MaxHealth       what stands always matches Health / MaxHealth (Util.CastleParts.Count)
 --   LastHit (Vector3)       where it was last hit, in the box's space: the cubes there go first (set it before Health)
 --   Theme (string), Tier    what a room is furnished as ("" = nothing) and how rich (CastleCubes.Decor)
@@ -227,8 +230,20 @@ local function crumble(rec, extra, seen, dt)
 			o.Flash = nil
 		end
 	end
+	list.N = n
 	rec.Leaving, rec.Lump, rec.Fly = list, lump, fly
 	rec.Rise = nil
+end
+
+-- health came back before the cubes that were picked had gone: the last n of them stay (or one would fall out of a whole wall)
+local function stay(rec, n)
+	for _ = 1, min(n, #rec.Leaving) do
+		local i = table.remove(rec.Leaving)
+		rec.Present[i] = true
+		rec.Count += 1
+		rec.Changed = true
+		Draw.Back(rec, i)
+	end
 end
 
 -- the cubes that were picked a tick ago go now
@@ -239,7 +254,7 @@ local function leave(rec, seen)
 	local fly = seen and rec.Fly or 0
 	local sx, sy, sz = 0, 0, 0
 	for q, i in ipairs(list) do
-		if flies(q, n, fly) and Movers.Count() < quality.Moving then
+		if flies(q, list.N, fly) and Movers.Count() < quality.Moving then
 			throw(rec, i, rec.Lump, rand:NextNumber() * BR.Tick * 0.6)
 		else
 			local o = Draw.Lift(rec, i)
@@ -342,13 +357,16 @@ local function tick(rec): boolean
 	local seen = onScreen(rec)
 	local dt = math.clamp(clock - rec.TickAt, BR.Tick, BR.Longest) -- (its turn comes later when there is a lot to do)
 	rec.TickAt = clock
-	if rec.Leaving then leave(rec, seen) end
+	local want = wanted(rec, health(rec))
+	if rec.Leaving then
+		stay(rec, max(0, want - rec.Count - rec.Flying))
+		leave(rec, seen)
+	end
 	local lit = rec.Lit
 	while lit[1] and lit[1][2] <= clock do -- what landed has stopped glowing: part of its stone from now on
 		local i = table.remove(lit, 1)[1]
 		if rec.Present[i] and not rec.Crooked[i] then Draw.Back(rec, i) end
 	end
-	local want = wanted(rec, health(rec))
 	local over = rec.Count + rec.Flying - want
 	if over > 0 and rec.Flying > 0 then over -= Movers.Recall(rec, over) end
 	if over > 0 then
@@ -392,7 +410,7 @@ local function findCubes(rec): boolean -- true when they are there
 	if not w then return true end
 	if not maker or maker.For ~= w then
 		maker = { For = w, Thread = coroutine.create(function()
-			local cubes = CastleParts.Cubes(w[1], w[2], w[3], w[4], pause)
+			local cubes = CastleParts.Cubes(w[1], w[2], w[3], w[4], pause, w[5])
 			Bake.Load(cubes, pause)
 			pause()
 			CastleParts.Rise(cubes, nil, pause)
@@ -492,7 +510,10 @@ ray.FilterType = Enum.RaycastFilterType.Include
 
 local function look(rec)
 	local m = rec.Model
-	rec.Want = { m:GetAttribute("Shape") or "Wall", m:GetAttribute("Style"), m:GetAttribute("Seed"), m:GetAttribute("Roof") }
+	rec.Want = {
+		m:GetAttribute("Shape") or "Wall", m:GetAttribute("Style"), m:GetAttribute("Seed"), m:GetAttribute("Roof"),
+		CastleParts.Ways(m:GetAttribute("Open"), m:GetAttribute("Hatch"), m:GetAttribute("HatchBelow")),
+	}
 end
 
 local function place(rec)
@@ -502,7 +523,7 @@ local function place(rec)
 	rec.Floor = hit and hit.Position.Y or rec.CF.Y - rec.Box.Size.Y / 2
 end
 
-local LOOK = { Shape = true, Style = true, Seed = true, Roof = true }
+local LOOK = { Shape = true, Style = true, Seed = true, Roof = true, Open = true, Hatch = true, HatchBelow = true }
 local DECOR = { Theme = true, Tier = true }
 
 local function remove(model)

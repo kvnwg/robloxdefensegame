@@ -1,19 +1,21 @@
 -- Furniture: the kitchen and the dining hall. How a piece is written: Furniture.Canvas. Size = cubes (wide, high, deep).
 return {
-	CookHearth = { -- a stone hearth with a stew pot over the fire and sausages drying on the hood
-		Mount = "Floor", Size = { 12, 18, 7 }, Solid = true, Spot = "Middle", Cover = true,
+	CookHearth = { -- a stone hearth up to the beams, a stew pot over the fire and sausages drying on the hood
+		Mount = "Floor", Size = { 14, 26, 9 }, Solid = true, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
-			b(0, 0, 1, 12, 1, 6, "rock-2") b(0, 1, 2, 2, 8, 5, "rock") b(10, 1, 2, 2, 8, 5, "rock") b(2, 1, 6, 8, 8, 1, "soot")
-			b(0, 3, 2, 2, 1, 1, "rock-1") b(1, 6, 2, 1, 1, 1, "rock+1") b(10, 2, 2, 1, 1, 1, "rock+1") b(11, 5, 2, 1, 2, 1, "rock-1")
-			b(0, 9, 1, 12, 2, 6, "wood") b(0, 9, 1, 12, 1, 1, "wood-1")
-			b(1, 11, 2, 10, 3, 5, "rock") b(2, 14, 3, 8, 2, 4, "rock") b(3, 16, 4, 6, 2, 3, "rock") b(3, 12, 2, 2, 1, 1, "rock-1") b(7, 13, 2, 2, 1, 1, "rock+1") b(5, 17, 4, 2, 1, 1, "rock-1")
-			-- fire, pot
-			b(3, 1, 3, 6, 1, 3, "wood-3") b(4, 2, 3, 4, 1, 2, "fire") b(5, 3, 4, 2, 1, 1, "flame") v.dot(3, 2, 4, "flame") v.dot(8, 3, 4, "fire")
-			b(3, 4, 2, 6, 3, 4, "iron") b(3, 7, 2, 6, 1, 4, "iron-1") b(4, 7, 3, 4, 1, 2, "orange") v.dot(5, 7, 3, "green") v.dot(7, 7, 4, "bone") b(8, 7, 3, 1, 2, 1, "wood+1")
-			-- sausages
-			for i, x in ipairs({ 1, 3, 8, 10 }) do b(x, 8 - i % 2, 0, 1, 2 + i % 2, 1, "red-1") v.dot(x, 8 - i % 2, 0, "red+1") end
-			b(5, 11, 1, 2, 2, 1, "accent") v.dot(5, 13, 1, "white")
+			b(0, 0, 0, 14, 1, 9, "rock-2") b(0, 1, 2, 3, 9, 7, "rock") b(11, 1, 2, 3, 9, 7, "rock") b(3, 1, 8, 8, 9, 1, "soot")
+			for _, p in ipairs({ { 0, 2, 2 }, { 1, 5, 1 }, { 0, 7, 2 }, { 12, 1, 2 }, { 11, 4, 1 }, { 12, 6, 2 } }) do b(p[1], p[2], 2, p[3], 1, 1, "rock-1") end b(1, 3, 2, 2, 1, 1, "rock+1") b(11, 8, 2, 2, 1, 1, "rock+1") b(0, 4, 4, 1, 1, 2, "rock-1") b(13, 5, 5, 1, 1, 2, "rock-1")
+			b(0, 10, 1, 14, 2, 8, "wood") b(0, 10, 1, 14, 1, 1, "wood-1") b(2, 10, 1, 1, 1, 1, "trim") b(11, 10, 1, 1, 1, 1, "trim")
+			b(1, 12, 2, 12, 3, 7, "rock") b(2, 15, 3, 10, 3, 6, "rock") b(3, 18, 4, 8, 3, 5, "rock") b(4, 21, 5, 6, 5, 4, "rock") b(3, 24, 4, 8, 1, 5, "rock-1")
+			b(2, 13, 2, 2, 1, 1, "rock-1") b(8, 14, 2, 3, 1, 1, "rock+1") b(4, 16, 3, 2, 1, 1, "rock+1") b(8, 17, 3, 2, 1, 1, "rock-1") b(5, 19, 4, 2, 1, 1, "rock-1") b(7, 22, 5, 2, 1, 1, "rock+1")
+			-- the fire, and the pot on its chain
+			b(3, 1, 3, 8, 1, 4, "wood-3") b(4, 2, 3, 6, 1, 3, "fire") b(5, 3, 4, 4, 1, 2, "flame") v.dot(4, 3, 3, "flame") v.dot(9, 3, 4, "fire") v.dot(10, 2, 3, "ember") v.dot(3, 2, 4, "ember")
+			b(4, 5, 2, 6, 3, 5, "iron") b(5, 4, 3, 4, 1, 3, "iron-1") b(4, 8, 2, 6, 1, 5, "iron-1") b(5, 8, 3, 4, 1, 3, "orange") v.dot(5, 8, 3, "green") v.dot(8, 8, 4, "bone") v.dot(6, 8, 5, "red") b(9, 8, 3, 1, 2, 1, "wood+1") b(6, 9, 5, 1, 1, 1, "iron")
+			-- sausages, and what stands on the mantel
+			for i, x in ipairs({ 1, 3, 10, 12 }) do b(x, 8 - i % 2, 0, 1, 2 + i % 2, 1, "red-1") v.dot(x, 8 - i % 2, 0, "red+1") v.dot(x, 10, 0, "linen") end
+			b(1, 12, 1, 2, 2, 1, "accent") b(4, 12, 1, 1, 3, 1, "copper") b(6, 12, 1, 3, 3, 1, "white") b(7, 13, 1, 1, 1, 1, "sky") b(10, 12, 1, 1, 1, 1, "grey") v.dot(11, 12, 1, "grey+1") v.dot(12, 12, 1, "yellow")
+			b(13, 1, 1, 1, 7, 1, "iron") b(12, 1, 0, 2, 2, 1, "iron-1")
 		end,
 	},
 	KitchenCounter = { -- a cake with a bite out of it, a fish that has seen better days, a mouse at home in the cupboard
@@ -56,17 +58,25 @@ return {
 			b(5, 12, 2, 2, 2, 2, "accent-1") v.dot(5, 14, 2, "white")
 		end,
 	},
-	FeastTable = { -- a boar with an apple, a pie, goblets, and a table cloth that has been through things
-		Mount = "Floor", Size = { 13, 11, 8 }, Solid = { 0, 0, 0, 13, 6, 8 }, Spot = "Middle", Tops = { { 0, 6, 2, 4, 4 } }, Island = true,
+	FeastTable = { -- a boar with an apple, a pie, a table cloth that has been through things, and a guest who came early
+		Mount = "Floor", Size = { 18, 12, 16 }, Solid = { 0, 0, 0, 18, 6, 16 }, Tops = { { 13, 6, 4, 4, 4 } }, Island = true,
 		Draw = function(v)
 			local b = v.box
-			v.legs(0, 0, 13, 8, 5, "wood-1") b(0, 5, 0, 13, 1, 8, "wood")
-			b(3, 5, 0, 8, 1, 8, "cloth") b(3, 3, 0, 8, 2, 1, "cloth") v.front(3, 2, 0, { "C.CC.CC." }, { C = "trim" })
-			b(1, 4, 1, 12, 1, 6, "wood-2")
-			b(4, 6, 1, 7, 1, 6, "trim+1") b(6, 7, 2, 4, 3, 4, "brown") b(6, 7, 2, 4, 1, 4, "brown-1") b(4, 7, 3, 2, 2, 2, "brown+1") v.dot(5, 9, 3, "brown") v.dot(5, 9, 4, "brown") b(4, 7, 2, 1, 1, 1, "red") v.dot(5, 8, 2, "ink")
-			b(6, 7, 1, 3, 1, 1, "green") b(10, 7, 5, 1, 1, 1, "green") b(9, 10, 3, 1, 1, 2, "bone")
-			b(11, 6, 1, 2, 1, 3, "tan") b(11, 7, 1, 2, 1, 3, "tan+1") v.dot(12, 7, 2, "red") v.cut(11, 6, 1, 1, 2, 1)
-			b(12, 6, 5, 1, 2, 1, "trim") v.dot(12, 8, 5, "purple") b(11, 6, 6, 1, 3, 1, "white") v.dot(11, 9, 6, "flame")
+			local function chair(x, w, back, c) -- its back to the front or to the back of the canvas
+				local z, zb = back and 12 or 0, back and 15 or 0
+				v.legs(x, z, w, 4, 3, "wood-2") b(x, 3, z, w, 1, 4, "wood+1") b(x, 4, zb, w, 5, 1, "wood") b(x + 1, 5, zb, w - 2, 3, 1, c) b(x + 1, 4, back and 12 or 1, w - 2, 1, 3, c)
+			end
+			chair(2, 4, false, "cloth") chair(12, 4, false, "cloth") chair(1, 4, true, "accent") chair(13, 4, true, "accent")
+			-- the host's chair, and the guest
+			b(6, 0, 12, 6, 4, 4, "wood-1") b(6, 4, 15, 6, 7, 1, "wood") b(7, 5, 15, 4, 5, 1, "cloth") b(6, 11, 15, 1, 1, 1, "trim") b(11, 11, 15, 1, 1, 1, "trim") b(8, 11, 15, 2, 1, 1, "trim")
+			b(8, 4, 13, 2, 1, 2, "bone-1") b(8, 5, 13, 2, 3, 1, "bone") b(7, 7, 13, 4, 1, 1, "bone") b(7, 6, 11, 1, 1, 3, "bone") b(10, 6, 11, 1, 1, 3, "bone") b(7, 8, 12, 4, 3, 3, "white") b(7, 9, 12, 1, 1, 1, "ink") b(10, 9, 12, 1, 1, 1, "ink") b(8, 8, 12, 2, 1, 1, "bone-2") b(8, 7, 12, 2, 1, 1, "red")
+			-- the table
+			for _, x in ipairs({ 2, 14 }) do b(x, 0, 5, 2, 5, 6, "wood-1") b(x, 0, 4, 2, 1, 8, "wood-2") end b(4, 1, 7, 10, 1, 2, "wood-2")
+			b(1, 5, 4, 16, 1, 8, "wood") b(4, 5, 4, 9, 1, 8, "cloth") b(4, 3, 4, 9, 2, 1, "cloth") b(4, 3, 11, 9, 2, 1, "cloth") v.front(4, 2, 4, { "C.CC.CC.C" }, { C = "trim" }) v.front(4, 2, 11, { "CC.C.CC.C" }, { C = "trim" }) b(9, 4, 4, 2, 1, 1, "purple")
+			b(5, 6, 6, 7, 1, 4, "trim+1") b(7, 7, 6, 4, 3, 4, "brown") b(7, 7, 6, 4, 1, 4, "brown-1") b(5, 7, 7, 2, 2, 2, "brown+1") v.dot(6, 9, 7, "brown") v.dot(6, 9, 8, "brown") b(4, 7, 7, 1, 1, 2, "red") b(5, 7, 6, 1, 1, 1, "green") b(11, 7, 9, 1, 1, 1, "green") b(11, 7, 7, 1, 2, 1, "bone") b(8, 10, 7, 2, 1, 2, "brown+1")
+			b(1, 6, 6, 3, 1, 3, "tan") b(1, 7, 6, 3, 1, 3, "tan+1") v.dot(2, 7, 7, "red") v.cut(3, 6, 6, 1, 2, 1)
+			b(14, 6, 9, 1, 3, 1, "trim") b(13, 8, 9, 3, 1, 1, "trim") for _, x in ipairs({ 13, 14, 15 }) do v.dot(x, 9, 9, "white") v.dot(x, 10, 9, "flame") end
+			b(3, 6, 4, 2, 1, 1, "white") b(2, 6, 10, 2, 1, 1, "white") b(8, 6, 11, 2, 1, 1, "trim") b(6, 6, 4, 1, 2, 1, "trim") b(12, 6, 11, 1, 2, 1, "trim") b(10, 6, 4, 2, 1, 1, "yellow")
 		end,
 	},
 	CakeCart = { -- three floors of cake and one fork that couldn't wait
