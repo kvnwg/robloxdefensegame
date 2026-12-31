@@ -38,7 +38,7 @@ if mine(3) then
 	print("pieces")
 	local used = {}
 	for _, T in pairs(Data.Themes) do
-		for _, list in ipairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug, T.Top or {} }) do
+		for _, list in ipairs({ T.Hero, T.Key, T.Fill, T.Wall, T.Ceiling, T.Rug, T.Top or {}, T.Spiral and T.Spiral.Pieces or {} }) do
 			for _, e in ipairs(list) do
 				local id = type(e) == "table" and e[1] or e
 				used[id] = true

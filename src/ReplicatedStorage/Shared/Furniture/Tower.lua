@@ -80,7 +80,7 @@ return {
 		end,
 	},
 	PigeonPost = { -- express, ordinary, and Gerald
-		Mount = "Floor", Size = { 14, 22, 6 }, Spot = "Middle", Cover = true,
+		Mount = "Floor", Size = { 14, 22, 6 }, Solid = { 0, 0, 0, 14, 18, 6 }, Spot = "Middle", Cover = true,
 		Draw = function(v)
 			local b = v.box
 			b(0, 0, 0, 14, 4, 6, "wood") b(0, 4, 0, 14, 1, 6, "wood+1") b(0, 5, 1, 14, 13, 5, "wood-1") for _, x in ipairs({ 1, 8 }) do b(x, 1, 0, 5, 2, 1, "wood-1") b(x + 2, 2, 0, 1, 1, 1, "trim") end
