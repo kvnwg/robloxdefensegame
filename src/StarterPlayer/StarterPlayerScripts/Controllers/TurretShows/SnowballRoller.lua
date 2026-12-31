@@ -1,8 +1,8 @@
 -- Snowball Roller: the snowman lifts the gate and shoves; the ball drops off the chute and rolls along the ground, swells with
 -- every monster it meets (legs stick out of it) and bursts at the end.
 -- From the act (Services.Acts.SnowballRoller): Roll(ball number, from, seconds it falls, corners of its way, studs a second);
---   Pick(ball number, the monster or false, its radius now); Burst(ball number, where, how wide, monsters hit). A ball bursts at
---   the end of its way by itself: Burst only says so earlier.
+--   Pick(ball number, monsters it picked up, its radius now); Burst(ball number, where, how wide, monsters hit). A ball bursts
+--   at the end of its way by itself: Burst only says so earlier.
 local RS = game:GetService("ReplicatedStorage")
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local SNOW = { Color3.fromHex("ffffff"), Color3.fromHex("e0ecf9"), Color3.fromHex("c4dcf4") }
@@ -97,16 +97,18 @@ end
 function Show.On.Pick(s, no, _, radius)
 	local ball = s.Balls[no]
 	if not ball or ball.Throw.Done then return end
-	ball.Picked += 1
+	local was = ball.Picked
+	-- (counted by how wide it is: right also when a message got lost)
+	ball.Picked = math.max(was + 1, math.floor((radius - s.A.Radius) / s.A.Wider + 0.5))
 	ball.Radius = radius
 	s:Grow(ball.Throw, radius)
 	s:Sound("SnowStick", ball.Throw.Last, { Speed = 0.95 + math.min(ball.Picked, 8) * 0.06 })
-	local i = ball.Picked
-	if i > LEGS then return end
-	local dir = ANG(0, i * 2.4, 0) * ANG(rad(40 + (i * 53) % 70), 0, 0) -- (all round it, evenly)
-	local up = dir.UpVector
-	local skin = math.min(1 / math.max(math.abs(up.X), math.abs(up.Y), math.abs(up.Z)), 1.25) -- (the ball is a stepped cube)
-	s:Stick(ball.Throw, "Legs", dir * CFrame.new(0, BALL * skin * 0.86, 0), 1.35)
+	for i = was + 1, math.min(ball.Picked, LEGS) do
+		local dir = ANG(0, i * 2.4, 0) * ANG(rad(40 + (i * 53) % 70), 0, 0) -- (all round it, evenly)
+		local up = dir.UpVector
+		local skin = math.min(1 / math.max(math.abs(up.X), math.abs(up.Y), math.abs(up.Z)), 1.25) -- (the ball is a stepped cube)
+		s:Stick(ball.Throw, "Legs", dir * CFrame.new(0, BALL * skin * 0.86, 0), 1.35)
+	end
 end
 
 function Show.On.Burst(s, no, _, wide)

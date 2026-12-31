@@ -155,6 +155,7 @@ end
 function Stage:Throw(prop: string, points, times, arcs, o)
 	o = o or {}
 	o.At = o.At or self.At
+	o.Mutation = self.Model:GetAttribute("Mutation")
 	o.Radius = o.Radius or 0.5
 	o.Studs = o.Studs or o.Radius * self.Scale
 	return Pools.Throw(self.Show.Props[prop], self.Item, points, times, arcs, o)

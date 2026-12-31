@@ -27,7 +27,7 @@ end
 -- the first three turrets' own numbers, until Shared.Turrets has them
 local ACT = {
 	RockGoat = { Every = 1.6, Windup = 0.35, FlySpeed = 55, FlyMin = 0.35, Radius = 1.4, Blast = 3.5, Roll = 14, RollHigh = 14, RollSpeed = 26 },
-	SnowballRoller = { Every = 2, Balls = 2, Speed = 24, Length = 44, Radius = 1.4, RadiusMax = 4, Grow = 0.35, Burst = 6, BurstGrow = 0.5 },
+	SnowballRoller = { Every = 1.8, Balls = 2, Speed = 24, Length = 44, Radius = 1.4, RadiusMax = 4, Wider = 0.35, Burst = 6, BurstGrow = 0.5 },
 	DiscoBall = { Every = 0.5, Light = 20, Hang = 16, Fly = 9, Beams = 4, Spin = 100, DropEvery = 8, DropWarn = 1, Dance = 1.4 },
 }
 

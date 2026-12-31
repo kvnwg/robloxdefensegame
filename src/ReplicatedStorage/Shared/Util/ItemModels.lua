@@ -1446,15 +1446,23 @@ local TRAP_KIT = {
 ---------------------------------------------------------------- mutation look
 
 -- the mutation's colour wash over the visible parts of container (Golden turns them to polished metal)
+local function tintPart(p, m)
+	if p.Transparency < 1 and p.Material ~= Enum.Material.Neon then
+		p.Color = p.Color:Lerp(m.Color, 0.35)
+		if m.Id == "Golden" then p.Material = Enum.Material.Metal p.Reflectance = 0.15 end
+	end
+end
 local function tint(container, hb, mutationId)
 	local m = mutationId and Mutations.ById[mutationId]
 	if not m then return end
 	for _, p in ipairs(container:GetDescendants()) do
-		if p:IsA("BasePart") and p ~= hb and p.Transparency < 1 and p.Material ~= Enum.Material.Neon then
-			p.Color = p.Color:Lerp(m.Color, 0.35)
-			if m.Id == "Golden" then p.Material = Enum.Material.Metal p.Reflectance = 0.15 end
-		end
+		if p:IsA("BasePart") and p ~= hb then tintPart(p, m) end
 	end
+end
+-- the same wash on one loose part (what a new turret throws: TurretFx.Pools)
+function ItemModels.TintPart(p, mutationId: string?)
+	local m = mutationId and Mutations.ById[mutationId]
+	if m then tintPart(p, m) end
 end
 
 local function addMutationEffect(model, mutationId)

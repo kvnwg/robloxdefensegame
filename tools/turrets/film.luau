@@ -83,9 +83,9 @@ SCENES.SnowballRoller = {
 				if d >= 0 and not g.In and not burst and (V(g.X, 0, g.Z) - V(0, 0, z)).Magnitude < r + 0.8 then
 					g.In = true
 					picked += 1
-					r = math.min(r + A.Grow, A.RadiusMax)
+					r = math.min(r + A.Wider, A.RadiusMax)
 					hold(g.M, "Gone", 2)
-					W.Send(turret, "Pick", 1, g.M, r)
+					W.Send(turret, "Pick", 1, { g.M }, r)
 				end
 				if g.In and not burst then g.Z, g.X = z, 0 elseif not g.In then g.Z += 5 * dt end
 				if not (g.In and burst) then W.Go(g.M, V(g.X, 0, g.Z), PI) end

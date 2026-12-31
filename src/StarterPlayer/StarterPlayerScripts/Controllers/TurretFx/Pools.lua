@@ -4,6 +4,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local TurretKit = require(RS.Shared.Util.TurretKit)
+local ItemModels = require(RS.Shared.Util.ItemModels)
 local ShowMath = require(RS.Shared.Util.ShowMath)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
@@ -17,18 +18,18 @@ local function cap(n: number): number
 end
 
 ---------------------------------------------------------------- props: things made of several parts
-local spare = {} -- [build function] = list of free props
+local spare = {} -- [build function][mutation or ""] = list of free props
 
-local function takeProp(build, item)
-	local pool = spare[build]
-	if not pool then
-		pool = {}
-		spare[build] = pool
-	end
+local function takeProp(build, item, mutation: string)
+	local kinds = spare[build] or {}
+	spare[build] = kinds
+	local pool = kinds[mutation] or {}
+	kinds[mutation] = pool
 	local prop = table.remove(pool)
 	if prop then return prop end
-	prop = { Build = build, Parts = TurretKit.Prop(build, item), Factor = 1 }
+	prop = { Pool = pool, Parts = TurretKit.Prop(build, item), Factor = 1 }
 	for _, e in ipairs(prop.Parts) do
+		ItemModels.TintPart(e.Part, mutation)
 		e.Part.CFrame = FAR
 		e.Part.Parent = Kit.Folder()
 	end
@@ -36,7 +37,7 @@ local function takeProp(build, item)
 end
 
 local function freeProp(prop)
-	local pool = spare[prop.Build]
+	local pool = prop.Pool
 	for _, e in ipairs(prop.Parts) do
 		if #pool >= Cfg.SpareProps then e.Part:Destroy() else e.Part.CFrame = FAR end
 	end
@@ -54,7 +55,7 @@ end
 local throws = {}
 
 -- Sends a prop along a path (ShowMath.Path); it turns as it goes. o = {
---   At = server time its clock starts,
+--   At = server time its clock starts, Mutation = the turret's (its colours),
 --   Radius = the prop's own radius as its build function makes it, Studs = the radius it is drawn with (Pools.Grow changes it),
 --   Slow = { from, seconds }: from then on it slows down evenly and stops after `seconds` (its way still ends at times[n]),
 --   Hops = { n, high }: small bounces on the way after points[2], n of them, the first `high` studs, each lower,
@@ -62,7 +63,7 @@ local throws = {}
 function Pools.Throw(build, item, points, times, arcs, o)
 	if #throws >= cap(Cfg.MaxThrows) then return nil end
 	local studs = o.Studs or o.Radius
-	local w = { Prop = takeProp(build, item), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = CFrame.identity,
+	local w = { Prop = takeProp(build, item, o.Mutation or ""), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = CFrame.identity,
 		Last = points[1], Extra = {}, Studs = studs, Want = studs, Hop = 0 }
 	table.insert(throws, w)
 	return w
@@ -81,7 +82,7 @@ end
 -- One more prop on a thing that is flying or rolling (a goblin stuck in the snowball): off = where on it, a CFrame.
 function Pools.Stick(throw, build, item, off: CFrame, size: number)
 	if throw.Done then return end
-	local p = takeProp(build, item)
+	local p = takeProp(build, item, throw.O.Mutation or "")
 	resize(p, size)
 	table.insert(throw.Extra, { Prop = p, Off = off })
 end

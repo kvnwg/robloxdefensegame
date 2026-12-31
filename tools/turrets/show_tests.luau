@@ -1,0 +1,324 @@
+--!nocheck
+-- show_tests.luau: runs the client side of the new turrets in the pretend client of world.luau: the real TurretShowController,
+-- TurretFx, the shows and the real EnemyAnimController. Run from the repo root:
+--   lune run tools/turrets/show_tests.luau
+--   A. messages: unknown turrets and names are skipped, one bad message doesn't stop the rest
+--   B. the first three shows with their act's messages: no warning, everything comes down again, no Instance made once warm
+--   C. one BulkMoveTo a frame for all turrets; far ones less often, ones out of view not at all
+--   D. what a rarity may show: cubes, sounds, shaking, the screen; Settings > Performance
+--   E. held monsters: every pose ends, "Gone" never stays hidden, one that died in there never shows again, shrugs
+--   F. turrets that go in the middle of a throw
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local W = require("./world")
+local V, CF = roblox.Vector3.new, roblox.CFrame.new
+local Rarities = W.Shared("Data", "Rarities")
+local Cfg = W.Shared("Data", "TurretShow")
+local Rules = W.Shared("Data", "TurretActRules")
+
+local pass, fail = 0, 0
+local function check(name, cond, detail)
+	if cond then pass += 1 return end
+	fail += 1
+	print("FAIL " .. name .. (detail ~= nil and (": " .. tostring(detail)) or ""))
+end
+local function run(seconds, fn)
+	for _ = 1, math.ceil(seconds * 60) do
+		if fn then fn() end
+		W.Step(1 / 60)
+	end
+end
+local function warned() -- the warnings since the last call
+	local list = table.concat(W.Warns, " | ")
+	table.clear(W.Warns)
+	return list
+end
+local realPrint = print
+
+W.Start()
+local Stage = W.Require("TurretFx.Stage")
+W.Camera.CFrame = CF(0, 14, -34) * roblox.CFrame.Angles(0, math.pi, 0) * roblox.CFrame.Angles(math.rad(-14), 0, 0)
+
+---------------------------------------------------------------- each show's messages, as its act sends them
+local SEND = {}
+function SEND.RockGoat(m, A)
+	W.Send(m, "Butt", V(0, 0, -14), A.Windup)
+	run(A.Windup)
+	W.Send(m, "Rock", V(0, 3, -3), 0.4, 3.5, { V(0, 0, -14), V(1, 0, -26), V(8, 0, -30) }, 1.6)
+	run(0.4)
+	W.Send(m, "Thump", V(0, 1.4, -14), 3)
+	run(2.6)
+end
+local ball = 0
+function SEND.SnowballRoller(m, A)
+	ball += 1
+	local g = W.Monster(V(0, 0, -20))
+	W.Send(m, "Roll", ball, V(0, 2.3, -3), 0.45, { V(0, 0, -4), V(0, 0, -30) }, A.Speed)
+	run(0.8)
+	W.Send(m, "Pick", ball, { g, false }, A.Radius + 2 * A.Wider)
+	run(0.3)
+	W.Send(m, "Pick", ball, {}, A.Radius + 5 * A.Wider) -- (a message between got lost)
+	run(0.2)
+	if ball % 2 == 0 then W.Send(m, "Burst", ball, V(0, 1, -20), A.Burst, 5) end -- (every other one gets lost: it ends by itself)
+	run(2)
+	g:Destroy()
+end
+function SEND.DiscoBall(m, A)
+	m:SetAttribute("Act_Ball", V(0, A.Hang, -18))
+	m:SetAttribute("Act_Drop", W.Now + 1.5)
+	for i = 1, 5 do
+		W.Send(m, "Beat", i % 2 == 1 and 4)
+		if i == 3 then
+			m:SetAttribute("Act_Ball", V(5, A.Hang, -20))
+			W.Send(m, "Drop", V(2, 0, -19), {})
+		end
+		run(A.Every)
+	end
+end
+
+---------------------------------------------------------------- A
+do
+	local m = W.Place("RockGoat", CF(0, 0, 0))
+	run(0.1)
+	print = function() end
+	W.Remote.OnClientEvent:Fire(W.Now, { { 9999, "Rock", 1 }, { m:GetAttribute("ShowId"), "NoSuchThing", 1 }, { m:GetAttribute("ShowId"), "Rock" } })
+	print = realPrint
+	check("bad arguments are told once", #W.Warns == 1, #W.Warns)
+	warned()
+	W.Remote.OnClientEvent:Fire(W.Now, { { m:GetAttribute("ShowId"), "Rock" }, { m:GetAttribute("ShowId"), "Butt", V(0, 0, -9), 0.3 } })
+	check("not again", #W.Warns == 0, #W.Warns)
+	local n = #W.Sounds
+	run(0.1)
+	check("the message after a bad one is played", W.Sounds[n] and W.Sounds[n].Name == "GoatSnort")
+	m:SetAttribute("ShowId", 777)
+	W.Send(m, "Butt", V(0, 0, -9), 0.3)
+	check("a new ShowId is followed", W.Sounds[#W.Sounds] and #W.Sounds == n + 1, #W.Sounds - n)
+	run(1)
+	m:Destroy()
+	run(0.1)
+	W.Send(m, "Butt", V(0, 0, -9), 0.3)
+	check("a turret that went is skipped", warned() == "")
+end
+
+---------------------------------------------------------------- B
+for _, id in ipairs({ "RockGoat", "SnowballRoller", "DiscoBall" }) do
+	for _, mutation in ipairs({ "", "Golden" }) do
+		local m, item = W.Place(id, CF(0, 0, 0))
+		m:SetAttribute("Mutation", mutation)
+		run(0.1)
+		for _ = 1, 3 do SEND[id](m, item.Act) end
+		run(1.5)
+		local before = W.Made
+		for _ = 1, 3 do SEND[id](m, item.Act) end
+		run(1.5)
+		local monsters = id == "SnowballRoller" and 3 or 0
+		-- (a goblin the test itself makes)
+		local g = W.Made
+		W.Monster(V(0, 0, 0)):Destroy()
+		local perMonster = W.Made - g
+		check(id .. " " .. mutation .. ": no Instances once warm", g - before == monsters * perMonster, g - before - monsters * perMonster)
+		local throws, cubes = W.Pools.Counts()
+		check(id .. " " .. mutation .. ": all back in the pools", throws == 0 and cubes == 0, throws .. " throws, " .. cubes .. " cubes")
+		check(id .. " " .. mutation .. ": no warnings", #W.Warns == 0, warned())
+		m:Destroy()
+		run(0.2)
+	end
+end
+do -- a golden goat throws a golden boulder, a plain one a grey one
+	local function colour(mutation)
+		local m, item = W.Place("RockGoat", CF(0, 0, 0))
+		m:SetAttribute("Mutation", mutation)
+		run(0.1)
+		W.Send(m, "Rock", V(0, 3, -3), 0.4, 3.5, { V(0, 0, -14), V(1, 0, -26) }, 1.6)
+		run(0.2)
+		local metal, n = 0, 0
+		for _, p in ipairs(W.Workspace:GetDescendants()) do
+			if p.Name == "Boulder" and p:IsA("BasePart") and not p:IsDescendantOf(m) and p.CFrame.Position.Magnitude < 100 then
+				n += 1
+				if p.Material == roblox.Enum.Material.Metal then metal += 1 end
+			end
+		end
+		run(2.5)
+		m:Destroy()
+		run(0.1)
+		return n > 0 and metal / n
+	end
+	check("golden boulder", colour("Golden") == 1)
+	check("plain boulder", colour("") == 0)
+end
+
+---------------------------------------------------------------- C
+do
+	local list = {}
+	for i = 1, 12 do list[i] = W.Place(({ "RockGoat", "SnowballRoller", "DiscoBall" })[i % 3 + 1], CF((i - 6.5) * 5, 0, i % 2 * 6)) end
+	run(0.3)
+	local b = W.Bulk
+	run(1)
+	check("one BulkMoveTo a frame", W.Bulk - b <= 60, W.Bulk - b)
+	local mv = W.Moved
+	run(1)
+	local near = W.Moved - mv
+	local cam = W.Camera.CFrame
+	W.Camera.CFrame = CF(0, 40, -170) * roblox.CFrame.Angles(0, math.pi, 0)
+	run(0.2)
+	mv = W.Moved
+	run(1)
+	local far = W.Moved - mv
+	W.Camera.CFrame = CF(0, 14, -80) -- looks away (one just behind the camera is still posed: what it throws may be in view)
+	run(0.2)
+	mv = W.Moved
+	run(1)
+	print(string.format("12 idle turrets: %d parts moved a frame near, %d far, %d out of view", near / 60, far / 60, (W.Moved - mv) / 60))
+	check("far ones less often", far < near * 0.4 and far > 0, far .. " of " .. near)
+	check("not when out of view", W.Moved == mv, W.Moved - mv)
+	W.Camera.CFrame = cam
+	run(0.2)
+	for _, m in ipairs(list) do m:Destroy() end
+	run(0.2)
+	check("12 turrets: no warnings", #W.Warns == 0, warned())
+end
+
+---------------------------------------------------------------- D
+do
+	local last = 0
+	for _, r in ipairs(Rarities.List) do
+		local m, item = W.Place("RockGoat", CF(0, 0, 0), { Rarity = r.Id })
+		local s = Stage.new(m, item, {})
+		local look = Rules.ShowByTier[r.Id]
+		local got = s:Room(1000, 5) + s:Room(1000, 5)
+		check(r.Id .. " cubes", got == look.Cubes and got > last, got)
+		last = got
+		W.Player:SetAttribute("LowFx", true)
+		local low = Stage.new(m, item, {})
+		check(r.Id .. " cubes, Performance", low:Room(1000, 5) == math.floor(look.Cubes * Cfg.LowShare))
+		check(r.Id .. " screen, Performance", low:Screen() == false)
+		W.Player:SetAttribute("LowFx", false)
+		local n = #W.Shakes
+		s:Shake(1, 0.3)
+		check(r.Id .. " shake", (#W.Shakes > n) == (r.Order >= 6), #W.Shakes - n)
+		check(r.Id .. " screen", s:Screen() == (r.Id == "Infinite"))
+		m:SetAttribute("Owner", 12345)
+		local other = Stage.new(m, item, {})
+		n = #W.Shakes
+		other:Shake(1, 0.3)
+		check(r.Id .. " of another player shakes nothing", #W.Shakes == n and not other:Screen())
+		n = #W.Sounds
+		s:Sound("GoatButt")
+		check(r.Id .. " sound", #W.Sounds == n + 1 and W.Sounds[#W.Sounds].Volume <= look.Volume + 1e-6)
+		s:Sound("GoatButt", W.Camera.CFrame.Position + V(0, 0, look.Reach + 5))
+		check(r.Id .. " not heard far off", #W.Sounds == n + 1)
+		m:Destroy()
+	end
+end
+
+---------------------------------------------------------------- E
+do
+	local function shown(m)
+		for _, p in ipairs(m:GetDescendants()) do
+			if p:IsA("BasePart") and p.LocalTransparencyModifier ~= 0 then return false end
+		end
+		return true
+	end
+	local function hold(m, kind, seconds)
+		m:SetAttribute("HoldUntil", W.Now + seconds)
+		m:SetAttribute("HoldKind", kind)
+	end
+	for _, kind in ipairs({ "Dance", "Slip", "Sleep", "Stuck", "Float", "Shake", "Bell", "Dizzy", "Freeze", "SomethingNew" }) do
+		local m = W.Monster(V(0, 0, -10))
+		run(0.2)
+		local body = m:FindFirstChild("Body")
+		local at, turned = body.CFrame, 0
+		hold(m, kind, 1)
+		run(0.9, function()
+			local r = at.Rotation:Inverse() * body.CFrame.Rotation
+			local _, a = r:ToAxisAngle()
+			turned = math.max(turned, math.abs(a), (body.CFrame.Position - at.Position).Magnitude)
+		end)
+		check(kind .. " is seen", turned > (kind == "Freeze" and 0.01 or 0.06), turned)
+		run(0.6)
+		check(kind .. " ends", W.Held.Of(m) == nil and (body.CFrame.Position - at.Position).Magnitude < 0.6, (body.CFrame.Position - at.Position).Magnitude)
+		m:Destroy()
+	end
+
+	local m = W.Monster(V(0, 0, -10))
+	run(0.1)
+	hold(m, "Gone", 1)
+	run(0.1)
+	check("Gone hides", not shown(m))
+	run(1.1)
+	check("shown when the time has passed", shown(m))
+	run(1)
+	check("nothing left of it", W.Held.Of(m) == nil)
+
+	hold(m, "Gone", 1.5)
+	run(0.3)
+	m:SetAttribute("HoldKind", nil)
+	m:SetAttribute("HoldUntil", W.Now)
+	run(0.05)
+	check("shown when the server lets it go", shown(m))
+	run(1)
+
+	hold(m, "Gone", 30)
+	run(Cfg.Held.GoneMax + 0.1)
+	check("shown after GoneMax, whatever the server says", shown(m))
+	run(1)
+
+	hold(m, "Gone", 1)
+	run(0.2)
+	hold(m, "Dance", 1)
+	run(0.1)
+	check("shown when another hold takes over", shown(m))
+	run(1.5)
+
+	hold(m, "Gone", 1)
+	run(0.2)
+	m:SetAttribute("Dead", true)
+	m.Parent = nil
+	run(0.1)
+	check("one that died in there stays hidden", not shown(m) and W.Held.Of(m) == nil)
+
+	local s = W.Monster(V(0, 0, -10))
+	run(0.2)
+	local body, x, most = s:FindFirstChild("Body"), nil, 0
+	x = body.CFrame.Position.X
+	s:SetAttribute("ShrugAt", W.Now)
+	run(0.3, function() most = math.max(most, math.abs(body.CFrame.Position.X - x)) end)
+	check("a shrug is seen", most > 0.05, most)
+	run(0.3)
+	check("and ends", W.Held.Of(s) == nil)
+	local p = #W.Puffs
+	s:SetAttribute("BurnUntil", W.Now + 1)
+	run(1)
+	local fires = #W.Puffs - p
+	run(1)
+	check("burning is seen, and ends", fires > 0 and #W.Puffs - p <= fires + 1, fires .. ", " .. #W.Puffs - p)
+	s:Destroy()
+	check("held monsters: no warnings", #W.Warns == 0, warned())
+end
+
+---------------------------------------------------------------- F
+for _, id in ipairs({ "RockGoat", "SnowballRoller", "DiscoBall" }) do
+	local m, item = W.Place(id, CF(0, 0, 0))
+	run(0.1)
+	if id == "RockGoat" then
+		W.Send(m, "Rock", V(0, 3, -3), 0.4, 3.5, { V(0, 0, -14), V(1, 0, -26) }, 1.6)
+	elseif id == "SnowballRoller" then
+		W.Send(m, "Roll", 1, V(0, 2.3, -3), 0.45, { V(0, 0, -4), V(0, 0, -30) }, 24)
+	else
+		m:SetAttribute("Act_Ball", V(0, item.Act.Hang, -18))
+		W.Send(m, "Beat", 3)
+		run(1.2)
+		W.Send(m, "Drop", V(0, 0, -18), {})
+	end
+	run(0.3)
+	m:Destroy()
+	run(4)
+	local throws, cubes = W.Pools.Counts()
+	check(id .. " goes in the middle of it", throws == 0 and cubes == 0 and #W.Warns == 0, warned())
+	local lit = 0
+	for _, b in ipairs(W.Workspace:GetDescendants()) do if b.ClassName == "Beam" and b.Enabled then lit += 1 end end
+	check(id .. ": its lights are out", lit == 0, lit)
+end
+
+print(string.format("%d passed, %d failed", pass, fail))
+process.exit(fail == 0 and 0 or 1)
