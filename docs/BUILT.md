@@ -495,8 +495,10 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
 - **Never half done on screen:** a change is made ready out of sight and shown in one frame (before, a slow phone could show holes for up to 7.5 s).
 - **Meshes:** `tools/castle/bake_looks.luau` in Studio makes about 500 looks (12 to 15 MB, an estimate). What isn't baked is merged on the player's machine.
 - **Tests:** `cube_tests.luau k/10`, `controller_sim.luau k/200` (k = 2 to 56), pictures by `shapes_export`, `castles_export`, `sketch_export`.
-- **Known:** 4,000 to 4,900 parts while a third of a 60-part castle is half broken (being cut); towers and gates are empty inside; bridge legs aren't solid. One bridge in marble next to certain parts draws a leg and an arch in the same place
-  (`cube_tests` 2/10 and 4/10 fail on it; being fixed).
+- **Few parts** (commit dd20fc0): only what is being hit is drawn stone by stone, the rest of a broken part is merged again about 2 s after its last hit; parts far away or over the limit crumble in bigger bites
+  (every 2 s, phone 4 s); chips and dust answer every hit at once. 60 parts, a third half broken: at rest 730 parts on Normal, 669 on a phone (was 4,628 and 4,041); six parts being hit 1,580 and 936.
+  Knobs: `Data.CastleParts` `Bake` and `Quality`. ADMIN "Cube test" prints what a merge really takes.
+- **Known:** towers and gates are empty inside (being furnished); bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
 
 ### Turrets and castle that work together: the plan (2026-12-31, not built)
 `castle/COMBOS.md`: monsters wear one coat at a time (Burning, Wet, Frosted, Tarred) that another turret sets off; eight special rooms (Kitchen, Forge, Windmill, Storm Spire, Observatory, Water Spout, Ice House, Tar
