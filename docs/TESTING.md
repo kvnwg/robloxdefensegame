@@ -1663,6 +1663,32 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### Castle step 2: the build screen (2026-12-31, D39)
+Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `GameConfig.Castle.On = true` for this test only, and back to false after it.
+1. Solo run, STRUCTURES (or B): the shelf comes up, roll bar and side tiles go, the wave card stays. DONE or B closes it and everything is back.
+2. Pick a room (3), point beside another: it snaps with a tick, green line, teal door frames. Click: it drops in with a thud, its doorways shine for a moment, the next room is in your hand.
+3. Red: point far out ("Too far from the middle"), into another part, up in the air. The words stand at the part, nothing pops up elsewhere.
+4. Press on a wall and pull: a row, PARTS LEFT counts down while you pull. Z takes the whole row back, Y brings it again.
+5. Empty hand (right click), click a room with another on top: MOVE takes both along, turrets too. TAKE DOWN shows both in red and asks once more. DOORS: wall one up, open it again, walk through.
+6. In a wave: only new parts can be placed.
+7. Phone (Device emulator, then a real one): the gold grip moves the part above the thumb, the second grip pulls the row, the green tick places. Nothing sits under a thumb, no jump by mistake.
+8. Gamepad: R2 places, the d-pad picks floors and shapes.
+9. No MAN TURRET card or other prompt while building. Frame time with 60 parts, desktop and phone.
+10. How the snap, the drop and the sounds feel is for the user to judge.
+
+### Castle step 1: the rules (2026-12-31, D39)
+Look: `docs/design-review/castle/step1.jpg`. It shows plain boxes on purpose.
+1. **Switch off** (`GameConfig.Castle.On = false`, as it comes): walls, rooms, fortresses, rings, turrets on them, checkpoints and monsters are exactly as before.
+2. Set `Castle.On = true` for this test only. Solo run, in a break ADMIN > TOOLS > Castle: ring. Walk in through the gate, up its ladder, along the wall through the towers and over the bridge to
+   the keep's top: never stuck, the camera behaves, ladders work (desktop and phone).
+3. Start a wave: monsters go in through the open gate; close the ring (no gate way) and they break the gate, never the wall beside it. Turrets on top shoot over a stump.
+4. TOOLS "Break structure" on a tower's ground floor: the upper floor comes down one storey with its turrets and players, and both are back where they were when the wave ends.
+5. A part with a sliver of health left still holds the monsters over its whole width.
+6. Eight sides, then leave and CONTINUE from the checkpoint: castle and turrets are back.
+7. Frame time with 60 parts and 300 monsters at the walls (ScriptProfiler: EnemyService, CastleHunt), and in the second after a part goes.
+8. Two test clients: both build, each only changes their own parts.
+9. Set `Castle.On` back to false.
+
 ### New turrets: group 3a, second half, the four last Infinites (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a-5.jpg` to `-7.jpg`. HEALTH slider so high that a horde lives for 20 seconds, by day and by night.
 1. Cards: The Cursor 4T DPS, Pocket Black Hole 8.26T, Instant Replay 35.3T, Boss on a Leash 55.9T.
@@ -1692,6 +1718,15 @@ Look: `docs/design-review/piloting/*.jpg`. Turrets from ADMIN > ITEMS.
 8. Jitter: do ball and camera move in the same frame, also with a slow connection (Network > Incoming Replication Lag 0.1)?
 9. **Old and other new turrets** (no way of their own): E is first person exactly as before. The human cannonball too.
 10. How it feels (weight of the ball, timing of the toast, kicks, sounds, buzz) is for the user to judge.
+
+### Piloting: the first four Rares (2026-12-31, D27)
+Look: `docs/design-review/piloting/fisherman-*.jpg`, `jack-*`, `hive-*`, `frog-*`. Steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. **The Fisherman:** hold with the ring on somebody: he hangs on the line. Swing him over the thick of them, let go: he lands on the others, wider the longer he hung. Nobody there: an old boot. A boss only
+   gets tugged.
+2. **Jack-in-the-Box:** draw circles (mouse, thumb, stick): the handle goes round, every note stings somebody. POP lets him out; more of the tune, a bigger Jack.
+3. **Hornet Hive:** no button. Sweep the swarm over the lane: whoever it brushes gets a red bump and can't be stung again until it is gone.
+4. **The Frog King:** click: the tongue takes up to three. After ten the button says JUMP: aim, click, and click again as he lands to bounce on, twice at most.
+5. For the user to judge: how the circles feel on a phone, the timing of the bounce, all sounds.
 
 ### New turrets: group 3b, second half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3b-4.jpg`, `group-3b-5.jpg`, `group-3b-6.jpg`. On a wall about 8 studs up, HEALTH slider so high that a horde

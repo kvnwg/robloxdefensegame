@@ -452,6 +452,7 @@ function PlaceAssemblyController:Start()
 			local seen = {}
 			for _, m in ipairs(placed:GetChildren()) do seen[m:GetAttribute("PlacedId") or m] = true end
 			placed.ChildAdded:Connect(function(m)
+				if m:GetAttribute("CastleId") then return end -- (a part of the castle: CastleGhost.Land)
 				local id = m:GetAttribute("PlacedId") or m
 				if seen[id] then return end
 				seen[id] = true
@@ -468,6 +469,7 @@ function PlaceAssemblyController:Start()
 		end
 		local readyAt = os.clock() + CFG.ReadyDelay
 		placed.ChildAdded:Connect(function(m)
+			if m:GetAttribute("CastleId") then return end -- (a part of the castle: CastleGhost.Land)
 			local id = m:GetAttribute("PlacedId") or m
 			if seen[id] then return end -- streamed back in
 			seen[id] = true

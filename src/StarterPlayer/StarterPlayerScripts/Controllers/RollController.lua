@@ -484,7 +484,11 @@ function RollController:Start()
 		openKind("Turret")
 	end)
 	structuresBtn.Activated:Connect(function()
-		openKind("Structure")
+		if require(ReplicatedStorage.Shared.Data.GameConfig).Castle.On then -- the castle's build screen (castle step 2)
+			require(script.Parent.CastleBuildController).Toggle()
+		else
+			openKind("Structure")
+		end
 	end)
 	refresh()
 end

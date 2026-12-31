@@ -6,8 +6,12 @@
 -- One castle per run: in co-op everybody builds on it, each up to an even share of its size, and changes only their own parts
 -- (or those of someone who left). The server decides everything.
 --   CastleService:Build(player, { Shape, X, Z, Level, Turn, Style?, Roof? }) -> true or false, message, id
---   CastleService:Move(player, id, to), :Take(player, id), :Look(player, id, { Style?, Roof? }), :Way(player, key, shut)
---       between waves only (Build: also in a fight, where nothing stands or stood), free, as often as one likes
+--   CastleService:Row(player, { part }) -> the same, ids       several at once, those that fit
+--   CastleService:Move(player, id, to), :Group(player, { { Id, Shape?, X, Z, Level, Turn } }) (all or none), :Take(player, id),
+--       :Look(player, id, { Style?, Roof? }), :Way(player, key, shut)
+--       between waves only (Build and Row: also in a fight, where nothing stands or stood), free, as often as one likes
+--   CastleService:Undo(player, back) -> true or false, message       the last thing this player did taken back (back = true),
+--       or done again; turrets that lost their place by it hang where they hung (Util.CastleHistory, GameConfig.Castle.Steps)
 --   CastleService:Rolled(item, entry)    a structure was rolled (RollService): the best one of the run is the castle's toughness
 --   CastleService:State() -> Util.CastleState of this run or nil       CastleService:Ways() -> CastleWays.Of the castle at home
 --   CastleService:SaveDesign(player, slot), :PutUp(player, slot, quarters), :Designs(player)      a player's three saved designs
@@ -15,14 +19,16 @@
 --       in the next breaks; turned by quarters, because monsters come from another side in every run. Slot 0: stop
 --   CastleService:Serialize() / :Restore(player, saved)      the castle in the run's checkpoint (ProgressionService)
 --   CastleService:Version() goes up when what stands or lies changes (Util.CastleNav works monsters' ways out again)
---   Remotes.CastleRequest(action, data): the same for clients ("Build", "Move", "Take", "Look", "Way", "Save", "Put",
---       "Designs"). Player attribute CastleComing = parts of a design still to come
+--   Remotes.CastleRequest(action, data): the same for clients ("Build", "Row" { List }, "Move", "Group" { List }, "Take", "Look",
+--       "Way", "Undo", "Redo", "Save", "Put", "Designs"). Player attributes CastleComing = parts of a design still to come,
+--       CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleTough, CastleShut and
+--       CastleOpen (ways walled up or opened by hand, "3-7;4@2")
 --
 -- A standing part is a model in workspace.Placed and a placed thing of PlacementService (:Adopt), so turrets go on it, monsters
 -- attack it and it shelters like any structure. A broken one waits in workspace.CastleRuins with Health 0 until the wave is
 -- over. What a model has: PrimaryPart "Hitbox" (CastleBody.Hitbox), "Frame" = the box of its cells where that is another one
--- (what is drawn goes by the Frame), invisible "Solid", "Wedge", "Ladder" and "Bars" parts, and attributes: CastleId, Shape,
--- Style, Roof (as it looks now: no pointed one under a turret), Seed, Theme, Tier, PartX, PartZ, PartLevel, PartTurn (at home),
+-- (what is drawn goes by the Frame), invisible "Solid", "Wedge", "Ladder" and "Bars" parts, and attributes: CastleId, Builder (the
+-- UserId of who built it), BuiltAt (server time, when it was put there), Shape, Style, Roof (as it looks now: no pointed one under a turret), Seed, Theme, Tier, PartX, PartZ, PartLevel, PartTurn (at home), PartNow (the storey it lies on now),
 -- Health, MaxHealth, LastHit, Doors ("side:first cell;..."), Keep, Open, Hatch, HatchBelow, Ladders ("x,z,side;..."), Holes,
 -- Bars ("side:first cell:1 = a player gets through;..."), FallDrop and FallAt (studs, server time: it came down)
 local CollectionService = game:GetService("CollectionService")
@@ -39,6 +45,7 @@ local Ways = require(Util:WaitForChild("CastleWays"))
 local State = require(Util:WaitForChild("CastleState"))
 local Body = require(Util:WaitForChild("CastleBody"))
 local Plan = require(Util:WaitForChild("CastlePlan"))
+local History = require(Util:WaitForChild("CastleHistory"))
 local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
@@ -60,6 +67,7 @@ local redo = false -- the ways have to be worked out again
 local looks = nil -- the parts as findWays saw them (their roofs)
 local waiting = {} -- [Part] = true: solid once nobody stands in it
 local designs = {} -- [UserId] = { Plan, Ids = { [i] = Id }, Next, Told = { [way] = true }, Due, Wait }: being put up
+local pasts = {} -- [UserId] = Util.CastleHistory: what they did, to take back
 local full = false -- (admin: the whole castle size at once)
 local hurt = {} -- [rec] = true: its health has changed since the last tick
 
@@ -121,7 +129,7 @@ local function newModel(part)
 		cells.Parent = model
 	end
 	for k, v in pairs({
-		CastleId = part.Id, Category = "Structure", Kind = item.Kind, Shape = part.Shape, Style = part.Style, Seed = part.Seed,
+		CastleId = part.Id, Builder = part.Owner, Category = "Structure", Kind = item.Kind, Shape = part.Shape, Style = part.Style, Seed = part.Seed,
 		Theme = part.Theme, Tier = part.Theme and st.Rich or nil,
 	}) do model:SetAttribute(k, v) end
 	return model, cells
@@ -156,6 +164,7 @@ end
 local function pose(rec, part)
 	local cf = Body.Hitbox(part)
 	rec.Model:PivotTo(cf)
+	rec.Model:SetAttribute("PartNow", part.Level)
 	if rec.Obj then
 		rec.Obj.CFrame = cf
 		rec.Obj.Blocker = part.Level == 0 and rec.Obj.Kind ~= "Platform"
@@ -250,6 +259,13 @@ local function build(rec, cuts, bars, sig)
 	end
 end
 
+local function keysOf(set): string
+	local list = {}
+	for way in pairs(set) do table.insert(list, way) end
+	table.sort(list)
+	return table.concat(list, ";")
+end
+
 -- Doorways, ladders, battlements and bars of every part, after anything changed. What didn't change isn't touched.
 local function refresh()
 	queued = false
@@ -298,6 +314,8 @@ local function refresh()
 	end
 	RunState:SetAttribute("CastleUsed", State.Used(st))
 	RunState:SetAttribute("CastleSize", st.Size)
+	RunState:SetAttribute("CastleShut", keysOf(st.Shut))
+	RunState:SetAttribute("CastleOpen", keysOf(st.Open))
 end
 
 local function changed(plan: boolean?) -- plan: something was built, moved, walled up, or a turret goes on or comes off
@@ -510,7 +528,8 @@ function CastleService:Rolled(item, entry)
 end
 
 -- something that isn't of the castle stands there: a turret, the roll station, a gate
-local function blocked(part)
+-- (with = the castle parts that go along, and turrets that hang back up: those are in nobody's way)
+local function blocked(part, with)
 	local cf, size = Body.Hitbox(part)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -524,8 +543,10 @@ local function blocked(part)
 		local m = p:FindFirstAncestorOfClass("Model")
 		if m and m.Parent == workspace:FindFirstChild("Placed") then
 			if m.PrimaryPart == p and not Body.Of(m) then
-				local host = m:GetAttribute("PlacedId") and PlacementService:Get(m:GetAttribute("PlacedId"))
-				if not (host and host.Host and host.Host.Castle == part.Id) then return "A turret is in the way" end
+				local id = m:GetAttribute("PlacedId")
+				local ch = id and PlacementService:Get(id)
+				local on = ch and ch.Host and ch.Host.Castle
+				if not (on and (on == part.Id or with and with[on]) or with and id and with[id]) then return "A turret is in the way" end
 			end
 		else
 			return "Something is in the way"
@@ -536,6 +557,20 @@ end
 
 local function options(player)
 	return { Blocked = blocked, Owner = player.UserId, Share = math.ceil(st.Size / math.max(#Players:GetPlayers(), 1)) }
+end
+
+local function past(player)
+	local h = pasts[player.UserId]
+	if not h then
+		h = History.New()
+		pasts[player.UserId] = h
+	end
+	return h
+end
+local function tellPast(player)
+	local h = past(player)
+	player:SetAttribute("CastleUndo", #h.Undo)
+	player:SetAttribute("CastleRedo", #h.Redo)
 end
 
 local function mayChange(player, id)
@@ -559,75 +594,166 @@ local function raiseNew(id)
 	placeAttributes(rec, st.Plan.Parts[id])
 	model:SetAttribute("MaxHealth", State.Max(st, id))
 	model:SetAttribute("Health", st.Health[id])
+	model:SetAttribute("BuiltAt", workspace:GetServerTimeNow())
 	if not C.Plain then CollectionService:AddTag(model, Data.Tag) end
 	stand(rec)
 	local cf, size = Body.Hitbox(part)
 	if Grid.Shape(part.Shape).Body ~= "Arch" then PlacementService:MovePlayersOut(cf, size) end
 end
 
-function CastleService:Build(player, want)
-	if not running() then return false, "No run in progress" end
-	if type(want) ~= "table" then return false, "Bad request" end
-	castle()
-	if st.Fight and not C.BuildInFight then return false, State.Why.Fight end
+-- Changes the castle and its models: list, opts and what comes back as CastleState.Change's. Then, when the doorways are worked
+-- out: a turret whose part went, or became another shape, hangs on in its place where there is one, else it drops (unhurt).
+-- hung = the turrets that lost their place when this was undone or done the last time: back to where they hung, if they still
+-- lie where they fell. Also returns the step for the history.
+local function change(player, list, opts, hung)
+	local plan = st.Plan
+	local ev, why = State.Change(st, list, opts)
+	if not ev then return nil, why end
+	local step = { Parts = {}, Ways = {}, Hung = {} }
+	local drops = {}
+	local function off(id)
+		local rec, n = recs[id], #drops
+		recs[id], hurt[rec] = nil, nil
+		rec.Obj.Model:SetAttribute("Replaced", true)
+		PlacementService:TakeOff(rec.Obj, false, drops)
+		for i = n + 1, #drops do drops[i].Part, drops[i].Gentle = id, true end
+	end
+	for _, id in ipairs(ev.Taken) do
+		off(id)
+		table.insert(step.Parts, { Id = id, From = table.clone(plan.Parts[id]) })
+	end
+	for _, id in ipairs(ev.Moved) do
+		local was, p = plan.Parts[id], st.Plan.Parts[id]
+		table.insert(step.Parts, { Id = id, From = table.clone(was), To = table.clone(p) })
+		if was.Shape ~= p.Shape then -- a wall turned by 45 degrees is another shape: a new model
+			off(id)
+			raiseNew(id)
+		else
+			local rec = recs[id]
+			if was.Style ~= p.Style then
+				rec.Model:SetAttribute("Style", p.Style)
+				rec.Obj.Item = Body.Item(p.Shape, p.Style)
+			end
+			if was.X ~= p.X or was.Z ~= p.Z or was.Level ~= p.Level or was.Turn ~= p.Turn then
+				pose(rec, st.Now.Parts[id])
+				placeAttributes(rec, p)
+				for _, ch in pairs(table.clone(rec.Obj.Children)) do PlacementService:Remount(ch) end
+				rec.Sig = nil
+			end
+		end
+	end
+	for _, id in ipairs(ev.Added) do
+		raiseNew(id)
+		table.insert(step.Parts, { Id = id, To = table.clone(st.Plan.Parts[id]) })
+	end
+	if #ev.Moved + #ev.Taken > 0 then PlacementService:SightChanged() end
+	changed(true)
+	if #drops > 0 or hung and #hung > 0 then
+		task.defer(function()
+			if not st then return end
+			for _, d in ipairs(drops) do
+				local on = recs[d.Part] and recs[d.Part].Obj
+				local ch = on and PlacementService:Hang(d, on) or PlacementService:DropTurret(d)
+				if ch and not on then table.insert(step.Hung, { Part = d.Part, Mount = d.Mount, Now = ch.Id }) end
+			end
+			for _, h in ipairs(hung or {}) do
+				local on, ch = recs[h.Part] and recs[h.Part].Obj, PlacementService:Get(h.Now)
+				if on and ch and not ch.Dead and not PlacementService:HangBack(ch, on, h.Mount) and inBox(on.CFrame, on.Size, ch) then
+					PlacementService:PutOn(ch, topAt(ch.CFrame.Position))
+				end
+			end
+		end)
+	end
+	return ev, step
+end
+
+-- the same, and the player can take it back
+local function doIt(player, list, opts)
+	local ev, step = change(player, list, opts)
+	if not ev then return nil, step end
+	if #step.Parts > 0 then
+		History.Note(past(player), step)
+		tellPast(player)
+	end
+	return ev, step
+end
+
+-- what a client wants to build -> a part, or nil
+local function newPart(player, want, n)
+	if type(want) ~= "table" then return nil end
 	local part = { Shape = want.Shape, X = want.X, Z = want.Z, Level = want.Level, Turn = want.Turn, Owner = player.UserId }
 	part.Style, part.Roof = lookOf(want, part)
-	part.Seed = st.Next
+	part.Seed = st.Next + n - 1
 	local S = Grid.Shape(part.Shape)
 	if S and (S.Body == "Round" or S.Body == "Hollow") and not S.Ends then
 		part.Theme = themeOf(part.Seed) or ""
 	end
-	local id, why = State.Add(st, part, options(player))
-	if not id then return false, why end
-	raiseNew(id)
-	changed(true)
-	return true, "Built", id
+	return part
+end
+
+function CastleService:Row(player, wants)
+	if not running() then return false, "No run in progress" end
+	if type(wants) ~= "table" or #wants == 0 or #wants > C.Size.Max then return false, "Bad request" end
+	castle()
+	if st.Fight and not C.BuildInFight then return false, State.Why.Fight end
+	local list = {}
+	for i = 1, #wants do
+		local part = newPart(player, wants[i], i)
+		if not part then return false, "Bad request" end
+		list[i] = { To = part }
+	end
+	local opts = options(player)
+	opts.Some = true
+	local ev, why = doIt(player, list, opts)
+	if not ev then return false, why end
+	return true, "Built", ev.Added
+end
+
+function CastleService:Build(player, want)
+	local ok, why, ids = self:Row(player, { type(want) == "table" and want or nil })
+	return ok, why, ids and ids[1]
+end
+
+function CastleService:Group(player, wants)
+	if not running() then return false, "No run in progress" end
+	if type(wants) ~= "table" or #wants == 0 or #wants > C.Size.Max then return false, "Bad request" end
+	local list, mine = {}, {}
+	for i = 1, #wants do
+		local to = wants[i]
+		if type(to) ~= "table" then return false, "Bad request" end
+		local p, why = mayChange(player, to.Id)
+		if not p then return false, why end
+		local shape = to.Shape or p.Shape
+		if shape ~= p.Shape and Grid.Shape(p.Shape).Slant ~= shape then return false, "Bad request" end
+		list[i] = { Id = to.Id, To = { Shape = shape, X = to.X, Z = to.Z, Level = to.Level, Turn = to.Turn } }
+		mine[to.Id] = true
+	end
+	local opts = options(player)
+	opts.Blocked = function(part) return blocked(part, mine) end
+	local ev, why = doIt(player, list, opts)
+	if not ev then return false, why end
+	return true, "Moved"
 end
 
 function CastleService:Move(player, id, to)
-	if not running() then return false, "No run in progress" end
-	local p, why = mayChange(player, id)
-	if not p then return false, why end
 	if type(to) ~= "table" then return false, "Bad request" end
-	local shape = to.Shape or p.Shape
-	if shape ~= p.Shape and Grid.Shape(p.Shape).Slant ~= shape then return false, "Bad request" end
-	local want = { Shape = shape, X = to.X, Z = to.Z, Level = to.Level, Turn = to.Turn }
-	local opts = options(player)
-	opts.Blocked = function(part) part.Id = id return blocked(part) end
-	local ok
-	ok, why = State.Move(st, id, want, opts)
-	if not ok then return false, why end
-	local rec = recs[id]
-	if shape ~= p.Shape then -- a wall turned by 45 degrees is another shape: a new model, its turrets drop
-		rec.Obj.Model:SetAttribute("Replaced", true)
-		PlacementService:DestroyAndDrop(rec.Obj)
-		raiseNew(id)
-	else
-		pose(rec, st.Now.Parts[id])
-		placeAttributes(rec, st.Plan.Parts[id])
-		for _, ch in pairs(table.clone(rec.Obj.Children)) do PlacementService:Remount(ch) end
-	end
-	rec = recs[id]
-	rec.Sig = nil
-	PlacementService:SightChanged()
-	changed(true)
-	return true, "Moved", id
+	return self:Group(player, { { Id = id, Shape = to.Shape, X = to.X, Z = to.Z, Level = to.Level, Turn = to.Turn } })
 end
 
 function CastleService:Take(player, id)
 	if not running() then return false, "No run in progress" end
 	local p, why = mayChange(player, id)
 	if not p then return false, why end
-	local ids
-	ids, why = State.Take(st, id)
-	if not ids then return false, why end
-	for _, i in ipairs(ids) do
-		local rec = recs[i]
-		recs[i], hurt[rec] = nil, nil
-		PlacementService:DestroyAndDrop(rec.Obj)
+	if st.Fight then return false, State.Why.Fight end
+	local list = { { Id = id } }
+	for _, i in ipairs(Graph.With(st.Plan, id)) do
+		if not mayChange(player, i) then return false, "Someone else's part stands on it" end
+		table.insert(list, { Id = i })
 	end
-	changed(true)
-	return true, #ids > 1 and ("Took down %d parts"):format(#ids) or "Taken down"
+	local ev
+	ev, why = doIt(player, list, options(player))
+	if not ev then return false, why end
+	return true, #list > 1 and ("Took down %d parts"):format(#list) or "Taken down"
 end
 
 function CastleService:Look(player, id, look)
@@ -635,21 +761,71 @@ function CastleService:Look(player, id, look)
 	if not p then return false, why end
 	if st.Fight then return false, State.Why.Fight end
 	if type(look) ~= "table" then return false, "Bad request" end
-	local style, roof = lookOf(look, p)
-	for _, q in ipairs({ p, st.Now.Parts[id] }) do q.Style, q.Roof = style, roof end
-	local rec = recs[id]
-	rec.Model:SetAttribute("Style", style)
-	rec.Obj.Item = Body.Item(p.Shape, style)
-	changed(true)
+	local to = table.clone(p)
+	to.Style, to.Roof = lookOf(look, p)
+	if to.Style == p.Style and to.Roof == p.Roof then return true, "Changed" end
+	local opts = options(player)
+	opts.Blocked = nil -- (it stands there already)
+	local ev
+	ev, why = doIt(player, { { Id = id, To = to } }, opts)
+	if not ev then return false, why end
 	return true, "Changed"
+end
+
+function CastleService:Undo(player, back)
+	if not st or not running() then return false, State.Why.Gone end
+	local h = past(player)
+	local step, list = History.Peek(h, back)
+	if not step then return false, back and "Nothing to take back" or "Nothing to do again" end
+	if designs[player.UserId] and designs[player.UserId].Step == step then -- (it stops growing)
+		designs[player.UserId] = nil
+		player:SetAttribute("CastleComing", nil)
+	end
+	local why
+	local mine = {}
+	for _, c in ipairs(list) do
+		if st.Plan.Parts[c.Id] then
+			if not mayChange(player, c.Id) then why = "Someone else built that" end
+			mine[c.Id] = true
+		elseif not c.To then
+			History.Drop(h, back) -- (it isn't there any more: nothing to take back)
+			tellPast(player)
+			return false, State.Why.Gone
+		end
+	end
+	for _, h2 in ipairs(step.Hung) do mine[h2.Now] = true end
+	if not why and #list > 0 then
+		local opts = options(player)
+		opts.Blocked = function(part) return blocked(part, mine) end
+		local ev, now = change(player, list, opts, step.Hung)
+		if ev then step.Hung = now.Hung else why = now end
+	elseif not why and st.Fight then
+		why = State.Why.Fight
+	end
+	if why then
+		if why ~= State.Why.Fight then History.Refused(h, back) end
+		tellPast(player)
+		return false, why
+	end
+	for _, w in ipairs(step.Ways) do
+		local to = back and w.From or w.To
+		st.Shut[w.Key], st.Open[w.Key] = to[1], to[2]
+		changed(true)
+	end
+	History.Done(h, back)
+	tellPast(player)
+	return true, back and "Taken back" or "Done again"
 end
 
 -- shut (or open again) one of the castle's ways by hand; a door to the outside where there is none is opened the same way
 function CastleService:Way(player, key, shut)
 	if not st or not running() then return false, State.Why.Gone end
 	if st.Fight then return false, State.Why.Fight end
+	local from = type(key) == "string" and { st.Shut[key], st.Open[key] }
 	local ok, why = State.Way(st, ways, key, shut == true, function(id) return mayChange(player, id) ~= nil end)
 	if not ok then return false, why end
+	History.Note(past(player), { Parts = {}, Ways = { { Key = key, From = from, To = { st.Shut[key], st.Open[key] } } }, Hung = {} })
+	tellPast(player)
 	changed(true)
 	return true, shut and "Walled up" or "Opened"
 end
@@ -690,7 +866,7 @@ local function coming(player, design)
 end
 
 local function putUp(player, plan)
-	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0 }
+	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0 } -- (Step: the whole of it is one step to take back)
 	local there = {} -- (parts of it that stand already)
 	for id, p in pairs(st.Plan.Parts) do there[("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn)] = id end
 	for i, p in ipairs(plan.Parts) do design.Ids[i] = there[("%s,%d,%d,%d,%d"):format(p.S, p.X, p.Z, p.L, p.T)] end
@@ -732,8 +908,9 @@ function CastleService:Sample(player, name)
 	if name == "Clear" then
 		designs[player.UserId] = nil
 		coming(player, nil)
-		for i = #st.Order, 1, -1 do if st.Order[i] then self:Take(player, st.Order[i]) end end
-		return true
+		local list = {}
+		for _, id in ipairs(st.Order) do table.insert(list, { Id = id }) end
+		return #list == 0 or doIt(player, list, options(player)) ~= nil
 	end
 	local rows = Data.Samples[name]
 	if not rows then return false end
@@ -773,6 +950,14 @@ local function putNext(uid, design, now)
 			if id then
 				design.Ids[i] = id
 				raiseNew(id)
+				local h = past(player)
+				if design.Step then
+					History.More(h, design.Step, id, st.Plan.Parts[id])
+				else
+					design.Step = { Parts = { { Id = id, To = table.clone(st.Plan.Parts[id]) } }, Ways = {}, Hung = {} }
+					History.Note(h, design.Step)
+					tellPast(player)
+				end
 				tellWays(design.Plan, design.Ids, design.Told)
 				changed(true)
 				if coming(player, design) == 0 then designs[uid] = nil end
@@ -825,18 +1010,25 @@ end
 function CastleService:Clear()
 	st, ways, looks, redo = nil, nil, nil, false
 	table.clear(designs)
+	table.clear(pasts)
 	full = false
-	for _, pl in ipairs(Players:GetPlayers()) do pl:SetAttribute("CastleComing", nil) end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		for _, name in ipairs({ "CastleComing", "CastleUndo", "CastleRedo" }) do pl:SetAttribute(name, nil) end
+	end
 	for _, rec in pairs(recs) do rec.Model:Destroy() end
 	table.clear(recs)
 	table.clear(hurt)
 	table.clear(waiting)
 	version += 1
-	for _, name in ipairs({ "CastleUsed", "CastleSize", "CastleTough" }) do RunState:SetAttribute(name, nil) end
+	for _, name in ipairs({ "CastleUsed", "CastleSize", "CastleTough", "CastleShut", "CastleOpen" }) do RunState:SetAttribute(name, nil) end
 end
 
 local ACTIONS = {
 	Build = function(player, d) return CastleService:Build(player, d) end,
+	Row = function(player, d) return CastleService:Row(player, d.List) end,
+	Group = function(player, d) return CastleService:Group(player, d.List) end,
+	Undo = function(player) return CastleService:Undo(player, true) end,
+	Redo = function(player) return CastleService:Undo(player, false) end,
 	Move = function(player, d) return CastleService:Move(player, d.Id, d) end,
 	Take = function(player, d) return CastleService:Take(player, d.Id) end,
 	Look = function(player, d) return CastleService:Look(player, d.Id, d) end,
@@ -876,6 +1068,8 @@ function CastleService:Init()
 	for _, name in ipairs({ "Wave", "WaveLive", "Mode", "GambleWave" }) do
 		RunState:GetAttributeChangedSignal(name):Connect(resize)
 	end
+	-- (from the start of a run on: the build screen shows how big the castle may be before the first part stands)
+	RunState:GetAttributeChangedSignal("State"):Connect(function() if running() then castle() end end)
 
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "CastleRequest"
