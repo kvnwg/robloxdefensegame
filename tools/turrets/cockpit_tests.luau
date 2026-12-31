@@ -102,6 +102,8 @@ local LOOK = {
 	BananaMonkey = function(k) local g = k.S.Groups.Monkey return k.S.Surf and g.To and g.To.Position end,
 }
 
+local JUST = { Wet = true, Haunt = true } -- (puddles, a glow behind it: nothing to aim with)
+
 ---------------------------------------------------------------- on and off
 for _, id in ipairs(WAYS) do
 	print(id)
@@ -243,10 +245,10 @@ for _, id in ipairs(WAYS) do
 			local mine, its = k.Ball, R.Act.Steered
 			if mine and its and mine.No == its.No and W.Now > its.From + 0.4 then worst = math.max(worst, math.sqrt((mine.X - its.X) ^ 2 + (mine.Z - its.Z) ^ 2)) end
 			if W.Camera.CFrame.Position.Y < 0.5 then buried += 1 end
-			if touch and k.Playing then
+			if touch and k.Playing and not k.From then -- (not while the camera flies to its next place)
 				frames += 1
 				local list = {}
-				for name, ring in pairs(k.S.Spots) do list[name] = ring.CFrame.Position end
+				for name, ring in pairs(k.S.Spots) do if not JUST[name:match("%a+")] then list[name] = ring.CFrame.Position end end
 				list["what it plays with"] = LOOK[id] and LOOK[id](k) or nil
 				for name, p in pairs(list) do
 					local where = covered(p)

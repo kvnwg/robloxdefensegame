@@ -24,12 +24,13 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | The Frog King | `frog-desktop.jpg` | `frog-phone.jpg` | `frog-others.jpg` |
 | Wanted Poster | `wanted-desktop.jpg` | `wanted-phone.jpg` | `wanted-others.jpg` |
 | Genie Lamp | `genie-desktop.jpg` | `genie-phone.jpg` | `genie-others.jpg` |
+| Giant Bathtub | `bathtub-desktop.jpg` | `bathtub-phone.jpg` | `bathtub-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
 Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
-Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6).
+Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1).
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -205,6 +206,7 @@ Being on one of these should feel like an event. Films as above.
 |---|---|---|---|---|
 | Wanted Poster | 1 | 1.48 / 1.48 / 1.48 | 1.76 / 1.94 / 2.01 | 2.22 / 2.26 / 2.24 |
 | Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.09 / 2.05 / 2.03 | 2.21 / 2.15 / 2.13 |
+| Giant Bathtub | 0.96 | 1.60 / 1.55 / 1.56 | 1.94 / 2.00 / 2.08 | 2.17 / 2.14 / 2.16 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -227,3 +229,12 @@ Always the same three, always in the same places; nothing is drawn by chance.
 - **Round 2:** the fist had its long wrist of smoke, which ran up out of the picture and hid the wave card. -> Without the wrist while it is on offer.
 - **Round 3:** it was hard to tell which wish you point at, and what it would do. -> Light falls from it onto its rings, and the button says its name (FIST, ANVILS, GENIES).
 - Open: only Studio shows how rubbing with a thumb feels (five strokes of about 20 pixels).
+
+## Giant Bathtub: ride the duck
+Tip the tub over whenever the duck is back in it, and you are the duck on top of the wave: slide along the crest to where they stand thickest and hop onto
+their heads, up to four times a wave. Where the water stops the duck jumps by itself, in a somersault, into the thickest of them.
+- **Round 1:** who got on while the tub's own wave was rolling had nothing to do for seconds. -> They are on the duck at once, whoever tipped it.
+- **Round 2:** the camera sat right behind the duck, its back hid the crowd. -> 18 studs behind it and 20 up; it follows softly, so a hop is a hop and not a jolt.
+- **Round 3:** in the bench a third of a wave's strength was lost when the last jump found nobody at the end of the lane. -> The duck looks round then and jumps
+  back over the wave onto somebody. (Its bank is 14 seconds instead of 10, and its own wave reckons with the faster rate a pilot brings.)
+- Open: the ride turns the camera away from the turret and back every few seconds. Outside of Roblox it looks calm; only Studio shows whether it feels so.
