@@ -387,6 +387,14 @@ Audio.Sfx = {
 	DoorSpit     = { Id = id(15675055424), Volume = 0.7, Speed = 0.5, Pitch = 0.06, Gap = 0.1, Layer = "DoorOpen" }, -- cute pop, low: bleurgh
 	DoorHeap     = { Id = id(1837830640), Volume = 0.65, Speed = 1.25, Pitch = 0.06, Gap = 0.1, Layer = "GiantStones" }, -- BOOM-Mid Boom 04 (APM): furniture lands
 	DoorPiano    = { Id = id(9125819208), Volume = 0.5, Speed = 0.6, Pitch = 0.05, Gap = 0.2 },     -- metal clang, low: all the strings at once
+	DragonSpit   = { Id = id(103148587203698), Volume = 0.6, Speed = 1.2, Pitch = 0.08, Gap = 0.2, Layer = "DragonWhoosh" }, -- lava bubbles: the egg spits
+	DragonWhoosh = { Id = id(12222065), Volume = 0.35, Speed = 1.5, Pitch = 0.08, Gap = 0.2 },      -- launching rocket, quick: sparks go up
+	DragonSpark  = { Id = id(9112823563), Volume = 0.3, Speed = 1.8, Pitch = 0.12, Gap = 0.08 },    -- lava rumble, high: one lands
+	DragonCrack  = { Id = id(9116785204), Volume = 0.6, Speed = 0.8, Pitch = 0.05, Gap = 0.3 },     -- ratchet, slow: the shell gives
+	DragonGrow   = { Id = id(118987440163311), Volume = 0.45, Speed = 0.8, Pitch = 0.05, Gap = 0.3 }, -- glass shatter, low: too big for its place
+	DragonRoar   = { Id = id(9113980319), Volume = 0.8, Speed = 1, Pitch = 0.06, Gap = 0.3 },       -- crab roar: a squeak at first, later not
+	DragonIn     = { Id = id(137418155440140), Volume = 0.45, Speed = 1.5, Pitch = 0.08, Gap = 0.2 }, -- wind gust: it takes a breath
+	DragonFire   = { Id = id(9112823563), Volume = 0.8, Speed = 1, Pitch = 0.05, Gap = 0.2, Layer = "DragonIn" }, -- lava rumble: fire
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

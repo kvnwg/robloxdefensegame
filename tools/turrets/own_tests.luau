@@ -155,5 +155,40 @@ section("TwoDoors", "the second door", function()
 	clean(W, "two doors")
 end)
 
+section("DragonEgg", "from an egg to a dragon in the air", function()
+	local W = fresh()
+	local obj = W.Turret1("DragonEgg", { Z = 3 })
+	local A = obj.Item.Act
+	local function wave(n)
+		W.RunState:SetAttribute("Wave", n)
+		W.RunState:SetAttribute("WaveLive", true)
+		steps(W, 0.1)
+		W.RunState:SetAttribute("WaveLive", false)
+		steps(W, 0.1)
+	end
+	W.RunState:SetAttribute("WaveLive", false) -- (placed in wave 25: that one counts)
+	steps(W, 0.1)
+	local seen, entry = { [0] = state(obj, "Form") }, nil
+	for stood = 2, 51 do
+		wave(24 + stood)
+		seen[stood] = state(obj, "Form")
+		if stood == 17 then -- moved, or picked up and put down again: the entry goes with it
+			entry = obj.Entry
+			W.Remove(obj)
+			obj = W.Turret1("DragonEgg", { X = 9, Z = 3, Entry = entry })
+			ok(state(obj, "Form") == 2, "it is as big as it was (%s)", tostring(state(obj, "Form")))
+		end
+	end
+	ok(seen[0] == 0 and seen[4] == 0, "an egg for five waves")
+	for i, f in ipairs(A.Forms) do ok(seen[f.At] == i and (f.At == 50 or seen[f.At + 1] == i), "after %d waves it is %d (%s)", f.At, i, tostring(seen[f.At])) end
+	ok(math.abs((obj.Model:GetAttribute("DpsFactor") or 0) - 1.25) < 0.001, "and as strong as it gets (%s)", tostring(obj.Model:GetAttribute("DpsFactor")))
+	ok(A.Keep == true, "kept in the bag too")
+	W.Remove(obj)
+	local new = W.Turret1("DragonEgg", { Z = 3 })
+	steps(W, 0.1)
+	ok(state(new, "Form") == 0 and math.abs(new.Model:GetAttribute("DpsFactor") - 0.8) < 0.001, "a new one is an egg")
+	clean(W, "dragon")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed == 0 and 0 or 1)
