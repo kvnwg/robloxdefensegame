@@ -103,6 +103,9 @@ local function gums(k, cf)
 	elseif t < BLINK[2] then y = -OVER
 	elseif t < BLINK[3] then y = -OVER + (OVER + AWAY) * (t - BLINK[2]) / (BLINK[3] - BLINK[2])
 	else y = AWAY * math.clamp((k.P.Chew - t) / 0.15, 0, 1) end
+	-- (it can hardly wait: the more are in it, the lower they hang, and with a mouthful they tremble)
+	local water = t > k.P.Chew and math.min(my.In / k.P.Good, 1) or 0
+	y -= 0.55 * water + (water == 1 and 0.07 * math.sin(k.Now * 41) or 0)
 	my.Gums.Size = 1
 	my.Gums.CF = cf * CFrame.new(0, TIPS + y + 0.05 * math.sin(k.Now * 1.7), -GUMS)
 end
@@ -112,7 +115,6 @@ local function outside(k, dt)
 	k:Label()
 	for _, name in ipairs({ "Aim", "Reach" }) do k.S:Spot(name) end
 	for i = 0, k.P.Coins do k.S:Rope("Trail" .. i) end
-	k.S:Rope("Jaws")
 	if k.My.Gums then
 		k.S:Free(k.My.Gums)
 		k.My.Gums = nil
@@ -179,20 +181,11 @@ function Way.Step(k, dt)
 	local eye = M.At - dir * (CAM.Back + CAM.Away[1] * my.Lift) + Vector3.new(0, CAM.Up + CAM.Away[2] * my.Lift, 0)
 	local cf = CFrame.lookAt(eye, Vector3.new(M.At.X, k.Spot.Y, M.At.Z) + dir * CAM.Far)
 	local thick = PilotAim.Thick(k, cf, k.Spot)
-	local full = n >= P.Good
 	-- the ring, how far it draws them from, and the way they will go
 	if bite then
-		-- how far its jaws go: a line on the lane before it
-		local line, R = {}, k.A.Bite + 1
-		for i = -4, 4 do
-			local a = M.Yaw + i * 0.3
-			table.insert(line, M.At + PilotMath.Dir(a) * R + LINE * 0.4)
-		end
-		s:Rope("Jaws", line, 0.45, 0.45, full and GOLD or WHITE, true)
 		s:Spot("Aim")
 		s:Spot("Reach")
 	else
-		s:Rope("Jaws")
 		s:Spot("Aim", k.Spot, 1.7, GOLD, 0.05, 1.7 - 0.35 * thick)
 		s:Spot("Reach", k.Spot, P.Lure.R, WHITE, 0.6, P.Lure.R - 0.22 * thick)
 	end
@@ -221,7 +214,6 @@ function Way.Stop(k)
 	local s, my = k.S, k.My
 	for _, name in ipairs({ "Aim", "Reach" }) do s:Spot(name) end
 	for i = 0, k.P.Coins do s:Rope("Trail" .. i) end
-	s:Rope("Jaws")
 	if my.Gums then s:Free(my.Gums) end
 	if s.Maw then s.Maw.In = 0 end
 	s.Mine = nil

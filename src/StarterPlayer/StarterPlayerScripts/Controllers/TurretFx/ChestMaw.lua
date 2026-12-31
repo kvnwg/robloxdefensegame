@@ -220,7 +220,8 @@ function ChestMaw.Step(s, dt, now)
 	else M.Chewed = 0 end
 	M.A.CF = CF(M.At + V3(0, (0.34 * (k - 1) + hop) * R, 0)) * M.Turn * ANG(0, 0, tilt)
 	M.A.Size = R
-	M.A.Groups.Up.CF = ANG(rad(lid), 0, 0)
+	-- (it swings right through its pilot's eyes: away with it for that moment, the teeth before your eyes do the biting)
+	M.A.Groups.Up.CF = s.Mine and lid > 20 and lid < WIDE - 2.5 and CF(0, -400, 0) or ANG(rad(lid), 0, 0)
 	-- the tongue waits outside; it is pulled in for the bite
 	M.A.Groups.Tongue.CF = CF(0, 0, 0.75 * (1 - gape) * R) * ANG(rad(1.2) * sin(now * 2.3), rad(2.5) * sin(now * 1.6), 0)
 	-- a tooth shines for so many in it
