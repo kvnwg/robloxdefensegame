@@ -9,7 +9,7 @@
 #       MOBS=40 GAP=0.1 FROM=-60: how many monsters, seconds between two, the Z they come from.  WAVE=2, SEED=3, NEXT=4 (seconds until the next wave)
 #       STATE="Die=Ruby": a state of its show that only a real player's profile gives (Dice Thrower)
 #       BOSS=1 before it: the first one is a boss (the number: how many monsters come in all)
-#       JUNK="PebbleShooter,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
+#       JUNK="RockGoat,StoneKeep" before it: items the player's full bag deleted (Junk Cannon)
 #       WAVES=8 before it: it has stood so many waves already (Baby Volcano, Party Cake)
 #       ASK=Snow before it: what its player chose on its card (Weather Jar)
 #       AWAY="1-2.5,4-5" before it: in these seconds the player looks the other way (Garden Gnomes)

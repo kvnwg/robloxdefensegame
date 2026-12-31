@@ -185,7 +185,7 @@ UI.Tips = {
 	"Luck multipliers chain! x2 then x3 means x6 Luck on your next roll.",
 	"Keep chaining multipliers before you land an item to hit really rare pulls.",
 	"Place up to 3 turrets (more with rebirths). Swap old ones for rarer rolls.",
-	"Walls and hay bales pull enemies away from you. Use them to buy time.",
+	"Walls, bells and spiked rings pull enemies away from you. Use them to buy time.",
 	"Mount turrets on fortress room roofs and walls for extra coverage.",
 	"Every 10th wave is a boss. Afterwards you pick 1 of 3 augments.",
 	"Solo runs save a checkpoint every 25 waves. Continue later from the lobby.",

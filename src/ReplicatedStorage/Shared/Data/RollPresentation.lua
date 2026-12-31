@@ -6,6 +6,7 @@
 -- "Odds" below always means how rare the pull was FOR THE PLAYER: EffectiveOdds = N / Luck
 -- (the same number RevealController uses to pick pop / glow / cutscene, GameConfig.Reveal).
 local RP = {}
+local NEW_TURRETS = require(script.Parent:WaitForChild("GameConfig")).NewTurrets == true
 
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 
@@ -258,7 +259,8 @@ RP.Bar = {
 	-- TURRETS / STRUCTURES (user request 2026-12-14, replace BAG / BUILD): each opens the item panel for its kind and
 	-- shows a live 3D model of a real item breaking out of the top (UIKit.modelIcon), slowly swaying; a press spins it.
 	TurretsColor = Color3.fromRGB(200, 126, 52), StructuresColor = Color3.fromRGB(58, 130, 220), SmallColor = Color3.fromRGB(104, 106, 120),
-	TurretsModel = "PebbleShooter", StructuresModel = "StoneKeep", -- picked for contrast on their colour (review 2026-12-14)
+	-- picked for contrast on their colour (reviews 2026-12-14 and castle/turrets/turrets-button.jpg)
+	TurretsModel = NEW_TURRETS and "FrogKing" or "PebbleShooter", StructuresModel = "StoneKeep",
 	ModelIcon = { Y = 0.1, Size = 1.3, Yaw = 215, Pitch = 22, Fit = 0.84, Sway = 14, SwaySpeed = 0.7, PressSpin = 360 },
 	ButtonSize = 70, ButtonWidth = 80, ButtonX = 0.23, -- TURRETS at ButtonX, STRUCTURES at 1 - ButtonX (80 wide: "STRUCTURES" stays readable on phones)
 	EquipBest = { Width = 124, Height = 54 },  -- EQUIP BEST button in the band centre
