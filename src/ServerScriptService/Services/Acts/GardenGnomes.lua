@@ -46,10 +46,10 @@ function GardenGnomes.Step(t, now, dt)
 		local m = g.Prey
 		if m and (m.Health <= 0 or m.Gone or idle) then g.Prey, m = nil, nil end
 		if (m or idle and g.At) and now >= g.Ask then
-			g.Ask = now + A.Ask
+			g.Ask = now + A.Glance
 			local from = g.At or gate(t, g)
 			local to = goal(t, g)
-			local x, z = HelperMath.Walk(from.X, from.Z, to.X, to.Z, 0.3, A.Speed * A.Ask)
+			local x, z = HelperMath.Walk(from.X, from.Z, to.X, to.Z, 0.3, A.Speed * A.Glance)
 			local free = not seen(t, g.At) and not seen(t, t:Ground(x, z)) and not (idle and seen(t, nil))
 			if g.Free and not free then moved = true end
 			g.Free = free

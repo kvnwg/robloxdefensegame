@@ -147,6 +147,7 @@ end
 
 function Stage:Colour(name: string, colour: Color3, actor, material)
 	local mutation = self.Model:GetAttribute("Mutation")
+	if self.Paint then colour = self.Paint(colour) end -- (a copy keeps to its painter's colours)
 	local function paint(p)
 		p.Color = colour
 		if material then p.Material = material end

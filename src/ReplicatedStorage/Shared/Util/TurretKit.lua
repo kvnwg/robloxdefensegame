@@ -241,6 +241,7 @@ end
 -- o.round: the foot is a disc w across (bands are discs, half the parts).
 local LAMPS = "TierLamp"
 function TurretKit:Trim(y: number, w: number, d: number, o)
+	if self.Item.Bare then return end -- (a copy stands on its painter's foot, which has the trim)
 	o = o or {}
 	local order = self.Tier.Order
 	local flat = { solid = false, shadow = false }

@@ -434,6 +434,17 @@ function TurretAimController.PoseNow(model, dt)
 	table.clear(cframes)
 end
 
+-- A turret model that isn't a placed turret itself but turns like one (TurretFx.Copies: what a Copycat has become).
+function TurretAimController.Track(model)
+	track(model)
+	if states[model] then states[model].Loose = true end
+end
+function TurretAimController.Untrack(model)
+	local st = states[model]
+	if st then dropRing(st) end
+	states[model] = nil
+end
+
 -- The head's yaw (radians, 0 = the turret's front, turning left is positive), nil if the turret isn't animated here.
 function TurretAimController.YawOf(model)
 	local st = states[model]
@@ -456,7 +467,7 @@ function TurretAimController:Start()
 		while true do
 			task.wait(2)
 			for m, st in pairs(states) do
-				if m.Parent ~= placedFolder then
+				if m.Parent ~= placedFolder and not st.Loose then
 					dropRing(st)
 					states[m] = nil
 				end

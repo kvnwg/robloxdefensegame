@@ -15,6 +15,16 @@ local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3.new, roblox.CFrame.new
 
+-- (the harness's colours are plain tables, the client's side has real ones)
+local function real(v)
+	if type(v) ~= "table" then return v end
+	if v.R and v.G and v.B then return roblox.Color3.new(v.R, v.G, v.B) end
+	if v.X and v.Y then return v end
+	local list = {}
+	for k, x in pairs(v) do list[k] = real(x) end
+	return list
+end
+
 return function(W, id, o)
 	o = o or {}
 	local high = o.Height or 9
@@ -35,13 +45,13 @@ return function(W, id, o)
 	if late > 0 then S.rbx.Advance(late) end
 	W.Now = S.rbx.Clock() + 1e6
 	if not W.Show then W.Start() end
-	local model = W.Place(id, CF(stand[1], stand[2], stand[3]) * roblox.CFrame.Angles(0, math.rad(stand[4]), 0), { Act = item.Act, ModelScale = item.ModelScale, Rarity = item.Rarity })
+	local model = W.Place(id, CF(stand[1], stand[2], stand[3]) * roblox.CFrame.Angles(0, math.rad(stand[4]), 0), { Act = real(item.Act), ModelScale = item.ModelScale, Rarity = item.Rarity })
 	model:SetAttribute("Mutation", o.Mutation)
 	local others = {} -- { server's, client's }
 	for _, e in ipairs(o.With or {}) do
 		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e[3] > 0 and wall or nil })
 		local it = b.Item
-		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = it.Act, ModelScale = it.ModelScale, Rarity = it.Rarity })) })
+		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = real(it.Act), ModelScale = it.ModelScale, Rarity = it.Rarity })) })
 	end
 
 	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj), S = S, Others = others }
@@ -72,10 +82,10 @@ return function(W, id, o)
 	end
 	local function sync(from, to, names)
 		for k, v in pairs(from:GetAttributes()) do
-			if not names or names[k] or string.sub(k, 1, 4) == "Act_" then to:SetAttribute(k, conv(v)) end
+			if not names or names[k] or string.sub(k, 1, 4) == "Act_" or string.sub(k, 1, 4) == "Copy" then to:SetAttribute(k, conv(v)) end
 		end
 		for k in pairs(to:GetAttributes()) do
-			if (names and names[k] or string.sub(k, 1, 4) == "Act_") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
+			if (names and names[k] or string.sub(k, 1, 4) == "Act_" or string.sub(k, 1, 4) == "Copy") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
 		end
 	end
 	local TURRET = { ShowId = true, AimAt = true, AimTime = true, DpsFactor = true }

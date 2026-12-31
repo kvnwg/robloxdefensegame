@@ -412,7 +412,8 @@ function SelectController:Start()
 		local r = UIKit.rarity(item.Rarity)
 		local tierName = string.upper((r and (r.Name or r.Id)) or tostring(item.Rarity))
 		local catText = item.Category == "Turret" and string.upper(item.RoleLabel or "TURRET") or string.upper(tostring(item.RoleLabel or kind))
-		tierLabel.Text = tierName .. " " .. catText .. "  ·  " .. NumberFormat.Odds(item.Chance or 0)
+		local odds = "  ·  " .. NumberFormat.Odds(item.Chance or 0)
+		tierLabel.Text = tierName .. " " .. catText .. odds
 		-- the tier's own colour ramp; the name also glows / smokes from Epic up (Data.UI.RarityText)
 		RarityText.Apply(nameLabel, item.Rarity, { Full = true })
 		RarityText.Apply(tierLabel, item.Rarity)
@@ -520,11 +521,21 @@ function SelectController:Start()
 			local hb = model.PrimaryPart
 			local baseY = hb and (hb.Position.Y - hb.Size.Y / 2) or (cf.Position.Y - size.Y / 2)
 			local pos = hb and hb.Position or cf.Position
-			ring.Show(Vector3.new(pos.X, baseY + 0.15, pos.Z), ringRadius, ringColor)
-			if hb and SightShade.ForItem(item) then
-				shade:Set({ Eye = hb.Position + Vector3.new(0, SIGHT_EYE_UP, 0), Range = ringRadius,
-					Host = SightShade.HostOf(model), At = Vector3.new(pos.X, baseY + 0.15, pos.Z) })
+			local at = Vector3.new(pos.X, baseY + 0.15, pos.Z)
+			-- (a turret that has become another one, attribute Copy: it says so, and has that one's reach)
+			local function reach()
+				local as = ItemCatalog.ById[model:GetAttribute("Copy") or ""]
+				local radius = as and ringRadius * as.Stats.Range / item.Stats.Range or ringRadius
+				if item.Act and item.Act.Copies then
+					tierLabel.Text = tierName .. " " .. (as and "AS " .. string.upper(as.Name) or catText) .. odds
+				end
+				ring.Show(at, radius, ringColor)
+				shade:Set(nil)
+				shade:Set(hb and SightShade.ForItem(as or item) and { Eye = hb.Position + Vector3.new(0, SIGHT_EYE_UP, 0),
+					Range = radius, Host = SightShade.HostOf(model), At = at } or nil)
 			end
+			reach()
+			if item.Act and item.Act.Copies then table.insert(conns, model:GetAttributeChangedSignal("Copy"):Connect(reach)) end
 		end
 		sellArmedUntil = 0
 		panel.Visible = true

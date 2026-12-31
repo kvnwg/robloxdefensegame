@@ -306,7 +306,10 @@ local function colour(r, g, b)
 	return c
 end
 M.Color3 = { new = function(r, g, b) return colour(r or 0, g or 0, b or 0) end, fromRGB = function(r, g, b) return colour(r / 255, g / 255, b / 255) end,
-	fromHSV = function(h, s, v) return colour(h, s, v) end, fromHex = function() return colour(0, 0, 0) end }
+	fromHSV = function(h, s, v) return colour(h, s, v) end, fromHex = function(h)
+		local n = tonumber((string.gsub(h, "#", "")), 16) or 0
+		return colour(n // 65536 / 255, n // 256 % 256 / 255, n % 256 / 255)
+	end }
 local function any(kind) return setmetatable({}, { __index = function() return function(...) return { Kind = kind, ... } end end }) end
 M.Any = any
 function M.typeof(v)

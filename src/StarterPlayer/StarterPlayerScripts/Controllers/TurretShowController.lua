@@ -5,6 +5,7 @@
 --   * States: attributes Act_<Name> on the placed model -> s.State.<Name> and the show's OnSet[Name](s, value).
 --   * One loop: every show's Step(s, dt, now), the poses, everything in the air, and one BulkMoveTo for all of it.
 --   * Held monsters (dancing, slipping, gone): TurretFx.Held.
+--   * A turret that becomes another one (the Copycat): TurretFx.Copies builds that one here, and its show plays as well.
 -- A turret with an Act and no show still turns, throws nothing and gives no error. Numbers: Data.TurretShow, TurretActRules.ShowByTier.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,6 +16,7 @@ local Stage = require(script.Parent.TurretFx.Stage)
 local Pools = require(script.Parent.TurretFx.Pools)
 local Actors = require(script.Parent.TurretFx.Actors)
 local Held = require(script.Parent.TurretFx.Held)
+local Copies = require(script.Parent.TurretFx.Copies)
 local Kit = require(script.Parent.MonsterFx.Kit)
 
 local TurretShowController = {}
@@ -52,15 +54,20 @@ local function untrack(model)
 	if s.Id and byId[s.Id] == s then byId[s.Id] = nil end
 	for _, c in ipairs(conns[model] or NONE) do c:Disconnect() end
 	conns[model] = nil
+	if s.Copies then run("Copies", s, Copies.Drop, s) end
 	run("Cleanup", s, s.Clear, s)
 end
 
-local function track(model)
+-- (item, paint: only for a copy, which isn't quite the item in the catalog)
+local track
+track = function(model, item, paint)
 	if byModel[model] or not model:IsA("Model") or not model:GetAttribute("Act") or not model.PrimaryPart then return end
-	local item = ItemCatalog.ById[model:GetAttribute("ItemId") or model.Name]
+	item = item or ItemCatalog.ById[model:GetAttribute("ItemId") or model.Name]
 	if not item or not item.Act then return end
 	local s = Stage.new(model, item, showOf(item.Id))
+	s.Paint = paint
 	byModel[model] = s
+	if item.Act.Copies and not paint then Copies.Watch(s, track, untrack) end
 	local function id()
 		if s.Id and byId[s.Id] == s then byId[s.Id] = nil end
 		s.Id = model:GetAttribute("ShowId")
@@ -70,6 +77,7 @@ local function track(model)
 	conns[model] = {
 		model.AttributeChanged:Connect(function(name)
 			if name == "ShowId" then id() else run(name, s, s.Changed, s, name) end
+			if s.Copies then Copies.Changed(s, name) end
 		end),
 	}
 	if s.Show.Setup then run("Setup", s, s.Show.Setup, s) end
@@ -90,12 +98,15 @@ function TurretShowController.Read(at: number, list)
 end
 
 ---------------------------------------------------------------- the loop
-local parts, cframes = {}, {}
+local parts, cframes, hosts = {}, {}, {}
 
 function TurretShowController.Step(dt: number)
 	local now = workspace:GetServerTimeNow()
 	table.clear(parts)
 	table.clear(cframes)
+	table.clear(hosts)
+	for _, s in pairs(byModel) do if s.Copies then table.insert(hosts, s) end end
+	for _, s in ipairs(hosts) do run("Copies", s, Copies.Step, s, now) end -- (it adds and takes away others)
 	for model, s in pairs(byModel) do
 		local at = s.Hitbox.Position -- (Show.Wide = how far from it its show has things that move: a second door, a dragon in the air)
 		s.Low = Kit.Low()
