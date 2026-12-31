@@ -185,6 +185,7 @@ function Stage:Room(n: number, life: number): number
 end
 
 function Stage:Throw(prop: string, points, times, arcs, o)
+	if self.Gone then return nil end -- (sold with a banana in the air: it splats, but leaves no peel)
 	o = o or {}
 	o.At = o.At or self.At
 	o.Mutation = self.Model:GetAttribute("Mutation")
@@ -396,7 +397,8 @@ function Stage:Dark()
 	for name in pairs(table.clone(self.Beams)) do self:Beam(name) end
 end
 
--- The turret went (moved, sold, destroyed). Things already in the air finish by themselves.
+-- The turret went (moved, sold, destroyed). Things already in the air finish by themselves and start nothing new; what lies
+-- around for seconds is the show's own to end, in its Cleanup(s).
 function Stage:Clear()
 	self.Gone = true
 	if self.Show.Cleanup then self.Show.Cleanup(self) end

@@ -139,6 +139,11 @@ function Show.On.Pop(s, colour, monsters, next_)
 	end)
 end
 
+-- it is gone: the paint comes off
+function Show.Cleanup(s)
+	for _, on in pairs(s.Coats or {}) do s:End(on.T) end
+end
+
 function Show.Step(s, _, now)
 	local g = s.Groups
 	-- each eye looks somewhere else, with a jerk

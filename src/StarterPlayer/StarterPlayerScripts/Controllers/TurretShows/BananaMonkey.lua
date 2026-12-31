@@ -105,6 +105,11 @@ function Show.On.Gone(s, no)
 	s:End(s.Peels and s.Peels[no])
 end
 
+-- it is gone: so are its peels
+function Show.Cleanup(s)
+	for _, w in pairs(s.Peels or {}) do s:End(w) end
+end
+
 function Show.Step(s, _, now)
 	local g = s.Groups
 	g.Palm.CF = ANG(rad(3) * sin(now * 1.3), 0, rad(4) * sin(now * 1.7))

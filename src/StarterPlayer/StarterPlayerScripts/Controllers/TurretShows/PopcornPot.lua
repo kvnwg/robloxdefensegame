@@ -72,6 +72,13 @@ function Show.On.Pop(s, no, which, n)
 	if n > 0 then s:Spark(at + UP, 4, BUTTER, 1.2) end
 end
 
+-- it is gone: so are its kernels
+function Show.Cleanup(s)
+	for _, hand in pairs(s.Hands or {}) do
+		for _, kernel in pairs(hand) do s:End(kernel) end
+	end
+end
+
 function Show.Step(s, _, now)
 	local g = s.Groups
 	-- the fire

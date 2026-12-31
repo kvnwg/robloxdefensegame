@@ -323,6 +323,28 @@ for _, id in ipairs({ "RockGoat", "SnowballRoller", "DiscoBall" }) do
 	check(id .. ": its lights are out", lit == 0, lit)
 end
 
+-- sold with something in the air (0.2 s) or lying around (1.4 s): a second later all of it is gone
+for id, send in pairs({
+	BananaMonkey = function(m) W.Send(m, "Toss", 1, 0.12, 0.6, V(0, 0, -18), false) end,
+	PopcornPot = function(m) W.Send(m, "Toss", 1, 0.6, { V(0, 0, -18), V(3, 0, -19), V(-3, 0, -17) }) end,
+	PaintPopper = function(m, monster) W.Send(m, "Spit", 1, monster, 0.3, V(0, 1, -18)) W.Send(m, "Splat", 1, monster) end,
+}) do
+	for _, after in ipairs({ 0.2, 1.4 }) do
+		local monster, m = W.Monster(V(0, 0, -18)), W.Place(id, CF(0, 0, 0))
+		run(0.1)
+		send(m, monster)
+		run(after)
+		local out = W.Pools.Counts()
+		check(id .. " has something out", out > 0, out)
+		m:Destroy()
+		run(1.2)
+		local throws, cubes = W.Pools.Counts()
+		check(string.format("%s sold after %.1f s: nothing stays behind", id, after), throws == 0 and cubes == 0 and #W.Warns == 0, throws .. ", " .. cubes .. " " .. warned())
+		monster:Destroy()
+		run(0.2)
+	end
+end
+
 ---------------------------------------------------------------- G
 do
 	local fs = require("@lune/fs")
