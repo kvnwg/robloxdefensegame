@@ -86,6 +86,16 @@ do
 	PowerPose = (ok and type(m) == "table" and type(m.BodyPose) == "function") and m.BodyPose or nil
 end
 
+-- Held monsters (dancing, slipping, asleep ...: TurretFx.Held); nothing when it is missing
+local Held
+do
+	local folder = script.Parent:FindFirstChild("TurretFx")
+	local ok, m = pcall(function()
+		return folder and require(folder:FindFirstChild("Held"))
+	end)
+	Held = ok and type(m) == "table" and m or { Of = function() return nil end }
+end
+
 local function num(v, default: number): number
 	return type(v) == "number" and v or default
 end
@@ -491,8 +501,9 @@ local function animate(r, t, pos, now, full)
 	-- its legs hold mid-stride instead of stepping in place, and ease to rest once its speed falls (MonsterGait.Observe)
 	local stalled = r.MovedAt ~= nil and now - r.MovedAt > Gait.StallFor(r.Gap, CFG)
 	r.Held = stalled
+	local hold = Held.Of(r.Model)
 	if r.R15 then
-		if r.ClipOK then
+		if r.ClipOK and not hold then
 			if r.Mode ~= "clip" then
 				rest(r) -- clips drive the joints they animate; the others go back to rest
 				r.Mode = "clip"
@@ -550,6 +561,7 @@ local function animate(r, t, pos, now, full)
 				y, rx, ry, rz = bodyPose(r, j, w, tt, move, full)
 			end
 			local power = PowerPose and PowerPose(r.Model, s)
+			if hold then power = Held.Body(hold, s, power) end
 			if power or lunge ~= 0 or flinch > 0 or (chop ~= 0 and j.Chop) then
 				-- a power's pose, a lunge, a flinch or an attack swing on top: written every update while it plays
 				local x = y and CFrame.new(0, y, 0) * CFrame.Angles(rx, ry, rz) or nil
@@ -616,6 +628,7 @@ local function animate(r, t, pos, now, full)
 			elseif code == K_SNAP then
 				v = -math.abs(math.sin(tt * 4 + j.Ph)) * j.Amp
 			end
+			if hold and (code == K_SWING or code == K_SKITTER or code == 0) then v = Held.Joint(hold, j, v) end
 			-- attack swing (positive X = an arm forward, a head up, a lid open). An arm held out to the side swings
 			-- about Y instead (ChopAxis "Y": negative on the left arm, positive on the right = both forward)
 			local c = 0

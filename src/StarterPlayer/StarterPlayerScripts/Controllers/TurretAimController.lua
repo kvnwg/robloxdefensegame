@@ -13,6 +13,7 @@
 -- Moving parts of the signature designs (Util.TurretDesigns): any Model in a turret with attribute Spin (deg/s),
 -- Swing (deg amplitude, SwingSpeed rad/s) or Bob (studs, BobSpeed rad/s) turns / swings about SpinAxis (its
 -- PrimaryPart's space, default Y) or floats up and down, carried by the base, head or barrel it sits in.
+-- New turrets (model attribute Act): only YawPivot and PitchPivot are turned here; TurretShowController poses the rest.
 -- Manning (Controllers.ManningController): the turret you man points straight at your aim every frame (SetManned,
 -- PoseNow right after the camera); other players' manned turrets follow AimAt as usual. YawOf gives a head's yaw.
 
@@ -133,6 +134,17 @@ local function capture(model)
 		NoPitch = head:GetAttribute("NoPitch") == true,
 		PitchBias = math.rad(tonumber(head:GetAttribute("PitchBias")) or 0),
 	}
+	local muzzle = yawP:FindFirstChild("Muzzle")
+	st.MuzzleLocal = muzzle and muzzle.Position or Vector3.zero
+	if model:GetAttribute("Act") then
+		-- a new turret: only the two pivots turn here, TurretShowController hangs its parts on them
+		st.YawParts, st.YawOff = { yawP }, { CFrame.identity }
+		if pitchP then
+			st.PitchRel = yawInv * pitchP.CFrame
+			st.PitchParts, st.PitchOff = { pitchP }, { CFrame.identity }
+		end
+		return st
+	end
 	local inBarrel = {}
 	if pitchP then
 		st.PitchRel = yawInv * pitchP.CFrame
@@ -151,8 +163,6 @@ local function capture(model)
 			table.insert(st.YawOff, yawInv * d.CFrame)
 		end
 	end
-	local muzzle = yawP:FindFirstChild("Muzzle")
-	st.MuzzleLocal = muzzle and muzzle.Position or Vector3.zero
 	st.Groups = captureGroups(model, head, barrel, yawCF, pitchP and pitchP.CFrame, inBarrel, st)
 	return st
 end

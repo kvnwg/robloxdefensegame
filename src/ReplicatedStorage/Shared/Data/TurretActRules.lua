@@ -33,4 +33,23 @@ return {
 
 	-- Growers (Act.Grow): share of the DPS they start with and the most they can reach; the card shows the DPS of the moment
 	Grow = { From = 0.8, To = 1.25 },
+
+	-- The show (clients, Controllers.TurretShowController): how much a turret of each tier may put on the screen, so a Common
+	-- can't get a Mythic's show by accident. Shows ask for what they like; the stage gives them at most this.
+	--   Cubes  = loose cubes in the air at once, for one turret (Settings > Performance: TurretShow.LowShare of it)
+	--   Volume = its sounds' loudness, Reach = studs from which they are heard (and its shake felt)
+	--   Shake  = how hard it may shake the camera (0: never; only your own turrets shake it at all)
+	--   Screen = may it draw over the whole screen
+	Look = {
+		Common    = { Cubes = 10,  Volume = 0.45, Reach = 90,  Shake = 0, Screen = false },
+		Uncommon  = { Cubes = 16,  Volume = 0.5,  Reach = 100, Shake = 0, Screen = false },
+		Rare      = { Cubes = 26,  Volume = 0.6,  Reach = 120, Shake = 0, Screen = false },
+		Epic      = { Cubes = 40,  Volume = 0.7,  Reach = 140, Shake = 0, Screen = false },
+		Legendary = { Cubes = 60,  Volume = 0.8,  Reach = 160, Shake = 0, Screen = false },
+		Mythic    = { Cubes = 80,  Volume = 0.9,  Reach = 180, Shake = 0.35, Screen = false },
+		Divine    = { Cubes = 95,  Volume = 0.95, Reach = 200, Shake = 0.45, Screen = false },
+		Celestial = { Cubes = 110, Volume = 1,    Reach = 210, Shake = 0.55, Screen = false },
+		Cosmic    = { Cubes = 125, Volume = 1,    Reach = 220, Shake = 0.65, Screen = false },
+		Infinite  = { Cubes = 140, Volume = 1,    Reach = 220, Shake = 0.8, Screen = true },
+	},
 }

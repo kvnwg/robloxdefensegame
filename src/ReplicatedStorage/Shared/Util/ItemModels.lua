@@ -33,12 +33,15 @@
 --     Epic+ turrets listed in Data.TurretDesigns are built by Util.TurretDesigns (steampunk / fantasy / sci-fi /
 --     cosmic signature designs). Models with attribute Spin (deg/s, SpinAxis) or Bob (studs) are animated by
 --     TurretAimController.
+--   * The new turrets (item.Act, 2026-12-31): Shared.TurretModels.<Id> builds the look with Util.TurretKit; model attribute
+--     Act; Attachments "Pivot_<group>" on the Hitbox; Controllers.TurretShowController poses them.
 
 local Data = script.Parent.Parent:WaitForChild("Data")
 local GameConfig = require(Data:WaitForChild("GameConfig"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local Rarities = require(Data:WaitForChild("Rarities"))
 local TurretDesigns = require(script.Parent:WaitForChild("TurretDesigns"))
+local TurretKit = require(script.Parent:WaitForChild("TurretKit"))
 
 local ItemModels = {}
 
@@ -448,6 +451,7 @@ local KIT = {
 local function buildTurret(item, model)
 	local size = GameConfig.Placement.TurretSize
 	hitbox(model, size)
+	if item.Act and TurretKit.Build(item, model) then return end -- a new turret: its own look (Shared.TurretModels.<Id>)
 	local L = look(item)
 	local t = L.Tier
 	local c = item.Color

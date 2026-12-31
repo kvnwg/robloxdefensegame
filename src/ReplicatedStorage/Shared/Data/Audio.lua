@@ -178,6 +178,20 @@ Audio.Sfx = {
 	MonsterFireHit  = { Id = id(138533090376585), Volume = 0.25, Speed = 1.3, Pitch = 0.08, Gap = 0.1 }, -- Explosion Blast Impact Boom, higher and small: a fireball bursts
 	MonsterBoltHit  = { Id = id(9114277757), Volume = 0.75, Speed = 0.8, Pitch = 0.08, Gap = 0.1 },      -- Electric Zaps 12 (PSE), lower: a bolt strikes
 
+	-- the new turrets' shows (Controllers.TurretShows; 2026-12-31): ids already used above, tuned for them; their loudness
+	-- is lowered again by rarity (Data.TurretActRules.Look). NEED A LISTEN IN STUDIO, each beside its turret
+	GoatSnort    = { Id = id(9113980319), Volume = 0.9, Speed = 2.5, Pitch = 0.12, Gap = 0.4 },      -- Giant Crab Monster Roar Growl 1 (PSE), very fast: a goat grumbles
+	GoatButt     = { Id = id(9113225986), Volume = 0.4, Speed = 0.75, Pitch = 0.08, Gap = 0.08 },     -- Axe Impact Thuddy Hits (PSE), low: horns on stone
+	StoneBounce  = { Id = id(9119912427), Volume = 0.5, Speed = 0.72, Pitch = 0.1, Gap = 0.06 },      -- Table Impact Drop (PSE), low: a boulder bounces
+	StoneBreak   = { Id = id(9125869504), Volume = 0.7, Speed = 1.15, Pitch = 0.1, Gap = 0.1 },       -- Rock Cracks Debris (PSE): a boulder falls apart
+	SnowGate     = { Id = id(9125626478), Volume = 0.5, Speed = 1.1, Pitch = 0.05, Gap = 0.1 },       -- the lever clunk: a gate lifts
+	SnowCrunch   = { Id = id(96692894596329), Volume = 0.7, Speed = 0.8, Pitch = 0.1, Gap = 0.12 },   -- Snow Footstep 1, low: a snowball rolls on
+	SnowStick    = { Id = id(72264591133889), Volume = 0.45, Speed = 0.75, Pitch = 0.12, Gap = 0.05 }, -- ui-pop-sound, low: a monster gets stuck in the snowball
+	SnowBurst    = { Id = id(9125640290), Volume = 0.75, Speed = 0.6, Pitch = 0.06, Gap = 0.1 },      -- Magic Poofs (PSE), low: a big snowball bursts
+	DiscoKick    = { Id = id(1837830640), Volume = 0.35, Speed = 1.9, Gap = 0.2 },                    -- BOOM-Mid Boom 04 (APM), fast: the bass drum
+	DiscoDrop    = { Id = id(9119872797), Volume = 0.75, Speed = 0.9, Gap = 0.5, Layer = "DiscoChime" }, -- Synth Whomps 8 (PSE): the beat drops
+	DiscoChime   = { Id = id(9116394545), Volume = 3, Speed = 1.2, Gap = 0.5 },                       -- Magic Glows chiming hits (PSE): the glitter over it
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot

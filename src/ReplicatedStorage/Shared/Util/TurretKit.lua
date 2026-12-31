@@ -14,7 +14,8 @@
 -- Parts: nothing is queried or touched; big parts of the foot are solid; small ones cast no shadow.
 -- Colours: k.C is the shared palette. An entry can be a list of shades: each part takes the next one, so a pile of stones
 --   isn't one flat colour. The same turret always comes out the same.
--- Rarity: k:Trim, a band in the tier's colour round the foot, and nothing else (no crystals, no halo).
+-- Rarity: its size (item.ModelScale), k:Trim round the foot, which gets richer with the tier, and what it is made of: a
+--   Common is plain wood and stone, a Rare is painted, from Epic there is gold. Never crystals or a halo.
 
 local Data = script.Parent.Parent:WaitForChild("Data")
 local Rarities = require(Data:WaitForChild("Rarities"))
@@ -89,6 +90,17 @@ function TurretKit:Parent(group: string?)
 	return self.Groups[group] or error(string.format("TurretKit: no group %q (k:Group first)", tostring(group)), 3)
 end
 
+-- Everything written after this comes out f times as big, seen from the point x, y, z (parts, groups, the muzzle); k:Zoom()
+-- ends it. For a figure that turns out too small or too big on its foot.
+function TurretKit:Zoom(f: number?, x: number?, y: number?, z: number?)
+	self.Zoomed = f and { F = f, X = x or 0, Y = y or 0, Z = z or 0 } or nil
+end
+function TurretKit:At(x: number, y: number, z: number): (number, number, number)
+	local o = self.Zoomed
+	if not o then return x, y, z end
+	return o.X + (x - o.X) * o.F, o.Y + (y - o.Y) * o.F, o.Z + (z - o.Z) * o.F
+end
+
 -- One part. size is what you see; axis (discs) = the way its flat faces look.
 -- o = { rx, ry, rz (degrees, about its own middle), mat (Enum.Material), glow (true: Neon), transp, refl, solid, shadow }
 local AXIS = { Y = CFrame.Angles(0, 0, math.pi / 2), X = CFrame.new(), Z = CFrame.Angles(0, math.pi / 2, 0) }
@@ -97,6 +109,8 @@ local function make(self, class, shape, group, name, x, y, z, size, colour, o, a
 	local p = Instance.new(class)
 	p.Name = name
 	if shape then p.Shape = shape end
+	x, y, z = self:At(x, y, z)
+	if self.Zoomed then size *= self.Zoomed.F end
 	p.Size = size
 	local cf = CFrame.new(x, y + self.Y0, z)
 	if o.rx or o.ry or o.rz then
@@ -150,33 +164,38 @@ function TurretKit:Slab(group, name, x, y, z, w, h, d, colour, o)
 	return p
 end
 
--- A round thing made of cubes (a boulder, a snowball, a melon): a cube with a longer block through it each way (4 parts).
+-- A round thing made of cubes (a boulder, a snowball, a melon), its edges and corners stepped off (6 parts).
 function TurretKit:Lump(group, name, x, y, z, across, colour, o)
-	local d, s, c = across, across * 0.66, across * 0.84
-	self:Box(group, name, x, y, z, c, c, c, colour, o)
-	self:Box(group, name, x, y, z, d, s, s, colour, o)
-	self:Box(group, name, x, y, z, s, d, s, colour, o)
-	return self:Box(group, name, x, y, z, s, s, d, colour, o)
+	local a, b, c = across, across * 0.9, across * 0.52
+	local w = across * 0.66
+	self:Box(group, name, x, y, z, b, b, w, colour, o)
+	self:Box(group, name, x, y, z, b, w, b, colour, o)
+	self:Box(group, name, x, y, z, w, b, b, colour, o)
+	self:Box(group, name, x, y, z, a, c, c, colour, o)
+	self:Box(group, name, x, y, z, c, a, c, colour, o)
+	return self:Box(group, name, x, y, z, c, c, a, colour, o)
 end
 
--- A mirror ball: layers of blocks turned against each other, so few parts show many facets. turns blocks a layer show
--- 4 x turns facets; colours take turns.
-function TurretKit:Facets(group, name, x, y, z, across, layers, turns, colour, o)
+-- A mirror ball: rows of facets with dark joints between them. Each facet pair is one block through the middle of a round
+-- core. around = facets in a row (even): a row is around / 2 parts, the top and bottom rows are one disc; the core is one
+-- more. Rows are turned half a facet against each other, colours take turns.
+function TurretKit:Facets(group, name, x, y, z, across, rows, around, colour, core, o)
 	local r = across / 2
-	for i = 1, layers do
-		local a = (i - 0.5) / layers * math.pi
-		local h = r * (math.cos((i - 1) / layers * math.pi) - math.cos(i / layers * math.pi))
-		local ly = r * (math.cos((i - 1) / layers * math.pi) + math.cos(i / layers * math.pi)) / 2
-		local w = 2 * r * math.sin(a) * 0.98
-		-- facets about as wide as high: fewer turns near the poles
-		local n = math.max(1, math.floor(turns * math.sin(a) + 0.35))
-		-- the side of a block whose corners reach w, so the layer is round whatever n is
-		local side = n > 1 and w * math.cos(math.pi / (4 * n)) or w * 0.86
-		for t = 1, n do
-			self:Box(group, name, x, y + ly, z, side, h, side * math.tan(math.pi / (4 * n)) * (n > 1 and 1 or 1), colour, { ry = (t - 1) * 90 / n + i * 11, glow = o and o.glow, refl = o and o.refl, mat = o and o.mat })
-			if n > 1 then
-				self:Box(group, name, x, y + ly, z, side * math.tan(math.pi / (4 * n)), h, side, colour, { ry = (t - 1) * 90 / n + i * 11, glow = o and o.glow, refl = o and o.refl, mat = o and o.mat })
-			end
+	local h = across / rows
+	self:Ball(group, name .. "Core", x, y, z, across * 0.94, core, o)
+	for i = 1, rows do
+		local ly = r - (i - 0.5) * h
+		local in_ = math.max(math.abs(ly) - h * 0.3, 0) -- (a little out of the core at the row's inner edge too)
+		local w = 2 * math.sqrt(r * r - in_ * in_)
+		if i == 1 or i == rows then
+			self:Disc(group, name, x, y + ly, z, w, h * 0.88, colour, o)
+			continue
+		end
+		local wide = w * math.tan(math.pi / around) * 0.88
+		for t = 1, around / 2 do
+			local e = o and table.clone(o) or {}
+			e.ry = (t - 1) * 360 / around + (i % 2) * 180 / around
+			self:Box(group, name, x, y + ly, z, w, h * 0.88, wide, colour, e)
 		end
 	end
 end
@@ -195,21 +214,61 @@ function TurretKit:Round(n: number, r: number, fn, from: number?)
 	end
 end
 
--- The rarity sign: a band in the tier's colour round the foot (2 parts; round = true: 1). y = its middle; w, d = the block
--- it goes round (it stands out 0.1). Infinite gets two colours.
+-- The rarity sign, richer with the tier (TURRET-BUILD.md "Rarity"), round the foot and nowhere else:
+--   Common    a thin band in the tier's colour (2 parts)
+--   Uncommon  a thicker one
+--   Rare      and a pale stone lip over it (4)
+--   Epic      the lip is gold, a gold block on every corner (8)
+--   Legendary and rarer: a second gold lip under the band (10)
+--   Mythic    and rarer: 8 lamps on the band that light up one after another (TurretShowController; 18). Infinite: all colours
+-- y = the middle of the band; w, d = the block it goes round (it stands out 0.1 to 0.2). It wants 0.35 studs above and below.
+-- o.round: the foot is a disc w across (bands are discs, half the parts).
+local LAMPS = "TierLamp"
 function TurretKit:Trim(y: number, w: number, d: number, o)
 	o = o or {}
-	local h = o.h or 0.28
-	local c = self.Tier.Color
-	local c2 = self.Tier.Rainbow and Color3.fromRGB(255, 120, 200) or c
-	if self.Tier.Rainbow then c = Color3.fromRGB(110, 230, 255) end
-	if o.round then
-		return self:Disc(nil, "TierTrim", 0, y, 0, w + 0.2, h, c, { solid = false, shadow = false })
+	local order = self.Tier.Order
+	local flat = { solid = false, shadow = false }
+	local colour = self.Tier.Color
+	if self.Tier.Rainbow then colour = Color3.fromRGB(120, 225, 255) end
+	local gold = TurretKit.C.Gold[1]
+	-- one band: two crossed bars leave the foot's corners open (a disc when round)
+	local function band(name, at, h, out, c)
+		if o.round then
+			self:Disc(nil, name, 0, at, 0, w + out * 2, h, c, flat)
+		else
+			local cut = math.min(w, d) * 0.11
+			self:Box(nil, name, 0, at, 0, w + out * 2, h, d - cut * 2, c, flat)
+			self:Box(nil, name, 0, at, 0, w - cut * 2, h, d + out * 2, c, flat)
+		end
 	end
-	-- a cross of two bars: the corners stay open and show the foot
-	local cut = math.min(w, d) * 0.12
-	self:Box(nil, "TierTrim", 0, y, 0, w + 0.2, h, d - cut * 2, c, { solid = false, shadow = false })
-	return self:Box(nil, "TierTrim", 0, y, 0, w - cut * 2, h, d + 0.2, c2, { solid = false, shadow = false })
+	local h = order == 1 and 0.16 or 0.3
+	band("TierTrim", y, h, 0.1, colour)
+	if order >= 3 then band("TierLip", y + h / 2 + 0.07, 0.14, 0.16, order >= 4 and gold or TurretKit.C.Cut[1]) end
+	if order >= 5 then band("TierLip", y - h / 2 - 0.07, 0.14, 0.16, gold) end
+	if order >= 4 then
+		local cx, cz = w / 2 - 0.16, d / 2 - 0.16
+		if o.round then cx, cz = cx * 0.71, cz * 0.71 end
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				self:Box(nil, "TierCorner", sx * cx, y, sz * cz, 0.5, h + 0.42, 0.5, gold, { solid = false, shadow = false, ry = o.round and sx * sz * 45 or 0 })
+			end
+		end
+	end
+	if order >= 6 then
+		for i = 1, 8 do
+			local a = (i - 0.5) / 8 * math.pi * 2
+			local x, z
+			if o.round then
+				x, z = math.sin(a) * (w / 2 + 0.12), math.cos(a) * (d / 2 + 0.12)
+			else -- two on every side
+				local m = math.max(math.abs(math.sin(a)), math.abs(math.cos(a)))
+				x, z = math.sin(a) / m * (w / 2 + 0.12), math.cos(a) / m * (d / 2 + 0.12)
+			end
+			local p = self:Box(nil, LAMPS, x, y, z, 0.34, 0.34, 0.34, self.Tier.Rainbow and Color3.fromHSV(i / 8, 0.6, 1) or TurretKit.Tone(colour, 0.55),
+				{ glow = true, solid = false, shadow = false, ry = o.round and math.deg(a) or 0 })
+			p:SetAttribute("N", i)
+		end
+	end
 end
 
 ---------------------------------------------------------------- groups, muzzle, light
@@ -230,6 +289,7 @@ function TurretKit:Group(name: string, parent: string?, x: number, y: number, z:
 	local m = Instance.new("Model")
 	m.Name = name
 	m:SetAttribute("Group", true)
+	x, y, z = self:At(x, y, z)
 	local cf = CFrame.new(x, y + self.Y0, z)
 	if not self.Loose then
 		local a = Instance.new("Attachment")
@@ -252,6 +312,7 @@ end
 
 -- Where its shots leave (at rest).
 function TurretKit:Muzzle(x: number, y: number, z: number)
+	x, y, z = self:At(x, y, z)
 	self.MuzzleAt = Vector3.new(x, y + self.Y0, z)
 end
 

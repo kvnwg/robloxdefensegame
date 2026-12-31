@@ -476,6 +476,7 @@ local function track(model)
 	if states[model] or not model:IsA("Model") then return end
 	local cat = model:GetAttribute("Category")
 	if cat ~= "Turret" and cat ~= "Structure" then return end
+	if model:GetAttribute("Act") then return end -- a new turret shows its rarity by itself (TurretKit:Trim): no crystals, no halo
 	local hb = model.PrimaryPart
 	if not hb then return end
 	local item, order, color = tierInfo(model)
