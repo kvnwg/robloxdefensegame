@@ -62,7 +62,7 @@ return function(k, second)
 	for i = 1, 3 do
 		local y = b + 0.05 + (i - 1) * 0.13
 		k:Group("Mat" .. i, nil, 0, y, -0.95, { rx = -90 })
-		k:Box("Mat" .. i, "Fringe", 0, y, -1.4, 2.3, 0.86, 0.08, GOLD, { rx = -90 })
+		k:Box("Mat" .. i, "Fringe", 0, y, -1.4, 2.3, 0.82, 0.08, GOLD, { rx = -90 })
 		k:Box("Mat" .. i, "Mat", 0, y + 0.05, -1.4, 1.9, 0.9, 0.12, Color3.fromHex("d02846"), { rx = -90 })
 	end
 	k:Muzzle(0, 3.2, -1.3)

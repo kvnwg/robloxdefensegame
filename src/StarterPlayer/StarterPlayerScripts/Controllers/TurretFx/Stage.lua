@@ -242,7 +242,7 @@ end
 
 function Stage:Cube(at, size: number, colour: Color3, seconds: number, o)
 	if self:Room(1, seconds) < 1 then return nil end
-	return Pools.Cube(typeof(at) == "CFrame" and at or CFrame.new(at), size, colour, seconds, o)
+	return Pools.Cube(typeof(at) == "CFrame" and at or CFrame.new(at), size, self.Paint and self.Paint(colour) or colour, seconds, o)
 end
 
 function Stage:Burst(at: Vector3, colours, n: number, o)
@@ -254,7 +254,7 @@ function Stage:Burst(at: Vector3, colours, n: number, o)
 	for i, c in ipairs(colours) do
 		local m = math.min(each, n - (i - 1) * each)
 		if m > 0 then
-			Kit.Chunks(at, m, { Speed = o.Speed or 16, Size = o.Size or 0.5, Up = o.Up, Life = life, Color = c, Ground = o.Ground, Spread = o.Spread })
+			Kit.Chunks(at, m, { Speed = o.Speed or 16, Size = o.Size or 0.5, Up = o.Up, Life = life, Color = self.Paint and self.Paint(c) or c, Ground = o.Ground, Spread = o.Spread })
 		end
 	end
 end
@@ -346,6 +346,7 @@ function Stage:Rope(name: string, points, w0: number?, w1: number?, colour: Colo
 		if not r then return end
 		self.Ropes[name] = r
 	end
+	if self.Paint and colour then colour = self.Paint(colour) end
 	r.P, r.W0, r.W1, r.C, r.Glow = points, w0 or 0.2, w1 or w0 or 0.2, colour, glow
 end
 
