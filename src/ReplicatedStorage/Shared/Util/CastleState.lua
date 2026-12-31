@@ -15,7 +15,10 @@
 --   Change(st, { { Id?, To } }, opts) -> { Added, Moved, Taken = { Id } } or nil, why, Id     several at once, all of it or
 --       nothing: no Id (or one that isn't there: it had it before) = a new part, To = nil: it goes, else it moves there (its
 --       Style and Roof change with it when To has them). The order doesn't matter. opts.Some: new parts that don't fit are
---       left out instead. A row of walls, a part with all that stands on it, undo and redo
+--       left out instead (Left = their Ids, Why = what the first of them lacks). A row of walls, a part with all that stands
+--       on it, undo and redo
+--   Try(st, list, opts) -> the same, and Plan = the castle as it would be, without changing anything (the build screen; st
+--       needs only Plan, Now, Next, Size and Fight for it)
 --   Way(st, ways, key, shut, may) -> true or nil, why       a way walled up or opened by hand (st.Shut, st.Open)
 --   Hit(st, Id, amount) -> nil (nothing there) or { Health = what is left, Broke = { Id }, Fell = { { Id, From, To } } }
 --       Broke: the part and whatever fell and didn't survive it, in that order. Fell: storeys; their health is in st.Health
@@ -112,9 +115,9 @@ function CastleState.Can(st, part, opts)
 end
 
 local PLACE = { "Shape", "X", "Z", "Level", "Turn" }
-function CastleState.Change(st, list, opts)
+function CastleState.Try(st, list, opts)
 	opts = opts or {}
-	local ev = { Added = {}, Moved = {}, Taken = {} }
+	local ev = { Added = {}, Moved = {}, Taken = {}, Left = {} }
 	local plan = Graph.Copy(st.Plan)
 	local left, old = {}, {}
 	local next_ = st.Next
@@ -182,13 +185,24 @@ function CastleState.Change(st, list, opts)
 		left = wait
 	end
 	if #left > 0 and (not opts.Some or #put == 0) then return nil, why, at end
+	for _, p in ipairs(left) do table.insert(ev.Left, p.Id) end
 	if next(old) then -- what stood on them or hung on them must stand without them
 		local out = Graph.Stand(plan)
 		for id in pairs(plan.Parts) do
 			if not out[id] then return nil, WHY.Holds, id end
 		end
 	end
+	for _, p in ipairs(put) do table.insert(old[p.Id] and ev.Moved or ev.Added, p.Id) end
+	ev.Why = why
+	ev.Plan, ev.Put, ev.Old = plan, put, old
+	return ev
+end
 
+function CastleState.Change(st, list, opts)
+	local ev, why, at = CastleState.Try(st, list, opts)
+	if not ev then return nil, why, at end
+	local plan, put, old = ev.Plan, ev.Put, ev.Old
+	ev.Plan, ev.Put, ev.Old = nil, nil, nil
 	st.Plan = plan
 	for id, p in pairs(old) do
 		if st.Now.Parts[id] then Graph.Take(st.Now, st.Now.Parts[id]) end
@@ -202,7 +216,6 @@ function CastleState.Change(st, list, opts)
 		Graph.Put(st.Now, table.clone(p))
 		if not was then table.insert(st.Order, p.Id) end
 		if not was or was.Shape ~= p.Shape then st.Health[p.Id] = CastleState.Max(st, p.Id) end
-		table.insert(was and ev.Moved or ev.Added, p.Id)
 		st.Next = math.max(st.Next, p.Id + 1)
 	end
 	return ev

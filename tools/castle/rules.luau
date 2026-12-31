@@ -1,25 +1,27 @@
 --!nocheck
 -- rules.luau: the castle's rule modules (src/ReplicatedStorage/Shared/Util/Castle{Grid,Graph,Join,Ways,State,Body,Nav,Plan}) loaded outside
 -- Studio, for the tests and the picture of castle step 1. They are plain maths, so nothing of Roblox is made up here.
---   local R = require("./rules")   R.Data, R.Build, R.Config (GameConfig.Castle), R.Grid, R.Graph, R.Join, R.Ways, R.State, R.Body, R.Nav, R.Plan, R.History
+--   local R = require("./rules")   R.Data, R.Build, R.Config (GameConfig.Castle), R.Grid, R.Graph, R.Join, R.Ways, R.State, R.Body, R.Nav, R.Plan, R.History, R.Preview,
+--   R.Screen (Data.CastleBuild)
 --   R.Checker(name) -> check(ok, text), done()   counts, prints the first failures, exits 1 if there were any
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local loader = require("./load")
 
-local R = {}
+local R = { V3 = require("@lune/roblox").Vector3.new }
 R.Data = loader.module(loader.Data, {})
 R.Build = R.Data.Build
 R.Game = loader.module("src/ReplicatedStorage/Shared/Data/GameConfig.lua", {})
 R.Config = R.Game.Castle
 
 local UTIL = "src/ReplicatedStorage/Shared/Util/%s.lua"
-local got = { CastleParts = R.Data, GameConfig = R.Game }
-for _, name in ipairs({ "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "CastlePlan", "CastleHistory" }) do
+R.Screen = loader.module("src/ReplicatedStorage/Shared/Data/CastleBuild.lua", {})
+local got = { CastleParts = R.Data, GameConfig = R.Game, CastleBuild = R.Screen }
+for _, name in ipairs({ "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "CastlePlan", "CastleHistory", "MountMath", "CastlePreview" }) do
 	local path = UTIL:format(name)
 	if fs.isFile(path) then
 		got[name] = loader.module(path, got)
-		R[name:sub(7)] = got[name]
+		R[name:match("^Castle(.+)$") or name] = got[name]
 	end
 end
 
