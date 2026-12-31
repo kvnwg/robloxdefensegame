@@ -11,10 +11,10 @@ scene.add(new T.HemisphereLight(0xdcebff, 0x8d9a62, 1.7));
 const sun = new T.DirectionalLight(0xffedcf, 2.6); sun.position.set(-60, 90, -75); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 300 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; scene.add(sun);
 const g = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshStandardMaterial({ color: '#79b356', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);
-const unit = new T.BoxGeometry(1, 1, 1);
+const unit = new T.BoxGeometry(1, 1, 1), UP = new T.Vector3(0, 1, 0);
 for (const neon of [false, true]) { const L = S.boxes.filter(b => b[7] === neon); if (!L.length) continue;
   const m = new T.InstancedMesh(unit, neon ? new T.MeshBasicMaterial({ toneMapped: false }) : new T.MeshStandardMaterial({ roughness: .9 }), L.length), M = new T.Matrix4(), q = new T.Quaternion();
-  L.forEach((b, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(b[0], b[1], b[2]), q, new T.Vector3(b[3], b[4], b[5]))); m.setColorAt(i, new T.Color(b[6])); }); m.castShadow = !neon; m.receiveShadow = !neon; m.frustumCulled = false; scene.add(m); }
+  L.forEach((b, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(b[0], b[1], b[2]), b[8] ? q.setFromAxisAngle(UP, b[8]) : q.identity(), new T.Vector3(b[3], b[4], b[5]))); m.setColorAt(i, new T.Color(b[6])); }); m.castShadow = !neon; m.receiveShadow = !neon; m.frustumCulled = false; scene.add(m); }
 const man = (x, z, y = 0) => { const B = (px, py, pz, w, h, d, c) => { const m = new T.Mesh(unit, new T.MeshStandardMaterial({ color: c, roughness: .8 })); m.position.set(x + px, y + py, z + pz); m.scale.set(w, h, d); m.castShadow = m.receiveShadow = true; scene.add(m); }; B(-.5, 1, 0, .95, 2, 1, '#2b3a55'); B(.5, 1, 0, .95, 2, 1, '#2b3a55'); B(0, 3, 0, 2, 2, 1, '#ff8a1f'); B(-1.5, 3, 0, .95, 2, 1, '#f2c095'); B(1.5, 3, 0, .95, 2, 1, '#f2c095'); B(0, 4.6, 0, 1.2, 1.2, 1.2, '#f2c095'); };
 for (const p of S.men || []) man(...p);
 const cam = new T.PerspectiveCamera(S.fov, W / H, .5, 900); cam.position.set(...S.cam); cam.lookAt(...S.at);
