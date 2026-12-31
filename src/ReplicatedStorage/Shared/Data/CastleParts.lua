@@ -298,6 +298,35 @@ return {
 			},
 			Bridge = { Name = "Bridge", Cells = { 24, 16, 6 }, Body = "Arch", Deck = 13, Top = true, Hangs = true, Mounts = "Top", Cost = 1, Health = 0.6 },
 			Stairs = { Name = "Stairs", Cells = { 6, 16, 24 }, Body = "Stairs", Run = 18, Cost = 1, Health = 0.5 },
+		},		-- the colours of the plain boxes (GameConfig.Castle.Plain)
+		Plain = {
+			Wall = { 201, 193, 178 }, SlantWall = { 201, 193, 178 }, Gate = { 185, 106, 82 }, Room = { 227, 207, 166 },
+			TowerRound = { 159, 179, 200 }, TowerSquare = { 134, 157, 181 }, Bridge = { 168, 131, 92 }, Stairs = { 183, 160, 128 },
+		},
+
+	},
+
+	-- ADMIN > TOOLS "Castle" (Services.CastleService Sample), and the picture docs/design-review/castle/step1.jpg:
+	-- { shape, X, Z, storey, quarter turns } in steps of 2.25 studs from the map centre, in building order
+	Samples = {
+		-- four corner towers, walls between them, a gate, a keep in the yard, a bridge from it to the wall
+		Ring = {
+			{ "TowerRound", -20, -20 }, { "Wall", -12, -17 }, { "Gate", -4, -18 }, { "Wall", 4, -17 }, { "TowerRound", 12, -20 },
+			{ "Wall", 15, -12, 0, 1 }, { "Wall", 15, -4, 0, 1 }, { "Wall", 15, 4, 0, 1 }, { "TowerRound", 12, 12 },
+			{ "Wall", 4, 15 }, { "Wall", -4, 15 }, { "Wall", -12, 15 }, { "TowerRound", -20, 12 },
+			{ "Wall", -17, 4, 0, 1 }, { "Wall", -17, -4, 0, 1 }, { "Wall", -17, -12, 0, 1 },
+			{ "Room", -4, -1 }, { "Room", -4, -1, 1 }, { "Bridge", -1, 7, 0, 1 }, { "TowerSquare", -3, 0, 2 },
+			{ "TowerRound", -20, -20, 1 }, { "TowerRound", 12, -20, 1 }, { "Room", -4, -20, 1 },
+		},
+		-- eight sides with slanted corners, a keep of four towers in the middle, a bridge to every side
+		Star = {
+			{ "SlantWall", 8, -16 }, { "SlantWall", 8, 8, 0, 3 }, { "SlantWall", -16, 8, 0, 2 }, { "SlantWall", -16, -16, 0, 1 },
+			{ "Gate", -8, -17 }, { "Wall", 0, -16 }, { "Wall", 14, -8, 0, 1 }, { "Wall", 14, 0, 0, 1 },
+			{ "Wall", 0, 14 }, { "Wall", -8, 14 }, { "Wall", -16, 0, 0, 1 }, { "Wall", -16, -8, 0, 1 },
+			{ "TowerSquare", -6, -6 }, { "TowerSquare", 0, -6 }, { "TowerSquare", -6, 0 }, { "TowerSquare", 0, 0 },
+			{ "Bridge", 6, 1 }, { "Bridge", -14, -3 }, { "Bridge", -3, 6, 0, 1 }, { "Bridge", 1, -14, 0, 1 },
+			{ "TowerSquare", -6, -6, 1 }, { "TowerSquare", 0, -6, 1 }, { "TowerSquare", -6, 0, 1 }, { "TowerSquare", 0, 0, 1 },
+			{ "Room", -4, -4, 2 }, { "TowerRound", -4, -4, 3 }, { "TowerSquare", -16, -4, 1 }, { "TowerSquare", 10, -2, 1 },
 		},
 	},
 

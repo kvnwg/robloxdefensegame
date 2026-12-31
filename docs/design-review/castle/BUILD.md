@@ -301,3 +301,28 @@ second after a part has gone, 0.2 to 0.4 while a player runs about in the open. 
   player attribute `CastleComing` = parts still to come.
 - **Left for the switch step:** a checkpoint from before the castle still holds today's structures. PROPOSAL: they go, their turrets
   come back to the bag.
+
+**Picture:** `step1.jpg` (`tools/castle/step1_scene.luau`, `render.js`): the two sample castles and one thrown together by a test, from
+the side and cut open floor by floor, with the doorways, the ladders and one walk through each.
+
+**To try it in Studio** (`GameConfig.Castle.On = true`, a solo run, a break): ADMIN > TOOLS "Castle": *ring* and *eight sides* put a
+whole castle up part by part, *take down*, *report* (what stands, the monsters' maps and fields). "Hit structure 30%" and "Break
+structure" work on castle parts. While `Castle.Plain` is on the parts are the plain boxes one bumps into, redder as they are hurt.
+The old structures still go beside it; the build screen is the next step, so parts can't be placed by hand yet but with the remote:
+`game.ReplicatedStorage.Remotes.CastleRequest:InvokeServer("Build", { Shape = "Wall", X = 0, Z = -20, Level = 0, Turn = 0 })`.
+
+**What the next steps need from here**
+- **Build screen.** `Join.Spot` for the pointer (ask when it moves, 2 ms), `CastleBody.Things` for the ghost, `CastleWays.Of` with
+  the ghost put into a `Graph.Copy` to show the new doorways before one lets go, `Graph.With` for what would come down.
+  Requests: `Build`, `Move`, `Take`, `Look`, `Way`, `Save`, `Put`, `Designs`. RunState `CastleSize`, `CastleUsed`, `CastleTough`; player
+  `CastleComing`; the model attributes `CastleId`, `Health`, `MaxHealth`. It has to say where there is no way: a bridge needs to lie at
+  least 2.25 studs from a room's corner to get a door, and a round tower in the middle of four square ones has no room for a
+  ladder. A click on a wall towards the yard opens a door there (`Way`); by itself a yard gets one only when nothing else leads in.
+- **The cubes' looks of the new shapes.** `Draw` knows Wall and Room; it needs the slanted wall, gate, round and square tower,
+  bridge and stairs from the same `CastleGrid.Solids`, and has to read `Doors`, `Ladders`, `Holes`, `Bars` and `Keep` (places, not just
+  sides) and the box `Frame` where the model has one. Then `Castle.Plain = false`. Falling parts and the way back up need their
+  own show: a fallen part's model jumps with `FallDrop` and `FallAt`, a broken one waits in `workspace.CastleRuins` with `Health` 0.
+- **Materials.** Every part has its `Style` and `Roof` already, free and without strength; only looks to add.
+- **Special rooms.** A shape in `Data.CastleParts.Build` with a `Kind` of its own; `Cost`, `Health`, `Mounts` are data. What rolls them and
+  what they do is PROPOSAL's.
+- **The switch.** Old structures go, old checkpoints give their turrets back, the balance model counts castles.

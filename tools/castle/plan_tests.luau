@@ -110,6 +110,7 @@ end
 ---------------------------------------------------------------- the checkpoint of a run
 local CS, PS, RS = W.CS, W.PS, W.State
 local cleared = 90
+W.fakes.CastleHunt = { Stats = function() return { Maps = 0, Fields = 0, Work = 0, Jams = 0 } end }
 W.fakes.LuckService.WavesCleared = function() return cleared end
 local me = W.Player(1, 0, 3, 150)
 local function build(sh, x, z, t, l, look)
@@ -246,5 +247,35 @@ do
 	CS:PutUp(me, 3)
 	go(8)
 	check(State.Used(CS:State(), 1) == 8, "up to my share: " .. State.Used(CS:State(), 1))
+end
+
+---------------------------------------------------------------- the two sample castles of the admin tools
+do
+	PS:ClearAll()
+	W.flush()
+	cleared = 0
+	RS:SetAttribute("Wave", 1)
+	local function go(seconds) for _ = 1, seconds * 10 do W.time += 0.1 W.tick() end end
+	for _, name in ipairs({ "Ring", "Star" }) do
+		local ix, list = require("./planned")(R)[name]()
+		-- every hollow part and every walk of it can be reached from every other without going outside
+		local ways = Ways.Of(ix, {})
+		for _, p in ipairs(list) do
+			local body = R.Build.Shapes[p.Shape].Body
+			if body == "Hollow" and p.Shape ~= "Gate" or body == "Round" then
+				check(ways.Together("i" .. p.Id, "i" .. (name == "Ring" and 17 or 13)), function() return name .. ": no way to part " .. p.Id end)
+			end
+		end
+		check(CS:Sample(me, name), name)
+		go(6)
+		check(#CS:State().Order == #list, name .. " stands, whatever the wave: " .. #CS:State().Order)
+		check(CS:Sample(me, "Report"), "report")
+		check(CS:Sample(me, "Clear") and #CS:State().Order == 0, "taken down")
+		W.flush()
+	end
+	PS:ClearAll()
+	W.flush()
+	check(not CS:Sample(me, "Moon"), "no such castle")
+	check(CS:State().Size == State.SizeAt(0), "and the size is its own again")
 end
 done()

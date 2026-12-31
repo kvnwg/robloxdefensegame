@@ -13,6 +13,8 @@ return {
 	-- castles out of the shapes in Data.CastleParts.Build.
 	Castle = {
 		On = false,
+		-- until the cubes know every shape (Data.CastleParts.Build): the parts are shown as the plain boxes one bumps into
+		Plain = true,
 		BuildRadius = 100, -- studs from the map centre a part may reach (every world is flat out to Map.CoreFlatRadius, 110)
 		-- What holds a part up (Util.CastleGraph). A part on the ground stands. Higher up it stands on parts that stand, with at
 		-- least Half of it over them, or it hangs on standing neighbours it touches over MinJoin steps (2.25 studs each), at

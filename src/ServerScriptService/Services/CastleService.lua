@@ -60,6 +60,7 @@ local redo = false -- the ways have to be worked out again
 local looks = nil -- the parts as findWays saw them (their roofs)
 local waiting = {} -- [Part] = true: solid once nobody stands in it
 local designs = {} -- [UserId] = { Plan, Ids = { [i] = Id }, Next, Told = { [way] = true }, Due, Wait }: being put up
+local full = false -- (admin: the whole castle size at once)
 local hurt = {} -- [rec] = true: its health has changed since the last tick
 
 function CastleService:State() return st end
@@ -75,6 +76,15 @@ local function invisible(name, class)
 	p.Transparency = 1
 	p.Anchored, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false
 	return p
+end
+
+-- Castle.Plain: the boxes themselves, redder the more they are hurt, until the cubes know every shape
+local function paint(rec, p)
+	local c, hp = Data.Build.Plain[rec.Model:GetAttribute("Shape")], rec.Obj and rec.Obj.Health / rec.Obj.MaxHealth or 1
+	p.Transparency = p.Name == "Bars" and 0.4 or 0
+	p.Color = Color3.fromRGB(c[1], c[2], c[3]):Lerp(Color3.fromRGB(120, 20, 10), (1 - hp) * 0.8)
+	p.Material = Enum.Material.SmoothPlastic
+	p.CastShadow = true
 end
 
 local function through(p) -- (monsters' paths go through a castle: Util.CastleNav leads them)
@@ -233,6 +243,7 @@ local function build(rec, cuts, bars, sig)
 		local p = invisible(t.Kind, CLASS[t.Kind])
 		p.Size, p.CFrame = t.Size, rec.Cells.CFrame * t.CFrame
 		p.CanCollide = false
+		if C.Plain then paint(rec, p) end
 		through(p)
 		p.Parent = rec.Model
 		waiting[p] = true
@@ -313,7 +324,7 @@ local function breakPart(id)
 	rec.Obj, hurt[rec] = nil, nil
 	rec.Model:SetAttribute("Health", 0)
 	for _, p in ipairs(rec.Model:GetChildren()) do
-		if p:IsA("BasePart") then p.CanCollide = false end
+		if p:IsA("BasePart") then p.CanCollide, p.Transparency = false, 1 end
 		waiting[p] = nil
 	end
 	rec.Sig = nil
@@ -376,6 +387,11 @@ local function tell()
 		if obj then
 			if rec.Hurt then rec.Model:SetAttribute("LastHit", rec.Hurt) end
 			rec.Model:SetAttribute("Health", obj.Health)
+			if C.Plain then
+				for _, p in ipairs(rec.Model:GetChildren()) do
+					if CLASS[p.Name] or p.Name == "Solid" or p.Name == "Bars" then paint(rec, p) end
+				end
+			end
 			local up = Body.Standing(obj.Health / obj.MaxHealth)
 			if up ~= obj.Standing then obj.Standing, sightDue = up, true end
 		end
@@ -467,6 +483,7 @@ end
 local function resize()
 	if not st then return end
 	State.Resize(st, require(script.Parent.LuckService):WavesCleared())
+	if full then st.Size = C.Size.Max end
 	RunState:SetAttribute("CastleSize", st.Size)
 end
 
@@ -542,7 +559,7 @@ local function raiseNew(id)
 	placeAttributes(rec, st.Plan.Parts[id])
 	model:SetAttribute("MaxHealth", State.Max(st, id))
 	model:SetAttribute("Health", st.Health[id])
-	CollectionService:AddTag(model, Data.Tag)
+	if not C.Plain then CollectionService:AddTag(model, Data.Tag) end
 	stand(rec)
 	local cf, size = Body.Hitbox(part)
 	if Grid.Shape(part.Shape).Body ~= "Arch" then PlacementService:MovePlayersOut(cf, size) end
@@ -672,6 +689,16 @@ local function coming(player, design)
 	return n
 end
 
+local function putUp(player, plan)
+	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0 }
+	local there = {} -- (parts of it that stand already)
+	for id, p in pairs(st.Plan.Parts) do there[("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn)] = id end
+	for i, p in ipairs(plan.Parts) do design.Ids[i] = there[("%s,%d,%d,%d,%d"):format(p.S, p.X, p.Z, p.L, p.T)] end
+	designs[player.UserId] = design
+	local n = coming(player, design)
+	return true, n == 0 and "It stands already" or ("%d parts are going up"):format(n), n
+end
+
 function CastleService:PutUp(player, slot, quarters)
 	if slot == 0 then
 		designs[player.UserId] = nil
@@ -685,13 +712,36 @@ function CastleService:PutUp(player, slot, quarters)
 	local plan = key and all and Plan.Clean(all[key])
 	if not plan then return false, "Nothing is saved there" end
 	if type(quarters) == "number" and quarters == math.floor(quarters) then plan = Plan.Turned(plan, quarters % 4) end
-	local design = { Plan = plan, Ids = {}, Next = 1, Told = {}, Due = 0 }
-	local there = {} -- (parts of it that stand already)
-	for id, p in pairs(st.Plan.Parts) do there[("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn)] = id end
-	for i, p in ipairs(plan.Parts) do design.Ids[i] = there[("%s,%d,%d,%d,%d"):format(p.S, p.X, p.Z, p.L, p.T)] end
-	designs[player.UserId] = design
-	local n = coming(player, design)
-	return true, n == 0 and "It stands already" or ("%d parts are going up"):format(n), n
+	return putUp(player, plan)
+end
+
+-- admin TOOLS "Castle" (RunManager DEBUG.Castle): one of Data.CastleParts.Samples, whatever the castle's size; "Clear"; "Report"
+function CastleService:Sample(player, name)
+	if not C.On then return false, "Castle.On is off (GameConfig)" end
+	if not running() then return false, "No run in progress" end
+	castle()
+	if name == "Report" then
+		local n = 0
+		for _, rec in pairs(recs) do if rec.Obj then n += 1 end end
+		local hunt = require(script.Parent.CastleHunt):Stats()
+		print(("[Castle] %d of %d parts stand, size %d, toughness %d, %d ways; monsters: %d maps, %d fields, %d steps of work, %d jams")
+			:format(n, #st.Order, st.Size, st.Tough, ways and #ways.List or 0, hunt.Maps, hunt.Fields, hunt.Work, hunt.Jams))
+		return true
+	end
+	if st.Fight then return false, State.Why.Fight end
+	if name == "Clear" then
+		designs[player.UserId] = nil
+		coming(player, nil)
+		for i = #st.Order, 1, -1 do if st.Order[i] then self:Take(player, st.Order[i]) end end
+		return true
+	end
+	local rows = Data.Samples[name]
+	if not rows then return false end
+	full = true
+	resize()
+	local plan = { Parts = {} }
+	for i, r in ipairs(rows) do plan.Parts[i] = { S = r[1], X = r[2], Z = r[3], L = r[4] or 0, T = r[5] or 0 } end
+	return putUp(player, Plan.Clean(plan))
 end
 
 -- the ways that were walled up or opened by hand, as soon as their parts stand (once: the player may change them again)
@@ -775,6 +825,7 @@ end
 function CastleService:Clear()
 	st, ways, looks, redo = nil, nil, nil, false
 	table.clear(designs)
+	full = false
 	for _, pl in ipairs(Players:GetPlayers()) do pl:SetAttribute("CastleComing", nil) end
 	for _, rec in pairs(recs) do rec.Model:Destroy() end
 	table.clear(recs)
