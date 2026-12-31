@@ -1,13 +1,14 @@
 -- Piloting the Snowball Roller (Controllers.PilotKit; docs/design-review/piloting/PLAN.md): you roll with the ball, from close behind it, and
 -- burst it where it hurts. Katamari: heavy, it only turns so fast, and the more it has picked up the further back you ride.
 -- The ball rolls here with the maths the server rolls it with (Util.PilotMath), at once; where the server says it was (Track) pulls it over
--- a little each time. Its burst is shown the moment you press.
+-- a little all the time. Its burst is shown the moment you press.
 local RS = game:GetService("ReplicatedStorage")
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local UIKit = require(script.Parent.Parent.UIKit)
 local C = UIKit.T.Color
 local WHITE = Color3.fromHex("ffffff")
-local PULL = 0.22   -- of the difference to the server's track, each time one comes
+local PULL = 5      -- of the difference to the server's track, a second
+local ROUND = 2.4   -- radians beside its way it is told to go at most: which way round is never a toss-up (here left and there right: 14 studs apart)
 local FAR = 9       -- studs apart: something went wrong, over there at once
 local GOOD = 6      -- monsters in reach: the ring turns gold
 
@@ -79,6 +80,17 @@ function Way.On.Steer(k, no, from, falls, first, yaw, speed)
 	return true
 end
 
+-- (never into a wall: whoever is inside one doesn't meet it any more and comes out on the other side)
+local function pull(k, ball, share: number)
+	local dx, dz = (ball.Dx or 0) * share, (ball.Dz or 0) * share
+	local far = math.sqrt(dx * dx + dz * dz)
+	if far < 1e-4 then return end
+	local d = share < 1 and k:Wall(ball.X, ball.Y + 1, ball.Z, dx / far, dz / far, far, k.A.Radius)
+	if d then dx, dz = dx * math.max(d - 0.02, 0) / far, dz * math.max(d - 0.02, 0) / far end
+	ball.X, ball.Z, ball.Dx, ball.Dz = ball.X + dx, ball.Z + dz, ball.Dx - dx, ball.Dz - dz
+	for _, w in ipairs(ball.Was) do w.X, w.Z = w.X + dx, w.Z + dz end
+end
+
 function Way.On.Track(k, no, at, _, radius, picked)
 	local ball = k.Ball
 	if not ball or ball.No ~= no then return true end
@@ -89,10 +101,8 @@ function Way.On.Track(k, no, at, _, radius, picked)
 	end
 	if best then
 		local dx, dz = at.X - best.X, at.Z - best.Z
-		local pull = dx * dx + dz * dz > FAR * FAR and 1 or PULL
-		ball.X += dx * pull
-		ball.Z += dz * pull
-		for _, w in ipairs(ball.Was) do w.X, w.Z = w.X + dx * pull, w.Z + dz * pull end
+		ball.Dx, ball.Dz = dx, dz
+		if dx * dx + dz * dz > FAR * FAR then pull(k, ball, 1) end
 	end
 	ball.R = math.max(ball.R, radius)
 	if picked > ball.Picked then
@@ -137,9 +147,16 @@ function Way.Step(k, dt)
 				k:Cut(0.3)
 				k:Kick(-1.2)
 			end
+			-- it goes round the way your hand went round, all the way if you like
+			ball.Hand = ball.Hand and math.clamp(ball.Hand + PilotMath.Wrap(k.Yaw - ball.HandYaw), -5, 5) or PilotMath.Wrap(k.Yaw - ball.Yaw)
+			ball.HandYaw = k.Yaw
+			k.X = PilotMath.Wrap(ball.Yaw + math.clamp(ball.Hand, -ROUND, ROUND))
+			local was = ball.Yaw
 			PilotMath.Roll(ball, k.Playing and k.X or ball.Yaw, dt, P.Speed, P.Turn, function(x, z, dx, dz, max)
 				return k:Wall(x, ball.Y + 1, z, dx, dz, max, k.A.Radius)
 			end)
+			ball.Hand -= PilotMath.Wrap(ball.Yaw - was)
+			pull(k, ball, 1 - math.exp(-PULL * dt))
 			ball.Y = k.S:Ground(ball.X, ball.Z).Y
 			ball.R = math.min(ball.R + P.Swell * dt, P.RadiusMax)
 			if ball.Show then k.S:Grow(ball.Show.Throw, ball.R) end
