@@ -11,6 +11,7 @@
 --                                               facets that can, as 0 = the middle of the front .. 15, each { j, j + 1 })
 --         Walled = { { side, first cell } }     ways that were shut by hand
 --         Legs = { { x, 0 or 1 } }              a bridge that stands on something: a pair of legs from x on (0) or up to x (1)
+--         Posts = { { x, z } }                  the legs of a bridge over it, each from that cell on: no battlements there
 --   Carry(now, id, more) -> text     what stands on it right now (now = CastleGraph's index of what stands): the boxes over it, in studs
 --       from the middle of its box, "x0,y0,z0,x1,y1,z1;..", for Util.CastleParts.Order; more = further boxes { x0 .. z1 } (its turrets)
 --   Drawn(ix, ways, id, bars, now, more) -> { Seams, Carry, Lids, Bars }     all that is drawn of it goes by, as the attributes of
@@ -59,6 +60,29 @@ local function stretches(n: number, has) -- { { a, b } }: has(i) for i from 0 to
 	return list
 end
 
+local LEG = 2 -- cubes a bridge's leg is thick
+local function joined(ix, part, side: number): boolean? -- does a part of its storey touch that side of it?
+	for _, t in ipairs(Graph.Touching(ix, part)) do
+		if Grid.LocalSide(t.Side, part.Turn) == side then return true end
+	end
+	return nil
+end
+-- the legs of a bridge: under the first and the last of its steps that something lies under; an end that joins a part has an arch
+-- there instead
+local function legsOf(ix, part, joins)
+	local S, below, first, last = B.Shapes[part.Shape], ix.At[part.Level - 1], nil, nil
+	for i = 0, S.Cells[1] / STEP - 1 do
+		for k = 0, S.Cells[3] / STEP - 1 do
+			local wx, wz = Grid.ToWorld(part, (i + 0.5) * STEP, (k + 0.5) * STEP)
+			if below and below[Grid.Key(floor(wx / STEP), floor(wz / STEP))] then first, last = first or i, i end
+		end
+	end
+	local legs = {}
+	if first and not (first == 0 and joins[4]) then table.insert(legs, { first * STEP, 0 }) end
+	if last and not ((last + 1) * STEP == S.Cells[1] and joins[2]) then table.insert(legs, { (last + 1) * STEP, 1 }) end
+	return legs
+end
+
 function CastleSeams.Of(ix, ways, id, bars)
 	local part, cuts = ix.Parts[id], ways.Cuts[id]
 	local S = B.Shapes[part.Shape]
@@ -81,18 +105,34 @@ function CastleSeams.Of(ix, ways, id, bars)
 			if S.Doors and S.Doors[s] then table.insert(looks.Walled, { s, a }) end
 		end
 	end
-	if S.Hangs and part.Level > 0 then
-		-- from the first to the last of its steps that something lies under; an end that joins a part has an arch there instead
-		local below, first, last = ix.At[part.Level - 1], nil, nil
-		for i = 0, S.Cells[1] / STEP - 1 do
-			for k = 0, S.Cells[3] / STEP - 1 do
-				local wx, wz = Grid.ToWorld(part, (i + 0.5) * STEP, (k + 0.5) * STEP)
-				if below and below[Grid.Key(floor(wx / STEP), floor(wz / STEP))] then first, last = first or i, i end
+	if S.Hangs and part.Level > 0 then looks.Legs = legsOf(ix, part, looks.Joins) end
+	-- the legs of a bridge over it stand on its walk: no battlements there
+	local over = ix.At[part.Level + 1]
+	if over and S.Top then
+		local w, d = Grid.Size(part.Shape, part.Turn)
+		local seen = {}
+		for x = part.X, part.X + w - 1 do
+			for z = part.Z, part.Z + d - 1 do
+				local other = over[Grid.Key(x, z)]
+				local p = other and not seen[other] and ix.Parts[other]
+				if p and B.Shapes[p.Shape].Hangs then
+					seen[other] = true
+					local n = B.Shapes[p.Shape].Cells
+					for _, leg in ipairs(legsOf(ix, p, { [2] = joined(ix, p, 2), [4] = joined(ix, p, 4) })) do
+						for _, z0 in ipairs({ 0, n[3] - LEG }) do
+							local lx = leg[1] - leg[2] * LEG
+							local ax, az = Grid.ToLocal(part, Grid.ToWorld(p, lx, z0))
+							local bx, bz = Grid.ToLocal(part, Grid.ToWorld(p, lx + LEG, z0 + LEG))
+							local px, pz = min(ax, bx), min(az, bz)
+							if px > -LEG and pz > -LEG and px < S.Cells[1] and pz < S.Cells[3] then
+								looks.Posts = looks.Posts or {}
+								table.insert(looks.Posts, { px, pz })
+							end
+						end
+					end
+				end
 			end
 		end
-		looks.Legs = {}
-		if first and not (first == 0 and looks.Joins[4]) then table.insert(looks.Legs, { first * STEP, 0 }) end
-		if last and not ((last + 1) * STEP == S.Cells[1] and looks.Joins[2]) then table.insert(looks.Legs, { (last + 1) * STEP, 1 }) end
 	end
 	if cuts.Pointed then
 		-- is there nothing at the part's storey, nor at the one above it, over the point (cells of the shape)?
@@ -198,7 +238,7 @@ end
 
 ---------------------------------------------------------------- as a text
 -- "D1.5,2.7;U14.14.3;N0.0;J1.9.15;R2.0.6;F0.0.6.6;C0.0,1.0;E1.0.24;W2.7;P": a letter, then its numbers
-local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" } }
+local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "K", "Posts" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" } }
 local SIDED = { Joins = true, Rails = true, Eaves = true }
 local function num(v: number): string
 	return ("%g"):format(floor(v * 10 + 0.5) / 10):gsub("%.", "'") -- (a half cube: 7'5)

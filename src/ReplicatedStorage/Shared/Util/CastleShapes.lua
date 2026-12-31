@@ -2,7 +2,7 @@
 -- Instances). A look is a wall's side, a corner, a floor, a run of battlements ...: laid once, drawn with meshes of its own, used by
 -- every part that has it. So a doorway anywhere, a hatch anywhere or a gap in the battlements costs a small look or none, not a new part.
 --
---   CastleShapes.Of(shape, style, variant, ways) -> { { Name, Lay = function() -> what it is laid as, Turn, X, Z, Top?, Lift? } }
+--   CastleShapes.Of(shape, style, variant, ways) -> { { Name, Lay = function(pause?) -> what it is laid as, Turn, X, Z, Top?, Lift? } }
 --     A look is turned round its cell corner 0, 0 by quarter turns (front to right side to back) and then moved by X, Z cells: Place
 --     Top = it rises above the part. Lift = the rows it can slide up (a gate's grate)
 --   CastleShapes.Place(entry, x, z) -> x, z          a point of the look (cells) -> of the part
@@ -87,8 +87,8 @@ local function together(styleName: string, plan, parts)
 end
 
 ---------------------------------------------------------------- the straight sides of rooms and towers
--- The bays of a side n cubes long, between its corners: { { kind, wide, u, left, right, ornament } }. doors = { first cell from the
--- left, Walled = }; beside = the stretches another part touches (from the left): no window there
+-- The bays of a side n cubes long, between its corners: { { kind, wide, u, left, right, ornament, how wide its doorway is } }. doors =
+-- { first cell from the left, Walled =, Wide = }; beside = the stretches another part touches (from the left): no window there
 local function baysOf(styleName: string, n: number, doors, beside, variant: number)
 	local list = {}
 	local orn = variant
@@ -130,10 +130,11 @@ local function baysOf(styleName: string, n: number, doors, beside, variant: numb
 		local room = u - at -- between what was there and this doorway
 		local left = min(2, room)
 		free(at, room - left)
-		local after = doors[k + 1] and doors[k + 1][1] - u - DOOR or last + 1 - u - DOOR
+		local wide = door.Wide or DOOR
+		local after = (doors[k + 1] and doors[k + 1][1] or last + 1) - u - wide
 		local right = min(2, after)
-		table.insert(list, { door.Walled and "Walled" or "Door", left + DOOR + right, u - left, left, right })
-		at = u + DOOR + right
+		table.insert(list, { door.Walled and "Walled" or "Door", left + wide + right, u - left, left, right, nil, door.Wide })
+		at = u + wide + right
 	end
 	free(at, last + 1 - at)
 	return list
@@ -147,7 +148,7 @@ local function side(add, styleName: string, n: number, s: number, doors, beside,
 	if #doors == 0 then
 		name = "Blank"
 		for _, b in ipairs(bays) do if b[1] == "Window" then name = b[3] == (n - b[2]) // 2 and "Window" or nil end end
-	elseif #doors == 1 and doors[1][1] % B.Step == 0 and not doors[1].Walled then
+	elseif #doors == 1 and doors[1][1] % B.Step == 0 and not doors[1].Walled and not doors[1].Wide then
 		name = "Door" .. doors[1][1]
 		for _, b in ipairs(bays) do if b[1] == "Window" then name = nil end end
 	end
@@ -167,8 +168,8 @@ local function side(add, styleName: string, n: number, s: number, doors, beside,
 	put("Corner_" .. styleName, 0, function() return Masonry.Corner(styleName) end)
 	put(("Crown%d_%s"):format(n, styleName), 0, function() return Masonry.Crown(styleName, n) end)
 	for _, b in ipairs(bays) do
-		put(("Bay_%s_%s%d.%d.%d%s"):format(styleName, b[1], b[2], b[4], b[5], b[6] or ""), b[3], function()
-			return Masonry.Bay(styleName, b[1], b[2], b[4], b[5], b[6])
+		put(("Bay_%s_%s%d.%d.%d%s"):format(styleName, b[1], b[2], b[4], b[5], b[6] or b[7] and "." .. b[7] or ""), b[3], function()
+			return Masonry.Bay(styleName, b[1], b[2], b[4], b[5], b[6], b[7])
 		end)
 	end
 end
@@ -212,6 +213,9 @@ local function railsOf(shape: string, ways)
 		elseif b.Rail then
 			for x = b[1], b[4] - 1 do for z = b[3], b[6] - 1 do cells[z * 64 + x] = true end end
 		end
+	end
+	for _, p in ipairs(ways.Posts or {}) do -- (a leg of a bridge stands there)
+		for x = p[1], p[1] + 1 do for z = p[2], p[2] + 1 do cells[z * 64 + x] = nil end end
 	end
 	return cells, slanted, S
 end
@@ -297,7 +301,7 @@ local function rim(add, styleName: string, shape: string, ways)
 		end)
 	end
 	if round then
-		local near = {}
+		local near, under = {}, ways.Covered or {} -- (steps that something stands on)
 		for key in pairs(cells) do near[key] = true end
 		for j = 0, 15 do
 			local a = j * math.pi / 8
@@ -306,6 +310,13 @@ local function rim(add, styleName: string, shape: string, ways)
 			for dx = -1, 1 do for dz = -1, 1 do if near[floor(z + dz) * 64 + floor(x + dx)] then found += 1 end end end
 			local s, k = j // 4 + 1, j % 4
 			local flat = k == 0 and ways.Flat[s]
+			for t = -2.6, 2.6, 1.3 do -- (the whole tooth has to be free)
+				for _, r in ipairs({ w / 2 + 0.2, w / 2 - 1.2 }) do
+					local tx, tz = w / 2 + math.sin(a) * r + math.cos(a) * t, d / 2 - math.cos(a) * r + math.sin(a) * t
+					if under[Grid.Key(floor(tx / B.Step), floor(tz / B.Step))] then flat = true end
+					for _, p in ipairs(ways.Posts or {}) do if tx > p[1] - 0.6 and tx < p[1] + 2.6 and tz > p[2] - 0.6 and tz < p[2] + 2.6 then flat = true end end
+				end
+			end
 			if found > 0 and not flat then
 				local turn, sx, sz = onSide(s, 0, w, d)
 				add(("RimRound%d_%s"):format(k, styleName), function() return Masonry.RimRound(styleName, k) end, turn, sx, sz, true)
@@ -377,7 +388,17 @@ local function doorsOn(ways, s: number, w: number, d: number)
 		if door[1] == s then table.insert(list, { fromLeft(s, door[2], DOOR, w, d), Walled = true }) end
 	end
 	table.sort(list, function(a, b) return a[1] < b[1] end)
-	for k = #list, 2, -1 do if list[k][1] < list[k - 1][1] + DOOR then table.remove(list, k) end end -- (never one in another)
+	for k = #list, 2, -1 do -- two that overlap (onto two walks side by side) are one wide one
+		local a, b = list[k - 1], list[k]
+		if b[1] < a[1] + DOOR then
+			if a.Walled == b.Walled then
+				a.Wide = b[1] + (b.Wide or DOOR) - a[1]
+				table.remove(list, k)
+			else
+				table.remove(list, a.Walled and k - 1 or k) -- (the open one)
+			end
+		end
+	end
 	return list
 end
 -- the stretches of a side that a part touches, from the left
@@ -433,10 +454,10 @@ end
 
 function Shape.Wall(add, styleName, variant, ways)
 	local a, b = not joined(ways, 4), not joined(ways, 2)
-	add(("Wall%s%s_%s_%d"):format(a and "F" or "J", b and "F" or "J", styleName, variant), function() return Masonry.Wall(styleName, variant, a, b) end)
+	add(("Wall%s%s_%s_%d"):format(a and "F" or "J", b and "F" or "J", styleName, variant), function(pause) return Masonry.Wall(styleName, variant, a, b, pause) end)
 end
 function Shape.SlantWall(add, styleName, variant)
-	add(("Slant_%s_%d"):format(styleName, variant), function() return Masonry.Slant(styleName, variant) end)
+	add(("Slant_%s_%d"):format(styleName, variant), function(pause) return Masonry.Slant(styleName, variant, pause) end)
 end
 
 function Shape.Bridge(add, styleName, _, ways, S)
@@ -494,6 +515,11 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 	if S.Gate and not ways.Pointed then -- flags on the two front corners, when there are battlements to stand behind
 		local corners = {}
 		for _, e in ipairs(list) do if e.Name:match("^RimCorner") then corners[e.Turn] = true end end
+		local under = ways.Covered or {} -- (nor under what stands there)
+		for k = 0, 2 do
+			if under[Grid.Key(k, 0)] then corners[0] = nil end
+			if under[Grid.Key(S.Cells[1] / B.Step - 1, k)] then corners[1] = nil end
+		end
 		if corners[0] then add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, 0, 0, 0, true) end
 		if corners[1] then add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, 1, S.Cells[1], 0, true) end
 	end

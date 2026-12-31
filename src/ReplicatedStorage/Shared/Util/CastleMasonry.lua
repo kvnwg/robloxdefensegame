@@ -7,7 +7,7 @@
 -- anywhere and a gap in the battlements cost a few more looks and not a new part. Each function here lays one (Util.CastleLay), in
 -- its own cells from 0 on, as if it faced the front (-Z). lay.Plan = where its sections begin, lay.Wall = it is a piece of a wall.
 --   Straight walls of rooms and towers, two cubes thick (rows 0 to 12, and 13 to 15 = the crown):
---     Bay(style, kind, wide, left, right, orn)   a stretch of it. kind "Door": a doorway with jambs `left` and `right` cubes wide;
+--     Bay(style, kind, wide, left, right, orn, door)   a stretch of it (door = cubes, when its doorway is a wider one). kind "Door": a doorway with jambs `left` and `right` cubes wide;
 --       "Window" (WindowBay[style] wide); "Plain" with an ornament, "A" or "B", when there is room
 --     Corner(style)          2 x 2 cubes
 --     Crown(style, n)        of a side n long, laid like the sails of a windmill: from its left corner up to the next side's
@@ -54,14 +54,16 @@ local PANEL = { { 6, 4, 4 }, { 6, 3, 4 }, { 4, 4, 3 }, { 4, 3, 3 }, { 3, 4, 3 },
 local OPEN = { Door = Data.Shapes.Room.Door, Window = Data.Shapes.Room.Window, Slim = { Width = 3, From = 4, To = 10, Arch = 1 } }
 
 -- an opening from u = a on -> its first and last cell, its rows, the first and last cell of the arch
-local function openingOf(kind: string, a: number)
+local function openingOf(f, kind: string, a: number) -- (f.Wide = a doorway wider than usual)
 	local O = OPEN[kind]
+	local wide = kind == "Door" and f.Wide or O.Width
+	local open = O.Arch + wide - O.Width
 	local ta = a + (O.Width - O.Arch) // 2
-	return a, a + O.Width - 1, O.From, O.To, ta, ta + O.Arch - 1
+	return a, a + wide - 1, O.From, O.To, ta, ta + open - 1
 end
 
 local function opening(f, kind: string, at: number)
-	local a, b, y0, y1, ta, tb = openingOf(kind, at)
+	local a, b, y0, y1, ta, tb = openingOf(f, kind, at)
 	if f.Low then y0 = 0 end -- (a gate has no floor)
 	f.hold(a, b, y0, y1 - 1, 2)
 	f.hold(ta, tb, y1, y1, 2)
@@ -90,7 +92,7 @@ end
 
 -- An opening walled up by hand: rough stones between its jambs, a little further in than the wall, so that one sees where it was
 local function wallUp(L, f, g, at)
-	local a, b, y0, y1, ta, tb = openingOf("Door", at)
+	local a, b, y0, y1, ta, tb = openingOf(f, "Door", at)
 	if f.Low then y0 = 0 end
 	for y = y0, y1 do for u = y == y1 and ta or a, y == y1 and tb or b do f.clear(u, y, 2) end end
 	for _, face in ipairs({ f, g }) do
@@ -421,7 +423,7 @@ local RAIL = P.Low + 2
 local function inside(f, styleName, what, at)
 	local rand, lo, hi = f.L.Rand, f.A, f.B
 	if what ~= "Plain" then -- a wooden (or gold) frame round the opening
-		local a, b, y0, y1, ta, tb = openingOf(what, at)
+		local a, b, y0, y1, ta, tb = openingOf(f, what, at)
 		for _, u in ipairs({ a - 1, b + 1 }) do f.stone("InnerBand", u, u, y0, y1, { Inset = 0 }) end
 		f.stone("InnerBand", a, ta - 1, y1, y1, { Inset = 0.04 })
 		f.stone("InnerBand", tb + 1, b, y1, y1, { Inset = 0.04 })
@@ -473,7 +475,7 @@ end
 ---------------------------------------------------------------- straight walls, two cubes thick
 CastleMasonry.WindowBay = { Stone = 8, Timber = 10, Sandstone = 8, Marble = 8 }
 
-function CastleMasonry.Bay(styleName: string, kind: string, wide: number, left: number?, right: number?, orn: string?)
+function CastleMasonry.Bay(styleName: string, kind: string, wide: number, left: number?, right: number?, orn: string?, door: number?)
 	local walled = kind == "Walled"
 	local at = (kind == "Door" or walled) and left or kind == "Window" and (wide - OPEN.Window.Width) // 2 or 0
 	local L = new(styleName, ("Bay%s%d.%d.%d%s"):format(kind, wide, left or 0, right or 0, orn or ""))
@@ -483,16 +485,17 @@ function CastleMasonry.Bay(styleName: string, kind: string, wide: number, left: 
 	L.away(0, 0, 2, wide - 1, 0, 2) -- the floor
 	local f, g = Lay.Face(L, { N = wide }), Lay.Face(L, { N = wide, Z = 1, Out = BACK })
 	if walled then kind = "Door" end
+	f.Wide, g.Wide = door, door
 	Body[styleName](f, kind, at, orn)
 	inside(g, styleName, kind, at)
 	if walled then wallUp(L, f, g, at) end
 	-- the floor under it: it shows in a doorway
-	local a, b = at, at + OPEN.Door.Width - 1
+	local a, b = at, at + (door or OPEN.Door.Width) - 1
 	if kind == "Door" then
-		L.stone("FloorEdge", a, 0, 1, (a + b) // 2, 0, 1, { Inset = 0.02, Out = UP })
-		L.stone("FloorEdge", (a + b) // 2 + 1, 0, 1, b, 0, 1, { Inset = 0.02, Out = UP })
+		L.stone("FloorEdge", a, 0, 1, (a + b) // 2, 0, 1, { Inset = 0.02, Out = UP, Show = true })
+		L.stone("FloorEdge", (a + b) // 2 + 1, 0, 1, b, 0, 1, { Inset = 0.02, Out = UP, Show = true })
 	end
-	L.stone("FloorEdge", 0, 0, 1, wide - 1, 0, 1, { Inset = 0.02, Out = UP })
+	L.stone("FloorEdge", 0, 0, 1, wide - 1, 0, 1, { Inset = 0.02, Out = UP, Show = true })
 	L.Plan = { X = wide > 8 and { wide // 2 } or {}, Z = {}, Rows = 7 }
 	return L
 end
@@ -659,7 +662,7 @@ local function facet(L, styleName, j, what, orn)
 	Crown[styleName](f)
 	inside(g, styleName, what, 1)
 	cornice(g, styleName)
-	L.stone("FloorEdge", 0, 0, 1, WIDE - 1, 0, 1, { Inset = 0.05, Out = UP }) -- (lower than the floor that reaches into it)
+	L.stone("FloorEdge", 0, 0, 1, WIDE - 1, 0, 1, { Inset = 0.05, Out = UP, Show = true }) -- (lower than the floor that reaches into it)
 	L.stone("InnerBand", 0, P.Walk, 1, WIDE - 1, P.Walk, 1, { Inset = 0.02, Out = UP })
 end
 
@@ -698,7 +701,7 @@ function CastleMasonry.Flat(styleName: string, left: number?, walled: boolean?)
 	inside(g, styleName, left and "Door" or "Plain", left or 0)
 	cornice(g, styleName)
 	if left and walled then wallUp(L, f, g, left) end
-	L.stone("FloorEdge", 0, 0, 1, FLAT - 1, 0, 1, { Inset = 0.02, Out = UP })
+	L.stone("FloorEdge", 0, 0, 1, FLAT - 1, 0, 1, { Inset = 0.02, Out = UP, Show = true })
 	L.stone("InnerBand", 0, P.Walk, 1, FLAT - 1, P.Walk, 1, { Inset = 0.02, Out = UP })
 	L.Plan = { X = { FLAT // 2 }, Z = {}, Rows = 7 }
 	return L
@@ -1045,7 +1048,7 @@ function CastleMasonry.Eave(styleName: string, n: number)
 	local L = new(styleName, "Eave" .. n)
 	L.away(0, ROWS, 0, n - 1, ROWS + 1, 0)
 	tiles(L, "Eave", 0, n - 1, 4, { 0 }, 6, function(a, b, o) L.stone("Eave", a, ROWS, -2, b, ROWS, -2, o) end)
-	tiles(L, "Eave", 0, n - 1, 5, { 0.1 }, 7, function(a, b, o) L.stone("Eave", a, ROWS, -1, b, ROWS, -1, o) end)
+	tiles(L, "Eave", 0, n - 1, 5, { 0.12 }, 7, function(a, b, o) L.stone("Eave", a, ROWS, -1, b, ROWS, -1, o) end)
 	tiles(L, "Roof", 0, n - 1, 1, { 0, 0.09 }, 4, function(a, b, o) L.stone("Roof", a, ROWS + 1, -1, b, ROWS + 1, -1, o) end)
 	L.Plan = { X = thirds(n), Z = {}, Rows = 6 }
 	L.Top = true
@@ -1105,7 +1108,7 @@ function CastleMasonry.ConeEave(styleName: string, only: number?)
 		L.Frame(j + 1, facets[j])
 		L.away(0, ROWS, 0, WIDE - 1, ROWS + 1, 0)
 		L.stone("Eave", 0, ROWS, -2, WIDE - 1, ROWS, -2, { Inset = 0, Out = ALL, Shade = 1 })
-		L.stone("Eave", 0, ROWS, -1, WIDE - 1, ROWS, -1, { Inset = 0.1, Out = ALL, Shade = 1 })
+		L.stone("Eave", 0, ROWS, -1, WIDE - 1, ROWS, -1, { Inset = 0.12, Out = ALL, Shade = 1 })
 		L.stone("Roof", 0, ROWS + 1, -1, 2, ROWS + 1, -1, { Inset = 0, Out = ALL, Shade = 1 + j % 2 })
 		L.stone("Roof", 3, ROWS + 1, -1, WIDE - 1, ROWS + 1, -1, { Inset = 0.09, Out = ALL, Shade = 2 - j % 2 })
 	end
@@ -1151,7 +1154,7 @@ local function freeEnd(L, styleName, k, nx, nz)
 end
 
 local WALL = Data.Build.Shapes.Wall.Cells
-function CastleMasonry.Wall(styleName: string, variant: number, freeLeft: boolean?, freeRight: boolean?)
+function CastleMasonry.Wall(styleName: string, variant: number, freeLeft: boolean?, freeRight: boolean?, pause: (() -> ())?)
 	local orn = variant % 2 == 0 and "A" or "B"
 	local L = new(styleName, "Wall" .. orn)
 	local nx, nz = WALL[1], WALL[3]
@@ -1163,6 +1166,7 @@ function CastleMasonry.Wall(styleName: string, variant: number, freeLeft: boolea
 		Body[styleName](f, "Wall", 0, orn)
 		f.A, f.B = freeLeft and 1 or 0, freeRight and nx - 2 or nx - 1
 		Crown[styleName](f)
+		if pause then pause() end
 	end
 	filled(L, 0, nx - 1, 0, P.Band, 1, nz - 2)
 	walk(L, 0, nx - 1, 1, nz - 2, P.Walk)
@@ -1195,7 +1199,7 @@ local function slantHeld(u, d): boolean -- is that column outside the part's box
 	return false
 end
 
-function CastleMasonry.Slant(styleName: string, variant: number)
+function CastleMasonry.Slant(styleName: string, variant: number, pause: (() -> ())?)
 	local orn = variant % 2 == 0 and "A" or "B"
 	local L = new(styleName, "Slant" .. orn)
 	for _, p in ipairs(PIERS) do
@@ -1212,6 +1216,7 @@ function CastleMasonry.Slant(styleName: string, variant: number)
 		end
 		filled(L, x0, x1, 0, P.Band, z0, z1)
 		walk(L, x0, x1, z0, z1, P.Walk)
+		if pause then pause() end
 	end
 	L.Frame(SLANTED, slantFrame)
 	for u = 0, LONG - 1 do
@@ -1221,6 +1226,7 @@ function CastleMasonry.Slant(styleName: string, variant: number)
 		local f = Lay.Face(L, { N = LONG, Z = look == "Back" and DEEP - 1 or 0, Look = look })
 		Body[styleName](f, "Wall", 0, orn)
 		Crown[styleName](f)
+		if pause then pause() end
 	end
 	filled(L, 0, LONG - 1, 0, P.Band, 1, DEEP - 2)
 	walk(L, 0, LONG - 1, 1, DEEP - 2, P.Walk, 0.075)

@@ -49,7 +49,7 @@ return {
 	Groove = 0.045,
 	NoJoint = { Inner = true, Deck = true, Fill = true, Roof = true, RoofEdge = true, Merlon = true, Cap = true, Finial = true, Rail = true, Beam = true, Ladder = true },
 	Edge = 0.02, -- studs a stone's side lies back where nothing is beside it (its Inset counts for the way it faces)
-	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
+	Core = { Front = 0.5, Back = 0.06, Top = 0.16, Edge = 0.12, Seam = 0.008, Shade = 0.42 }, -- the dark mortar behind the joints: studs behind
 	-- the face, before the back of its cube, under the top, from a broken edge; Shade = its colour against the wall's
 	Pane = { Front = 0.56, Back = 0.12 }, -- the same behind the panes of a window
 	Hung = { Beam = true, Ladder = true }, HungLap = 0.17, -- what is put up in a room: it reaches this many studs into what it touches

@@ -120,10 +120,10 @@ local function finish(lay, name: string, pause)
 			elseif hung and holds then
 				back = -Data.HungLap
 			elseif any then
-				back = (seam or Data.NoJoint[st.Role]) and 0 or joint -- (no joint all the way up where two looks meet)
+				back = hung and Data.LapIn or (seam or Data.NoJoint[st.Role]) and 0 or joint -- (no joint all the way up where two looks meet)
 			else
 				open[way] = true
-				back = has(st.Out, WAY[way]) and st.Inset or Data.NoJoint[st.Role] and 0 or Data.Edge
+				back = has(st.Out, WAY[way]) and st.Inset or hung and Data.LapIn or Data.NoJoint[st.Role] and 0 or Data.Edge
 			end
 			if way == 3 and top then -- down into what it stands on; a roof's steps only meet at their edges
 				if y0 > ROWS then
@@ -135,14 +135,15 @@ local function finish(lay, name: string, pause)
 			off[way] = back
 		end
 		if top and off[3] < 0 then
-			for _, way in ipairs({ 1, 2, 5, 6 }) do if off[way] > 0 then off[way] += Data.LapIn end end
+			for _, way in ipairs({ 1, 2, 5, 6 }) do if off[way] > 0 or open[way] then off[way] += Data.LapIn end end
 		end
 		if f > 0 then
 			local edge = frames[f].Edge
 			if edge then -- where two facets of a round tower meet: cut to fit, and never two tops in one plane
 				local a, b, cut = edge(z0)
-				if x0 == a then off[1] = cut * CUBE end
-				if x1 == b then off[2] = cut * CUBE end
+				cut = cut * CUBE + (top and off[3] < 0 and Data.LapIn or 0)
+				if x0 == a then off[1] = cut end
+				if x1 == b then off[2] = cut end
 				if f % 2 == 0 then for _, way in ipairs({ 3, 4 }) do if open[way] then off[way] += Data.FacetIn end end end
 			end
 		end
@@ -294,11 +295,12 @@ local function lastOf(cubes, i: number): boolean
 	local S = Data.Build.Shapes[cubes.Shape]
 	local st, y = cubes.Stones[cubes.Of[i]], cubes.Y[i]
 	local x, z, w, d = cubes.PX[i], cubes.PZ[i], cubes.Cells[1], cubes.Cells[3]
-	if S.Body == "Arch" then -- a strip along the middle of the deck, and the legs it stands on with what is over them
+	if S.Body == "Arch" then -- a strip along the middle of the deck (or along the side it hangs from), and the legs it stands on with what is over them
 		if y > S.Deck then return false end
 		local under = y == S.Deck and cubes.Index[keyOf(cubes.X[i], y - 1, cubes.Z[i])] or i
 		if cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[under]]].Look].Name:sub(1, 4) == "Leg_" then return true end
-		return y == S.Deck and (z == d // 2 or z == d // 2 - 1)
+		local row = cubes.Along or d // 2 - 1
+		return y == S.Deck and (z == row or z == row + 1)
 	end
 	if y > 1 then return false end
 	if S.Body == "Solid" then return z == d // 2 or z == d // 2 - 1 end
@@ -308,7 +310,8 @@ local function lastOf(cubes, i: number): boolean
 		return abs(z - x - mid) <= (st.F and 0.9 or 1.1)
 	end
 	if S.Body == "Round" and st.F then return cubes.Z[i] == 0 end
-	return x == 0 or z == 0 or x == w - 1 or z == d - 1 or st.Role == "Grate" or st.Role == "GratePoint"
+	local e = S.Body == "Round" and 1 or 0 -- (its flat stretches stand out from the facets: their ends too)
+	return x <= e or z <= e or x >= w - 1 - e or z >= d - 1 - e or st.Role == "Grate" or st.Role == "GratePoint"
 end
 
 local function build(plan, pause)
@@ -360,15 +363,20 @@ local function build(plan, pause)
 		h = (h * 16807) % 2147483647
 		return h / 2147483647
 	end
-	-- a bridge hangs from the parts at its ends (cubes.Ends = which of them are there), or stands on legs
-	local ends = S.Body == "Arch" and (cubes.Ends or { true, true }) or nil
+	-- a bridge hangs from the parts beside it (cubes.Holds), or stands on legs
+	local holds = cubes.Holds
+	local function held(x: number, z: number): boolean
+		for _, h in ipairs(holds) do if x >= h[1] and z >= h[2] and x < h[3] and z < h[4] then return true end end
+		return false
+	end
 	for i = 1, n do
 		if pause and i % 400 == 0 then pause() end
 		local x, y, z, s = X[i], Y[i], Z[i], Of[i]
 		local k = keyOf(x, y, z) + (Stones[s].F or 0) * PER
 		local hang = Stones[s].Hang
 		local u = not hang and Index[k - KY] or 0
-		if ends then Root[i] = (ends[1] and x == 0) or (ends[2] and x == cubes.Cells[1] - 1) or y == 0 else Root[i] = y == 0 end
+		Root[i] = y == 0 or holds ~= nil and held(x, z)
+		if u == 0 and y == 1 and Stones[s].Role == "Ladder" then Root[i] = true end -- (over a hatch: it goes on from the one below)
 		Under[i] = u
 		if u == 0 and not Root[i] then
 			local list = {}
@@ -457,16 +465,30 @@ local function named(shape: string, style: string?, seed: number?, roof: string?
 	local entries = Shapes.Of(shapeName, styleName, variant, ways)
 	local names = { shapeName .. variant }
 	for n, e in ipairs(entries) do names[n + 1] = e.Name .. "@" .. e.Turn .. "." .. e.X .. "." .. e.Z end
-	return table.concat(names, "|"), shapeName, styleName, variant, entries, ways
+	local holds, along
+	if Data.Build.Shapes[shapeName].Body == "Arch" then -- where the parts beside it hold it: cells x0, z0, x1, z1
+		local n = Data.Build.Shapes[shapeName].Cells
+		local w, d, legs = n[1], n[3], ways.Legs and #ways.Legs > 0
+		holds = {}
+		for s, list in pairs(ways.Joins or { [2] = { { 0, d } }, [4] = { { 0, d } } }) do
+			for _, j in ipairs(list) do
+				table.insert(holds, s == 1 and { j[1], 0, j[2], 1 } or s == 3 and { j[1], d - 1, j[2], d } or s == 4 and { 0, j[1], 1, j[2] } or { w - 1, j[1], w, j[2] })
+			end
+		end
+		table.sort(holds, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+		if ways.Joins and not legs and not Shapes.Joined(ways, 4) and not Shapes.Joined(ways, 2) then along = Shapes.Joined(ways, 1) and 0 or d - 2 end
+		for _, h in ipairs(holds) do table.insert(names, table.concat(h, ".")) end
+	end
+	return table.concat(names, "|"), shapeName, styleName, variant, entries, holds, along
 end
 
 function CastleParts.Plan(shape: string, style: string?, seed: number?, roof: string?, pause: (() -> ())?, ways: any)
-	local name, shapeName, styleName, variant, entries, all = named(shape, style, seed, roof, ways)
+	local name, shapeName, styleName, variant, entries, holds, along = named(shape, style, seed, roof, ways)
 	local plan = plans[name]
 	if not plan then
 		plan = planOf(shapeName, styleName, variant, entries, pause)
 		plan.Key = name
-		if all.Joins then plan.Ends = { Shapes.Joined(all, 4), Shapes.Joined(all, 2) } end
+		if holds then plan.Holds, plan.Along = holds, along end
 		plans[name] = plans[name] or plan -- (another caller may have been faster while this one paused)
 		plan = plans[name]
 	end
@@ -607,6 +629,7 @@ local function plateOf(cubes, i: number): number
 	end
 	if count == 0 or count > 2 then return 0 end
 	if st.Role == "Window" then return 64 + set end
+	if set == 3 or set == 12 or set == 48 then return 0 end -- (one cube thick and seen from both sides: a grate's bars)
 	if st.Inset > Data.Core.Front - 0.05 then return 0 end
 	if not has(set, WAY[4]) then -- the walk's rim: its top shows, no mortar
 		local up = cubes.Over[i]
@@ -694,7 +717,8 @@ local function coreOf(cubes, sections: { number }, standing: { [number]: boolean
 			local w0, w1 = axis * 2 - 1, axis * 2
 			local function side(way) -- how far in from the cells' edge
 				if has(g, WAY[way]) then return way == 4 and C.Top or front end
-				if has(g, WAY[way % 2 == 1 and way + 1 or way - 1]) then return (way == 3 and a == 0) and 0 or back end
+				if has(g, WAY[way % 2 == 1 and way + 1 or way - 1]) then return (way == 3 and a == 0) and C.Seam or back end
+				local seam = false
 				-- along the face: on into the next cells where all of that side is built on
 				for p = box[1], box[4] do
 					for q = box[2], box[5] do
@@ -702,15 +726,16 @@ local function coreOf(cubes, sections: { number }, standing: { [number]: boolean
 							local v = axis == 1 and p or axis == 2 and q or r
 							if v == (way == w0 and a or z) then
 								local j = index[keyOf(p, q, r) + base + STEP[way]]
-								-- (in another look there is always something behind it)
-								if not j or (j > 0 and ((standing and not standing[j]) or (plates[j] == 0 and lookOf(cubes, j) == own))) then
-									return (way == 3 and a == 0) and 0 or C.Edge
+								-- (in another look there is always something behind it; beside a turned grid there are gaps)
+								if j and (j == AWAY or lookOf(cubes, j) ~= own) then seam = true end
+								if not j or (f and j == AWAY) or (j > 0 and ((standing and not standing[j]) or (plates[j] == 0 and lookOf(cubes, j) == own))) then
+									return (way == 3 and a == 0) and C.Seam or C.Edge
 								end
 							end
 						end
 					end
 				end
-				return 0
+				return seam and C.Seam or 0
 			end
 			local from = (axis == 2 and n or m)[axis] / 2
 			lo[axis] = (a - from) * CUBE + side(w0)
@@ -1180,16 +1205,13 @@ local function riseOrder(cubes, pause)
 	local whole = CastleParts.Order(cubes, nil, nil, nil, pause)
 	cubes.Stay = whole.Last
 	if pause then pause() end
-	local rests, reach = whole.Rests, whole.Reach
-	local n = cubes.N
+	local rests, n = whole.Rests, cubes.N
 	local X, Y, Z, cells, noise = cubes.PX, cubes.Y, cubes.PZ, cubes.Cells, cubes.Noise
 	local list = table.create(n, 0)
-	for i = 1, n do list[i] = (Y[i] * 64 + max(reach[i], 0)) * MOST + i end -- what a cube rests on is lower, or beside it and less far out
-	table.sort(list)
 	local R = Data.Rebuild
 	local key = table.create(n, 0)
-	for _, v in ipairs(list) do
-		local i = v % MOST
+	for k = n, 1, -1 do -- (what a cube rests on goes after it, so from the last to the first)
+		local i = whole[k]
 		local t = Y[i] * R.RowStep + (abs(X[i] - cells[1] / 2 + 0.5) + abs(Z[i] - cells[3] / 2 + 0.5)) * R.Sweep + noise[i] * R.Ragged
 		local j = rests[i]
 		if j ~= 0 and t < key[j] + 0.02 then t = key[j] + 0.02 end
