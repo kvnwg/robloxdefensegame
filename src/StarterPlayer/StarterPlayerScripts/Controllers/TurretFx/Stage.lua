@@ -8,7 +8,12 @@
 --   s.Groups.<Name>.CF   how a group of the model is posed, from its place at rest (about its pivot; lengths in studs of the
 --                placed turret: multiply yours by s.Scale). The Head turns to the aim by itself; CF comes on top of that
 --   s.Groups.<Name>.Size how big it is drawn (1 = as built; 0 hides it: a boulder that was just thrown)
+--   s.Groups.<Name>.Long how long it is drawn along its own Y (1 = as built, nil = as Size says): arms, springs, strings that
+--                stretch. Size then only says how thick it is
+--   s:Reach(group, from, to, length)   lays a group from one point of the world to another: its Y runs along, and it is
+--                stretched to fit (length = its own, as in the model)
 --   s:Put(group, cf)      the group is there in the world from now on (a ball that flies off its arm); s:Put(group) = back in place
+--   s:Home(group)         where it would be now had nobody Put it (its shoulder), a CFrame
 --   s:Play(name, seconds, fn(k, s), done)   fn every frame with k from 0 to 1, then done(s). A new one with that name replaces it
 --   s:Later(seconds, fn(s))
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
@@ -46,7 +51,7 @@ local function groupsOf(model, hitbox)
 				local pivot = hitbox:FindFirstChild("Pivot_" .. ch.Name)
 				if pivot then
 					local rest = hitbox.CFrame * pivot.CFrame
-					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, Parts = {}, Off = {}, World = rest }
+					local g = { Name = ch.Name, Model = ch, Outer = outer, Rest = rest, CF = CFrame.identity, Size = 1, Drawn = 1, DrawnLong = 1, Parts = {}, Off = {}, World = rest }
 					g.Rel = (outer and outer.Rest or hitbox.CFrame):ToObjectSpace(rest)
 					if (ch.Name == "Head" and not outer) or (ch.Name == "Barrel" and outer and outer.Name == "Head") then g.Pivot = ch.PrimaryPart end
 					table.insert(list, g)
@@ -113,6 +118,20 @@ end
 ---------------------------------------------------------------- places
 function Stage:Put(group: string, cf: CFrame?)
 	self.Groups[group].To = cf
+end
+
+function Stage:Reach(group: string, from: Vector3, to: Vector3, length: number)
+	local g, d = self.Groups[group], to - from
+	if d.Magnitude < 0.01 then d = Vector3.yAxis * 0.01 end
+	local far = d.Magnitude
+	local side = d:Cross(math.abs(d.Y) > 0.98 * far and Vector3.zAxis or Vector3.yAxis).Unit
+	g.To = CFrame.fromMatrix(from, side, d / far)
+	g.Long = far / (length * self.Scale)
+end
+
+function Stage:Home(group: string): CFrame
+	local g = self.Groups[group]
+	return (g.Outer and g.Outer.World or self.Hitbox.CFrame) * g.Rel
 end
 
 function Stage:Point(group: string?, x: number, y: number, z: number): Vector3
@@ -307,25 +326,33 @@ function Stage:Pose(parts, cframes)
 		end
 		g.World = world
 		local f, was = g.Size, g.Drawn
-		-- (part sizes are written in steps of 6%)
+		local l, lWas = g.Long or f, g.DrawnLong
+		-- (part sizes are written in steps of 6%, lengths of 3%)
 		local resize = f ~= was and (f <= 0.02 or f == 1 or was <= 0.02 or math.abs(f - was) > 0.06 * was)
+			or l ~= lWas and (l == 1 or math.abs(l - lWas) > (g.Long and 0.03 or 0.06) * lWas)
 		if world ~= g.Last or resize then
 			g.Last = world
 			if resize then
 				if not g.Built then
-					g.Built = {}
-					for i, p in ipairs(g.Parts) do g.Built[i] = p.Size end
+					g.Built, g.Along = {}, {}
+					for i, p in ipairs(g.Parts) do
+						g.Built[i] = p.Size
+						local y = g.Off[i]:VectorToObjectSpace(Vector3.yAxis)
+						g.Along[i] = Vector3.new(math.abs(y.X), math.abs(y.Y), math.abs(y.Z)) -- (which of its sides is the group's Y)
+					end
 				end
 				if f > 0.02 then
-					for i, p in ipairs(g.Parts) do p.Size = g.Built[i] * f end
+					for i, p in ipairs(g.Parts) do p.Size = g.Built[i] * (Vector3.one * f + g.Along[i] * (l - f)) end
 				end
-				g.Drawn = f
+				g.Drawn, g.DrawnLong = f, l
 			end
-			local drawn = g.Drawn
+			local drawn, long = g.Drawn, g.DrawnLong
 			for i, p in ipairs(g.Parts) do
 				local off = g.Off[i]
+				local at = off.Position
 				table.insert(parts, p)
-				table.insert(cframes, drawn <= 0.02 and Kit.FAR or drawn == 1 and world * off or world * CFrame.new(off.Position * drawn) * off.Rotation)
+				table.insert(cframes, drawn <= 0.02 and Kit.FAR or drawn == 1 and long == 1 and world * off
+					or world * CFrame.new(at.X * drawn, at.Y * long, at.Z * drawn) * off.Rotation)
 			end
 		end
 	end

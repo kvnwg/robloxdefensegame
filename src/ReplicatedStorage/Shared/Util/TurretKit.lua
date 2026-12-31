@@ -11,6 +11,8 @@
 --     "Barrel" (inside "Head") also tips up and down to the aim
 --     every turret has a Head with a Muzzle, also one that never turns (Finish makes an invisible one)
 --   A group is a Model with that name; its pivot is the Attachment "Pivot_<name>" on the Hitbox, so it costs no part.
+--   turn = { rx, ry, rz }: the group's own axes are turned like that (an arm that points out to the side: its Y runs along it,
+--   so a show can stretch it with Long). Its parts are still given where they are in the resting model.
 -- Parts: nothing is queried or touched; big parts of the foot are solid; small ones cast no shadow.
 -- Colours: k.C is the shared palette. An entry can be a list of shades: each part takes the next one, so a pile of stones
 --   isn't one flat colour. The same turret always comes out the same.
@@ -284,13 +286,14 @@ local function pivotPart(parent, name, cf)
 end
 
 -- A part that moves about x, y, z, carried by parent (another group's name; nil: the foot). Returns its name.
-function TurretKit:Group(name: string, parent: string?, x: number, y: number, z: number)
+function TurretKit:Group(name: string, parent: string?, x: number, y: number, z: number, turn)
 	if self.Groups[name] then error("TurretKit: two groups called " .. name, 2) end
 	local m = Instance.new("Model")
 	m.Name = name
 	m:SetAttribute("Group", true)
 	x, y, z = self:At(x, y, z)
 	local cf = CFrame.new(x, y + self.Y0, z)
+	if turn then cf *= CFrame.Angles(math.rad(turn.rx or 0), math.rad(turn.ry or 0), math.rad(turn.rz or 0)) end
 	if not self.Loose then
 		local a = Instance.new("Attachment")
 		a.Name = "Pivot_" .. name

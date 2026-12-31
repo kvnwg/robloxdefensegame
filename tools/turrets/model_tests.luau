@@ -152,7 +152,7 @@ for _, id in ipairs(ids) do
 		local src = fs.readFile(path)
 		for _, pat in ipairs({ "Groups%.(%u%w*)", "%f[%w]g%.(%u%w*)", 'Point%("(%u%w*)"', 'Put%("(%u%w*)"' }) do
 			for name in src:gmatch(pat) do
-				if name == "CF" or name == "Size" or name == "Parts" then continue end -- (g is one group there, not all of them)
+				if name == "CF" or name == "Size" or name == "Long" or name == "Parts" or name == "World" then continue end -- (g is one group there, not all of them)
 				check(id .. " show", groups[name], "no group " .. name .. " in the model")
 			end
 		end

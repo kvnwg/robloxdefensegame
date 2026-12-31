@@ -191,6 +191,8 @@ Audio.Sfx = {
 	DiscoKick    = { Id = id(1837830640), Volume = 0.35, Speed = 1.9, Gap = 0.2 },                    -- BOOM-Mid Boom 04 (APM), fast: the bass drum
 	DiscoDrop    = { Id = id(9119872797), Volume = 0.75, Speed = 0.9, Gap = 0.5, Layer = "DiscoChime" }, -- Synth Whomps 8 (PSE): the beat drops
 	DiscoChime   = { Id = id(9116394545), Volume = 3, Speed = 1.2, Gap = 0.5 },                       -- Magic Glows chiming hits (PSE): the glitter over it
+	TubeFlop     = { Id = id(137081214744553), Volume = 0.2, Speed = 1.35, Pitch = 0.12, Gap = 0.1 },  -- whoosh, higher: an arm flops over
+	TubeSlap     = { Id = id(9119912427), Volume = 0.42, Speed = 1.5, Pitch = 0.12, Gap = 0.08 },      -- Table Impact Drop (PSE), high: it slaps down
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

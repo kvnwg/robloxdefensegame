@@ -58,6 +58,7 @@ local throws = {}
 -- Sends a prop along a path (ShowMath.Path); it turns as it goes. o = {
 --   At = server time its clock starts, Mutation = the turret's (its colours),
 --   Radius = the prop's own radius as its build function makes it, Studs = the radius it is drawn with (Pools.Grow changes it),
+--   Turn = how it lies when it leaves (a CFrame's rotation; a log: across its way). It rolls on from there,
 --   Way = the corners the act sent (Util.ActPath): from the last of `points` on it rolls along them for Roll seconds, just where
 --     the server has it; Slow = true: it slows down evenly to a stop. OnLand(point) as it comes down on the way,
 --   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
@@ -66,7 +67,7 @@ function Pools.Throw(build, item, points, times, arcs, o)
 	if #throws >= cap(Cfg.MaxThrows) then return nil end
 	local studs = o.Studs or o.Radius
 	if o.Way then o.Length = ActPath.Length(o.Way) end
-	local w = { Prop = takeProp(build, item, o.Mutation or ""), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = CFrame.identity,
+	local w = { Prop = takeProp(build, item, o.Mutation or ""), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = o.Turn or CFrame.identity,
 		Last = points[1], Extra = {}, Studs = studs, Want = studs, Hop = 0 }
 	table.insert(throws, w)
 	return w
