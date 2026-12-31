@@ -1803,11 +1803,16 @@ lives for 20 seconds, by day and by night.
 9. Frame time with all five against 300 monsters, desktop and phone, and with Performance on.
 10. **Sounds were picked by name only:** the user judges.
 
-### The switch from the old turrets to the new ones (2026-12-31, D40; only once a brief part turns it on)
+### The switch from the old turrets to the new ones (2026-12-31, D40; brief Part 43)
+Since the switch the DPS on the cards is the one in `castle/TURRET-BUILD.md`; the DPS numbers in the turret groups' entries below are from before it.
 1. Before: a solo run with old turrets on the ground, on a roof and on a wall's side, a checkpoint (wave 25), then stop. Keep that save.
 2. `GameConfig.NewTurrets = true`, join: no old turret in the bag, Index, museum, ADMIN > ITEMS, hotbar or on the board. The TURRETS button shows the Frog King, desktop and phone.
 3. CONTINUE: where the old ones stood stand new ones of about the same odds; mutation and trait are kept.
 4. Roll 100 times: only new turrets and structures. Every card has a DPS.
+5. ADMIN > PROGRESS "set as new player", then play Grasslands from wave 1 with only your own rolls, once with AUTO WAVE and once with START: waves 1 to 9 take real shots but are won,
+   the wave-10 boss is a fight, the run ends somewhere from wave 10 to 30. Save the play log (`tools/balance/playlog_extract.py`).
+6. One Divine turret alone (Castle Giant), ADMIN > PLAY wave 99 and wave 100, on a roof: both cleared inside the clock.
+7. Chess Master and Pop-Up Book on a roof with hornets or gnats over it (wave 65): the board and the book go up over the building; from the ground and from the wall it reads as meant.
 
 ### New turrets: group 3a, first half (2026-12-31, D40)
 From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-3a.jpg`, `group-3a-2.jpg`, `group-3a-3.jpg`, `group-3a-4.jpg`. On a wall about 8 studs up, HEALTH slider so

@@ -347,7 +347,11 @@ function InventoryController:Start()
 			for _, m in ipairs(placedFolder:GetChildren()) do
 				if m:GetAttribute("Owner") == player.UserId and m:GetAttribute("Category") == kind then
 					local it = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
-					if it then table.insert(list, { S = strength(it, m:GetAttribute("Mutation"), m:GetAttribute("Trait")), Placed = true }) end
+					if it then
+						local s = strength(it, m:GetAttribute("Mutation"), m:GetAttribute("Trait"))
+						if kind == "Turret" then s[1] = TurretPower.Placed(it, m) end
+						table.insert(list, { S = s, Placed = true })
+					end
 				end
 			end
 		end

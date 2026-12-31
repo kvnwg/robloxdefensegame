@@ -7,6 +7,7 @@
 --   B. a save made before it: bag, Index, mutations, rarest pull, rewards; twice; a new save; the switch off; off again
 --   C. a checkpoint with old turrets standing on the ground, a roof, a wall's side and top, in every world
 --   D. the rarest-pull board: items found again by their own number, old rows without a wrong name
+--   E. which turrets are your best (Util.TurretPower: the hotbar, EQUIP BEST, SELL UNUSED), their tags, the trait Explosive
 local serde = require("@lune/serde")
 local L = require("../gadgets/loader")
 local roblox, env, shared = L.roblox, L.env, L.shared
@@ -83,6 +84,7 @@ local RS = {
 	WaitForChild = function(s, n) return n == "RunState" and runState or n == "Remotes" and remote or s[n] end,
 }
 local players, rows, guid = {}, {}, 0
+local PLACE_LIMIT = 99 -- turrets a player may have standing
 local services = {
 	ReplicatedStorage = RS,
 	Players = { GetPlayers = function() return players end, PlayerRemoving = { Connect = function() end },
@@ -130,7 +132,7 @@ local function game(on)
 	local fakes = {
 		DataService = { MockMode = false, BeforeRelease = {}, ProfileLoaded = { Event = { Connect = function() end } },
 			GetData = function(_, p) return profiles[p] end },
-		LuckService = { PlaceLimits = function() return 99, 99 end, WaveSlots = function() return 0 end },
+		LuckService = { PlaceLimits = function() return PLACE_LIMIT, 99 end, WaveSlots = function() return 0 end },
 		AugmentService = { Mult = function() return 1 end, Restore = function() end },
 		RateLimit = function() return true end,
 		RunPlayerService = {
@@ -460,6 +462,74 @@ do
 	check(list[9] and list[9].Sub == nil and list[9].Tier == "Legendary" and list[9].Text == "1 in 4M", "on: an old row: %s, %s", tostring(list[9].Text), tostring(list[9].Sub))
 	G.Board:WriteAll()
 	check(rowsOf()["7"] == PC.Encode("GraniteKeep", G.Catalog.Get("GraniteKeep").Chance), "on: their row is written anew")
+end
+
+---------------------------------------------------------------- E. the best of a bag
+do
+	local G = game(true)
+	local C = G.Catalog
+	local TP, IS = L.requireInst(shared.Util.TurretPower), L.requireInst(shared.Util.ItemStats)
+	local Traits, Mutations = L.requireInst(shared.Data.Traits), L.requireInst(shared.Data.Mutations)
+	local Odds = L.requireInst(shared.Util.RollOdds)
+	local list = {}
+	for _, it in ipairs(C.All) do if it.Category == "Turret" then table.insert(list, it) end end
+	table.sort(list, function(a, b) return a.Chance < b.Chance end)
+	local before = 0
+	for _, it in ipairs(list) do
+		local power, dps = TP.Power(it)
+		check(TP.Crowd(it) == 1 and power == dps and math.abs(dps / (it.Stats.Damage * it.Stats.FireRate) - 1) < 1e-9, "%s: ranked by its DPS alone", it.Id)
+		check(power > before, "%s (1 in %g) ranks above every commoner one", it.Id, it.Chance)
+		before = power
+		local tag, q = TP.Tag(it)
+		check(q ~= nil and tag == q.Label and #tag > 0 and not q.Counted, "%s: its tag '%s' has no crowd factor", it.Id, tag)
+		check(math.abs(TP.Power(it, "Golden") / power - 2) < 1e-9 and math.abs(TP.Power(it, nil, "Sharp") / power - 1.25) < 1e-9, "%s: Golden x2, Sharp x1.25", it.Id)
+		-- the trait Explosive
+		local st = IS.Compute(it, nil, "Explosive")
+		check(st.Blast == 1.3 and IS.Compute(it).Blast == 1 and math.abs(TP.Power(it, nil, "Explosive") / power - 1.1) < 1e-9, "%s: Explosive x1.1, blasts 1.3 as wide", it.Id)
+	end
+	local said = Traits.ById.Explosive.Act.Description
+	check(Traits.DescriptionFor(Traits.ById.Explosive, list[1]) == said and said ~= Traits.ById.Explosive.Description, "a new turret's Explosive text")
+	check(Traits.DescriptionFor(Traits.ById.Explosive) == Traits.ById.Explosive.Description, "the plain text without an item")
+	local shown = serde.encode("json", Odds.TraitProbs("Turret"))
+	check(shown:find("reach 30%% wider") ~= nil and not shown:find("splash radius"), "the odds list says the new text")
+
+	-- a full bag: the three best by DPS x mutation x trait are the ones it puts up, whatever they do
+	local rng = 7
+	local function rnd(n) rng = (rng * 16807) % 2147483647 return rng % n + 1 end
+	for round = 1, 12 do
+		local p, run = G.Profile({ Stats = {}, Index = { Items = {} }, Checkpoints = {} })
+		p.Character = nil
+		local want = {}
+		for i = 1, 14 do
+			local it = list[rnd(#list)]
+			local mut = rnd(4) == 1 and Mutations.List[rnd(#Mutations.List)].Id or nil
+			local trait = rnd(2) == 1 and "Sharp" or nil
+			run.Inventory[i] = { ItemId = it.Id, Mutation = mut, Trait = trait, Uid = "b" .. i, SellValue = 1 }
+			want[i] = TP.Power(it, mut, trait)
+		end
+		table.sort(want, function(a, b) return a > b end)
+		PLACE_LIMIT = 3
+		local ok, said2 = G.Placement:EquipBest(p)
+		flush()
+		local got = {}
+		for _, o in pairs(G.Placement:GetAll()) do table.insert(got, (TP.Power(o.Item, o.Entry.Mutation, o.Entry.Trait))) end
+		table.sort(got, function(a, b) return a > b end)
+		check(ok and #got == 3 and got[1] == want[1] and got[2] == want[2] and got[3] == want[3], "round %d: EQUIP BEST put up the best 3 (%d, %s)", round, #got, tostring(said2))
+		-- again: nothing better in the bag. A turret that has grown isn't swapped for one a little better on its card
+		check(G.Placement:EquipBest(p) == false, "round %d: and leaves them there", round)
+		if round == 1 then
+			local weakest
+			for _, o in pairs(G.Placement:GetAll()) do if not weakest or TP.Power(o.Item, o.Entry.Mutation, o.Entry.Trait) < TP.Power(weakest.Item, weakest.Entry.Mutation, weakest.Entry.Trait) then weakest = o end end
+			local pw = TP.Power(weakest.Item, weakest.Entry.Mutation, weakest.Entry.Trait)
+			weakest.Model:SetAttribute("DpsFactor", 0.8)
+			check(TP.Placed(weakest.Item, weakest.Model) == pw, "a young grower counts as its card")
+			weakest.Model:SetAttribute("DpsFactor", 1.25)
+			check(math.abs(TP.Placed(weakest.Item, weakest.Model) / pw - 1.25) < 1e-9, "a grown one with what it has grown to")
+		end
+		for _, o in pairs(G.Placement:GetAll()) do G.Placement:Remove(o, false) end
+		flush()
+		table.clear(players)
+	end
 end
 
 print(("%d passed, %d failed"):format(pass, fail))

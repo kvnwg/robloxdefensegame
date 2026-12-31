@@ -23,7 +23,7 @@ import math
 import statistics
 import sys
 
-from model import GameData, horde_factor, load_calibration
+from model import GameData, load_calibration, turret_output
 
 MONSTER_R = 2.0   # a typical monster's radius in studs (EnemyService: Radius or 2)
 SPACING = 4.0     # studs between packed monsters (D11 separation: a 60-enemy pack keeps ~4 studs)
@@ -126,7 +126,7 @@ def turret_crowd(gd: GameData, cal):
     for item in gd.items:
         if item.category != "Turret":
             continue
-        f = item.dps * horde_factor(item, item.damage, big, cal) / ref_dps(gd, item.chance, item.rarity)
+        f = turret_output(item, 1.0, big, cal)[1] / ref_dps(gd, item.chance, item.rarity)
         per_tier.setdefault(item.rarity, []).append((f, item))
     return per_tier
 

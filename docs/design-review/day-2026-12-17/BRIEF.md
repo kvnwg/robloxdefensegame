@@ -1059,7 +1059,7 @@ optimally"). All shows on a client share one budget, nothing is moved that can't
 **Check:** TESTING "Many turret shows at once". This part is about numbers: before / after frame times into `STUDIO.md`, desktop and phone.
 
 ## Part 37: castle step 2, saved castles and friends' ghosts (added 2026-12-31, after Part 36)
-FIXES line "but what i also want to give the players is freedom...". **Sync Parts 33 to 42 in one go:** `git diff --name-status b7c72df dacab7d -- src` with the game stopped, then `verify_export.py`
+FIXES line "but what i also want to give the players is freedom...". **Sync Parts 33 to 42 in one go:** `git diff --name-status b7c72df 1d01419 -- src` with the game stopped, then `verify_export.py`
 (this replaces the ranges in those parts). New here: `Shared.Util.CastleHand`, `Controllers.CastleHands`, `Controllers.CastlePicture`. **`GameConfig.Castle.On` stays false** in what is saved.
 **Check:** TESTING "Castle step 2: the build screen" steps 17 to 19, desktop and phone, pictures `castle/build-screen/saved-desktop.jpg`, `saved-phone.jpg`, `friends.jpg`.
 
@@ -1087,7 +1087,16 @@ FIXES line "the structures don't work togther  and neither do the turrets...". *
 FIXES line "for 2 u give them the ability to pilot a turret that buffs it...". **Sync:** with Parts 33 to 41 (see Part 37). What is saved keeps `GameConfig.NewTurrets = false`.
 **Check:** TESTING "Piloting: the last seven Rares", desktop and phone; the Human Cannonball first and carefully, it moves a real character. Screenshots into `docs/design-review/piloting/`, at least two critique rounds.
 
-The rest of the castle, the switch to the new turrets and the other ways of piloting are being written in the cloud session.
+## Part 43: the switch, the 54 new turrets replace the 88 old ones (added 2026-12-31, after Part 42)
+FIXES lines "replace all previous turrets with these ideas", "every turret needs a dps as well", "keep in mind some should be commons and other swill be mythics right...", "make waves 1-25 harder now".
+**Before you sync:** save the place, and make the old save of TESTING's step 1 (a checkpoint with old turrets standing). Only start this part when Parts 24 to 42 have no open error: from here on what is
+saved has `GameConfig.NewTurrets = true`.
+**Sync** with the game stopped, then `verify_export.py`: `git diff --name-status 1d01419 6e260bd -- src` (four data files: GameConfig, TurretActRules, Worlds, Dice). Don't change a number by hand; they come from the
+balance model (`castle/SWITCH.md` part B).
+**Check:** TESTING "The switch from the old turrets to the new ones", all steps, desktop and phone; the play logs of the two fresh runs into `tools/balance/measured/`; a picture of the bag, the Index and the
+hotbar with only new turrets into `castle/turrets/`, at least two critique rounds. Into `STUDIO.md`: the wave each fresh run ended on, and anything that errors.
+
+The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
 ## Last: tell the user
@@ -1122,6 +1131,7 @@ In plain words:
 - for Part 22: pictures of turrets hanging on a wall, a room and a tower, and what you changed after your critique rounds.
 - for Part 23: a clip of the wall and tower crumbling and coming back, whether merging worked, and the frame cost of 60 parts
   on desktop and phone.
+- for Part 43: that the new turrets are in and the old ones gone, on which wave the two fresh runs ended, and what the old checkpoint came back with.
 - for 20b: how the gamble chip looked after your critique rounds and what you changed, and the two "[WaveGamble]"
   Output lines.
 - for 20c: how the shaded ring looked after your critique rounds and what you changed, where the Archer started firing

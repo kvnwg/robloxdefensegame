@@ -4,6 +4,8 @@
 --   Grab(t, point, radius) -> the monster nearest to a point, or nil (a gunner may point between two).
 --   Clear(t, p, r, a?, b?) -> where something big can come down near p without lying on the castle: p moved out, the shortest way, until
 --     nothing that is built is within r studs of it (of the whole strip from p + a to p + b, when it is long).
+--   Over(t, p) -> is p above the building it stands on? Nothing that lies beside the building reaches who hovers there.
+--   Thick(t, radius) -> where the thickest crowd is, for something big that is laid beside the building, or up over it.
 --   Wall(t, p) -> studs from p to the nearest wall, and the way straight off it: how something big walks along the castle.
 local ActAim = {}
 local V3 = Vector3.new
@@ -29,6 +31,27 @@ function ActAim.Grab(t, point: Vector3, radius: number)
 		if d < (bestD or math.huge) then best, bestD = m, d end
 	end
 	return best
+end
+
+---------------------------------------------------------------- over its own building
+function ActAim.Over(t, p: Vector3): boolean
+	local d = V3(p.X - t.Foot.X, 0, p.Z - t.Foot.Z)
+	local e = t:Edge(d.Magnitude > 0.1 and d.Unit or t.Front) - t.Foot
+	return p.Y > t.Foot.Y and d.Magnitude < V3(e.X, 0, e.Z).Magnitude
+end
+
+-- Whoever hovers over the building has all who stand round it for neighbours, so it is them only when more are up there than round it.
+-- A gunner says it themselves.
+function ActAim.Thick(t, radius: number): Vector3?
+	local _, aim = t:Pick("Pack", radius)
+	if not aim or t:Manned() or not ActAim.Over(t, aim) then return aim end
+	local round, up = {}, 0
+	for _, m in ipairs(t:Seen()) do
+		if ActAim.Over(t, m.Position) then up += 1 else table.insert(round, m) end
+	end
+	if up > #round then return aim end
+	_, aim = t:Pick("Pack", radius, round)
+	return aim
 end
 
 ---------------------------------------------------------------- off the castle

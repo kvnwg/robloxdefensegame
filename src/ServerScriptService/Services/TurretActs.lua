@@ -182,12 +182,13 @@ function T:Seen(radius: number?)
 	return out
 end
 
--- is any part of the monster within r studs of (x, y, z)?
+-- is any part of the monster within r studs of (x, y, z)? One that flies counts down to the ground under it, so what rolls or lands
+-- beneath it reaches it too (a log under a hornet); one lifted over a castle (Over) is that much higher off the ground
 local function touches(m, x, y, z, r)
 	local p = m.Position
 	local dx, dz = p.X - x, p.Z - z
 	local h = m.Height or 2
-	local low, high = p.Y - (m.Data.Flying and (m.Radius or 2) or h), p.Y + h * 0.8
+	local low, high = p.Y - h, p.Y + (m.Data.Flying and (m.Radius or 2) or h) * 0.8
 	local dy = y < low and low - y or y > high and y - high or 0
 	local reach = r + (m.Radius or 2)
 	return dx * dx + dz * dz <= reach * reach and dy <= r
@@ -468,7 +469,7 @@ end
 function T:Blast(point: Vector3, r: number, seconds: number, opts): (number, number)
 	local o = opts and table.clone(opts) or {}
 	o.From = o.From or point
-	return self:Share(self:Near(point, r), seconds, o)
+	return self:Share(self:Near(point, r * (self.Obj.Stats.Blast or 1)), seconds, o) -- (Blast: the trait Explosive)
 end
 
 -- Where a straight shot from its eye to a point ends (D38): at the first structure in the way, else at the point.

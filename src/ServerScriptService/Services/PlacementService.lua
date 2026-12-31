@@ -1614,7 +1614,7 @@ function PlacementService:EquipBest(player)
 	local mine = {}
 	for _, o in pairs(placed) do
 		if o.Owner == player and o.Category == "Turret" then
-			table.insert(mine, { o = o, s = turretScore(o.Entry, o.Item) })
+			table.insert(mine, { o = o, s = TurretPower.Placed(o.Item, o.Model) })
 		end
 	end
 	table.sort(mine, function(a, b) return a.s < b.s end) -- weakest first

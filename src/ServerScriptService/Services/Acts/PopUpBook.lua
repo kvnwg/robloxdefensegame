@@ -1,5 +1,5 @@
 -- Pop-Up Book (Shared.Turrets.PopUpBook): a book as big as the field lies open in front of the castle, on the page of the wave
--- (Act.Pages by its number), and whoever lives on that page fights:
+-- (Act.Pages by its number), up over the building when that is where most of them hover, and whoever lives on that page fights:
 --   Shark    leaps on the thickest crowd                   Ship     a broadside: five cannonballs on five of them
 --   Knight   charges from one edge to the other            Volcano  a handful of burning rocks
 --   Dino     walks to the thickest crowd and stomps        Wolf     blows at them, a cone as long as the book
@@ -28,21 +28,26 @@ function PopUpBook.Start(t)
 end
 function PopUpBook.WaveStart(t, n) page(t, n) end
 
+-- in front of the wall, or, for those who hover over its own building, up there with its middle under them
 local function open(t, now, aim)
 	local A = t.A
 	local dir = flat(aim - t.Foot)
 	dir = dir.Magnitude > 0.5 and dir.Unit or t.Front
-	local from = t:Edge(dir) + dir
-	t.Book = { From = from, Dir = dir, Side = V3(-dir.Z, 0, dir.X) }
+	local up = ActAim.Over(t, aim)
+	local from = up and V3(aim.X, t.Foot.Y, aim.Z) - dir * (A.Deep / 2) or t:Edge(dir) + dir
+	t.Book = { From = from, Dir = dir, Side = V3(-dir.Z, 0, dir.X), Up = up }
 	t.Laid, t.At, t.Wait = now, nil, 0
 	t:Set("Book", CFrame.lookAt(from, from + dir))
 	t:Show("Open", from, dir, A.Open)
 end
 
+-- the page under a point
+local function paper(t, p)
+	return t.Book and t.Book.Up and V3(p.X, t.Book.From.Y, p.Z) or t:Ground(p.X, p.Z)
+end
 -- a place on the page: studs to the right of the spine, studs from the near edge
 local function spot(t, u, v)
-	local p = t.Book.From + t.Book.Side * u + t.Book.Dir * v
-	return t:Ground(p.X, p.Z)
+	return paper(t, t.Book.From + t.Book.Side * u + t.Book.Dir * v)
 end
 local function on(t, p)
 	local d = p - t.Book.From
@@ -50,6 +55,7 @@ local function on(t, p)
 end
 local function within(t, p, more)
 	local u, v = on(t, p)
+	if t.Book.Up and p.Y < t.Book.From.Y then return false end -- (those on foot under it aren't on the page)
 	return math.abs(u) < t.A.Wide / 2 + more and v > -4 and v < t.A.Deep + more
 end
 
@@ -80,7 +86,7 @@ local PAGE = {}
 
 local function leap(t, list, L)
 	local to = thick(t, list, L.Pack, L.Least)
-	to = t:Ground(to.X, to.Z)
+	to = paper(t, to)
 	local seconds = math.clamp(flat(to - t.At).Magnitude / L.Speed, L.Least, L.Most)
 	t.At = to
 	t:Show("Leap", to, seconds)
@@ -101,7 +107,7 @@ local function volley(t, list, L, kind)
 		local m = prey[(i - 1) % math.max(#prey, 1) + 1]
 		local p = m and ActAim.Lead(m, L.Fall + (i - 1) * L.Gap) or t.Wish
 		if i > #prey then p += V3(t.Rng:NextNumber(-5, 5), 0, t.Rng:NextNumber(-5, 5)) end
-		points[i] = t:Ground(p.X, p.Z)
+		points[i] = paper(t, p)
 	end
 	t:Show("Volley", t.At, points, L.Fall, L.Gap)
 	for i, p in ipairs(points) do
@@ -125,11 +131,11 @@ function PAGE.Knight(t, list, now)
 	-- through them and on to the edge
 	local far = math.huge
 	if du ~= 0 then far = math.min(far, ((du > 0 and 1 or -1) * (A.Wide / 2 - 4) - u) / du) end
-	if dv ~= 0 then far = math.min(far, ((dv > 0 and A.Deep - 4 or 4) - v) / dv) end
+	if dv ~= 0 then far = math.min(far, ((dv > 0 and A.Deep - 4 or 1) - v) / dv) end
 	far = math.max(far, 0)
 	local b = spot(t, u + du * far, v + dv * far)
 	if flat(b - a).Magnitude < L.Least then -- (he stands at the edge already: right across to the other side)
-		b = spot(t, u > 0 and -A.Wide / 2 + 4 or A.Wide / 2 - 4, math.clamp(tv, 6, A.Deep - 6))
+		b = spot(t, u > 0 and -A.Wide / 2 + 4 or A.Wide / 2 - 4, math.clamp(tv, 1, A.Deep - 6))
 	end
 	local seconds = flat(b - a).Magnitude / L.Speed
 	t.At = b
@@ -159,7 +165,7 @@ end
 ---------------------------------------------------------------- reading
 function PopUpBook.Act(t, now)
 	local A = t.A
-	local _, aim = t:Pick("Pack", 14)
+	local aim = ActAim.Thick(t, 14)
 	if not aim then return nil end
 	t.Idle = now + A.Stay
 	t:Aim(aim)
