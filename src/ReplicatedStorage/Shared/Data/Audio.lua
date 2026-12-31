@@ -370,6 +370,17 @@ Audio.Sfx = {
 	GlobeTink    = { Id = id(9125819208), Volume = 0.3, Speed = 2, Pitch = 0.1, Gap = 0.2 },         -- Robot Impact Metal Clangs (PSE), high: on glass
 	GlobeFall    = { Id = id(1837830640), Volume = 0.8, Speed = 1.15, Gap = 0.5, Layer = "LogThud" }, -- BOOM-Mid Boom 04 (APM): and down again
 
+	-- group 3a (2026-12-31): Castle Giant, Two Doors, Dragon Egg, Weather Jar, Copycat. Need a listen too
+	GiantSwing   = { Id = id(137081214744553), Volume = 0.6, Speed = 0.5, Pitch = 0.05, Gap = 0.2 }, -- whoosh, very low: an arm as thick as a tree goes up
+	GiantPunch   = { Id = id(9043342211), Volume = 0.8, Speed = 1.1, Pitch = 0.05, Gap = 0.2, Layer = "LogThud" }, -- SUB BOOM: into the ground
+	GiantQuake   = { Id = id(9119912427), Volume = 0.4, Speed = 0.6, Pitch = 0.15, Gap = 0.05 },     -- Table Impact Drop (PSE), low: the ground rears up
+	GiantFist    = { Id = id(1837830640), Volume = 0.8, Speed = 1, Pitch = 0.04, Gap = 0.1, Layer = "GiantStones" }, -- BOOM-Mid Boom 04 (APM): a fist comes out (each one deeper)
+	GiantStones  = { Id = id(9113225986), Volume = 0.6, Speed = 0.7, Pitch = 0.12, Gap = 0.1 },      -- Axe Impact Thuddy Hits (PSE), low: stones fall
+	GiantRise    = { Id = id(9112823563), Volume = 0.55, Speed = 1.3, Pitch = 0.06, Gap = 0.2 },     -- lava rumble, fast: stone grinds on stone
+	GiantWake    = { Id = id(9112823563), Volume = 0.8, Speed = 0.8, Gap = 1, Layer = "GiantRoar" }, -- lava rumble, low: the tower wakes up
+	GiantRoar    = { Id = id(9113980319), Volume = 0.7, Speed = 0.6, Pitch = 0.04, Gap = 0.5 },      -- Giant Crab Monster Roar Growl 1 (PSE), low: ROAR
+	GiantClap    = { Id = id(118395612976324), Volume = 0.8, Speed = 0.7, Gap = 0.3, Layer = "GiantPunch" }, -- Cannon Blast, low: two hands as big as houses
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot

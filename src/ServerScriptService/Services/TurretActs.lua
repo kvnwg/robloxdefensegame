@@ -127,6 +127,40 @@ function T:Path(from: Vector3, dir: Vector3, length: number, radius: number?, bo
 	})
 end
 
+-- How far out the structures reach that a point is in, along dir: the outside of the wall it looks out of (a face on a tower).
+-- nil: the point is in none.
+function T:Outside(point: Vector3, dir: Vector3): Vector3?
+	local d = V3(dir.X, 0, dir.Z).Unit
+	local out = nil
+	for _ = 1, 4 do -- (a tower of several pieces: from one into the next)
+		local before = out
+		local from = out and out - 0.2 or 0
+		for _, b in ipairs(self._boxes) do
+			if point.Y <= b.Y1 and point.Y >= b.Y0 then
+				local t0, t1 = ActPath.RayBox(b, point.X, point.Z, d.X, d.Z, 0)
+				if t0 and t0 <= from and t1 > (out or 0) then out = t1 end
+			end
+		end
+		if out == before then break end
+	end
+	return out and point + d * out or nil
+end
+
+-- The other new turrets of the same player that stand within r studs, the nearest first (their t; id: only that kind). For turrets that
+-- work together (two arms and a tower) or look at each other.
+function T:Others(r: number, id: string?)
+	local out = {}
+	for _, o in pairs(live) do
+		if o ~= self and o.Owner == self.Owner and (id == nil or o.Item.Id == id) then
+			local d = (o.Foot - self.Foot).Magnitude
+			if d <= r then table.insert(out, { T = o, D = d }) end
+		end
+	end
+	table.sort(out, function(a, b) return a.D ~= b.D and a.D < b.D or a.D == b.D and a.T.ShowId < b.T.ShowId end)
+	for i, e in ipairs(out) do out[i] = e.T end
+	return out
+end
+
 ---------------------------------------------------------------- monsters: finding them
 -- What it can reach now: monsters in range it sees (every one in range when it lobs), looked up afresh when the last look is
 -- older than a moment. radius: only those nearer than that. The list is yours.

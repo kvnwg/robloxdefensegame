@@ -6,7 +6,9 @@
 --     Gap = seconds between them, From = Z they come from, Boss = true (the first one is a boss), Mutation, Seed, Wave,
 --     State = "Die=Ruby" (a state of the show the harness can't give: here it has no player's profile),
 --     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
---     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already })
+--     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
+--     Tower = { x0, x1, height, z0, depth } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
+--     With = { { Id, x, y, z, yaw }, ... } (more turrets of the player), Speed = the monsters', Lane = how wide they come })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
 --   R.Act = the act's own table (its t), R.Stop(), R.Look(cf) = the server hears that the player's camera is there
 local Harness = require("./harness")
@@ -19,8 +21,10 @@ return function(W, id, o)
 	local S = Harness.World({ Wave = o.Wave or 25, Seed = o.Seed or 1, Player = Harness.rbx.Vector3.new(0, high + 3, 60), Gate = Harness.rbx.Vector3.new(0, 0, o.From or -60) })
 	local s3 = S.V3
 	S.StartTurrets()
-	local wall = high > 0 and S.Wall({ X = 0, Z = 3, W = 36, H = high, D = 6 }) or nil
-	local obj = S.Turret1(id, { X = 0, Z = 3, Y = high, Host = wall, Mutation = o.Mutation,
+	local tower = o.Tower or { -18, 18, high, 0, 6 }
+	local wall = tower[3] > 0 and S.Wall({ X = (tower[1] + tower[2]) / 2, Z = tower[4] + tower[5] / 2, W = tower[2] - tower[1], H = tower[3], D = tower[5] }) or nil
+	local stand = o.At or { 0, high, 3, 0 }
+	local obj = S.Turret1(id, { X = stand[1], Z = stand[3], Y = stand[2], Yaw = stand[4], Host = wall, Mutation = o.Mutation,
 		Entry = o.Waves and { ItemId = id, Mutation = o.Mutation, Act = { W = o.Waves } } or nil })
 	for _, junk in ipairs(o.Junk or {}) do S.Acts:Junk(S.Player, junk) end
 	local item = obj.Item
@@ -30,10 +34,16 @@ return function(W, id, o)
 	if late > 0 then S.rbx.Advance(late) end
 	W.Now = S.rbx.Clock() + 1e6
 	if not W.Show then W.Start() end
-	local model = W.Place(id, CF(0, high, 3), { Act = item.Act, ModelScale = item.ModelScale, Rarity = item.Rarity })
+	local model = W.Place(id, CF(stand[1], stand[2], stand[3]) * roblox.CFrame.Angles(0, math.rad(stand[4]), 0), { Act = item.Act, ModelScale = item.ModelScale, Rarity = item.Rarity })
 	model:SetAttribute("Mutation", o.Mutation)
+	local others = {} -- { server's, client's }
+	for _, e in ipairs(o.With or {}) do
+		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e[3] > 0 and wall or nil })
+		local it = b.Item
+		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = it.Act, ModelScale = it.ModelScale, Rarity = it.Rarity })) })
+	end
 
-	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj) }
+	local R = { Got = {}, Killed = 0, Model = model, Item = item, Problems = S.Problems, Act = S.Acts:Get(obj), S = S, Others = others }
 	function R.Look(cf)
 		local p, d = cf.Position, cf.LookVector
 		S.LookRaw(s3(p.X, p.Y, p.Z), s3(d.X, d.Y, d.Z), 50)
@@ -93,6 +103,7 @@ return function(W, id, o)
 	function R.Stop()
 		S.rbx.OnSend = nil
 		model:Destroy()
+		for _, e in ipairs(others) do e[2]:Destroy() end
 		for _, e in ipairs(mobs) do e.M:Destroy() end
 		for _, e in ipairs(dead) do e.M:Destroy() end
 		for _, e in ipairs(body) do e[1]:Destroy() end
@@ -104,7 +115,7 @@ return function(W, id, o)
 			local big = made % 9 == 5
 			local boss = o.Boss and made == 1
 			local size = boss and 3 or big and 1.7 or 1
-			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (boss and 40 or big and 4 or 1), Size = size, Boss = boss or nil, Speed = o.Speed or 9, Offset = s3(made * 37 % 19 - 9, 0, 0) })
+			local st = S.Spawn({ Health = dps * (o.Health or 1.5) * (boss and 40 or big and 4 or 1), Size = size, Boss = boss or nil, Speed = o.Speed or 9, Offset = s3((made * 37 % 19 - 9) * (o.Lane or 1), 0, 0) })
 			local m = W.Monster(V3(0, 0, 0), math.pi, { Size = size })
 			mine[st.Model] = m
 			table.insert(mobs, { S = st, M = m, High = 2.4 * size })
@@ -134,6 +145,7 @@ return function(W, id, o)
 		end
 		if forced then obj.Model:SetAttribute("Act_" .. forced, value) end
 		sync(obj.Model, model, TURRET)
+		for _, e in ipairs(others) do sync(e[1].Model, e[2], TURRET) end
 		for _, b in ipairs(batches) do W.Remote.OnClientEvent:Fire(b[1], b[2]) end
 		table.clear(batches)
 	end, R
