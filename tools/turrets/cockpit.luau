@@ -293,6 +293,7 @@ function Cockpit.On(W, R, how, o)
 	P.Words = W.PilotWords
 	local model, item = R.Model, R.Item
 	model:SetAttribute("Category", "Turret")
+	model:SetAttribute("MannedBy", W.Player.UserId)
 	Aim.Track(model)
 	-- your own camera, before: behind you, on the turret's back
 	local back = model.PrimaryPart.CFrame * CFrame.new(3, 4, 13)
@@ -343,7 +344,7 @@ function Cockpit.On(W, R, how, o)
 		if P.Body then P.Body() end
 		late += dt
 		if late < (o.Wait or 0.5) then return end -- (a moment to look round)
-		local h = think(R.S.Clock(), dt)
+		local h = think(R.S.Clock(), dt, k) -- (k: what is on the screen, for brains that would guess it otherwise)
 		if not h then return end
 		local px = o.Touch and cam.Touch or cam.Mouse
 		local most = (how == "Perfect" and 4200 or 2200) * dt * (o.Touch and 0.5 or 1)
@@ -357,8 +358,8 @@ function Cockpit.On(W, R, how, o)
 			local gx, gz, look = h.X - k.Glide.X, h.Y - k.Glide.Z, PilotMath.Dir(k.Glide.Look)
 			dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
 			dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
-		elseif k.P.Pointer == "Yaw" then
-			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
+		elseif h.Yaw or k.P.Pointer == "Yaw" then -- (Yaw: that way, whatever the pointer says)
+			dx = PilotMath.Wrap(k.Yaw - (h.Yaw or h.X)) / px * ease
 		elseif k.P.Pointer == "Point" then
 			-- turn to where the spot is, look down at how far it is
 			local look = h.Look or { h.X, h.Y } -- (Look: the eyes are somewhere else than what the pointer says)
@@ -379,10 +380,8 @@ function Cockpit.On(W, R, how, o)
 		P.Flying = false
 		Kit.Off()
 		Aim.SetManned(model, nil)
-		if P.Body then
-			model:SetAttribute("MannedBy", nil)
-			W.BodyRoot.Anchored = false
-		end
+		model:SetAttribute("MannedBy", nil)
+		if P.Body then W.BodyRoot.Anchored = false end
 	end
 	return P
 end

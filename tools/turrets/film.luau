@@ -325,7 +325,7 @@ if real then
 	onStep = function(t, dt)
 		if how then
 			if not seen and not pilot and t >= calm then pilot = Cockpit.On(W, R, how, { Touch = phone, Seed = tonumber(process.env.SEED) }) end
-			if pilot then pilot.Step(dt) end
+			if pilot then pilot.Step(dt) elseif seen and t >= calm then R.Model:SetAttribute("MannedBy", 1) end
 			local hb = R.Model.PrimaryPart
 			local head = R.Model:FindFirstChild("Head")
 			local look = head and head.PrimaryPart and head.PrimaryPart.CFrame.LookVector or hb.CFrame.LookVector
@@ -336,6 +336,8 @@ if real then
 				local root = rides ~= true and rides() or pilot and pilot.Body()
 				if root then at = root * CF(0, -3, 0) end
 			end
+			local stage = W.Require("TurretShowController").StageOf(R.Model)
+			if stage and stage.Rider then at = stage.Rider end -- (its show takes them along)
 			for _, e in ipairs(body) do e[1].CFrame = at * e[2] end
 		end
 		if process.env.SAY and R.Got[process.env.SAY] ~= R.Said then -- (SAY="Squeak": when those messages came)
