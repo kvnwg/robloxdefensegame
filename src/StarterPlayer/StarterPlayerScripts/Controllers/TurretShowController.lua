@@ -5,6 +5,7 @@
 --   * States: attributes Act_<Name> on the placed model -> s.State.<Name> and the show's OnSet[Name](s, value).
 --   * One loop: every show's Step(s, dt, now), the poses, everything in the air, and one BulkMoveTo for all of it.
 --   * Held monsters (dancing, slipping, gone): TurretFx.Held.
+--   * The turret you pilot (Controllers.PilotKit): its messages go to s.Pilot(name, args...) first; true = its pilot has shown that already.
 --   * A turret that becomes another one (the Copycat): TurretFx.Copies builds that one here, and its show plays as well.
 -- A turret with an Act and no show still turns, throws nothing and gives no error. Numbers: Data.TurretShow, TurretActRules.ShowByTier.
 local RS = game:GetService("ReplicatedStorage")
@@ -95,9 +96,17 @@ function TurretShowController.Read(at: number, list)
 		local fn = s and s.Show.On and s.Show.On[msg[2]]
 		if fn then
 			s.At = at
-			run(msg[2], s, fn, s, table.unpack(msg, 3))
+			local shown = false
+			if s.Pilot then run(msg[2], s, function() shown = s.Pilot(table.unpack(msg, 2)) end) end
+			if not shown then run(msg[2], s, fn, s, table.unpack(msg, 3)) end
 		end
 	end
+end
+
+-- the stage of a placed turret (nil: it can have none)
+function TurretShowController.StageOf(model)
+	track(model)
+	return byModel[model]
 end
 
 ---------------------------------------------------------------- the loop

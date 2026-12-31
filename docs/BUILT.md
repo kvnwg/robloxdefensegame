@@ -466,6 +466,17 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### Piloting: the engine and the first three ways (2026-12-31, in `src/`, not in Studio yet; D27, D40)
+Contract `docs/design-review/piloting/PLAN.md` ("A new way, step by step"), films and critique `NOTE.md` there. Built: Snowball Roller, Giant Toaster, Wobbly Tube Man.
+- **Server:** `Services.PilotService` makes one pilot per gunner of a turret with `Act.Pilot` (checks `ManPilot` (unreliable, 20 a second) and `ManButton`, keeps Skill, runs
+  `Services.Acts.<Id>.Pilot` = Start, Step, Press, Release, Rest); `ManningService` begins and ends it, `TurretActs` asks it every step. New in `TurretActs`: `t:Feed`,
+  `t:Pick(how, radius, among)`, `t:Bounce(..., all)`. Numbers: `Data.Piloting` and each turret's `Act.Pilot`; shared maths `Util.PilotMath`.
+- **Client:** `ManningController` hands over to `Controllers.PilotKit` (camera, input, kick, words), `PilotHud` (gauge, keys, phone buttons) and `Controllers.TurretPilots.<Id>`;
+  the pilot's own client runs steered things ahead and is pulled to the server's track. `TurretFx` `s:Redirect` sends a thrown thing on to somewhere else.
+- **Tools:** `pilot_tests.luau` (server), `cockpit_tests.luau` (the pilot's side with the real ManningController), `robot.luau` (idle, average and perfect players), bench `-pIdle`,
+  `-pAverage`, `-pPerfect`, films `pictures.sh pilot <Id>`.
+- **Known:** total damage of a perfect player is above 2.25x (Toaster up to 2.76x, Tube Man 2.66x the same turret with nobody on it); being brought down with the next eight.
+
 ### New turrets, group 3b, second half (2026-12-31, in `src/`, not in Studio yet; D40)
 MoonWinch, LandWhale, FlyingSaucer, StarBear (Cosmic), Playtime (Infinite); pictures and critique: `castle/turrets/group-3b-4.jpg`, `-5.jpg`, `-6.jpg`, `NOTE.md`. 50 of the 54 are
 built. Bench: 0.82 to 1.07 of their DPS on hordes, 0.59 to 0.72 against a lone boss; nobody gone with health left.

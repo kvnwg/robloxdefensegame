@@ -1014,6 +1014,14 @@ Same FIXES lines as Part 24. **Moon Winch, Land Whale, Flying Saucer, Star Bear*
 **Check:** TESTING "New turrets: group 3b, second half", desktop and phone, day and night, filmed, at least two critique rounds. Take the most care with what only Studio can show: the
 child's face and the piece of night far out against the real hills and fog in worlds 1 to 5, the crayon frame, and the frame times.
 
+## Part 31: piloting a turret its own way, the first three (added 2026-12-31, after Part 30)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it...". Snowball Roller, Giant Toaster and Wobbly Tube Man are played instead of aimed. Contract:
+`docs/design-review/piloting/PLAN.md`; look: the films beside it. **Sync:** `git diff --name-status d551d35 de63580 -- src`, in one go with the game stopped, then `verify_export.py`.
+New: `Shared.Data.Piloting`, `Shared.Util.PilotMath`, `Services.PilotService`, `Controllers.PilotKit`, `Controllers.PilotHud`, the Folder `Controllers.TurretPilots`. The two remotes
+are made by the server.
+**Check:** TESTING "Piloting a turret its own way", desktop, phone and gamepad, filmed, at least two critique rounds. Take the most care with how it feels: a press must be answered in
+the same frame and the ball must not jitter. Manning the turrets without a way of their own must be exactly as before.
+
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
