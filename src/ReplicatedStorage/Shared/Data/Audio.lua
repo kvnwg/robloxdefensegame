@@ -193,6 +193,15 @@ Audio.Sfx = {
 	DiscoChime   = { Id = id(9116394545), Volume = 3, Speed = 1.2, Gap = 0.5 },                       -- Magic Glows chiming hits (PSE): the glitter over it
 	TubeFlop     = { Id = id(137081214744553), Volume = 0.2, Speed = 1.35, Pitch = 0.12, Gap = 0.1 },  -- whoosh, higher: an arm flops over
 	TubeSlap     = { Id = id(9119912427), Volume = 0.42, Speed = 1.5, Pitch = 0.12, Gap = 0.08 },      -- Table Impact Drop (PSE), high: it slaps down
+	GloveWind    = { Id = id(9125819208), Volume = 0.2, Speed = 1.6, Pitch = 0.06, Gap = 0.1 },        -- Robot Impact Metal Clangs (PSE), high: a spring is squeezed
+	GlovePow     = { Id = id(9113225986), Volume = 0.42, Speed = 0.9, Pitch = 0.08, Gap = 0.08 },      -- Axe Impact Thuddy Hits (PSE): the glove hits
+	GloveBell    = { Id = id(3299794881), Volume = 0.5, Speed = 1.25, Pitch = 0.02, Gap = 0.3 },       -- Slot Machine Stop ding, higher: ding! goes the ring
+	GloveCrash   = { Id = id(9119912427), Volume = 0.4, Speed = 0.8, Pitch = 0.1, Gap = 0.1 },         -- Table Impact Drop (PSE), low: a monster lands on its friends
+	ToastLever   = { Id = id(9120098454), Volume = 0.55, Speed = 0.8, Pitch = 0.05, Gap = 0.1 },       -- Toggle Switch Metal (PSE), low: the lever goes down
+	ToastPop     = { Id = id(9125819208), Volume = 0.42, Speed = 1.45, Pitch = 0.05, Gap = 0.1, Layer = "ToastDing" }, -- Robot Impact Metal Clangs (PSE), higher: the toaster pops
+	ToastDing    = { Id = id(3299794881), Volume = 0.35, Speed = 1.6, Pitch = 0.02, Gap = 0.1 },       -- Slot Machine Stop ding, high: done!
+	ToastLand    = { Id = id(12222065), Volume = 0.16, Speed = 1.5, Pitch = 0.1, Gap = 0.08 },         -- Launching rocket, fast: burning toast hits the ground and hisses on
+	ToastCrumble = { Id = id(9125640290), Volume = 0.4, Speed = 1.15, Pitch = 0.1, Gap = 0.08 },       -- Magic Poofs (PSE): a slice falls to crumbs
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
