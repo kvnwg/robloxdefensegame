@@ -285,6 +285,16 @@ Audio.Sfx = {
 	GenieClang   = { Id = id(9125819208), Volume = 0.6, Speed = 0.72, Pitch = 0.1, Gap = 0.06, Pool = 5 }, -- Robot Impact Metal Clangs (PSE), low: an anvil
 	GenieWhirl   = { Id = id(137081214744553), Volume = 0.3, Speed = 1.45, Pitch = 0.1, Gap = 0.12 }, -- whoosh, fast: two swords go round
 	GenieClap    = { Id = id(9113225986), Volume = 0.5, Speed = 1.1, Pitch = 0.06, Gap = 0.12 },     -- Axe Impact Thuddy Hits (PSE): CLAP
+	TubBlow      = { Id = id(15675055424), Volume = 0.3, Speed = 1.25, Pitch = 0.15, Gap = 0.2 },    -- Roblox_UI_Cute_Pop: bubbles float off
+	TubPop       = { Id = id(72264591133889), Volume = 0.3, Speed = 1.7, Pitch = 0.2, Gap = 0.05, Pool = 5 }, -- ui-pop-sound, high: a bubble pops
+	TubTip       = { Id = id(9125819208), Volume = 0.4, Speed = 0.55, Gap = 0.3 },                   -- Robot Impact Metal Clangs (PSE), very low: the tub groans over
+	TubPour      = { Id = id(137418155440140), Volume = 0.7, Speed = 1.3, Gap = 0.3 },               -- WX_Wind_Gust_Strong_02, fast: the water goes over the edge
+	TubWave      = { Id = id(137418155440140), Volume = 0.9, Speed = 0.8, Gap = 0.5, Layer = "FrogSplat" }, -- WX_Wind_Gust_Strong_02, low: here comes the wave
+	TubSplash    = { Id = id(9125640290), Volume = 0.45, Speed = 0.65, Pitch = 0.12, Gap = 0.08 },   -- Magic Poofs (PSE), low: splash
+	TubQuack     = { Id = id(9113980319), Volume = 0.7, Speed = 3.1, Pitch = 0.06, Gap = 0.2 },      -- Giant Crab Monster Roar Growl 1 (PSE), very fast: QUACK
+	TubSquash    = { Id = id(1837830640), Volume = 0.6, Speed = 1.4, Gap = 0.2, Layer = "TubSqueak" }, -- BOOM-Mid Boom 04 (APM), fast: a very big duck comes down
+	TubSqueak    = { Id = id(72264591133889), Volume = 0.6, Speed = 0.7, Gap = 0.2 },                -- ui-pop-sound, low: and squeaks
+	TubPlop      = { Id = id(15675055424), Volume = 0.5, Speed = 0.6, Gap = 0.3 },                   -- Roblox_UI_Cute_Pop, low: plop, back in the tub
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
