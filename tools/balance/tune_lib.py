@@ -1,6 +1,6 @@
 """Helpers for tuning: the Luck a loadout needs to hold a wave, wall waves for a Luck, and one turret alone."""
 import math
-from model import Loadout, horde_factor, shield_factor, wave_load, wave_needs
+from model import Loadout, turret_output, wave_load, wave_needs
 
 TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Cosmic", "Infinite"]
 
@@ -18,14 +18,14 @@ def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.
         rolls = (sim.pre_wave_rolls(roll_s) + wave * sim.live_seconds(65) / roll_s) / sim.defence[world].rm.rolls_per_item
     lo = Loadout(luck=luck, rolls=rolls, turrets=turrets, dmg_mult=dmg_mult, rate_mult=rate_mult, mutation_mult=mut)
     horde, boss = sim.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
-                                          th["crowd"])
+                                          th["crowd"], th["pile"])
     cut = sim.cal["MechanicCut"].get(str(world), 1.0)
     load = wave_load(th, horde * cut, boss * cut, sim.cal, bosses=not regular_only)
     dn = sim.daynight.get(world)
     if dn and dn[2] > 0:  # the night share of the day, as Sim.wave_check counts it (2026-12-18)
         hm, sm, share = dn
         hn, bn = sim.defence[world].best(lo, th["avg_hp"] * hm, ((th["boss_hp"] or 0) * hm) or None, th["shield"],
-                                         th["boss_shield"], th["crowd"])
+                                         th["boss_shield"], th["crowd"], th["pile"])
         night = wave_load(th, hn * cut, bn * cut, sim.cal, night=hm, bosses=not regular_only, speed=sm)
         load = (1 - share) * load + share * night
     return load
@@ -141,11 +141,9 @@ def solo_load(sim, world, item, wave, scale=None, night=1.0):
     finally:
         th_model.scale = old
     cut = sim.cal["MechanicCut"].get(str(world), 1.0)
-    dmg, rate = item.damage, item.rate
-    hp = th["avg_hp"] * night
-    S = sim.defence[world].shield_mult
-    horde = dmg * rate * horde_factor(item, dmg, hp, sim.cal, th["crowd"]) * shield_factor(item, th["shield"], S) * cut
-    boss = dmg * item.primary * rate * shield_factor(item, th["boss_shield"], S) * cut
+    _, horde, boss = turret_output(item, 1.0, th["avg_hp"] * night, sim.cal, th["crowd"], th["shield"], th["boss_shield"],
+                                   sim.defence[world].shield_mult, pile=th["pile"])
+    horde, boss = horde * cut, boss * cut
     # at night monsters also walk in faster (NightEnemySpeedMult), since 2026-12-18
     speed = night_speed(sim.gd, world) if night > 1.0 else 1.0
     need_h, need_b = wave_needs(th, sim.cal, night, speed=speed)
