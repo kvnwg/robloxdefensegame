@@ -536,3 +536,8 @@ Cleanup:
 - `EnemyAnimController` in Edit matches git;
 - `Sight.Enabled` is true and the shade 0.35;
 - the place is saved (`save_place`).
+
+## Part 21 (2026-12-31, PC)
+- Only Part 21 synced (the user: "yes do part 21 and delete the goblin test"): the six scripts of 306f74a, each equal to git's copy; Parts 22 to 25 are not in Studio. `src` RunManager stays ahead of Studio by the castle commits cba82a3 and 87195b8 (Parts 23/24), as the brief asks.
+- TESTING "Boring structures removed" steps 1 to 5 pass: ADMIN finds none of the 19, the Index has 99 structures, the catalog 187 items with 0 pads or braziers, 22 rolls without one, and an old save prints "removed items cleared from the save (5 entries)" and CONTINUEs with the tent's Pebble Shooter in the bag. 0 errors. Notes and shot: `docs/design-review/boring-structures/`.
+- "Goblin Raider Test" (a plain R15 dummy in the lobby's workspace, named by no script) deleted. Place saved to the file.
