@@ -3,6 +3,10 @@
 -- through its time runs home, and what it had left goes back into the purse.
 -- Shows: Hop(chicken's number, from the hatch, to the ground, seconds); Run(number, from, a monster or its home, studs a second,
 -- seconds it stays out at most) for every new way (Services.TurretHelpers); Egg(number, where, seconds till it goes off); Bang(where, how wide, hits).
+-- Piloted (Act.Pilot) the hens run a line the pilot draws (t.Trail) and leave an egg at each of its points.
+-- Shows: Rush(the points of the line, seconds until they are at the first, seconds along it); Crack(monsters it hits, seconds from bang to bang).
+local PilotMath = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMath)
+local V3 = Vector3.new
 local ChickenCoop = {}
 
 function ChickenCoop.Act(t)
@@ -36,6 +40,95 @@ function ChickenCoop.Act(t)
 	end
 	t:Show("Hop", h.No, hatch, foot, out)
 	return A.Every
+end
+
+---------------------------------------------------------------- piloted: a line of eggs
+local function rush(t, p, now)
+	local P, D = t.A.Pilot, t.Want
+	t.Want = nil
+	local eggs = {}
+	for i, at in ipairs(D) do eggs[i] = t:Ground(at.X, at.Z) end
+	t:Aim(eggs[1])
+	local along = (#eggs - 1) * P.Gap / P.Run
+	t.Trail = { By = p, Eggs = eggs, Laid = now + P.Out + along, Next = 1 }
+	t.Trail.Ends = t.Trail.Laid + P.Wait
+	t:Show("Rush", eggs, P.Out, along)
+end
+
+-- they go off: whoever is near one gets the same share, once
+local function crack(t, L, now)
+	local P, p = t.A.Pilot, L.By
+	local there, on, seen = #t:Seen(), 0, {}
+	for _, at in ipairs(L.Eggs) do
+		for _, m in ipairs(t:Near(at + V3(0, 1, 0), P.Radius)) do
+			if not seen[m] then seen[m], on = true, on + 1 end
+		end
+	end
+	L.Went, L.Hit = now, {}
+	L.Shot = t:Shot(t:Budget(p:Due(t)))
+	L.Shot.Of = math.max(on, 1)
+	L.Each = L.Shot.Total / math.max(on, 1)
+	t:Show("Crack", on, P.Chain)
+	if p.Playing then p:Score(on / math.clamp(there, 1, P.Full), on > 0 and P.Score.Hit or P.Score.Miss) end
+end
+
+function ChickenCoop.Step(t, now)
+	local L = t.Trail
+	if not L then return end
+	local P = t.A.Pilot
+	if not L.Went then
+		if now >= L.Ends or now >= L.Laid and (L.Now or t.Want) then crack(t, L, now) end
+		return
+	end
+	while L.Next <= #L.Eggs and now >= L.Went + (L.Next - 1) * P.Chain do
+		local at = L.Eggs[L.Next]
+		for _, m in ipairs(t:Near(at + V3(0, 1, 0), P.Radius)) do
+			if not L.Hit[m] then
+				L.Hit[m] = true
+				t:Hurt(m, L.Each, { Shot = L.Shot, Kind = "Egg", From = at })
+				local off = V3(m.Position.X - at.X, 0, m.Position.Z - at.Z)
+				off = off.Magnitude > 0.1 and off.Unit or t.Front
+				if not m.Data.IsBoss then t:Move(m, m.Ground + off * P.Toss, P.High, 0.4, { Flip = true }) end
+			end
+		end
+		L.Next += 1
+	end
+	if L.Next > #L.Eggs then
+		t:Done(L.Shot)
+		t.Trail = nil
+	end
+end
+
+local Pilot = {}
+ChickenCoop.Pilot = Pilot
+
+function Pilot.Press(t, p, now)
+	local L = t.Trail
+	if L and now >= L.Laid then L.Now = true end
+	t.Want = nil
+	local at = p:Spot(t)
+	t.Draw = { { X = at.X, Z = at.Z } }
+end
+
+function Pilot.Release(t)
+	if t.Draw and #t.Draw >= 2 then t.Want = t.Draw end
+	t.Draw = nil
+end
+
+function Pilot.Step(t, p, now)
+	local P, at = t.A.Pilot, p:Spot(t)
+	t:Aim(at)
+	if t.Draw then
+		PilotMath.Draw(t.Draw, at.X, at.Z, P, function(x, z, dx, dz, max)
+			return t:Bounce(V3(x, at.Y + 1, z), V3(dx, 0, dz), max, 0.5)
+		end)
+	end
+	if t.Want and not t.Trail then rush(t, p, now) end
+end
+
+function Pilot.Rest(t)
+	t.Draw, t.Want = nil, nil
+	if t.Trail then t.Trail.Now = true end
 end
 
 return ChickenCoop

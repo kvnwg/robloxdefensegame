@@ -128,6 +128,23 @@ function PilotMath.Whirl(s, x: number, z: number, dt: number, W, hit): boolean
 	return met
 end
 
+-- A line drawn over the ground: list = { { X, Z }, ... } gets a point every P.Gap studs on the way to x, z, at most P.Most of them.
+-- hit as in Roll: it doesn't go through a wall. Returns how many new ones.
+function PilotMath.Draw(list, x: number, z: number, P, hit): number
+	local n = 0
+	while #list < P.Most do
+		local last = list[#list]
+		local dx, dz = x - last.X, z - last.Z
+		local far = math.sqrt(dx * dx + dz * dz)
+		if far < P.Gap then break end
+		dx, dz = dx / far, dz / far
+		if hit and hit(last.X, last.Z, dx, dz, P.Gap) then break end
+		table.insert(list, { X = last.X + dx * P.Gap, Z = last.Z + dz * P.Gap })
+		n += 1
+	end
+	return n
+end
+
 -- Skill after something that went `well` (0 to 1) and counts `weight` (0 to 1).
 function PilotMath.Score(skill: number, well: number, weight: number): number
 	return math.clamp(skill + (math.clamp(well, 0, 1) - skill) * math.clamp(weight, 0, 1), 0, 1)

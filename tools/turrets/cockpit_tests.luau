@@ -89,6 +89,7 @@ local LOOK = {
 	SpringGlove = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
+	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
 	BananaMonkey = function(k) local g = k.S.Groups.Monkey return k.S.Surf and g.To and g.To.Position end,
 }
 

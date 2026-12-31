@@ -16,6 +16,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Popcorn Pot | `popcorn-desktop.jpg` | `popcorn-phone.jpg` | `popcorn-others.jpg` |
 | Banana Monkey | `monkey-desktop.jpg` | `monkey-phone.jpg` | `monkey-others.jpg` |
 | Giant Yo-Yo | `yoyo-desktop.jpg` | `yoyo-phone.jpg` | `yoyo-others.jpg` |
+| Chicken Coop | `coop-desktop.jpg` | `coop-phone.jpg` | `coop-others.jpg` |
 | Giant Mousetrap | `trap-desktop.jpg` | `trap-phone.jpg` | `trap-others.jpg` |
 | The Fisherman | `fisherman-desktop.jpg` | `fisherman-phone.jpg` | `fisherman-others.jpg` |
 | Jack-in-the-Box | `jack-desktop.jpg` | `jack-phone.jpg` | `jack-others.jpg` |
@@ -25,7 +26,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
-Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8).
+Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7).
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -94,6 +95,12 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8).
 - Round 1: the camera turned with the ring, so swinging it round and round made you dizzy. -> The picture stands still and only the ring moves (`PilotAim.Glide`).
 - Round 2: whoever sat down while it was out by itself waited a second for their first throw. -> The press pulls it in and throws it at once.
 - Its trail is longer and turns gold when it is fast, the string blinks red before it runs down: both are seen by everybody.
+
+**Chicken Coop**
+- Round 1: a flat yellow ribbon with small hens on it. -> A heap of corn at every point, and an egg where a heap was. Drawn as a chain of grains in between it looked like
+  a chain, so that went again.
+- Round 2: hens and eggs were too small to count from up there, and the coop stood in front of its own line. -> 1.35x as big while somebody draws, camera further to the
+  side.
 
 **Phones: nothing you have to watch under the tiles or the round buttons**
 - Measured, not only looked at: `cockpit_tests.luau` plays every way with a thumb and asks in every frame whether a ring it draws or the thing you play with lies under

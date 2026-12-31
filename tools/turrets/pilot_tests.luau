@@ -1407,6 +1407,79 @@ if table.find(WAYS, "GiantYoYo") then
 	clean(W, "the yo-yo")
 end
 
+---------------------------------------------------------------- the chickens
+if table.find(WAYS, "ChickenCoop") then
+	print("the chickens run along your corn")
+	local W = world("ChickenCoop")
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local D = { { X = 0, Z = 0 } }
+	ok(M.Draw(D, 100, 0, P) == P.Most - 1 and #D == P.Most and near(D[P.Most].X, (P.Most - 1) * P.Gap), "one quick sweep: every egg in its place (%d)", #D)
+	D = { { X = 0, Z = 0 } }
+	ok(M.Draw(D, 100, 0, P, function(x) return x > 5 end) == 2, "a wall ends it")
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, m in ipairs(got) do if m[1] == name then table.insert(l, m) end end return l end
+	local n = 0
+	local function hand(on, x, z)
+		n += 1
+		send(W, "ManButton", W.Player, on, n, x, z)
+	end
+	local function draw(x1, x2, z)
+		hand(true, x1, z)
+		for i = 1, 8 do
+			steps(W, 1 / 30)
+			n += 1
+			send(W, "ManPilot", W.Player, n, x1 + (x2 - x1) * i / 8, z)
+		end
+		steps(W, 1 / 30)
+		hand(false, x2, z)
+	end
+	local function hurt(m) return 1e12 - m.Health end
+	local four, beside = {}, W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(0, 0, -36) })
+	for i = 1, 4 do four[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-16 + i * 6, 0, -20) }) end
+	draw(-14, 14, -20)
+	steps(W, 0.1)
+	local r = all("Rush")[1]
+	ok(r and #r[2] >= 7 and #r[2] <= P.Most, "let go: the hens are off along %d grains", r and #r[2] or 0)
+	ok(hurt(four[1]) == 0, "and nothing goes off yet")
+	steps(W, P.Out + (P.Most - 1) * P.Gap / P.Run)
+	ok(act.Trail and not act.Trail.Went, "the eggs lie there")
+	draw(-14, 14, -36)
+	local c = all("Crack")[1]
+	ok(c and c[2] == 4, "the next press sets them off (%s hit)", tostring(c and c[2]))
+	steps(W, 0.5)
+	local a, b = hurt(four[1]), hurt(four[4])
+	ok(a > 0 and near(a, b, a * 0.25), "all four get their share (%.0f, %.0f: the gauge goes up in between)", a, b)
+	ok(W.Pilots:Of(W.Player).Skill > 0, "it counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	ok(#all("Rush") == 2, "and the next line is on its way (%d)", #all("Rush"))
+	steps(W, P.Out + 1 + P.Wait + 0.6)
+	ok(#all("Crack") == 2 and hurt(beside) > 0 and not act.Trail, "left alone they go off by themselves (%d)", #all("Crack"))
+	-- a tap is no line
+	hand(true, 0, -20)
+	steps(W, 0.05)
+	hand(false, 0, -20)
+	steps(W, 1)
+	ok(#all("Rush") == 2, "a tap draws nothing")
+	-- pressed like mad
+	table.clear(got)
+	for i = 1, 60 do hand(i % 2 == 1, i % 3 * 12 - 12, -20) steps(W, 1 / 30) end
+	ok(#all("Rush") <= 4, "60 times in 2 s: %d lines", #all("Rush"))
+	-- nobody plays any more
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 1)
+	table.clear(got)
+	steps(W, 4)
+	ok(not act.Trail and not act.Draw and #all("Hop") >= 1, "left alone it lets them out by itself again (%d)", #all("Hop"))
+	draw(-14, 14, -20)
+	steps(W, 0.2)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 2)
+	ok(not act.Trail and not act.Draw, "got off: what lies there goes off, and that is that")
+	clean(W, "the chickens")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

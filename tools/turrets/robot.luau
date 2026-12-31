@@ -524,6 +524,43 @@ function Brains.GiantYoYo(W, obj, how, rng)
 	end
 end
 
+-- draws a line of corn through the thick of them, where they will be in a second, and presses again when they stand in the eggs
+function Brains.ChickenCoop(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local a, b, from, till, down, wait = nil, nil, 0, 0, false, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, L = t.A.Pilot, t.Trail
+		if down then
+			local k = math.clamp((now - from) / (till - from), 0, 1)
+			if now >= till + 0.07 then down, wait = false, now + (perfect and 0.3 or 0.5 + 0.9 * rng:NextNumber()) end
+			local at = a:Lerp(b, k)
+			return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = down }
+		end
+		if now < wait or t.Want then return a and { X = b.X - t.Foot.X, Y = b.Z - t.Foot.Z, Down = false } or nil end
+		if L and not L.Went and now < L.Laid + (perfect and 0.35 or 0.1) then return b and { X = b.X - t.Foot.X, Y = b.Z - t.Foot.Z, Down = false } or nil end
+		local list = t:Seen()
+		local bx, bz = thick(list, 10)
+		if not bx then return nil end
+		-- they walk on meanwhile, towards the turret
+		local mid = W.V3(bx, 0, bz)
+		local on = W.V3(t.Foot.X, 0, t.Foot.Z) - mid
+		mid += on.Magnitude > 1 and on.Unit * math.min((perfect and 6 or 3) + 3 * rng:NextNumber(), on.Magnitude * 0.4) or on * 0
+		local long = (P.Most - 1) * P.Gap * (perfect and 1 or 0.6 + 0.3 * rng:NextNumber()) / 2
+		local best = -1
+		for i = 1, perfect and 12 or 2 do
+			local w = (i + rng:NextNumber()) / (perfect and 12 or 2) * math.pi
+			local d = W.V3(math.cos(w), 0, math.sin(w)) * long
+			local n = #t:Along(mid - d, mid + d, 2 * P.Radius)
+			if n > best then best, a, b = n, mid - d, mid + d end
+		end
+		if not perfect then a += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 6 end
+		down, from, till = true, now + 0.05, now + 0.05 + (perfect and 0.35 or 0.6)
+		return { X = a.X - t.Foot.X, Y = a.Z - t.Foot.Z, Down = true }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
