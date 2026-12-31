@@ -371,6 +371,7 @@ do
 
 	-- somebody else's
 	local you = W.Player(2)
+	for _, o in pairs(PS:GetAll()) do if o.Category == "Turret" and o.CFrame.Y > 24 then PS:Remove(o) end end -- (one may have dropped onto that roof)
 	flush()
 	local theirs = select(3, CS:Build(you, { Shape = "Room", X = 0, Z = 0, Level = 2, Turn = 0 }))
 	flush()

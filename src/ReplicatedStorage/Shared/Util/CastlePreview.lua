@@ -8,12 +8,16 @@
 --       straight on in one of eight directions (a bridge: four), each part flush with the last. opts = CastleJoin.Spot's, and
 --       Cache = {} for the time of one drag. One part, as Spot gives it, while the pointer is still near. LINES[shape]
 --   Carry(st, id, to) -> { { Id, To } }     the part taken elsewhere with all that only it holds up, turned with it
+--   Turn(st, id, by, opts) -> list, look    the part turned where it stands, by eighths (walls stop at the odd ones), with all that
+--       only it holds up; shifted a step or two where it doesn't fit otherwise. look.Ok = false: there is no room
 --   Try(st, list, opts) -> look             list and opts as CastleState.Change takes them. look = { Ok, Why, At = the Id it goes
 --       wrong at, Plan, Parts = { [Id] = part } the new and moved ones, Left = { Id }, Used = the castle's size then }
 --   Ways(st, look, before, pause) -> info   before = CastleWays.Of the castle as it is. info = { Ways = CastleWays.Of it then,
 --       New = { way } that open, Gone = { way } that close, None = { { Id, With, Why, Pos } } where one could expect a way and there
 --       is none, Pos = { x, y, z } studs }
 --   Frame(ways, way) -> { Kind = "Door" | "Ladder", CFrame, Size } where that way is in the world (front = -Z of the CFrame = out)
+--   Side(part, side) -> the same for a doorway in the middle of a side of the shape (1 front, 2 right, 3 back, 4 left)
+--   Long(part) -> studs from its left end to its right end
 --   Pegs(ix, part, cuts) -> { { CFrame, Face } }     where a small turret can hang (a side: at a man's height and a half; the top)
 local Shared = script.Parent.Parent
 local GameConfig = require(Shared:WaitForChild("Data"):WaitForChild("GameConfig"))
@@ -150,6 +154,31 @@ function CastlePreview.Try(st, list, opts)
 	return look
 end
 
+local near = {} -- { x, z } steps, the nearest first
+for x = -LOOK.TurnReach, LOOK.TurnReach do
+	for z = -LOOK.TurnReach, LOOK.TurnReach do table.insert(near, { x, z }) end
+end
+table.sort(near, function(a, b)
+	local p, q = a[1] * a[1] + a[2] * a[2], b[1] * b[1] + b[2] * b[2]
+	if p ~= q then return p < q end
+	return a[1] * 16 + a[2] < b[1] * 16 + b[2]
+end)
+function CastlePreview.Turn(st, id, by, opts)
+	local p = st.Plan.Parts[id]
+	local shape, turn = Join.Turned(p.Shape, p.Turn, by)
+	local w, d = Grid.Size(p.Shape, p.Turn)
+	local w2, d2 = Grid.Size(shape, turn)
+	local x, z = p.X + math.floor((w - w2) / 2), p.Z + math.floor((d - d2) / 2)
+	local firstList, first
+	for _, n in ipairs(near) do
+		local list = CastlePreview.Carry(st, id, { Shape = shape, X = x + n[1], Z = z + n[2], Level = p.Level, Turn = turn })
+		local look = CastlePreview.Try(st, list, opts)
+		if look.Ok then return list, look end
+		if not first then firstList, first = list, look end
+	end
+	return firstList, first
+end
+
 -- where a way lies, as text: the same way in another place counts as another
 local function place(w) return ("%s:%s:%s:%s:%s"):format(w.Key, tostring(w.Side), tostring(w.At), tostring(w.X), tostring(w.Z)) end
 
@@ -283,6 +312,20 @@ function CastlePreview.Frame(ways, way)
 	elseif way.Side == 2 then x = (p.X + w) * STEP + shift
 	else x = p.X * STEP - shift end
 	return { Kind = "Door", CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, YAW[way.Side], 0), Size = Vector3.new(wide, high, deep) }
+end
+
+function CastlePreview.Side(part, side)
+	local world
+	for i = 1, 4 do if Grid.LocalSide(i, part.Turn) == side then world = i end end
+	local w, d = Grid.Size(part.Shape, part.Turn)
+	local start, long = part.X, w
+	if world == 2 or world == 4 then start, long = part.Z, d end
+	return CastlePreview.Frame({ Parts = { [part.Id] = part } }, { Kind = "Out", A = part.Id, Side = world, At = (start + long / 2) * B.Step - B.Door.Width / 2 })
+end
+
+function CastlePreview.Long(part)
+	local _, size = Body.Hitbox(part)
+	return size.X
 end
 
 local NORMAL = { ["-Z"] = { 0, -1 }, ["+X"] = { 1, 0 }, ["+Z"] = { 0, 1 }, ["-X"] = { -1, 0 } }

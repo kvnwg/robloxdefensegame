@@ -20,6 +20,7 @@
 --   Try(st, list, opts) -> the same, and Plan = the castle as it would be, without changing anything (the build screen; st
 --       needs only Plan, Now, Next, Size and Fight for it)
 --   Way(st, ways, key, shut, may) -> true or nil, why       a way walled up or opened by hand (st.Shut, st.Open)
+--   CanWay(the same) -> could it?
 --   Hit(st, Id, amount) -> nil (nothing there) or { Health = what is left, Broke = { Id }, Fell = { { Id, From, To } } }
 --       Broke: the part and whatever fell and didn't survive it, in that order. Fell: storeys; their health is in st.Health
 --   Raise(st) -> { Back = { Id }, Home = { Id }, Healed = { Id } }     the break: everything as planned and whole again
@@ -251,7 +252,8 @@ end
 
 -- Shut or open a way by hand (ways = CastleWays.Of; may(id) = may this player change that part?). A key that isn't among the
 -- ways can be a door to the outside to open: "3@2", side 2 of part 3 (Data: Doors).
-function CastleState.Way(st, ways, way_key, shut: boolean, may)
+function CastleState.CanWay(st, ways, way_key, shut: boolean, may)
+	may = may or function() return true end
 	if type(way_key) ~= "string" or #way_key > 24 then return nil, WHY.Way end
 	local way = ways and ways.ByKey[way_key]
 	local id, side = string.match(way_key, "^(%d+)@([1-4])$")
@@ -264,8 +266,14 @@ function CastleState.Way(st, ways, way_key, shut: boolean, may)
 		local S = p and B.Shapes[p.Shape]
 		if shut or not S or not S.Doors or S.Ends or not may(id) then return nil, WHY.Way end
 	end
+	return true
+end
+
+function CastleState.Way(st, ways, way_key, shut: boolean, may)
+	local ok, why = CastleState.CanWay(st, ways, way_key, shut, may)
+	if not ok then return nil, why end
 	st.Shut[way_key] = shut or nil
-	if id then st.Open[way_key] = not shut or nil end
+	if string.find(way_key, "@", 1, true) then st.Open[way_key] = not shut or nil end
 	return true
 end
 

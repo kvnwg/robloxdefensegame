@@ -28,7 +28,7 @@
 -- attack it and it shelters like any structure. A broken one waits in workspace.CastleRuins with Health 0 until the wave is
 -- over. What a model has: PrimaryPart "Hitbox" (CastleBody.Hitbox), "Frame" = the box of its cells where that is another one
 -- (what is drawn goes by the Frame), invisible "Solid", "Wedge", "Ladder" and "Bars" parts, and attributes: CastleId, Builder (the
--- UserId of who built it), BuiltAt (server time, when it was put there), Shape, Style, Roof (as it looks now: no pointed one under a turret), Seed, Theme, Tier, PartX, PartZ, PartLevel, PartTurn (at home),
+-- UserId of who built it), BuiltAt (server time, when it was put there), Shape, Style, Roof (as it looks now: no pointed one under a turret), Seed, Theme, Tier, PartX, PartZ, PartLevel, PartTurn (at home), PartNow (the storey it lies on now),
 -- Health, MaxHealth, LastHit, Doors ("side:first cell;..."), Keep, Open, Hatch, HatchBelow, Ladders ("x,z,side;..."), Holes,
 -- Bars ("side:first cell:1 = a player gets through;..."), FallDrop and FallAt (studs, server time: it came down)
 local CollectionService = game:GetService("CollectionService")
@@ -164,6 +164,7 @@ end
 local function pose(rec, part)
 	local cf = Body.Hitbox(part)
 	rec.Model:PivotTo(cf)
+	rec.Model:SetAttribute("PartNow", part.Level)
 	if rec.Obj then
 		rec.Obj.CFrame = cf
 		rec.Obj.Blocker = part.Level == 0 and rec.Obj.Kind ~= "Platform"
@@ -1067,6 +1068,8 @@ function CastleService:Init()
 	for _, name in ipairs({ "Wave", "WaveLive", "Mode", "GambleWave" }) do
 		RunState:GetAttributeChangedSignal(name):Connect(resize)
 	end
+	-- (from the start of a run on: the build screen shows how big the castle may be before the first part stands)
+	RunState:GetAttributeChangedSignal("State"):Connect(function() if running() then castle() end end)
 
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "CastleRequest"
