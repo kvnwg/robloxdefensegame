@@ -73,9 +73,14 @@ end
 -- rec = { Model, Box, CF, Floor = the ground's height, Cubes, N = how many, Present = { [cube] = true } and Count = what
 --   stands (a cube about to go counts as gone, one that flies in doesn't stand yet), Up = { [cube] = true } and Flying =
 --   those that fly in, Leaving = { cubes that go at the next tick }, Lit = { { cube, until } } (just landed), Crooked,
---   Order, Head = the next one to go, Rise = those to come, More = Draw isn't done with it; the rest is Draw's }
+--   Order, Head = the next one to go, Rise = those to come, More = Draw is still getting its change ready (the screen shows it
+--   as it was before, and nothing else about it changes until then), Falls = cubes that fall once that is shown; the rest is Draw's }
+local falls = 0 -- cubes in all the Falls
 local function wipe(rec)
 	Movers.Drop(rec)
+	for _, f in ipairs(rec.Falls) do Pool.Give(f[1]) end
+	falls -= #rec.Falls
+	table.clear(rec.Falls)
 	Draw.Wipe(rec)
 	table.clear(rec.Up)
 	table.clear(rec.Lit)
@@ -140,7 +145,18 @@ local function wanted(rec, frac): number -- how many cubes stand at this health
 	return CastleParts.Count(rec.N, rec.Last, frac)
 end
 
--- as it stands right now, with no animation (first seen, moved, another look)
+local function refresh(rec)
+	rec.More = not Draw.Refresh(rec)
+	if rec.More then return end
+	for _, f in ipairs(rec.Falls) do
+		f[1].Shown = true
+		Movers.Fall(table.unpack(f))
+	end
+	falls -= #rec.Falls
+	table.clear(rec.Falls)
+end
+
+-- as it stands right now, with no animation (first seen, moved, another look; what was there before stays until this is ready)
 local function drawNow(rec)
 	wipe(rec)
 	rec.Cubes, rec.NewCubes = rec.NewCubes or rec.Cubes, nil
@@ -158,7 +174,7 @@ local function drawNow(rec)
 	end
 	rec.TickAt = clock
 	Draw.Start(rec)
-	rec.More = not Draw.Refresh(rec)
+	refresh(rec)
 	Decor.Set(rec)
 	busy[rec] = true
 end
@@ -178,7 +194,7 @@ end
 -- which of n cubes fly while the others just go or come: as many as there is room for in the air, spread evenly
 local function flyers(n: number, seen: boolean): number
 	if not seen then return 0 end
-	return min(n, max(0, ceil((quality.Moving - Movers.Count()) * BR.Share)))
+	return min(n, max(0, ceil((quality.Moving - Movers.Count() - falls) * BR.Share)))
 end
 local function flies(k: number, n: number, most: number): boolean -- is the k-th of n one of those?
 	return floor(k * most / n) > floor((k - 1) * most / n)
@@ -203,7 +219,13 @@ local function throw(rec, i, lump, delay)
 	local dir = rec.CF:VectorToWorldSpace(Vector3.new(lx * out + rand:NextNumber(-1, 1), 0, lz * out + rand:NextNumber(-1, 1)))
 	Pool.Paint(o, CastleParts.StoneColor(cubes, cubes.Of[i]))
 	Pool.Shade(o, false)
-	Movers.Fall(o, cf.X, cf.Y, cf.Z, cf.Rotation, rec.Floor, dir.X, rand:NextNumber(FA.Up[1], FA.Up[2]), dir.Z, delay)
+	local up = rand:NextNumber(FA.Up[1], FA.Up[2])
+	if o.Shown then
+		Movers.Fall(o, cf.X, cf.Y, cf.Z, cf.Rotation, rec.Floor, dir.X, up, dir.Z, delay)
+	else -- (the stone it was in is still there as it was)
+		falls += 1
+		table.insert(rec.Falls, { o, cf.X, cf.Y, cf.Z, cf.Rotation, rec.Floor, dir.X, up, dir.Z, delay })
+	end
 end
 
 -- picks the next `extra` cubes to go; those that will fly light up for a tick. dt = seconds since its last turn
@@ -254,11 +276,11 @@ local function leave(rec, seen)
 	local fly = seen and rec.Fly or 0
 	local sx, sy, sz = 0, 0, 0
 	for q, i in ipairs(list) do
-		if flies(q, list.N, fly) and Movers.Count() < quality.Moving then
+		if flies(q, list.N, fly) and Movers.Count() + falls < quality.Moving then
 			throw(rec, i, rec.Lump, rand:NextNumber() * BR.Tick * 0.6)
 		else
 			local o = Draw.Lift(rec, i)
-			if o then Pool.Give(o) end
+			if o then Draw.Drop(rec, o) end
 		end
 		sx, sy, sz = sx + cubes.X[i], sy + cubes.Y[i], sz + cubes.Z[i]
 	end
@@ -274,9 +296,8 @@ local function crooked(rec) -- the next ones to go sit loose
 		local i = rec.Order[k]
 		if not rec.Crooked[i] and rec.Solid[i] and Draw.Singles < Draw.Most then
 			rec.Crooked[i] = true
-			local o = Draw.Single(rec, i)
 			local t, s = math.rad(BR.LooseTilt), BR.LooseShift
-			Pool.Place(o, Draw.CubeCF(rec, i) * CFrame.new(rand:NextNumber(-s, s), 0, rand:NextNumber(-s, s))
+			Draw.Single(rec, i, nil, Draw.CubeCF(rec, i) * CFrame.new(rand:NextNumber(-s, s), 0, rand:NextNumber(-s, s))
 				* CFrame.Angles(rand:NextNumber(-t, t), rand:NextNumber(-t, t), rand:NextNumber(-t, t)))
 		end
 	end
@@ -297,7 +318,8 @@ local function build(rec, missing, seen, dt)
 	rec.Owed += rec.Rate * dt
 	local k = min(missing, floor(rec.Owed), #rec.Rise - rec.RiseHead + 1)
 	rec.Owed -= k
-	local fly = flyers(k, seen)
+	-- (a cube that has landed is a part of its own for a while, longer on a slow machine: no more fly than there is room for then)
+	local fly = min(flyers(k, seen), max(0, Draw.Most - Draw.Singles - Movers.Count()))
 	local cells = cubes.Cells
 	for q = 1, k do
 		local i = rec.Rise[rec.RiseHead]
@@ -335,16 +357,11 @@ Movers.Landed = function(rec, i, o, to)
 	rec.Present[i] = true
 	rec.Count += 1
 	rec.Changed = true
-	if Draw.Singles < Draw.Most then
-		Draw.Single(rec, i, o)
-		Pool.Place(o, to)
-		Pool.Shade(o, true)
-		Movers.Flash(o, CastleParts.StoneColor(rec.Cubes, rec.Cubes.Of[i]))
-		table.insert(rec.Lit, { i, clock + FL.Step * #FL.Land })
-	else
-		Pool.Give(o)
-		Draw.Back(rec, i)
-	end
+	Draw.Single(rec, i, o)
+	Pool.Place(o, to)
+	Pool.Shade(o, true)
+	Movers.Flash(o, CastleParts.StoneColor(rec.Cubes, rec.Cubes.Of[i]))
+	table.insert(rec.Lit, { i, clock + FL.Step * #FL.Land })
 end
 Movers.Lost = function(rec, i)
 	rec.Up[i] = nil
@@ -382,7 +399,7 @@ local function tick(rec): boolean
 		rec.Improve = nil
 		Draw.Improve(rec)
 	end
-	rec.More = not Draw.Refresh(rec)
+	refresh(rec)
 	local rest = not rec.Leaving and rec.Flying == 0 and #lit == 0 and rec.Count == want
 	Decor.Update(rec, rest)
 	if not rest then return false end
@@ -436,6 +453,15 @@ local function step(dt: number)
 	clock += dt
 	readQuality()
 	Draw.Budget, Draw.Till = quality.Setup, began + BR.Slice
+	for rec in pairs(busy) do -- what is half ready first
+		if rec.More and not rec.Queued then due[#due + 1] = rec end
+	end
+	if #due > 1 then table.sort(due, late) end
+	for _, rec in ipairs(due) do
+		if os.clock() > Draw.Till then break end
+		refresh(rec)
+	end
+	table.clear(due)
 	while Draw.Budget > 0 and os.clock() < Draw.Till and #waiting > 0 do
 		local rec = waiting[1]
 		if parts[rec.Model] == rec and not findCubes(rec) then break end -- (it takes a few frames)
@@ -444,17 +470,13 @@ local function step(dt: number)
 		if parts[rec.Model] == rec then drawNow(rec) end
 	end
 	for rec in pairs(busy) do
-		if not rec.Queued and (rec.More or clock >= rec.Next) then due[#due + 1] = rec end -- (Queued: drawn anew in a moment)
+		if not rec.Queued and not rec.More and clock >= rec.Next then due[#due + 1] = rec end -- (Queued: drawn anew in a moment)
 	end
 	if #due > 1 then table.sort(due, late) end
 	for _, rec in ipairs(due) do
 		if os.clock() > Draw.Till then break end
-		if rec.More then
-			rec.More = not Draw.Refresh(rec)
-		else
-			rec.Next = clock + BR.Tick
-			if tick(rec) and not rec.More then busy[rec] = nil end
-		end
+		rec.Next = clock + BR.Tick
+		if tick(rec) and not rec.More then busy[rec] = nil end
 	end
 	table.clear(due)
 	Decor.Step(dt)
@@ -534,6 +556,7 @@ local function remove(model)
 	for _, c in ipairs(rec.Conns) do c:Disconnect() end
 	Decor.Drop(rec)
 	wipe(rec)
+	Draw.Show(rec)
 	wake() -- (the parts it gave back are parked by the next frame's flush)
 end
 
@@ -550,7 +573,7 @@ local function add(model)
 	end
 	local rec = {
 		Model = model, Box = box, Present = {}, Count = 0, N = 0, Flying = 0, Up = {}, Lit = {}, Crooked = {},
-		Hits = {}, Next = 0, TickAt = 0, Beat = rand:NextNumber(), OrderAt = 0, Conns = {},
+		Put = {}, Off = {}, Falls = {}, Hits = {}, Next = 0, TickAt = 0, Beat = rand:NextNumber(), OrderAt = 0, Conns = {},
 	}
 	parts[model] = rec
 	look(rec)

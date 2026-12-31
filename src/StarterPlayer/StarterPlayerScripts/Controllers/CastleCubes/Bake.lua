@@ -11,7 +11,7 @@
 --   Bake.Detail(cubes, look) -> true when the look is there: as a whole, or all of its sections
 --   Bake.Piece(piece) -> the same for a piece of furniture (baked in ReplicatedStorage.CastleFurniture.<Look>)
 --   Bake.Take(template) -> o          a copy (Pool.Wrap): place it at the part's CFrame * the look's turn * template.Off
---   Bake.Give(template, o)            back
+--   Bake.Give(o)                      back (o.From = its template)
 --   Bake.Ready = function(name)       called when all of a look's sections have become ready
 --   Bake.PieceReady = function(look)  the same for a piece of furniture
 --   Bake.Forget()                     look again for all of them (the test's switch)
@@ -258,13 +258,16 @@ function Bake.Take(t)
 	local o = table.remove(t.Free)
 	if not o then
 		local copy = t.Part:Clone()
+		copy.CFrame = Pool.Away -- (out of sight until it is placed, not where it was baked)
 		copy.Parent = Pool.Folder()
 		o = Pool.Wrap(copy)
+		o.From = t
 	end
 	return o
 end
 
-function Bake.Give(t, o)
+function Bake.Give(o)
+	local t = o.From
 	used -= 1
 	if t.Over then
 		o.P:Destroy()

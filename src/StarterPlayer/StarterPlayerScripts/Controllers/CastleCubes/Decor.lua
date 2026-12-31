@@ -70,7 +70,7 @@ end
 local function strip(pc)
 	if not pc.Copy then return end
 	for n, o in ipairs(pc.Copy) do
-		if pc.From[n].Part then Bake.Give(pc.From[n], o) else Pool.Give(o) end
+		if o.From then Bake.Give(o) else Pool.Give(o) end
 	end
 	pc.Copy, pc.From = nil, nil
 	drawn -= 1
