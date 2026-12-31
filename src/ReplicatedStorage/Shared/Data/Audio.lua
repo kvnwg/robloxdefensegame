@@ -272,6 +272,12 @@ Audio.Sfx = {
 	DiceBang     = { Id = id(138533090376585), Volume = 0.5, Pitch = 0.04, Gap = 0.05, Pool = 6 },   -- Explosion Blast Impact Boom: each one a little higher
 	DicePuff     = { Id = id(9125640290), Volume = 0.6, Speed = 0.55, Gap = 0.2 },                   -- Magic Poofs (PSE), low: one sad puff
 	DiceAgain    = { Id = id(15675055424), Volume = 0.6, Speed = 0.8, Gap = 0.3 },                   -- Roblox_UI_Cute_Pop: a six, again!
+	WantedShot   = { Id = id(9117399569), Volume = 0.34, Speed = 0.9, Pitch = 0.08, Gap = 0.05 },    -- Pistol Single Shots 1 (PSE): bang
+	WantedPing   = { Id = id(9125819208), Volume = 0.16, Speed = 2.3, Pitch = 0.2, Gap = 0.12 },     -- Robot Impact Metal Clangs (PSE), very high: ricochet
+	WantedNoon   = { Id = id(81975878080511), Volume = 0.8, Speed = 0.5, Gap = 0.5 },                -- VC spin chime 5, slowed: the clock strikes noon
+	WantedBang   = { Id = id(118395612976324), Volume = 0.3, Speed = 1.7, Pitch = 0.1, Gap = 0.05, Pool = 6 }, -- Cannon Blast, fast: he means it
+	WantedNew    = { Id = id(9114026047), Volume = 4, Speed = 1, Gap = 0.3 },                        -- Date Stamp Big Office Impact (PSE): stamped, WANTED
+	WantedPaid   = { Id = id(9121189379), Volume = 3, Speed = 0.9, Gap = 0.3, Layer = "Sell" },      -- coins clinking + Cash Register: the reward
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
