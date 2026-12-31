@@ -725,20 +725,20 @@ end
 -- the ladder on the back wall, rows y0 to y1. Its rungs count from the floor, so the ladders of two storeys are one
 local function ladder(L, y0, y1)
 	local a, b = HATCH.Ladder[1], HATCH.Ladder[2]
-	local function piece(xa, xb, ya, yb, inset)
+	local function piece(xa, xb, ya, yb, inset, shade) -- (shade: 1 = a rail's colour, 2 = a rung's)
 		for x = xa, xb do for y = ya, yb do L.At[keyOf(x, y, LADDER_Z)] = nil end end
-		L.stone("Ladder", xa, ya, LADDER_Z, xb, yb, LADDER_Z, { Inset = inset, Out = ALL, Shade = 1, Tint = 0 })
+		L.stone("Ladder", xa, ya, LADDER_Z, xb, yb, LADDER_Z, { Inset = inset, Out = ALL, Shade = shade, Tint = 0 })
 	end
 	for _, x in ipairs({ a, b }) do
 		local y = y0
 		while y <= y1 do -- (in lengths, so that it breaks bit by bit)
 			local to = min(y1, y - y % 6 + 5)
-			piece(x, x, y, to, 0.18)
+			piece(x, x, y, to, 0.18, 1)
 			y = to + 1
 		end
 	end
 	for y = y0, y1 do
-		if y % HATCH.Step == 0 then piece(a + 1, b - 1, y, y, 0.24) end
+		if y % HATCH.Step == 0 then piece(a + 1, b - 1, y, y, 0.24, 2) end
 	end
 end
 

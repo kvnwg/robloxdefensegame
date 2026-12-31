@@ -230,8 +230,20 @@ local function crumble(rec, extra, seen, dt)
 			o.Flash = nil
 		end
 	end
+	list.N = n
 	rec.Leaving, rec.Lump, rec.Fly = list, lump, fly
 	rec.Rise = nil
+end
+
+-- health came back before the cubes that were picked had gone: the last n of them stay (or one would fall out of a whole wall)
+local function stay(rec, n)
+	for _ = 1, min(n, #rec.Leaving) do
+		local i = table.remove(rec.Leaving)
+		rec.Present[i] = true
+		rec.Count += 1
+		rec.Changed = true
+		Draw.Back(rec, i)
+	end
 end
 
 -- the cubes that were picked a tick ago go now
@@ -242,7 +254,7 @@ local function leave(rec, seen)
 	local fly = seen and rec.Fly or 0
 	local sx, sy, sz = 0, 0, 0
 	for q, i in ipairs(list) do
-		if flies(q, n, fly) and Movers.Count() < quality.Moving then
+		if flies(q, list.N, fly) and Movers.Count() < quality.Moving then
 			throw(rec, i, rec.Lump, rand:NextNumber() * BR.Tick * 0.6)
 		else
 			local o = Draw.Lift(rec, i)
@@ -345,13 +357,16 @@ local function tick(rec): boolean
 	local seen = onScreen(rec)
 	local dt = math.clamp(clock - rec.TickAt, BR.Tick, BR.Longest) -- (its turn comes later when there is a lot to do)
 	rec.TickAt = clock
-	if rec.Leaving then leave(rec, seen) end
+	local want = wanted(rec, health(rec))
+	if rec.Leaving then
+		stay(rec, max(0, want - rec.Count - rec.Flying))
+		leave(rec, seen)
+	end
 	local lit = rec.Lit
 	while lit[1] and lit[1][2] <= clock do -- what landed has stopped glowing: part of its stone from now on
 		local i = table.remove(lit, 1)[1]
 		if rec.Present[i] and not rec.Crooked[i] then Draw.Back(rec, i) end
 	end
-	local want = wanted(rec, health(rec))
 	local over = rec.Count + rec.Flying - want
 	if over > 0 and rec.Flying > 0 then over -= Movers.Recall(rec, over) end
 	if over > 0 then

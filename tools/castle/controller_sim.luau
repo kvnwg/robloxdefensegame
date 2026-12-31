@@ -710,6 +710,18 @@ if mine() then
 		W:Run(math.random() * 0.7)
 		if k % 3 == 0 then right(W, e, "turned round " .. k, true) end
 	end
+	-- health back just when cubes are picked but haven't gone yet: they stay, none falls out of a whole wall
+	for k = 1, 12 do
+		e:SetAttribute("Health", 1000)
+		until_(W, 8, function() return atRest(W) and W.Movers.Count() == 0 end)
+		hurt(e, 0.9 - k * 0.02, k)
+		until_(W, 1, function() return W.Recs[e].Leaving ~= nil end)
+		local picked, there = #(W.Recs[e].Leaving or {}), W.Recs[e].Count
+		e:SetAttribute("Health", 1000)
+		until_(W, 0.5, function() return W.Recs[e].Leaving == nil end)
+		check(picked > 0 and W.Recs[e].Count >= there + picked, ("back in time %d: %d picked, %d of them stay"):format(k, picked, W.Recs[e].Count - there))
+		right(W, e, "back in time " .. k, true)
+	end
 	hurt(e, 0.4, 1)
 	W:Run(4)
 	local rec = W.Recs[e]

@@ -11,6 +11,8 @@ local rgb = Color3.fromRGB
 local GOLD = { rgb(230, 179, 72), rgb(216, 164, 58) }
 local BOARDS = { rgb(176, 128, 78), rgb(161, 115, 67), rgb(188, 139, 87), rgb(168, 121, 72) }
 local DARK_WOOD = { rgb(112, 76, 43), rgb(100, 67, 37) }
+-- A ladder's rails and rungs, so that it reads on a small screen: pine where the woodwork is dark, dark rails where it isn't
+local PINE_LADDER, DARK_LADDER = { rgb(214, 158, 92), rgb(246, 212, 152) }, { rgb(104, 70, 40), rgb(238, 200, 136) }
 
 return {
 	Tag = "CastlePart", -- CollectionService tag of a Model to draw; its PrimaryPart is the part's box
@@ -70,7 +72,7 @@ return {
 	RoleOf = {
 		Merlon = "Wall", Cap = "Trim", Frame = "Trim", Key = "Trim", Corbel = "Trim", Cornice = "Trim", Base = "Trim", Quoin = "Trim",
 		Post = "Trim", Deck = "Floor", FloorEdge = "Trim", Rail = "InnerBand", Beam = "InnerBand", Patch = "Wall", InnerTile = "InnerLow",
-		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice", Ladder = "InnerBand",
+		RoofEdge = "Roof", Eave = "Beam", Fill = "Base", Hood = "Trim", String = "Cornice",
 	},
 	Material = { Default = "SmoothPlastic", Window = "Neon" },
 	Styles = {
@@ -85,7 +87,7 @@ return {
 			Leaf = { rgb(104, 156, 72), rgb(88, 138, 60) }, Flower = { rgb(232, 88, 96), rgb(248, 200, 88), rgb(240, 240, 232) },
 			Floor = BOARDS, FloorEdge = DARK_WOOD,
 			Inner = { rgb(243, 226, 194), rgb(238, 220, 187) },
-			InnerLow = { rgb(178, 127, 76), rgb(165, 116, 67), rgb(189, 138, 85) }, InnerBand = DARK_WOOD,
+			InnerLow = { rgb(178, 127, 76), rgb(165, 116, 67), rgb(189, 138, 85) }, InnerBand = DARK_WOOD, Ladder = PINE_LADDER,
 			Fill = { rgb(142, 100, 58), rgb(130, 90, 51) },
 			Roof = { rgb(208, 110, 61), rgb(194, 99, 53), rgb(222, 128, 76) }, RoofEdge = { rgb(150, 72, 38), rgb(140, 66, 34) },
 			Finial = GOLD, Window = { rgb(255, 208, 120), rgb(255, 199, 106) },
@@ -98,7 +100,7 @@ return {
 			Cloth = { rgb(58, 108, 182), rgb(50, 96, 166) }, ClothTrim = GOLD,
 			Floor = BOARDS, FloorEdge = { rgb(158, 154, 146), rgb(145, 141, 134), rgb(170, 165, 156) },
 			Inner = { rgb(236, 225, 201), rgb(231, 219, 194) },
-			InnerLow = { rgb(146, 102, 61), rgb(134, 93, 54), rgb(157, 111, 68) }, InnerBand = DARK_WOOD,
+			InnerLow = { rgb(146, 102, 61), rgb(134, 93, 54), rgb(157, 111, 68) }, InnerBand = DARK_WOOD, Ladder = PINE_LADDER,
 			Fill = { rgb(134, 129, 122), rgb(121, 116, 109) },
 			Roof = { rgb(68, 119, 190), rgb(60, 107, 174), rgb(86, 138, 206) }, RoofEdge = { rgb(42, 79, 134), rgb(38, 72, 123) },
 			Eave = DARK_WOOD, Finial = GOLD, Window = { rgb(255, 212, 128), rgb(255, 203, 112) },
@@ -115,7 +117,7 @@ return {
 			Deck = { rgb(224, 190, 136), rgb(214, 178, 122), rgb(232, 200, 148) },
 			Inner = { rgb(247, 226, 186), rgb(243, 220, 178) },
 			InnerLow = { rgb(44, 142, 142), rgb(38, 126, 128) }, InnerTile = { rgb(246, 234, 206), rgb(240, 226, 194) },
-			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) },
+			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) }, Ladder = DARK_LADDER,
 			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
 			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
 			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(255, 201, 112), rgb(255, 191, 98) },
@@ -129,7 +131,7 @@ return {
 			Floor = { rgb(244, 240, 231), rgb(236, 230, 219) }, FloorEdge = GOLD, FloorTile = { rgb(214, 128, 144), rgb(204, 116, 133) },
 			Deck = { rgb(226, 219, 206), rgb(216, 208, 194), rgb(234, 228, 216) },
 			Inner = { rgb(238, 178, 186), rgb(234, 171, 180) },
-			InnerLow = { rgb(248, 244, 236), rgb(240, 235, 225) }, InnerBand = GOLD, Beam = { rgb(250, 246, 239), rgb(242, 237, 228) },
+			InnerLow = { rgb(248, 244, 236), rgb(240, 235, 225) }, InnerBand = GOLD, Ladder = DARK_LADDER, Beam = { rgb(250, 246, 239), rgb(242, 237, 228) },
 			Fill = { rgb(204, 196, 184), rgb(190, 182, 170) },
 			Roof = { rgb(224, 94, 118), rgb(208, 82, 106), rgb(238, 116, 138) }, RoofEdge = GOLD,
 			Eave = GOLD, Finial = GOLD, Window = { rgb(255, 220, 146), rgb(255, 212, 130) },
