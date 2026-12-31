@@ -1,0 +1,211 @@
+-- Combos: what makes the turrets work together (user request 2026-12-31: "i want them to compliment eachother and have interesting
+-- things ... but it has to make sense"; the plan: docs/design-review/castle/COMBOS.md). Works only with GameConfig.Combos = true;
+-- without it nothing here is read by the fight. Server: Services.Combos. Clients: Controllers.TurretFx.Coats.
+--   * A monster wears one coat at a time (Coats). Who brings a coat gets nothing for it; who sets it off gets an extra hit.
+--   * Every extra hit is paid from the turret's combo purse (Purse), so all combos together have a hard top.
+--   * No combo holds, slows or moves a monster: that is Grit's (Data.Grit).
+local Combos = {}
+
+---------------------------------------------------------------- the coats
+-- Seconds one lasts. Burning and Wet are the engine's own fire and water (TurretActs Burn, Soak: they last as long as the act says);
+-- Seconds is for those that come from a plain hit of that kind.
+Combos.Coats = {
+	Burning = { Seconds = 3 },
+	Wet = { Seconds = 5 },
+	Frosted = { Seconds = 6 },
+	Iced = { Seconds = 6 },    -- frosted while it was wet: frozen through, its shards fly farther
+	Tarred = { Seconds = 6 },
+}
+
+-- What a hit is, by its kind (opts.Kind, as in Data.TurretActRules Kinds)
+Combos.Kinds = { Fire = "Fire", Snow = "Cold", Ice = "Cold", Water = "Water", Lightning = "Lightning", Wind = "Wind" }
+
+---------------------------------------------------------------- the purse
+-- A turret earns Rate seconds of its DPS for every second of DPS it does by itself, for each combo that worked for it in the last
+-- Window seconds (one at least, so that the first one has something to spend; Most at most). So one combo is never worth more than
+-- 1.3 times the turret, and all of them together never more than 1.6 times. A pilot (up to 2.25 times) doesn't make it more.
+Combos.Purse = {
+	Rate = 0.3, Most = 2, Window = 10,
+	Hold = 3, HoldBank = 0.3,  -- seconds it holds: Hold, or this share of what the turret itself can save up (Act.Bank), if that is more
+	Start = 0.5,               -- seconds in it when the turret is placed
+	Least = 0.04,              -- with less than this in it a hit is a normal hit, and the coat stays on
+}
+
+---------------------------------------------------------------- what sets them off
+-- Part = the extra hit, as a share of the hit that set it off; Spend = the most of its purse one of them takes (so that a log that
+-- breaks ten of them in a row breaks the tenth one too)
+Combos.SetOff = {
+	-- heavy on ice: shards hit everybody round it (nobody there: it takes them itself)
+	Shards = { Part = 0.5, Radius = 6, IcedRadius = 11, Spend = 0.3 },
+	-- fire on tar: it flares up, over everybody round it; whoever is tarred as well flares up too, Chain of them at most. Tar comes seldom, so
+	-- it takes nearly all there is in the purse; Now = this share at once, the rest burns Over seconds
+	Flare = { Part = 1, Radius = 6, Now = 0.5, Over = 3, Spend = 0.85, Chain = 10 },
+	-- wind on fire: it blows on to the next To behind it
+	Gust = { Part = 0.6, To = 2, Radius = 11, Over = 3, Spend = 0.4 },
+	-- lightning on wet: the hit once more on top
+	Bolt = { Part = 1, Spend = 0.6 },
+	-- food beside somebody else's fire goes off at once: this much on top (the acts that have food: t:FireAt, t:Cooked). Reach = studs from
+	-- the fire, Hands = from the potato to who holds it; Rattle = seconds from kernel to kernel, Fuse = of an egg
+	Food = { Part = 0.5, Reach = 6, Spend = 0.5, Hands = 1, Rattle = 0.05, Fuse = 0.15 },
+	-- a thrown monster takes its coat along: whoever is near where it lands gets it too (a fire: Seconds of the thrower's DPS each)
+	Carry = { Radius = 5, To = 4, Seconds = 0.35, Over = 3, Spend = 0.5 },
+}
+Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it can catch fire
+
+---------------------------------------------------------------- the turrets
+-- Goes  = what it is, for the special rooms (part 2 of the plan): Eats, Solid, Light, Metal, Sky
+-- Hits  = what its hits are besides their own kind: "Heavy" (breaks ice) or "Wind" (blows fire on); a table: only its hits of that kind
+-- Break = how the ice breaks under it (Combos.Breaks)
+-- Food  = it throws food: goes off beside a fire.  Throws = monsters it throws take their coat along
+local E, S, L, M, Y = "Eats", "Solid", "Light", "Metal", "Sky"
+Combos.Turrets = {
+	-- Common
+	TubeMan = { Goes = { L }, Hits = "Wind" },
+	RockGoat = { Goes = { E, S }, Hits = "Heavy", Break = "Chip" },
+	SpringGlove = { Goes = { S }, Throws = true },
+	GiantToaster = { Goes = { M } },
+	Mousetrap = { Goes = { E, M }, Hits = "Heavy", Break = "Split" },
+	-- Uncommon
+	LogRoller = { Goes = { S }, Hits = "Heavy", Break = "Row" },
+	PopcornPot = { Goes = { S, L }, Food = true },
+	BananaMonkey = { Goes = { E } },
+	GiantYoYo = { Goes = { S }, Hits = "Heavy", Break = "Chip" },
+	ChickenCoop = { Goes = { E }, Food = true },
+	-- Rare
+	SnowballRoller = { Goes = {} },
+	TheFisherman = { Goes = { E }, Hits = "Heavy", Break = "Ring", Throws = true },
+	JackInTheBox = { Goes = { M } },
+	PaintPopper = { Goes = { L } },
+	HornetHive = { Goes = { E } },
+	-- Epic
+	JunkCannon = { Goes = { M, S }, Hits = "Heavy", Break = "Chip" },
+	GardenGnomes = { Goes = { E }, Hits = { Pot = "Heavy" }, Break = "Chip" },
+	HotPotato = { Goes = { E }, Food = true },
+	FrogKing = { Goes = { E }, Hits = { Flop = "Heavy" }, Break = "Ring" },
+	MonsterFlinger = { Goes = { E }, Hits = "Heavy", Break = "Ring", Throws = true },
+	HumanCannonball = { Goes = { M }, Hits = "Heavy", Break = "Ring" },
+	-- Legendary
+	DiscoBall = { Goes = { M } },
+	GiantCat = { Goes = { E }, Hits = { Flop = "Heavy" }, Break = "Ring" },
+	BabyVolcano = { Goes = {} },
+	HungryChest = { Goes = { E, M } },
+	PinballCannon = { Goes = { M, S }, Hits = "Heavy", Break = "Chip" },
+	PartyCake = { Goes = { E } },
+	-- Mythic
+	DiceThrower = { Goes = { S }, Hits = "Heavy", Break = "Chip" },
+	WantedPoster = { Goes = { M } },
+	GenieLamp = { Goes = { Y, M }, Hits = "Heavy", Break = "Ring" },
+	GiantBathtub = { Goes = { M } },
+	ShrinkLamp = { Goes = { Y } },
+	GraveDigger = { Goes = { S }, Hits = "Heavy", Break = "Split" },
+	-- Divine
+	CastleGiant = { Goes = { S }, Hits = "Heavy", Break = "Ring" },
+	GhostTrain = { Goes = { S, M }, Hits = "Heavy", Break = "Row" },
+	SnowGlobe = { Goes = { L } },
+	TwoDoors = { Goes = { E }, Throws = true },
+	HauntedOrgan = { Goes = { L } },
+	TornadoJar = { Goes = { L }, Hits = "Wind" },
+	-- Celestial
+	DragonEgg = { Goes = { S, E } },
+	ChessMaster = { Goes = { S }, Hits = "Heavy", Break = "Split" },
+	RewindClock = { Goes = { M } },
+	WeatherJar = { Goes = { L, Y } },
+	PopUpBook = { Goes = { L }, Hits = "Heavy", Break = "Split" },
+	-- Cosmic
+	MoonWinch = { Goes = { Y }, Hits = "Heavy", Break = "Ring" },
+	LandWhale = { Goes = { E }, Hits = "Heavy", Break = "Ring" },
+	Copycat = { Goes = {}, Copies = true }, -- (what serves the one it copies serves it too)
+	FlyingSaucer = { Goes = { Y, M }, Hits = { Drop = "Heavy" }, Break = "Ring", Throws = true },
+	StarBear = { Goes = { Y, E }, Hits = "Heavy", Break = "Ring" },
+	-- Infinite
+	TheCursor = { Goes = { M }, Hits = "Heavy", Break = "Split" },
+	PocketBlackHole = { Goes = { Y } },
+	Playtime = { Goes = { Y }, Hits = "Heavy", Break = "Ring" },
+	InstantReplay = { Goes = { Y } },
+	BossOnALeash = { Goes = { E, M }, Hits = "Heavy", Break = "Ring" },
+}
+
+---------------------------------------------------------------- how it looks (Controllers.TurretFx.Coats, SetOffs)
+local function rgb(r: number, g: number, b: number) return Color3.fromRGB(r, g, b) end
+local SNOW, ICE, DEEP = rgb(246, 251, 255), rgb(178, 224, 255), rgb(92, 176, 246)
+local TAR, GOO, GLEAM = rgb(26, 21, 28), rgb(44, 34, 46), rgb(116, 102, 128)
+local WATER = rgb(92, 172, 250)
+
+Combos.Draw = {
+	Near = { Desktop = 26, Phone = 14, Low = 8 }, -- so many of the nearest wear cubes, the others only the colour
+	Radius = 110,     -- studs from the camera: farther ones only the colour
+	Every = 0.25,     -- seconds between two looks at who is nearest
+	Pieces = { Desktop = 90, Phone = 50, Low = 24 }, -- loose cubes of set-offs in the air at once (SetOffs)
+	PerFrame = 6,     -- coats put on or changed in a frame (half with Settings > Performance)
+	Widest = 0.95,    -- half the width of a slab at most, x the monster's size (horns and ears make a head wider than it is)
+}
+
+-- One look: Tint and Mix = its colours go that far towards this one (Whole: its face too, else heads baked in one piece keep theirs);
+-- Puff = a small burst when it is put on. Cubes: On = "Head" (without one: the body) or "Body"; At = where on it (-1 to 1 of half its
+-- size: right, up, back), Off = and so far from there, Size, both x the monster's size; Wide, Long = and that share of its width and
+-- depth; Turn in degrees; Clear = see-through, Glow, Shine; Fine = not with Settings > Performance.
+Combos.Looks = {
+	-- snow lies on it in two steps, slides over one eye and hangs from it in icicles
+	Frosted = { Tint = rgb(160, 212, 255), Mix = 0.74, Puff = "Cloud", PuffColour = SNOW, Cubes = {
+		{ On = "Head", At = { 0, 1, 0 }, Off = { 0, 0.06, 0 }, Size = { 0.14, 0.32, 0.14 }, Wide = 1, Long = 1, Colour = SNOW },
+		{ On = "Head", At = { 0.2, 1, 0.15 }, Off = { 0, 0.32, 0 }, Size = { 0, 0.26, 0 }, Wide = 0.6, Long = 0.6, Colour = SNOW },
+		{ On = "Head", At = { -0.62, 0.72, -1 }, Off = { 0, 0, -0.03 }, Size = { 0.42, 0.42, 0.16 }, Colour = SNOW },
+		{ On = "Head", At = { 1, 0.45, -0.35 }, Off = { 0.02, 0, 0 }, Size = { 0.18, 0.62, 0.18 }, Colour = DEEP, Fine = true },
+		{ On = "Body", At = { -0.85, 1, 0 }, Off = { 0, 0.03, 0 }, Size = { 0.5, 0.26, 0.1 }, Long = 0.85, Colour = SNOW },
+		{ On = "Body", At = { 0.45, -0.75, -1 }, Off = { 0, 0, -0.06 }, Size = { 0.2, 0.7, 0.2 }, Colour = DEEP },
+		{ On = "Body", At = { -0.1, -0.7, -1 }, Off = { 0, 0, -0.05 }, Size = { 0.16, 0.44, 0.16 }, Colour = DEEP, Fine = true },
+	} },
+	-- frozen through: its body stands in a block of ice with broken corners, a crown of ice on its head
+	Iced = { Tint = rgb(118, 190, 252), Mix = 0.8, Whole = true, Puff = "Cloud", PuffColour = ICE, Cubes = {
+		{ On = "Body", At = { 0, -0.1, 0 }, Off = { 0, 0, 0 }, Size = { 0.62, 1.3, 0.62 }, Wide = 1, Long = 1, Colour = ICE, Clear = 0.42 },
+		{ On = "Body", At = { -1, -0.8, -0.8 }, Off = { -0.12, -0.1, -0.12 }, Size = { 0.7, 0.8, 0.7 }, Colour = DEEP, Clear = 0.15 },
+		{ On = "Body", At = { 1, 0.7, 0.5 }, Off = { 0.14, 0, 0 }, Size = { 0.6, 0.9, 0.8 }, Colour = DEEP, Clear = 0.15 },
+		{ On = "Head", At = { 0, 1, 0 }, Off = { 0, 0.1, 0 }, Size = { 0.2, 0.34, 0.2 }, Wide = 1, Long = 1, Colour = SNOW },
+		{ On = "Head", At = { -0.35, 1, 0.05 }, Off = { 0, 0.42, 0 }, Size = { 0.6, 0.5, 0.6 }, Colour = ICE },
+		{ On = "Head", At = { 0.5, 1, 0.3 }, Off = { 0, 0.36, 0 }, Size = { 0.42, 0.34, 0.42 }, Colour = DEEP, Fine = true },
+		{ On = "Head", At = { -0.4, 1, 0.1 }, Off = { 0, 0.78, 0 }, Size = { 0.32, 0.32, 0.32 }, Colour = DEEP, Fine = true },
+	} },
+	-- a bucket of it over the head: it runs down in strings
+	Tarred = { Tint = TAR, Mix = 0.84, Puff = "Cloud", PuffColour = GOO, Cubes = {
+		{ On = "Head", At = { 0, 1, 0 }, Off = { 0, 0.05, 0 }, Size = { 0.16, 0.34, 0.16 }, Wide = 1, Long = 1, Colour = TAR, Shine = 0.12 },
+		{ On = "Head", At = { 0.72, 0.5, -1 }, Off = { 0, 0, -0.05 }, Size = { 0.3, 0.85, 0.16 }, Colour = TAR, Shine = 0.12 },
+		{ On = "Head", At = { -0.45, 0.72, -1 }, Off = { 0, 0, -0.05 }, Size = { 0.24, 0.46, 0.14 }, Colour = TAR, Shine = 0.12 },
+		{ On = "Head", At = { -0.35, 1, -0.3 }, Off = { 0, 0.23, 0 }, Size = { 0.46, 0.05, 0.2 }, Colour = GLEAM, Shine = 0.2, Fine = true },
+		{ On = "Body", At = { 0, -1, 0 }, Off = { 0, 0, 0 }, Size = { 0.16, 0.34, 0.16 }, Wide = 1, Long = 1, Colour = TAR, Shine = 0.12 },
+		{ On = "Body", At = { 0.5, -1, -1 }, Off = { 0, -0.32, -0.02 }, Size = { 0.28, 0.6, 0.16 }, Colour = GOO, Shine = 0.12 },
+		{ On = "Body", At = { -0.4, -1, -1 }, Off = { 0, -0.22, -0.02 }, Size = { 0.2, 0.36, 0.16 }, Colour = GOO, Shine = 0.12, Fine = true },
+	} },
+	-- soaked: dark, and it drips from its chin and its coat
+	Wet = { Tint = rgb(24, 84, 190), Mix = 0.46, Puff = "Spark", PuffColour = WATER, Cubes = {
+		{ On = "Head", At = { 0.62, -1, -1 }, Off = { 0, -0.12, 0 }, Size = { 0.2, 0.46, 0.2 }, Colour = WATER, Clear = 0.15 },
+		{ On = "Head", At = { -0.8, -1, -0.7 }, Off = { 0, -0.08, 0 }, Size = { 0.16, 0.32, 0.16 }, Colour = WATER, Clear = 0.15, Fine = true },
+		{ On = "Head", At = { -0.3, 1, -1 }, Off = { 0, -0.2, -0.03 }, Size = { 0.24, 0.56, 0.1 }, Colour = WATER, Clear = 0.15 },
+		{ On = "Body", At = { -0.55, -1, -1 }, Off = { 0, -0.16, 0 }, Size = { 0.2, 0.5, 0.2 }, Colour = WATER, Clear = 0.15 },
+		{ On = "Body", At = { 0.8, -1, -0.4 }, Off = { 0, -0.1, 0 }, Size = { 0.16, 0.34, 0.16 }, Colour = WATER, Clear = 0.15, Fine = true },
+	} },
+	-- charred, fire all over its head: tongues of different height, none in the middle, and one on its shoulder (its fire: TurretFx.Held)
+	Burning = { Tint = rgb(52, 20, 12), Mix = 0.58, Cubes = {
+		{ On = "Head", At = { -0.55, 1, 0.15 }, Off = { 0, 0.42, 0 }, Size = { 0.62, 1, 0.66 }, Turn = { 0, 14, 5 }, Colour = rgb(255, 98, 26), Glow = true },
+		{ On = "Head", At = { -0.6, 1, 0.1 }, Off = { -0.06, 1.12, 0 }, Size = { 0.34, 0.66, 0.36 }, Turn = { 0, 40, 10 }, Colour = rgb(255, 196, 66), Glow = true },
+		{ On = "Head", At = { 0.35, 1, -0.35 }, Off = { 0, 0.2, 0 }, Size = { 0.6, 0.62, 0.56 }, Turn = { 4, -20, -6 }, Colour = rgb(255, 142, 34), Glow = true },
+		{ On = "Head", At = { 0.45, 1, -0.3 }, Off = { 0.05, 0.62, 0 }, Size = { 0.28, 0.4, 0.28 }, Turn = { 0, 30, -14 }, Colour = rgb(255, 222, 92), Glow = true, Fine = true },
+		{ On = "Head", At = { 0.8, 0.4, 0.6 }, Off = { 0.08, 0.1, 0 }, Size = { 0.4, 0.7, 0.4 }, Turn = { 0, 10, -12 }, Colour = rgb(255, 84, 22), Glow = true, Fine = true },
+		{ On = "Body", At = { -1, 1, 0 }, Off = { -0.05, 0.14, 0 }, Size = { 0.42, 0.5, 0.42 }, Colour = rgb(255, 104, 28), Glow = true },
+	} },
+}
+
+Combos.Colours = { -- of what sets them off
+	Snow = SNOW, Ice = { ICE, DEEP, rgb(214, 240, 255) },
+	Fire = { rgb(255, 226, 96), rgb(255, 150, 38), rgb(255, 84, 24) }, Soot = rgb(36, 28, 32),
+	Bolt = rgb(150, 240, 255), Steam = rgb(240, 244, 248),
+}
+
+-- what one of a turret's hits is besides its own kind: "Heavy", "Wind" or nil
+function Combos.HitOf(id: string, kind: string?): string?
+	local T = Combos.Turrets[id]
+	local hits = T and T.Hits
+	if type(hits) == "table" then return hits[kind or ""] end
+	return hits
+end
+
+return Combos

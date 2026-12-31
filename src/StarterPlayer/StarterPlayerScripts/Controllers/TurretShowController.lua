@@ -4,7 +4,8 @@
 --   * Moments: Remotes.TurretShow brings batches of { ShowId, name, args... }; the show's On[name](s, args...) plays it.
 --   * States: attributes Act_<Name> on the placed model -> s.State.<Name> and the show's OnSet[Name](s, value).
 --   * One loop: every show's Step(s, dt, now), the poses, everything in the air, and one BulkMoveTo for all of it.
---   * Held monsters (dancing, slipping, gone): TurretFx.Held.
+--   * Held monsters (dancing, slipping, gone): TurretFx.Held. Coats on them (ice, tar, ...): TurretFx.Coats; what sets those off comes as the
+--     message Combo of the turret that did it, for every turret alike: TurretFx.SetOffs.
 --   * Many shows at once keep to one budget of parts moved in a frame: TurretFx.Director says who is posed when; TurretFx.Eye what can be seen.
 --   * The turret you pilot (Controllers.PilotKit): its messages go to s.Pilot(name, args...) first; true = its pilot has shown that already.
 --   * A turret that becomes another one (the Copycat): TurretFx.Copies builds that one here, and its show plays as well.
@@ -20,6 +21,8 @@ local Stage = require(script.Parent.TurretFx.Stage)
 local Pools = require(script.Parent.TurretFx.Pools)
 local Actors = require(script.Parent.TurretFx.Actors)
 local Held = require(script.Parent.TurretFx.Held)
+local Coats = require(script.Parent.TurretFx.Coats)
+local SetOffs = require(script.Parent.TurretFx.SetOffs)
 local Pets = require(script.Parent.TurretFx.Pets)
 local Copies = require(script.Parent.TurretFx.Copies)
 local Lens = require(script.Parent.TurretFx.Lens)
@@ -96,6 +99,11 @@ end
 function TurretShowController.Read(at: number, list)
 	for _, msg in ipairs(list) do
 		local s = byId[msg[1]]
+		if s and msg[2] == "Combo" then -- (what it set off together with others: the same for every turret)
+			s.At = at
+			run("Combo", s, SetOffs.Play, s, table.unpack(msg, 3))
+			continue
+		end
 		local fn = s and s.Show.On and s.Show.On[msg[2]]
 		if fn then
 			s.At = at
@@ -150,7 +158,7 @@ function TurretShowController.Step(dt: number)
 	Pets.Step(parts, cframes)
 	local n = #parts
 	Replay.Step(now, byModel, parts, cframes)
-	Director.Other(#parts - n)
+	Director.Other(#parts - n + Coats.Count())
 	Lens.Step(now)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)

@@ -1,8 +1,11 @@
 -- Hot Potato (Shared.Turrets.HotPotato): throws a ticking potato into the crowd. Whoever catches it burns his fingers and throws it to
 -- the nearest one that hasn't had it; every throw makes the bang stronger and wider. After Throws of them it goes off where it is.
+-- One that somebody else set on fire (t:FireAt, only with GameConfig.Combos) can't throw it on: it goes off in its hands, as wide as it gets.
 -- Shows: Toss(potato number, monster or false, where, seconds till it leaves the mitt, seconds in the air);
 --   Pass(potato number, monster or false, where, seconds in the air, throws so far); Bang(potato number, where, studs, throws).
-local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local ActAim = require(Shared.Util.ActAim)
+local HOT = require(Shared.Data.Combos).SetOff.Food
 local V3 = Vector3.new
 local HotPotato = {}
 
@@ -54,7 +57,14 @@ function HotPotato.Step(t, now)
 				if p.M then
 					p.Air, p.At, p.Next = false, p.M.Position, now + A.Keep
 					p.Had[p.M] = true
+					local fire = t:FireAt(p.At, HOT.Hands)
 					t:Hurt(p.M, p.Shot.Total * A.Burn, { Shot = p.Shot, Kind = "Fire" })
+					if fire then
+						p.N = A.Throws
+						table.remove(t.Spuds, i)
+						t:Cooked(fire, p.At, A.Bang + A.Wider * p.N, p.Shot.Left)
+						bang(t, p)
+					end
 				else -- nobody there: it goes off where it lies
 					table.remove(t.Spuds, i)
 					bang(t, p)

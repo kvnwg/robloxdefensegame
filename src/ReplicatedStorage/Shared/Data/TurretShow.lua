@@ -81,7 +81,8 @@ return {
 	-- What the server writes on a monster (docs/design-review/castle/TURRET-BUILD.md, "Show messages"). The only place these
 	-- names are written on the client.
 	Attr = { Kind = "HoldKind", Until = "HoldUntil", Shrug = "ShrugAt", Burn = "BurnUntil", Soak = "SoakUntil",
-		Tiny = "TinyUntil", TinyTo = "TinyTo" }, -- (shrunk until then, to this share of its size)
+		Tiny = "TinyUntil", TinyTo = "TinyTo", -- (shrunk until then, to this share of its size)
+		Coat = "Coat" }, -- ("Frosted 1234.5": what it wears, until when; Services.Combos)
 
 	-- Shrunk monsters (Controllers.TurretFx.Tiny)
 	Tiny = {

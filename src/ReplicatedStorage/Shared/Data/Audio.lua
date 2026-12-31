@@ -556,6 +556,15 @@ Audio.Sfx = {
 	PetShake      = { Id = id(9116785204), Volume = 0.5, Speed = 1.7, Gap = 0.5 },                                   -- ratchet clicks, fast: collar and chain when it shakes itself
 	PetNew        = { Id = id(15675043410), Volume = 0.6, Gap = 1 },                                                 -- Roblox_UI_Tonal_Stinger: a new boss on the leash
 
+	-- combos (Controllers.TurretFx.SetOffs)
+	ComboIce      = { Id = id(140692325552736), Volume = 0.6, Speed = 1.05, Pitch = 0.1, Gap = 0.07, Pool = 4 },     -- WX_Ice_Crack_02: a frosted one breaks
+	ComboIceBig   = { Id = id(118987440163311), Volume = 0.6, Speed = 0.85, Pitch = 0.08, Gap = 0.12, Layer = "ComboIce", Pool = 3 }, -- glass_shatter_01, low: a row of them
+	ComboFlare    = { Id = id(12222065), Volume = 0.5, Speed = 0.62, Pitch = 0.08, Gap = 0.1, Pool = 3 },            -- launching rocket, slowed: tar goes up in flames
+	ComboGust     = { Id = id(12222065), Volume = 0.2, Speed = 1.35, Pitch = 0.1, Gap = 0.2 },                       -- launching rocket, quick: the fire jumps over
+	ComboFood     = { Id = id(12222065), Volume = 0.4, Speed = 0.95, Pitch = 0.1, Gap = 0.12 },                      -- launching rocket: dinner is burning
+	ComboBolt     = { Id = id(9114277757), Volume = 0.55, Speed = 0.95, Pitch = 0.1, Gap = 0.1 },                    -- Electric Zaps 12 (PSE): wet and struck
+	ComboSteam    = { Id = id(9125640290), Volume = 0.35, Speed = 1.9, Pitch = 0.12, Gap = 0.12 },                   -- Magic Poofs (PSE), fast: pssst
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot

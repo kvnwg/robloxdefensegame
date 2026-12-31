@@ -1663,6 +1663,14 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### Turrets that work together (2026-12-31, `GameConfig.Combos`)
+Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.NewTurrets = true`, `GameConfig.Combos = true`; both back afterwards.
+1. Snowball Roller beside a Log Roller: monsters turn white, the log breaks the ice in a row. With a Rock Goat, Yo-Yo or Mousetrap it breaks another way each time.
+2. Giant Toaster beside a Popcorn Pot, a Chicken Coop, a Tube Man: food beside a burning monster goes off at once; the slap carries the fire on.
+3. A coat goes back to its colour after a white hit flash, an elite keeps its mark, the red alert glow (0:30 left) still shows through walls.
+4. 300 monsters, half of them coated: frame time and part count, desktop, phone and Performance, with the switch on and off. This is the number we need first.
+5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
+
 ### Castle step 3: all shapes in cubes (2026-12-31, D39)
 Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, `Castle.Plain = false`; both back afterwards.
 1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
