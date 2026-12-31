@@ -489,6 +489,41 @@ function Brains.FrogKing(W, obj, how, rng)
 	end
 end
 
+-- a flail: a small circle in the middle of them, about as quick as it swings by itself, and home when they stand in between or it runs down
+function Brains.GiantYoYo(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local look, cx, cz, since, letAt, wide, quick = 0, nil, nil, 0, 0, 5, 5
+	local down = false
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, F = t.A.Pilot, t.Fling
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.7)
+			local bx, bz = thick(t:Seen(), 9)
+			if bx then
+				bx, bz = bx - t.Foot.X, bz - t.Foot.Z
+				if not perfect then bx, bz = bx + 5 * (rng:NextNumber() - 0.5), bz + 5 * (rng:NextNumber() - 0.5) end
+				local k = cx and (perfect and 0.4 or 0.5) or 1
+				cx, cz = (cx or 0) + (bx - (cx or 0)) * k, (cz or 0) + (bz - (cz or 0)) * k
+			end
+		end
+		if not cx then return nil end
+		if not down and not F and now >= since then
+			down, since = true, now
+			letAt = nil
+			wide, quick = perfect and 5 or 2.5 + 2.5 * rng:NextNumber(), perfect and 5.6 or 3.8 + 2.6 * rng:NextNumber()
+		elseif down and F and not F.Home and now > F.From then
+			letAt = letAt or now + (perfect and P.Last - 0.35 or 2 + 3.4 * rng:NextNumber())
+			if now >= letAt or now > F.From + P.Last - 1.2 and perfect and #t:Along(F.At, F.Foot, 7) >= P.Full then down, since = false, now + (perfect and 0.05 or 0.35) end
+		elseif down and F and F.Home then
+			down, since = false, now + (perfect and 0.05 or 0.5)
+		end
+		local a = now * quick
+		return { X = cx + math.cos(a) * wide, Y = cz + math.sin(a) * wide, Down = down }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

@@ -97,6 +97,37 @@ function PilotMath.Heat(flame: number, heat: number, on: boolean, dt: number, H)
 	return flame, heat
 end
 
+-- Something on a string: s = { X, Z, VX, VZ } hangs on the point x, z. W = { Pull, Drag (how hard and how loosely), Max (studs a second) }. Moved round and
+-- round, the point swings it wider and wider. hit as in Roll: off a wall it bounces. Returns true when it did.
+function PilotMath.Whirl(s, x: number, z: number, dt: number, W, hit): boolean
+	local met = false
+	for _ = 1, math.max(math.ceil(dt * 60 - 0.01), 1) do
+		local h = math.min(dt, 1 / 60)
+		dt -= h
+		s.VX += ((x - s.X) * W.Pull - s.VX * W.Drag) * h
+		s.VZ += ((z - s.Z) * W.Pull - s.VZ * W.Drag) * h
+		local v = math.sqrt(s.VX * s.VX + s.VZ * s.VZ)
+		if v > W.Max then s.VX, s.VZ, v = s.VX * W.Max / v, s.VZ * W.Max / v, W.Max end
+		if v > 0.01 then
+			local d, nx, nz
+			if hit then d, nx, nz = hit(s.X, s.Z, s.VX / v, s.VZ / v, v * h) end
+			local on = d and math.max(d - 0.02, 0) or v * h
+			s.X += s.VX / v * on
+			s.Z += s.VZ / v * on
+			if d then
+				local into = s.VX * nx + s.VZ * nz
+				if into < 0 then
+					s.VX -= 1.5 * into * nx
+					s.VZ -= 1.5 * into * nz
+					met = met or into < -8
+				end
+			end
+		end
+		if dt <= 1e-6 then break end
+	end
+	return met
+end
+
 -- Skill after something that went `well` (0 to 1) and counts `weight` (0 to 1).
 function PilotMath.Score(skill: number, well: number, weight: number): number
 	return math.clamp(skill + (math.clamp(well, 0, 1) - skill) * math.clamp(weight, 0, 1), 0, 1)

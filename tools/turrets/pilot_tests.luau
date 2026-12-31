@@ -1321,6 +1321,92 @@ if table.find(WAYS, "BananaMonkey") then
 	ok(not act.Surf and #all("Toss") >= 1, "left alone he throws them himself again (%d)", #all("Toss"))
 end
 
+---------------------------------------------------------------- the yo-yo
+if table.find(WAYS, "GiantYoYo") then
+	print("the yo-yo is a flail")
+	local W = world("GiantYoYo")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, m in ipairs(got) do if m[1] == name then table.insert(l, m) end end return l end
+	local n = 0
+	local function hold(on, x, z)
+		n += 1
+		send(W, "ManButton", W.Player, on, n, x, z)
+	end
+	local function ring(x, z)
+		n += 1
+		send(W, "ManPilot", W.Player, n, x, z)
+	end
+	local function hurt(m) return 1e12 - m.Health end
+	local function round(seconds, wide, quick) -- the ring goes round and round
+		local fastest = 0
+		steps(W, seconds, function()
+			ring(math.cos(W.Clock() * quick) * wide, -20 + math.sin(W.Clock() * quick) * wide)
+			local F = act.Fling
+			if F and not F.Home then fastest = math.max(fastest, math.sqrt(F.VX ^ 2 + F.VZ ^ 2)) end
+		end)
+		return fastest
+	end
+	local four = {}
+	for i = 1, 4 do four[i] = W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-9 + i * 3.6, 0, -20 + (i % 2) * 6) }) end
+	ring(0, -20)
+	steps(W, 0.3)
+	ok(not act.Fling, "in the hand until you press")
+	hold(true, 0, -20)
+	steps(W, 0.1)
+	ok(act.Fling and #all("Fling") == 1, "pressed: out it goes")
+	steps(W, 1.4)
+	local F = act.Fling
+	ok(F and math.sqrt((F.X - act.Foot.X) ^ 2 + (F.Z - act.Foot.Z + 20) ^ 2) < 6, "it hangs on the ring")
+	local quick = round(2, 5, 5.6)
+	ok(quick >= P.Fast and quick <= P.Swing.Max + 1e-6, "round and round makes it fast (%.0f studs a second, at most %d)", quick, P.Swing.Max)
+	local on = 0
+	for _, m in ipairs(four) do if hurt(m) > 0 then on += 1 end end
+	ok(on == 4, "it hits all four (%d)", on)
+	ok(W.Pilots:Of(W.Player).Skill > 0.1, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	hold(false, 0, -20)
+	steps(W, 0.1)
+	local home = all("Yank")[1]
+	ok(home and home[6] == false, "let go: home it comes")
+	hold(true, 0, -20)
+	steps(W, 1.2)
+	ok(#all("Fling") == 2, "pressed while it was on its way: out again at once (%d)", #all("Fling"))
+	-- held too long
+	round(P.Last + 0.5, 1, 2)
+	home = all("Yank")[2]
+	ok(home and home[6] == true, "it runs down after %.0f s and has to be dragged home", P.Last)
+	round(3, 1, 2)
+	ok(#all("Fling") == 2 and not act.Fling, "still held: it doesn't go out again by itself")
+	hold(false, 0, -20)
+	-- a tap brings it back as soon as it is out there
+	hold(true, 0, -20)
+	steps(W, 0.05)
+	hold(false, 0, -20)
+	steps(W, 1.6)
+	ok(#all("Fling") == 3 and #all("Yank") == 3 and not act.Fling, "a tap: out and back (%d, %d)", #all("Fling"), #all("Yank"))
+	-- pressed like mad
+	table.clear(got)
+	for i = 1, 60 do hold(i % 2 == 1, 0, -20) steps(W, 1 / 30) end
+	ok(#all("Fling") <= 4, "60 times in 2 s: it is thrown %d times", #all("Fling"))
+	-- nobody plays any more: home, and the turret goes on by itself
+	hold(false, 0, -20)
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 3)
+	table.clear(got)
+	steps(W, 3)
+	ok(not act.Fling and #all("Cast") >= 1, "left alone it walks the dog by itself again (%d)", #all("Cast"))
+	-- off the turret with it out there: nothing hangs in the air
+	hold(true, 0, -20)
+	steps(W, 1)
+	ok(act.Fling ~= nil, "out once more")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 4)
+	ok(not act.Fling, "got off: it goes home by itself")
+	clean(W, "the yo-yo")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
