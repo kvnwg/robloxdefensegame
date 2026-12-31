@@ -274,7 +274,7 @@ function ProgressionService:RestoreCheckpoint(player, worldOrder: number): numbe
 		if type(e) == "table" and ItemCatalog.Get(e.ItemId) then RunPlayerService:AddItem(player, table.clone(e)) end
 	end
 	-- (older checkpoints also hold RunUpgrades, the levels of the removed Run Shop: ignored)
-	PlacementService:Restore(player, cp.Placed or {})
+	PlacementService:Restore(player, cp.Placed or {}, worldOrder)
 	AugmentService:Restore(player, cp.Augments or {})
 	RunPlayerService:Sync(player)
 	-- the wave gamble (RunManager resets both to 0 before this): the run's highest wave keeps its slots (D4), and the
@@ -397,8 +397,11 @@ end
 -- structures like the barrells and lamps and jump pads") leave older saves once a version (RemovedItemsVersion): their entries go from the solo checkpoints' bags and from the Index, and a rarest pull
 -- that no longer exists becomes the rarest Index item that does. Checkpoints' placed lists keep theirs (entries there are
 -- referenced by position; PlacementService:Restore skips unknown items), and RestoreCheckpoint skips unknown bag items
--- anyway, so this only tidies the save.
-local REMOVED_ITEMS_VERSION = 2
+-- anyway, so this only tidies the save. Index rewards already claimed stay (ClaimedRewards).
+-- Version 3: the 88 old turrets, once the new ones are in the game (GameConfig.NewTurrets, 2026-12-31 "replace all previous
+-- turrets with these ideas"); not a day earlier, or saves would lose them while they still roll. The ones standing in a
+-- checkpoint become new ones when its run goes on (ItemCatalog.StandIn).
+local REMOVED_ITEMS_VERSION = GameConfig.NewTurrets and 3 or 2
 function ProgressionService:MigrateRemovedItems(player)
 	local d = DataService:GetData(player)
 	if not d or (tonumber(d.RemovedItemsVersion) or 0) >= REMOVED_ITEMS_VERSION then return end

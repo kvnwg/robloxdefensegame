@@ -1903,8 +1903,9 @@ end
 
 -- Re-creates placed things from Serialize data (no inventory needed). The ground comes first, then up the stacks (a
 -- fortress before what stands on its deck), then the turrets on their hosts, once the rooms under stacked pieces are
--- cut down to the deck.
-function PlacementService:Restore(player, list)
+-- cut down to the deck. An old turret (before GameConfig.NewTurrets) comes back as the new one that stands in for it in
+-- this world (ItemCatalog.StandIn), at its place, or into the bag if that one doesn't fit there.
+function PlacementService:Restore(player, list, world: number?)
 	local made = {}
 	local order = {}
 	for i, e in ipairs(list) do
@@ -1927,9 +1928,9 @@ function PlacementService:Restore(player, list)
 			decked = true
 			self:FlushDecks()
 		end
-		local item = ItemCatalog.Get(e.ItemId)
+		local item = ItemCatalog.Get(e.ItemId) or ItemCatalog.StandIn(e.ItemId, world)
 		if item then
-			local entry = { ItemId = e.ItemId, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
+			local entry = { ItemId = item.Id, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
 				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false),
 				Act = type(e.Act) == "table" and e.Act or nil }
 			local host = e.Host and made[e.Host]
