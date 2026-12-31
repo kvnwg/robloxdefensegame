@@ -466,6 +466,17 @@ pass and "Needs the user" stay in `CLAUDE.md`; test steps are in `docs/TESTING.m
 - Universal structure connections (D9): `PlacementRules.Connects/Snap`, seams in `PlacementService`, all connectable sides glow in build mode (`BuildController`).
 - Turret DPS = 11 × N^0.45 × role DpsMult × 3 (fire rate ×2, damage ×1.5; D8, `Data.TurretRoles`). Enemy HP at wave w = base × HealthGrowthPerWave^(w−1) (world 1: 1.108); game logic applies boss/night multipliers.
 
+### New turrets, group 1a (2026-12-31, in `src/`, not in Studio yet; D40)
+ChickenCoop, TheFisherman, HornetHive, GardenGnomes (World 1), FrogKing (World 4), MonsterFlinger; pictures and critique: `castle/turrets/group-1a.jpg`, `NOTE.md`.
+Bench: 0.85 to 1.19 of their DPS on hordes, 0.69 to 0.76 against a lone boss. New in the engine (how to use: TURRET-BUILD.md):
+- **Taken and put down elsewhere:** `t:Take(m, kind, seconds, { To, Over, Arc, OnBack })`, `t:Back(m, to?)`: the distance is paid from the monster's Move
+  allowance and lands by Move's safety rules (`EnemyService` landing / wayOut). The Fisherman, the Flinger and the Snowball Roller use it.
+- **Helpers** (`Services.TurretHelpers`, `Util.HelperMath`, client `TurretFx.Walkers`): things that walk out, fight and come home. Straight-line maths, no
+  Instances on the server; damage from the turret's purse; one counts as half a soldier in the barracks' caps (D28), at most 8 a turret, 2 always.
+- **Is anybody looking** (`Services.Onlookers`, `Controllers.LookController`, remote `LookAt`): clients send their camera 5 times a second, only while a
+  turret asks (`t:Watched`); checked on the server. Only for looks and fun; nothing may pay more because of it. Walls don't block it.
+- `TurretFx.Actors`: things of a show that move by themselves (gnomes, hornets).
+
 ### New turrets, step 1: the engine and the first three (2026-12-31, in `src/`, not in Studio yet; D40, `docs/design-review/castle/TURRET-BUILD.md`)
 Switched off: `GameConfig.NewTurrets = false` (old turrets roll; `ItemCatalog.InGame` / `All` / `Everything`). A new turret is four small modules
 with the same name: `Shared.Turrets.<Id>` (data), `Shared.TurretModels.<Id>` (look), `Services.Acts.<Id>` (what it does), `Controllers.TurretShows.<Id>`

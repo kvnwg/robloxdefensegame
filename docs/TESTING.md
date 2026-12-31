@@ -1674,6 +1674,24 @@ Only from ADMIN > ITEMS while `GameConfig.NewTurrets` is false. Look: `docs/desi
 12. 300 monsters, the three plus nine more of them: at most 2 ms more a frame than twelve old turrets of the same tiers, at most 1.5 ms of
     script on the server; nothing left hanging in the air after the wave.
 
+### New turrets: group 1a (2026-12-31, D40)
+From ADMIN > ITEMS. Look: `docs/design-review/castle/turrets/group-1a.jpg`. Each on a wall about 8 studs up, Grasslands from wave 5, unless it says else.
+1. Cards and tags: Chicken Coop 366 DPS (Uncommon), The Fisherman 789 and Hornet Hive 3.2K (Rare), Garden Gnomes 11.7K, The Frog King 21.8K and
+   The Monster Flinger 26K (Epic). Beside a player the Rare ones are clearly bigger than the coop, the Epics bigger again with gold corners.
+2. Chicken Coop: hens hop down, run to monsters and peck; one that falls leaves an egg that goes off. At most 8 out. With two barracks standing
+   no more soldiers and hens together than the soldiers' cap allows (a hen counts half; each coop may always have 2).
+3. The Fisherman: hooks the biggest one, hoists it by its boots and drops it on the others; it lands where it falls, not where it was hooked,
+   and walks on if it has health left. A boss is never lifted.
+4. Hornet Hive: the swarm stings and comes home; it grows with every kill.
+5. Garden Gnomes: look at them: they stand still and throw flowerpots. Turn away and back: they are somewhere else, among the monsters. You
+   never see one walk. In a 2-player test one of you looking is enough.
+6. The Frog King: eats one, spits it out where it stood if it still lives, gets fat, belly-flops on the crowd. Sell him while he has one in his
+   mouth: it comes back.
+7. The Monster Flinger: grabs one, whirls it round and bowls it through the others; no monster ends up in a wall or a building.
+8. Snowball Roller again: small monsters are in the ball now (not also on the ground beside it) and fall out where it bursts.
+9. HEALTH slider x50: none of them takes a whole monster at once. Damage dealt over a full wave (x10) fits the DPS: 0.75 to 1.4 of it.
+10. Wall side, roof, manning (E), moving, selling, checkpoint and CONTINUE for each; the Frog King is as fat as before.
+
 ### Turrets on the sides and tops of structures (2026-12-31, castle build part A)
 Items from ADMIN > ITEMS during a run: small = Pebble Shooter, middle = Hornet Swarm Hive, big = Omega Paradox Engine. All steps on desktop, then 2 to 6 and 9 on the phone emulator (finger drag from the hotbar, and tap then PLACE).
 1. Start a solo run. Place a Stone Keep and a Clay Brick Wall.

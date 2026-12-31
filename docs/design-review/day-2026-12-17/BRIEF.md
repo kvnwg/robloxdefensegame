@@ -870,15 +870,26 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## Part 21: boring structures removed, ready to sync (added 2026-12-31)
-**Where to take the scripts of Parts 21 and 22 from: commit `a3e9ae0`, not the newest version** (`git show a3e9ae0:<path>`).
-"From git as it is now" in these two parts means that commit (Part 23: commit `28051cf`, Part 24: commit `98322db`). The scripts changed after it belong to the new turrets (Part 24)
-and need each other: a newer `ItemCatalog` without the rest makes the game wait for ever while it loads.
+## Parts 21 to 25: one sync for all of them (rewritten 2026-12-31; this replaces every older note on which commit to take)
+The five parts below are all in `src/` and need each other's newest scripts, so put them into Studio **together, in one go**, not part by
+part. If your start message names other commits (`a3e9ae0`, `28051cf`, `98322db`), this section goes before it.
+1. **First bring Studio's own changes home:** export and run `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes
+   into `src/` and gets committed. Nothing of yours may be overwritten.
+2. **Take `src/` as it is at commit `e0a8e52`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ e0a8e52 -- src` is the full
+   list: every changed script and every new one. Take nothing the cloud session pushed later, unless a part here names it.
+3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.TurretFx`,
+   `Controllers.TurretShows`. The remotes `TurretShow` and `LookAt` are made by the server.
+4. Do it with the game stopped, then run `verify_export.py` again: no difference left except what step 2 leaves out. Half of it makes the game
+   wait for ever while it loads.
+5. Start the game: it loads with no error and no "infinite yield", a wave runs, the old turrets shoot. Only then go through the parts' checks,
+   21 to 25. If it doesn't load, say so and fix that first.
+6. **`GameConfig.NewTurrets` stays false**: the old turrets keep rolling; new ones only come from ADMIN > ITEMS.
 
+## Part 21: boring structures removed, ready to sync (added 2026-12-31)
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
 CLAUDE.md. Do Parts 19 and 20 first; where one of their checks uses a removed structure, take another of the same tier.
 
-**Sync** (6 scripts, none new), each from git as it is now:
+**What it is made of** (6 scripts; synced above):
 - Data: `Structures`, `Traps`, `Gadgets`;
 - Services: `ProgressionService`, `ProfileTemplate`, `RunManager`.
 
@@ -888,7 +899,7 @@ CLAUDE.md. Do Parts 19 and 20 first; where one of their checks uses a removed st
 FIXES line: "make sure u add palces to actually put the turrets, let turrets stick to sides of walls". What it is:
 CLAUDE.md D4 "Turrets on wall sides and tops"; how it is built: `docs/design-review/castle/BUILD.md` part A.
 
-**Sync** (10 scripts, 1 new), each from git as it is now, MountMath and GameConfig together:
+**What it is made of** (10 scripts; synced above):
 - Data: `GameConfig`, `TurretDesigns`; Util: `MountMath` (new), `ItemCatalog`, `ItemModels`, `PlacementRules`;
 - Services: `PlacementService`, `ManningService`; Controllers: `BuildGhost`, `BuildController`.
 
@@ -898,14 +909,12 @@ in `docs/design-review/castle/mounts/`. Then move the FIXES line to Done with th
 `ItemModels.Bracket` (at most 8 parts) and copy it back to `src/`.
 
 ## Part 23: the cube test for the castle, now with small cubes, ready to sync (added 2026-12-31, rewritten the same day)
-**This replaces the first version of Part 23** (2-stud cubes, commit `a3e9ae0`), also if your start message still names that commit: if you
-haven't synced the old one, skip it; if you have, this goes over it.
 FIXES lines: "make the structures have more cubes", "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and
 then rebuild when they regen", "even if they are just a tiny bit left, they still need to be fully destroyed before the enemy can move on
 from that piece". This is only a test with an admin button: it decides how the real castle parts are drawn. What it is: BUILT "Castle
 rework, step 0"; how it should look: `docs/design-review/castle/cubes-fine.jpg`.
 
-**Sync** (14 scripts), all from commit `28051cf` (`git show 28051cf:<path>`), in this order:
+**What it is made of** (14 scripts; synced above):
 - Data `CastleParts` (new); Util `CastleMasonry` (new), `CastleParts` (new);
 - Controllers: the plain **Folder** `CastleCubes` (new) with `Pool`, `Bake`, `Draw`, `Decor`, `Movers`, `Fx`, `Meter`; then `CastleCubesController` (new);
 - Services `CastleTest` (new); Data `Admin`; Services `RunManager`.
@@ -925,11 +934,9 @@ run come with step 1.
 FIXES lines: "replace all previous turrets with these ideas" / "let's implement thej", "make them all unique and fun and crazy", "every turret
 needs a dps as well", "some should be commons and other swill be mythics", "some of the options here just isntakill any mob", "make sure
 they don't get too op". What it is: BUILT "New turrets, step 1"; rules and list: `docs/design-review/castle/TURRET-BUILD.md`; how the
-three should look: `docs/design-review/castle/turrets/engine-3.jpg`. Do Parts 21 to 23 first. **Leave `GameConfig.NewTurrets = false`**: the old
-turrets keep rolling, the new ones only come from ADMIN > ITEMS.
+three should look: `docs/design-review/castle/turrets/engine-3.jpg`.
 
-**Sync all of it in one go, from commit `98322db`** (they need each other; half of it makes the game wait for ever while it loads), then
-`python tools/verify_export.py`:
+**What it is made of** (synced above):
 - Shared: Data `Audio`, `GameConfig`, `Grit` (new), `TurretActRules` (new), `TurretShow` (new); two new plain **Folders** `Turrets` and `TurretModels`
   beside Data and Util, each with `RockGoat`, `SnowballRoller`, `DiscoBall`; Util `ActPath`, `Grit`, `ShowMath`, `TurretKit`, `TurretRules` (all new),
   `ItemCatalog`, `ItemModels`, `MonsterGait`, `TurretPower`;
@@ -942,7 +949,15 @@ turrets keep rolling, the new ones only come from ADMIN > ITEMS.
 **Check:** TESTING "New turrets: engine and the first three", steps 1 to 12, desktop and phone. This is visual work: film each of the three
 against a wave into `docs/design-review/castle/turrets/`, at least two critique rounds in our light, and write what you changed in `STUDIO.md`. Listen
 to nothing but note which sounds play at the wrong moment; the user judges how they sound. If you change a script, copy it back into
-`src/`. The FIXES lines stay open until all 54 are in. The other 51 are being written; don't build any of them in Studio.
+`src/`. The FIXES lines stay open until all 54 are in.
+
+## Part 25: six more new turrets, ready to check (added 2026-12-31)
+Same FIXES lines as Part 24. Chicken Coop, The Fisherman, Hornet Hive, Garden Gnomes, The Frog King, The Monster Flinger. How they should look:
+`docs/design-review/castle/turrets/group-1a.jpg`; what the builder thought of them: `NOTE.md` there, "Group 1a". What it is: BUILT "New turrets,
+group 1a". They are synced above; only from ADMIN > ITEMS.
+
+**Check:** TESTING "New turrets: group 1a", steps 1 to 10, desktop and phone, filmed like the first three (at least two critique rounds in our light).
+The other 45 are being written; don't build any of them in Studio.
 
 The rest of the castle and the 54 new turrets (`docs/design-review/castle/TURRET-BUILD.md`) are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
