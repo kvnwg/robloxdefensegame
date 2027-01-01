@@ -77,9 +77,16 @@ your Luck has outgrown it (1 in 35 at Luck 1,000: 4% in 400 rolls). By odds; W =
 | Ice House | Scaffold Deck 400, Crystal Bastion 220M, Dawnward 15T, Blackstar 1.5Qi; W3 two |
 | Tar Kettle | Iron Gate 5K, Dragonbone 200B, Paradox 200Sx; W5, W7 one each |
 
-Worked out from the game's own roll rules, in Grasslands: after the 20 free rolls of a new player (Luck 5) 71% have a Kitchen, 63%
-a Forge, 68% a Windmill, 73% a Water Spout. After 400 rolls (about ten waves) every room has a 47% chance or better at any Luck from
-5 to 100Qi, mostly over 90% (the Observatory from Luck 100M on, about when turrets from the sky come).
+Rolled out with the game's own rules (Luck badges too), in Grasslands, for a new player on the Wooden die (Luck 1, since 2027-01-01):
+
+| After | Kitchen | Windmill | Forge | Water Spout | Ice House | Storm Spire | Tar Kettle |
+|---|---|---|---|---|---|---|---|
+| the 20 free rolls | 81% | 75% | 52% | 24% | 6% | 1% | 1% |
+| 60 rolls | 99% | 99% | 89% | 55% | 17% | 5% | 1% |
+| 400 rolls (about ten waves), still at Luck 1 | 100% | 100% | 100% | 99% | 72% | 27% | 11% |
+| 400 rolls at Luck 5 | 100% | 100% | 100% | 100% | 99% | 80% | 42% |
+
+More Luck brings the last three; the Observatory comes from Luck 100M on, about when turrets from the sky do.
 
 **A rarer one is not stronger, it serves more turrets:** 2 (Common to Rare), 3 (Epic to Mythic), 4 (Divine and up), nearest first;
 for the three coat rooms: that many sides. Two of the same room beside one turret count once. Mutations count for toughness only.
@@ -99,7 +106,7 @@ doesn't do better, and a material with a strength makes everybody build in the s
 
 | Turret | Room | Also goes with | Because |
 |---|---|---|---|
-| **Common:** Wobbly Tube Man | Windmill | Giant Toaster | he is a fan: a slap blows the fire on to the next two |
+| **Common:** Wobbly Tube Man | Windmill | Giant Toaster | he is a fan: a slap blows the fire on to the next two. **With the toaster one of the first combos there are** |
 | Rock Goat | Kitchen | a tall tower *(is there)*; snow | goats eat anything; boulders break ice |
 | Spring Glove | Forge | Giant Toaster | punches a burning one into its friends |
 | Giant Toaster | Storm Spire | Popcorn Pot | it's a metal box with a plug; its fire cooks the corn |
@@ -109,7 +116,7 @@ doesn't do better, and a material with a strength makes everybody build in the s
 | Banana Monkey | Kitchen | Hot Potato | eats; those that slipped lie close together when it goes off |
 | Giant Yo-Yo | Forge | a tall tower *(is there)*; snow | breaks ice on the way out, hits the rest on the way back |
 | Chicken Coop | Kitchen | Giant Toaster | corn; an egg beside a fire goes off |
-| **Rare:** Snowball Roller | Water Spout | Log Roller, Rock Goat | wet ones freeze through, heavy things break them. **The first combo most players find** |
+| **Rare:** Snowball Roller | Water Spout | Log Roller, Rock Goat | wet ones freeze through, heavy things break them |
 | The Fisherman | Kitchen | a tall tower *(is there)*; Snowball Roller | bait; a frosted one shatters where he drops it |
 | Jack-in-the-Box | Storm Spire | Baby Volcano, lightning fence | a spring of steel; they run back through the lava and the line |
 | Paint Popper | Windmill | Hungry Chest, war bell | paint flies on; three of one colour need to stand close |
@@ -154,9 +161,21 @@ doesn't do better, and a material with a strength makes everybody build in the s
 | Instant Replay | Observatory | everything *(is there)* | a camera has a lens; more to film |
 | Boss on a Leash | Kitchen, Storm Spire | snow | a bone; an iron chain |
 
-**The first ten minutes.** A new player has the 20 free rolls and two or three waves. After 60 rolls 93% or more have a Snowball
-Roller, and as many something heavy (logs, Fisherman): white monsters, a log, crash. That needs no room at all. Next come the Kitchen
-with monkey or chickens, and the Forge with logs.
+**The first ten minutes** belong to the Commons. In the 20 free rolls a new player sees 3.2 of the five, after 60 rolls 4.7, and 99% of players
+have at least one combo in the bag before the first wave, 79% one that needs no room:
+
+| The first combos | After 20 rolls | After 60 |
+|---|---|---|
+| **Kitchen** with goat, mousetrap, monkey or chickens | 76% | 99% |
+| **Giant Toaster** with popcorn, chickens or glove: what burns goes off, or is punched into its friends | 67% | 99% |
+| **Windmill** with Tube Man or popcorn | 56% | 97% |
+| **Forge** with logs, goat or glove | 48% | 89% |
+| **Giant Toaster + Tube Man**: he slaps the fire on to the next two | 42% | 89% |
+| **Snowball Roller** with something heavy (logs, goat, mousetrap): white monsters, a boulder, crash | 14% | 38% |
+
+So the toaster is the heart of waves 1 to 10 (it lights, four others set it off), the Kitchen the first room, and ice the thing for the second run.
+Four of the five Commons have a room *and* a partner among what comes up with them; the toaster's room (Storm Spire) comes later, but it is everybody's
+partner. Measured at wave 5 in part 12.
 
 ## 5. How one sees it (no text, no pop-ups, D34)
 
@@ -226,10 +245,11 @@ waves the model gives a normal player.
   the thing itself glows, so a log, a boulder and a popped corn don't look alike, and corn (all of it bursts as it lands) and snow (melts, bursts as warm
   water) act differently. But a glove, a yo-yo, dice and a steel ball all leave the same thing behind: a monster that burns. My next step for it: what
   a hot thing leaves behind follows `Break`, as the ice does: a log a burning furrow, the moon a ring of fire, a boulder a spot at every bounce.
-- **Four Commons are hardly ever seen.** New players start with the Iron die (Luck 5), and rolls skip whatever is easier than your
-  Luck: after 100 rolls only 1 to 2% of players have seen the Tube Man, the Goat or the Glove; the Toaster 95% at Luck 5, but 2% once
-  the first Luck upgrade is bought. Their combos are real, but not the first ones. That is about the rolling, not this plan.
-- **All strengths are aims,** nothing is measured. Coats on 300 monsters on a phone is the biggest open question.
+- **The Commons are a matter of the first two runs.** New players start on the Wooden die (Luck 1), so they see all five; but rolls skip whatever is
+  easier than your Luck, so with the first Luck upgrade goat, glove and Tube Man get rare (at Luck 2, 150 rolls: 62%, 76%, 39%) and from Luck 15 on
+  hardly one of the five comes up. Their combos are the ones that teach the game; later turrets have to bring the same ideas again (Hot Potato and Disco Ball
+  the fire, Tornado Jar the wind, Junk Cannon the heavy things), and they do.
+- **Measured with a made-up horde** (parts 6, 11 and 12), not in Studio. Coats on 300 monsters on a real phone is the biggest open question.
 - **Left out on purpose:** a Powder Store (its turrets all have a better room; "blows up when it falls" may come back), a Crypt
   (Grave Digger and Instant Replay do it already), a Music Room, anything that pays Coins.
 
