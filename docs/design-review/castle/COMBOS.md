@@ -55,7 +55,7 @@ so nobody has all of them. They are castle parts: they join, open into each othe
 |---|---|---|
 | **Water Spout** | every 6 s its lion heads spit over the ground out to 16 studs: wet | blue-tiled tank on top, a stone lion's head in every outer wall |
 | **Ice House** | every 7 s its doors open and a cold breath rolls out 16 studs: frosted | white ice blocks, low round door, icicles, blue light inside |
-| **Tar Kettle** (sits on a gate or wall) | every 9 s it tips over the edge, 10 studs: tarred | a black kettle on a wooden crane over the battlements, slow bubbles |
+| **Tar Kettle** (sits on a gate or wall) | every 8 s it tips over the edge, 14 studs: tarred | a black kettle on a wooden crane over the battlements, slow bubbles |
 
 The four you asked about, at the **Forge**: *Popcorn Pot*: the kernels are hot already, all pop as they land. *Snowball*: melts on
 the way and bursts as warm water (wet, not frosted), so it is a bad neighbour and you see it dripping. *Fisherman's bucket*:
@@ -230,9 +230,20 @@ compares two different fights, with and without, so its number has noise: one ho
 | How it feels | cracks and falling things | everything in front of the gate burns | blue flashes from tower to tower |
 | Weak spot | little at its own feet; few walls to break | anything that flies; a second side opening | nothing works until it has two rooms; few turrets per side |
 
-They can be equal because all have the same top (1.6x). That will be checked, not believed: the three run the same waves in the bench
-with turrets of the same odds, and none may do over 10% more than another. A fourth, "no combos, just pretty", must still hold the
-waves the model gives a normal player.
+They can be equal because all have the same top (1.6x). **Measured** (`tools/turrets/castle_bench.luau`, three hordes each: three rooms and six turrets a castle,
+every turret with the same DPS, against the same horde with and without combos):
+
+| Castle | with / without combos | of its turrets' DPS that comes down, with and without |
+|---|---|---|
+| The High Crag | 1.22 | 1.21 / 0.99 |
+| The Hot Gate | 1.20 | 1.04 / 0.86 |
+| The Storm Yard | 1.12 | 1.16 / 1.03 |
+| Everything at once: one of each of the eight rooms | 1.50 | 1.41 / 0.94 |
+
+The combos of the best of the three are worth 9% more than those of the least (aim: 10 at most). Without a combo the three do 0.86 to 1.03 of their DPS, and that difference is the turrets',
+not the castle's. All eight rooms at once do more, because every turret gets two combos then, but never over 1.6, and they take eight structure slots: a player starts with three, has six from wave
+76 on, and eight with four rebirths. Not measured yet: the three castles with six to eight rooms of their own kind (they should come to the same 1.5), and "no combos, just pretty" against real
+waves (that is the balance model's: `tools/balance/combos.py`).
 
 ## 8. What is thin
 
@@ -459,9 +470,27 @@ none of the 55 is without a room now.
 | Storm Spire | every 7 s for each turret it serves: 0.8 s the cloud swells, 0.35 s the spark runs down the wire; the turret's next hit (within 5 s) jumps on to 5 monsters it didn't hit, at most 13 studs from one to the next, for 0.8 of what is in the combo purse. A wet one takes it twice |
 | Observatory | every hit comes down a third wider: who stands on the rim gets 0.8 of it. Nobody there: the light gathers in the middle, 0.3 of it once more |
 | Ice House | every 7 s, 16 studs out from each side it uses: frosted for 6 s. No damage |
-| Tar Kettle | every 9 s, 10 studs out: tarred for 6 s. No damage. Tar on one that burns already flares up at once, in the name of whoever lit it |
+| Tar Kettle | every 8 s, 14 studs out: tarred for 7 s. No damage. Tar on one that burns already flares up at once, in the name of whoever lit it |
 
-BENCH
+**Measured** (`combo_bench`, walls 0, 8 and 24, one turret to serve; one horde each, so ± 0.05, those with a * over two or more):
+
+| Room | with one turret |
+|---|---|
+| Storm Spire | Giant Toaster 1.30, Mousetrap 1.27, Jack-in-the-Box 1.27, Junk Cannon 1.27, Human Cannonball 1.28, Disco Ball 1.27, Hungry Chest 1.27, Pinball Cannon 1.31, Wanted Poster 1.29, Genie Lamp 1.28, Ghost Train 1.29, Rewind Clock 1.28, Flying Saucer 1.28, The Cursor 1.26*, Boss on a Leash 1.30; Giant Bathtub 1.46 (two combos: it wets them itself) |
+| Observatory | Genie Lamp 1.29, Shrink Lamp 1.28, Weather Jar 1.30*, Moon Winch 1.31, Flying Saucer 1.30, Star Bear 1.24, Pocket Black Hole 1.30, Playtime 1.30, Instant Replay 1.30 |
+| Ice House | Rock Goat 1.22, Log Roller 1.31, Frog King 1.25, Moon Winch 1.26 |
+| Tar Kettle | Giant Toaster 1.26, Hot Potato 1.25, Disco Ball 1.22, Baby Volcano 1.25, Party Cake 1.24, Dragon Egg 1.28 |
+| Two or three together (1.6 at most) | Storm Spire + Water Spout + Junk Cannon 1.32, Storm Spire + Kitchen + Hungry Chest 1.37, Storm Spire + Forge + Ice House + Ghost Train 1.57, Storm Spire + Kitchen + Ice House + Boss on a Leash 1.50, Observatory + Ice House + Moon Winch 1.57, Observatory + Storm Spire + Ice House + Genie Lamp 1.57, Observatory + Windmill + Water Spout + Weather Jar 1.61 (of its own it got exactly 0.60: the cap), Forge + Tar Kettle + Log Roller 1.36 |
+
+The kettle was the weak one at first (Hot Potato 1.11, Dragon Egg 1.06, Baby Volcano 1.06, Disco Ball 1.02): its pool was smaller than the reach of those fires, and a
+flare was as big as the hit that lit it, which is nothing for a beam that ticks. Now the pool is 14 studs, and a spark is enough (`SetOff.Flare.Least`, 0.3 s of DPS).
+
+**The first combos at wave 5** (what a new player has): Toaster + Tube Man 1.28, + Popcorn Pot 1.31, + Chicken Coop 1.30, + Spring Glove 1.11; Snowball Roller + Rock Goat 1.29,
++ Mousetrap 1.28; Kitchen + Rock Goat 1.15, + Mousetrap 1.18; Windmill + Tube Man 1.19; Forge + Spring Glove 1.19. All five Commons get something out of it.
+
+**A boss** of wave 90 is held, stopped and moved no longer with these rooms than without (60 s in reach, two hordes each): Storm Spire + Hungry Chest 4.9 s (5.0 without), + Disco
+Ball 4.8 (4.7), Storm Spire + Kitchen + Boss on a Leash 4.6 (4.7), Observatory + Flying Saucer 4.2 (4.3), + Pocket Black Hole 4.9 (4.9), Ice House + Frog King 0.9 (0.9),
+Tar Kettle + Water Spout + Two Doors 4.9 (5.0). Nobody moves a boss. Of its Grit one monster lost 37% at most with a fed Boss on a Leash (28% without).
 
 **What one sees.** Storm Spire: a cloud with a face over a copper coil, a sagging copper wire to every turret it serves. The cloud goes black and comes down, flashes
 white, lightning into the coil, three sparks run down the wire, which lights up behind them, the turret crackles until its next hit, and from there crooked yellow
