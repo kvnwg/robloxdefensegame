@@ -241,9 +241,10 @@ every turret with the same DPS, against the same horde with and without combos):
 | Everything at once: one of each of the eight rooms | 1.50 | 1.41 / 0.94 |
 
 The combos of the best of the three are worth 9% more than those of the least (aim: 10 at most). Without a combo the three do 0.86 to 1.03 of their DPS, and that difference is the turrets',
-not the castle's. All eight rooms at once do more, because every turret gets two combos then, but never over 1.6, and they take eight structure slots: a player starts with three, has six from wave
-76 on, and eight with four rebirths. Not measured yet: the three castles with six to eight rooms of their own kind (they should come to the same 1.5), and "no combos, just pretty" against real
-waves (that is the balance model's: `tools/balance/combos.py`).
+not the castle's. **Late, with seven or eight rooms of their own kind** (`-big`): Crag 1.35, Gate 1.38, Yard 1.34, so 3% apart. "Everything at once" also has eight rooms and comes to 1.50, 9%
+more than the best of the three and 12% more than the least: its six turrets were picked so that each has two rooms, while a volcano and a Weather Jar in the others have one or none. So what counts is that every turret has two
+things that go with it, not one certain castle. Never over 1.6, and eight structure slots are wave 76 with four rebirths (a player starts with three, has six from wave 76 on).
+Not measured here: "no combos, just pretty" against real waves (that is the balance model's: `tools/balance/combos.py`).
 
 ## 8. What is thin
 
