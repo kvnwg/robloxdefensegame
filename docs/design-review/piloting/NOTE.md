@@ -848,7 +848,7 @@ again. With no other turret of yours near, you pull its strokes over the lane yo
   the right of the brush and low, the camera is nearer, nearer still on a phone. A stroke says now how good it was: x7, MASTERPIECE! x14, SPLASH!, OOPS.
 - **Round 5 (phone and desktop, day, a tower of 24 studs right behind):** choosing, one saw the tower and not one's turrets. -> The camera goes up over it until it sees the one you point at.
 - **Its cockpit test** (every one of them on a phone) found that a thumb lying on the screen pointed at nothing any more once the turret had become somebody else. It goes on pointing now.
-- Open: near the castle the ring of its bucket is drawn over the wall. On the way into a Snow Globe the picture goes through its own globe for a moment.
+- Open: as a Land Whale with no wall under it average hands get 1.68x (1.72 asked for; 2.10 and 2.09 on walls of 8 and 24), two hordes each. Near the castle the ring of its bucket is drawn over the wall. On the way into a Snow Globe the picture goes through its own globe for a moment.
 
 ## Flying Saucer: pick them up, throw the cow
 You fly it, and it slides: full speed over the grass, leaning into its bends, and past where you wanted to stop. Hold: the beam, and up go the small ones, nine at the most, and the
@@ -866,7 +866,7 @@ fetch her, or trots after you.
   camera down pushed the saucer out at the top instead; only backing off came too late. -> On a phone the camera looks ahead along the throw and to where you point, and backs off as it does: no ring
   of the track is under the gauge for more than 1.5% of the time, the pointer at most 2.8%, and the saucer stays in the picture.
 - **The bench** found that with somebody on it who does nothing, it came 1.5 times as often and held them 1.5 times as long. -> It takes up that many fewer each time.
-- Open: on a phone the camera moves about 1.4 times as fast as before round 6 (with a robot's hand, which flicks harder than a thumb): feel it on a real one. Monsters are small at the far end of the
+- Open: with no wall under it average hands get 1.71 to 1.77x, right at the 1.72 asked for. On a phone the camera moves about 1.4 times as fast as before round 6 (with a robot's hand, which flicks harder than a thumb): feel it on a real one. Monsters are small at the far end of the
   lane; on a phone the dome touches the wave card there; near the castle the cow can be half behind the gauge. None of the films
   happened to show a STRIKE!.
 
