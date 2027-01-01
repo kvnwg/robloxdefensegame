@@ -150,7 +150,7 @@ Combos.Turrets = {
 	HauntedOrgan = { Goes = { L } },
 	TornadoJar = { Goes = { L }, Hits = "Wind" },
 	-- Celestial
-	DragonEgg = { Goes = { S, E }, Leaves = "Row", Hotter = 1.6 }, -- (kept warm at the Forge: its fire stays on the ground)
+	DragonEgg = { Goes = { S, E }, Leaves = "Row", Hotter = 1.3 }, -- (kept warm at the Forge: its fire stays on the ground)
 	ChessMaster = { Goes = { S }, Hits = "Heavy", Break = "Split" },
 	RewindClock = { Goes = { M } },
 	WeatherJar = { Goes = { L, Y } },
