@@ -112,12 +112,14 @@ local function flush(t)
 	table.clear(c.Say)
 end
 
-local function tell(t, what: string, how: string?, from: Vector3?, at: Vector3, wide: number?)
+-- (key: what may go into one message with it; nil: all of this `what`)
+local function tell(t, what: string, how: string?, from: Vector3?, at: Vector3, wide: number?, key: string?)
 	local c = purse(t)
-	local e = c.Say[what]
+	key = key or what
+	local e = c.Say[key]
 	if not e then
 		e = { What = what, How = how, From = from, Points = {}, Wide = wide }
-		c.Say[what] = e
+		c.Say[key] = e
 	end
 	if #e.Points < 12 then table.insert(e.Points, at) end
 	if wide and wide > (e.Wide or 0) then e.Wide = wide end
@@ -347,8 +349,8 @@ function Combos.Landed(t, m, opts, real: number, lost: number)
 	end
 	local rooms = t.Obj.Rooms
 	if rooms then
-		if rooms.Forge and what ~= "Fire" and what ~= "Lightning" and m.Health > 0 then
-			table.insert(c.Wait, { Kind = "Hot", M = m, Real = real, Warm = what ~= nil and what ~= "Wind", Room = rooms.Forge })
+		if rooms.Forge and what ~= "Lightning" and (what ~= "Fire" or Cfg.Turrets[t.Item.Id].Leaves) and m.Health > 0 then
+			table.insert(c.Wait, { Kind = "Hot", M = m, At = m.Position, Real = real, Hit = opts, Warm = what == "Cold" or what == "Water", Room = rooms.Forge })
 		end
 		if rooms.Windmill then blow(t, c, rooms.Windmill, m.Position, real, now) end
 		if rooms.Observatory and c.Left >= P.Least then
@@ -479,6 +481,207 @@ function SETTLE.Gust(t, c, list, now)
 	end
 end
 
+-- What a hot thing leaves on the ground (SET.Forge Leaves): e = { A, B (its ends; a round one: twice the same), R (of a ring), W (studs to
+-- each side), Until, Left (seconds of DPS it holds), Each (one monster takes at most), Got[monster], Room }
+local EMBERS = SET.Forge
+local function onIt(e, m): boolean
+	local p, a, b = m.Position, e.A, e.B
+	if math.abs(p.Y - a.Y) > EMBERS.High then return false end
+	local dx, dz = b.X - a.X, b.Z - a.Z
+	local k = math.clamp(((p.X - a.X) * dx + (p.Z - a.Z) * dz) / math.max(dx * dx + dz * dz, 1e-6), 0, 1)
+	local d = Vector3.new(p.X - a.X - dx * k, 0, p.Z - a.Z - dz * k).Magnitude
+	return math.abs(d - (e.R or 0)) <= e.W + (m.Radius or 2)
+end
+
+-- for clients: a new bit of it, from a to b (they know by Leaves how long it glows)
+local function glows(t, kind: string, a: Vector3, b: Vector3, wide: number?)
+	local key = "Embers" .. kind
+	tell(t, "Embers", kind, nil, a, wide, key)
+	tell(t, "Embers", kind, nil, b, wide, key)
+end
+
+-- Who stands in them now catches fire, out of the combo purse; the purse is empty: it only looks (and counts as) on fire.
+local function embers(t)
+	local c, now = purse(t), os.clock()
+	c.Looks = nil
+	for i = #c.Embers, 1, -1 do
+		local e = c.Embers[i]
+		if now >= e.Until then
+			table.remove(c.Embers, i)
+			continue
+		end
+		if e.Told and (e.B - e.Told).Magnitude > 0.5 then -- (the end of a furrow)
+			glows(t, e.Kind, e.Told, e.B)
+			e.Told, e.Seen = e.B, true
+		elseif e.Told and not e.Seen and (e.B - e.A).Magnitude <= 0.5 then -- (it hit only one: no more than a spot)
+			glows(t, "Chip", e.A, e.A)
+			e.Seen = true
+		end
+		for _, x in ipairs(t:Near((e.A + e.B) / 2, (e.B - e.A).Magnitude / 2 + (e.R or 0) + e.W)) do
+			if e.Got[x] or x.Gone or x.Burrowed or not onIt(e, x) then continue end
+			e.Got[x] = true
+			local s = math.min(e.Each, e.Left, c.Left * EMBERS.Spend)
+			if fire(t, x, s, now) then continue end
+			if s >= P.Least / 4 then
+				e.Left -= s
+				pay(c, "Forge", e.Room.Item, now, t.Burn, t, x, s, EMBERS.Over, EXTRA)
+			else
+				light(x, EMBERS.Over, now)
+				Combos.Coat(t, x, "Burning")
+			end
+			x.CoatBy, x.LitBy = e.Room.Item, t.Obj
+		end
+	end
+	if #c.Embers > 0 then
+		c.Looks = true
+		t:Later(EMBERS.Look, embers)
+	end
+	Combos.Done(t) -- (red hot on tar)
+end
+
+-- hit = one it comes from
+local function lie(t, c, kind: string, a: Vector3, b: Vector3, hit, now: number)
+	local L = EMBERS.Leaves[kind]
+	local e = { Kind = kind, A = a, B = b, W = L.Wide, Until = now + L.Seconds, Left = 0, Each = 0, Got = {}, Room = hit.Room }
+	c.Embers = c.Embers or {}
+	table.insert(c.Embers, e)
+	if #c.Embers > EMBERS.Most then table.remove(c.Embers, 1) end
+	if not c.Looks then
+		c.Looks = true
+		t:Later(EMBERS.Look, embers)
+	end
+	return e
+end
+local function feed(e, list)
+	for _, b in ipairs(list) do
+		e.Left += b.Real * EMBERS.Lies
+		e.Each = math.max(e.Each, b.Real * EMBERS.Step)
+		e.Got[b.M] = true
+	end
+end
+local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
+local function unit(v: Vector3, other: Vector3): Vector3 return v.Magnitude > 0.05 and v.Unit or other end
+
+-- on the ground where the thing itself is: the middle of its blast, or where it hits from when that is close by, else where that monster stands
+local function spot(t, b): Vector3
+	local o = b.Hit
+	local at = o and (o.At or o.From)
+	if not at or not o.At and flat(at - b.At).Magnitude > EMBERS.Near then at = b.At end
+	return t:Ground(at.X, at.Z)
+end
+-- one of this kind that glows there already
+local function there(c, kind: string, at: Vector3, r: number, now: number)
+	for _, e in ipairs(c.Embers or {}) do
+		if e.Kind == kind and now < e.Until and ((e.A + e.B) / 2 - at).Magnitude <= r then return e end
+	end
+	return nil
+end
+-- it glows up again there, for clients too once half of its time is over
+local function again(t, e, L, now: number)
+	if e.Until - now >= L.Seconds / 2 then return end
+	e.Until = now + L.Seconds
+	glows(t, e.Kind, e.A, e.B)
+end
+
+-- a point against a furrow: how far along it, how far beside it, how long it is
+local function beside(e, at: Vector3): (number, number, number)
+	local way, off = flat(e.B - e.A), flat(at - e.A)
+	if way.Magnitude <= 0.5 then return 0, 0, 0 end
+	local far = off:Dot(way.Unit)
+	return far, (off - way.Unit * far).Magnitude, way.Magnitude
+end
+
+local LEAVE = {}
+
+-- a furrow: on from where the same log was before (and a spot where it bursts)
+function LEAVE.Row(t, c, L, list, now)
+	if list[1].Hit and list[1].Hit.At then return LEAVE.Chip(t, c, EMBERS.Leaves.Chip, list, now) end
+	c.Rows = c.Rows or setmetatable({}, { __mode = "k" })
+	for _, b in ipairs(list) do
+		local key, at = b.Hit and b.Hit.Shot or c, spot(t, b)
+		local e, over = c.Rows[key], nil
+		for _, x in ipairs(c.Embers or {}) do
+			local far, side, long = beside(x, at)
+			if x.Key == key and now < x.Until and far > 0 and far < long and side < L.Wide + 1 then over = x end
+		end
+		if over then -- (over its own furrow once more)
+			again(t, over, L, now)
+			feed(over, { b })
+			continue
+		end
+		if e and now < e.Until and (at - e.B).Magnitude <= L.Long then
+			local far, side = beside(e, at)
+			if side > L.Bend or far < 0 or far > L.Long then
+				if (e.B - e.Told).Magnitude > 0.5 then glows(t, "Row", e.Told, e.B) end
+				local was = e
+				e = lie(t, c, "Row", was.B, at, b, now)
+				e.Told = was.B
+			else
+				e.B, e.Until = at, now + L.Seconds
+			end
+		else
+			e = lie(t, c, "Row", at, at, b, now)
+			e.Told = at
+		end
+		e.Key = key
+		c.Rows[key] = e
+		feed(e, { b })
+		if (e.B - e.Told).Magnitude >= L.Tell then
+			glows(t, "Row", e.Told, e.B)
+			e.Told = e.B
+		end
+	end
+end
+
+function LEAVE.Chip(t, c, L, list, now)
+	local at = spot(t, list[1])
+	local e = there(c, "Chip", at, L.Same, now)
+	if e then again(t, e, L, now) else
+		e = lie(t, c, "Chip", at, at, list[1], now)
+		glows(t, "Chip", at, at)
+	end
+	feed(e, list)
+end
+
+function LEAVE.Ring(t, c, L, list, now)
+	local o, at, far = list[1].Hit, spot(t, list[1]), 0
+	if o and o.At then far = o.R else
+		for _, b in ipairs(list) do far = math.max(far, flat(b.At - at).Magnitude + 1.5) end
+	end
+	local e = lie(t, c, "Ring", at, at, list[1], now)
+	e.R = math.clamp(far, L.Least, L.Widest)
+	feed(e, list)
+	glows(t, "Ring", at, at, e.R)
+end
+
+function LEAVE.Split(t, c, L, list, now)
+	local b = list[1]
+	local e = there(c, "Split", t:Ground(b.At.X, b.At.Z), L.Same, now)
+	if e then
+		again(t, e, L, now)
+		return feed(e, list)
+	end
+	local way = unit(flat(b.At - (b.Hit and b.Hit.From or t.Pos)), t.Front) * L.Long
+	local one, two = b.At - way * 0.3, b.At + way * 0.7
+	one, two = t:Ground(one.X, one.Z), t:Ground(two.X, two.Z)
+	feed(lie(t, c, "Split", one, two, b, now), list)
+	glows(t, "Split", one, two)
+end
+
+-- a glove: nothing yet, its print comes where that one lands (Combos.Carry)
+function LEAVE.Fist(t, c, _, list, now)
+	c.Fist = { List = list, At = now }
+end
+local function stamp(t, m)
+	local c, now = purse(t), os.clock()
+	local f = c.Fist
+	c.Fist = nil
+	if not f or now - f.At > EMBERS.Leaves.Fist.Flies then return end
+	local at = t:Ground(m.Position.X, m.Position.Z)
+	feed(lie(t, c, "Fist", at, at, f.List[1], now), f.List)
+	glows(t, "Fist", at, at)
+end
+
 -- Forge: what it hit with was red hot. Snow and water from there are only warm: it hits harder, nothing burns.
 function SETTLE.Hot(t, c, list, now)
 	local S, total = SET.Forge, 0
@@ -486,7 +689,10 @@ function SETTLE.Hot(t, c, list, now)
 	if c.Left < P.Least or total <= 0 then return end
 	mark(list[1].Room, "Beat", 0, 0.8)
 	local most = c.Left * S.Spend / total
-	local k = math.min(S.Part, most)
+	local T = Cfg.Turrets[t.Item.Id]
+	local leaves = T and not list[1].Warm and (T.Leaves or T.Break)
+	local k = math.min(leaves and S.Hit or S.Part, most)
+	if leaves then LEAVE[leaves](t, c, S.Leaves[leaves], list, now) end
 	for _, b in ipairs(list) do
 		if b.M.Health > 0 and not b.M.Gone then
 			if b.Warm then
@@ -623,6 +829,16 @@ end
 function Combos.Carry(t, m, opts, key: string)
 	local T = Cfg.Turrets[t.Item.Id]
 	local now = os.clock()
+	local f = purse(t).Fist
+	if f and key == "OnLand" and f.List[1].M == m then
+		local o = table.clone(opts or {})
+		local fn = o.OnLand
+		function o.OnLand(x, ...)
+			if fn then fn(x, ...) end
+			stamp(t, m)
+		end
+		opts = o
+	end
 	local kind = T and T.Throws and Combos.CoatOf(m, now)
 	if not kind or kind == "Burning" and m.LitBy == t.Obj then return opts end
 	local s = left(m, kind, now)

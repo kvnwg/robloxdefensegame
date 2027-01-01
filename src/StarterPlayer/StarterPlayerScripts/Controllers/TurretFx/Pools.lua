@@ -249,7 +249,7 @@ end
 local cubePool, cubes = {}, {}
 
 -- A cube that lives `seconds`: o = { V (studs a second), G (pull down), Spin (turns a second), Glow, Shrink (default true: it
--- gets smaller over the last third), Box (a Vector3: no cube, but that many times `size` along its sides), Tip (radians a second it
+-- gets smaller over the last third), Cool (a colour it goes to over its second half: embers), Box (a Vector3: no cube, but that many times `size` along its sides), Tip (radians a second it
 -- topples about the way it faces) }
 function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o, duty)
 	if #cubes >= cap(duty.Own and Cfg.MaxCubes or Cfg.MaxCubes * 0.75) then return nil end
@@ -260,7 +260,7 @@ function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o
 	p.Color = colour
 	p.Material = o and o.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	local c = { P = p, CF = at, Size = size, Now = size, T0 = Kit.Clock(), D = seconds, V = o and o.V or Vector3.zero, G = o and o.G or 0,
-		Spin = o and o.Spin or 0, Shrink = not (o and o.Shrink == false), Duty = duty, Box = box, Tip = o and o.Tip }
+		Spin = o and o.Spin or 0, Shrink = not (o and o.Shrink == false), Duty = duty, Box = box, Tip = o and o.Tip, Cool = o and o.Cool, Hue = 0 }
 	table.insert(cubes, c)
 	return c
 end
@@ -284,6 +284,13 @@ local function stepCubes(parts, cframes)
 			if c.Now - want > c.Size * 0.12 then
 				c.Now = want
 				c.P.Size = c.Box * want
+			end
+		end
+		if c.Cool and k > 0.5 then
+			local step = math.floor((k - 0.5) * 10) + 1 -- (in five steps)
+			if step ~= c.Hue then
+				c.Hue = step
+				c.P.Color = c.P.Color:Lerp(c.Cool, 0.2 + 0.1 * step)
 			end
 		end
 		local cf = CFrame.new(c.CF.Position + c.V * t - UP * (0.5 * c.G * t * t)) * c.CF.Rotation

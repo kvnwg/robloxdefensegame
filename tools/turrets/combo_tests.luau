@@ -652,6 +652,202 @@ do
 	clean(W, "tar and ice")
 end
 
+section("what a hot thing leaves behind")
+do
+	local F = { Kind = "Forge" }
+	local function forge(brk, leaves, o)
+		local W, t = world(o)
+		local T = W.Data.Turrets.Tester
+		T.Break, T.Leaves, T.Throws = brk, leaves, leaves == "Fist" or nil
+		local S, m = W.Data.SetOff.Forge, W.Wall({ X = 40, Z = 30, W = 6, H = 6, D = 6 }).Model
+		t.Obj.Rooms = { Forge = { Item = "ClayBrickWall", Model = m } }
+		local said = {}
+		W.Acts.WatchShow = function(_, name) said[name] = (said[name] or 0) + 1 end
+		return W, t, S, said, function() return t._combo and t._combo.Embers or {} end
+	end
+	local function burns(m, W) return W.Clock() < (m.BurnUntil or 0) end
+
+	-- a boulder: a spot; who comes over it later catches fire, once
+	local W, t, S, said, lying = forge("Chip")
+	local a, far = stand(W, 0, -20), stand(W, 30, -20)
+	steps(W, 0.3)
+	full(W, t)
+	t:Blast(a.Position, 3, 0.5)
+	steps(W, 0.2)
+	local e = lying()[1]
+	ok(#lying() == 1 and e.Kind == "Chip" and said.Combo == 1, "one spot, one message: %d, %s", #lying(), tostring(said.Combo))
+	ok(burns(a, W) and not burns(far, W), "who it hit burns")
+	steps(W, S.Over + 0.5)
+	local own = W.Own[a] -- (what a hit of this is)
+	ok(near(W.Hit[a] or 0, own * S.Hit, 0.02), "who it hit burns for %.3f, not %.3f, and not once more where it stands", own * S.Hit, W.Hit[a] or 0)
+	ok(#lying() == 0, "and it goes out")
+	full(W, t)
+	t:Blast(V3(0, 1, -20), 3, 0.5)
+	steps(W, 0.1)
+	local late, high, under = stand(W, 1.5, -20), stand(W, -1, -20, { Flying = true }), stand(W, 0, -19)
+	high.Position += V3(0, 20, 0)
+	under.Burrowed = true
+	full(W, t)
+	local left = t._combo.Left
+	steps(W, 0.4)
+	ok(burns(late, W) and late.CoatBy == "ClayBrickWall" and W.Combos.CoatOf(late) == "Burning", "who walks into it catches fire, from the forge")
+	ok(not burns(high, W) and not burns(under, W), "who flies over it or is under the ground doesn't")
+	steps(W, S.Over + 0.5)
+	ok(near(W.Hit[late] or 0, own * S.Step, 0.03) and t._combo.Left < left, "for %.3f, once: %.3f", own * S.Step, W.Hit[late] or 0)
+	-- an empty purse
+	local late2 = stand(W, 0.5, -20)
+	t:Blast(V3(0, 1, -20), 3, 0.5)
+	t._combo.Left = 0
+	local x = W.Extra
+	local late3 = stand(W, 0.5, -21)
+	steps(W, 0.5)
+	ok(W.Extra - x <= 0.5 * 4 * 0.6 + 1e-6, "no more than there is in the purse (%.3f)", W.Extra - x)
+	clean(W, "spots")
+
+	-- wet: only dry; tarred: it flares up
+	W, t, S, said, lying = forge("Chip")
+	a = stand(W, 4, -20)
+	local a2 = stand(W, 4, -60)
+	steps(W, 0.3)
+	full(W, t)
+	t:Blast(V3(0, 1, -20), 4, 0.5)
+	t:Blast(V3(0, 1, -60), 4, 0.5)
+	ok(#lying() == 2, "%d spots", #lying())
+	local wet, tar = stand(W, 0, -20), stand(W, 0, -60)
+	t:Soak(wet, 6)
+	W.Acts:Coat({ tar }, "Tarred", 6, "IronGateBarricade")
+	full(W, t)
+	steps(W, 0.5)
+	ok(W.Combos.CoatOf(wet) ~= "Wet" and not burns(wet, W), "a wet one is only dry after it")
+	ok((t._combo.By.Flare or 0) > 0, "tar goes up in flames on it")
+	clean(W, "wet and tar")
+
+	-- a log: one furrow all along its way, a new piece where it bends, a spot where it bursts
+	W, t, S, said, lying = forge("Row")
+	local list = {}
+	for i = 1, 8 do list[i] = stand(W, 0, -15 - i * 4) end
+	steps(W, 0.3)
+	local shot = t:Shot(2)
+	for i = 1, 8 do
+		full(W, t)
+		t:Hurt(list[i], 0.1, { Shot = shot, From = list[i].Position + V3(0, 0, 1.5) })
+		steps(W, 0.12)
+	end
+	local rows, studs, longest = 0, 0, 0
+	for _, x in ipairs(lying()) do
+		if x.Kind == "Row" then
+			rows += 1
+			studs += (x.B - x.A).Magnitude
+			longest = math.max(longest, (x.B - x.A).Magnitude)
+		end
+	end
+	local way = (list[1].Position - list[8].Position).Magnitude
+	ok(near(studs, way, 0.02) and longest <= S.Leaves.Row.Long + 1e-6 and rows <= 5, "%.1f studs in pieces of %d at most: %d, %.1f", way, S.Leaves.Row.Long, rows, studs)
+	ok(said.Combo >= 2 and said.Combo <= 9, "%d messages", said.Combo or 0)
+	local onto, beside = stand(W, 1, -25), stand(W, 9, -25)
+	steps(W, 0.4)
+	ok(burns(onto, W) and not burns(beside, W), "anywhere on it, not beside it")
+	local n = #lying()
+	full(W, t)
+	t:Hurt(list[3], 0.1, { Shot = shot, From = list[3].Position })
+	local now = 0
+	for _, x in ipairs(lying()) do now += (x.B - x.A).Magnitude end
+	ok(#lying() == n and near(now, way, 0.02), "over it once more: it stays as it is (%d, %d)", n, #lying())
+	t:Blast(V3(0, 1, -52), 4, 0.5, { Shot = shot })
+	local other = t:Shot(1)
+	local b2 = stand(W, 40, -20)
+	t:Hurt(b2, 0.25, { Shot = other, From = b2.Position })
+	steps(W, 0.1)
+	local was = said.Combo
+	steps(W, 0.35)
+	ok(said.Combo > was, "only one in its way: one sees that it burns there")
+	local chips, at40 = 0, false
+	for _, x in ipairs(lying()) do
+		if x.Kind == "Chip" then chips += 1 end
+		if x.Kind == "Row" and (x.A.X > 30) then at40 = (x.B - x.A).Magnitude < 0.1 end
+	end
+	ok(at40, "another log begins its own")
+	clean(W, "furrow")
+
+	-- a fist as big as a house: a ring: in its middle and far outside nothing burns
+	W, t, S, said, lying = forge("Ring")
+	a = stand(W, 0, -30)
+	steps(W, 0.3)
+	full(W, t)
+	t:Blast(a.Position, 9, 0.5)
+	steps(W, 0.1)
+	local mid, rim, out = stand(W, 1, -30), stand(W, 9, -30), stand(W, 18, -30)
+	full(W, t)
+	steps(W, 0.4)
+	ok(burns(rim, W) and not burns(mid, W) and not burns(out, W), "only on the ring")
+	clean(W, "ring")
+
+	-- a gravestone: a crack along the way it came
+	W, t, S, said, lying = forge("Split")
+	a = stand(W, 0, -20)
+	steps(W, 0.3)
+	full(W, t)
+	t:Hurt(a, 0.5, { From = V3(0, 3, 0) })
+	t:Hurt(a, 0.5, { From = V3(0, 3, 0) })
+	steps(W, 0.1)
+	e = lying()[1]
+	ok(#lying() == 1 and near((e.B - e.A).Magnitude, S.Leaves.Split.Long, 0.01) and math.abs(e.A.X - e.B.X) < 0.1 and e.B.Z < e.A.Z, "one crack, away from the turret")
+	local along, side = stand(W, 0, -27), stand(W, 7, -20)
+	full(W, t)
+	steps(W, 0.4)
+	ok(burns(along, W) and not burns(side, W), "on it, not beside it")
+	clean(W, "crack")
+
+	-- a glove: its print comes where the one it threw comes down
+	W, t, S, said, lying = forge(nil, "Fist")
+	a = stand(W, 0, -20)
+	local b = stand(W, 0, -33.5)
+	steps(W, 0.3)
+	full(W, t)
+	t:Hurt(a, 0.5)
+	ok(#lying() == 0, "nothing yet")
+	local moved = t:Move(a, V3(0, 0, -31), 2.6, 0.4)
+	steps(W, 0.1)
+	ok(#lying() == 0, "it is in the air")
+	full(W, t)
+	steps(W, 0.8)
+	ok(moved > 5 and #lying() == 1 and (lying()[1].A - a.Ground).Magnitude < 1 and burns(b, W), "where it lands it glows: %.1f studs, %d", moved, #lying())
+	clean(W, "glove")
+
+	-- never more than so many, and nothing at all without a forge or from a warm thing
+	W, t, S, said, lying = forge("Chip")
+	list = {}
+	for i = 1, 14 do list[i] = stand(W, i * 8 - 56, -25) end
+	steps(W, 0.3)
+	for i = 1, 14 do
+		full(W, t)
+		t:Blast(list[i].Position, 2, 0.3)
+	end
+	ok(#lying() == S.Most, "%d at most, not %d", S.Most, #lying())
+	clean(W, "many")
+	-- a dragon is fire already: kept warm there, its fire stays on the ground. Other fire and lightning leave nothing
+	W, t, S, said, lying = forge(nil, "Row")
+	a = stand(W, 0, -20)
+	steps(W, 0.3)
+	full(W, t)
+	t:Blast(a.Position, 3, 0.5, { Kind = "Fire" })
+	ok(#lying() == 1 and lying()[1].Kind == "Chip", "a dragon's spark stays there")
+	W.Data.Turrets.Tester.Leaves = nil
+	W.Data.Turrets.Tester.Break = "Row"
+	t:Blast(a.Position, 3, 0.5, { Kind = "Fire" })
+	t:Blast(a.Position, 3, 0.5, { Kind = "Lightning" })
+	ok(#lying() == 1, "other fire doesn't")
+	clean(W, "dragon")
+	W, t, S, said, lying = forge("Chip")
+	t.Obj.Rooms = {}
+	a = stand(W, 0, -20)
+	steps(W, 0.3)
+	full(W, t)
+	t:Blast(a.Position, 3, 0.5)
+	steps(W, 0.3)
+	ok(#lying() == 0 and W.Extra == 0, "no forge, no embers")
+end
+
 section("Run Stats")
 do
 	local W = H.World({ Wave = 25, GameConfig = { Combos = true }, Player = V3(0, 3, 60) })

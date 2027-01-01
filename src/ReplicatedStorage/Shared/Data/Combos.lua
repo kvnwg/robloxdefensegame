@@ -58,7 +58,22 @@ Combos.SetOff = {
 	-- goes into the hits (they are the turret's own, bigger ones: they find a crowd better than other extra hits)
 	Kitchen = { Most = 3, Worth = 0.65, Again = 0.5, Soon = 0.35, Hungry = 0.6 },
 	-- Forge: what it hits with is red hot: this much of the hit once more, burning Over seconds. Warm = snow and water from there: that much at once
-	Forge = { Part = 0.32, Warm = 0.2, Over = 3, Spend = 0.4 },
+	Forge = { Part = 0.32, Warm = 0.2, Over = 3, Spend = 0.4,
+		-- And it leaves something behind by what it is (its Break, or Leaves below): embers on the ground, and whoever comes over them later
+		-- catches fire, once each. They cost nothing until somebody does. Hit = what those it hit burn for instead of Part; Lies = this much
+		-- of its hits lies there in all, one monster takes Step of the hardest of them at most. Most = so many places a turret (the oldest go
+		-- out), Look = seconds between two looks at who stands in them, High = studs over the ground a monster may be,
+		-- Near = it was the thing itself if the hit came from within so many studs
+		Hit = 0.22, Lies = 0.5, Step = 0.35, Most = 8, Look = 0.25, High = 7, Near = 12,
+		-- Wide = studs to each side, Seconds it glows
+		Leaves = {
+			Row = { Wide = 2.4, Seconds = 3.5, Long = 12, Bend = 1.2, Tell = 4 }, -- a log, a train: a furrow all along its way (in pieces of Long at most; clients hear of every Tell studs)
+			Chip = { Wide = 2.6, Seconds = 3, Same = 2.5 },                       -- a boulder, a ball: a spot wherever it hit (within Same of one: that one glows up again); also where a log bursts
+			Ring = { Wide = 1.8, Seconds = 3.2, Least = 5, Widest = 15 },         -- a giant's fist: a ring of fire round where it came down
+			Split = { Wide = 1.6, Seconds = 3.2, Long = 13, Same = 5 },                     -- a gravestone, a sword: a crack, on the way it hit
+			Fist = { Wide = 3, Seconds = 3.2, Flies = 2 },                        -- a glove: its print, where the one it threw comes down (within Flies seconds)
+		},
+	},
 	-- Windmill: what came down light since the last gust is blown on and comes down once more, Out studs farther from the turret: this much
 	-- of what it did, over everybody within Radius. A gust at most every Every seconds; Gather = seconds its sails speed up before, Fly =
 	-- seconds in the air, Turns = so far to the side it looks for a better place (degrees)
@@ -82,14 +97,14 @@ Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it
 ---------------------------------------------------------------- the turrets
 -- Goes  = what it is, for the special rooms (part 2 of the plan): Eats, Solid, Light, Metal, Sky
 -- Hits  = what its hits are besides their own kind: "Heavy" (breaks ice) or "Wind" (blows fire on); a table: only its hits of that kind
--- Break = how the ice breaks under it (Combos.Breaks)
+-- Break = how the ice breaks under it, and what it leaves behind when it comes out of a Forge (SetOff.Forge Leaves; Leaves = that alone)
 -- Food  = it throws food: goes off beside a fire.  Throws = monsters it throws take their coat along
 local E, S, L, M, Y = "Eats", "Solid", "Light", "Metal", "Sky"
 Combos.Turrets = {
 	-- Common
 	TubeMan = { Goes = { L }, Hits = "Wind" },
 	RockGoat = { Goes = { E, S }, Hits = "Heavy", Break = "Chip" },
-	SpringGlove = { Goes = { S }, Throws = true },
+	SpringGlove = { Goes = { S }, Throws = true, Leaves = "Fist" },
 	GiantToaster = { Goes = { M } },
 	Mousetrap = { Goes = { E, M }, Hits = "Heavy", Break = "Split" },
 	-- Uncommon
@@ -133,7 +148,7 @@ Combos.Turrets = {
 	HauntedOrgan = { Goes = { L } },
 	TornadoJar = { Goes = { L }, Hits = "Wind" },
 	-- Celestial
-	DragonEgg = { Goes = { S, E } },
+	DragonEgg = { Goes = { S, E }, Leaves = "Row" }, -- (kept warm at the Forge: its fire stays on the ground)
 	ChessMaster = { Goes = { S }, Hits = "Heavy", Break = "Split" },
 	RewindClock = { Goes = { M } },
 	WeatherJar = { Goes = { L, Y } },
@@ -209,6 +224,7 @@ Combos.Draw = {
 	Radius = 110,     -- studs from the camera: farther ones only the colour
 	Every = 0.25,     -- seconds between two looks at who is nearest
 	Pieces = { Desktop = 90, Phone = 50, Low = 24 }, -- loose cubes of set-offs in the air at once (SetOffs)
+	Embers = 0.4,     -- what lies there and glows (out of a Forge) gets this share of them at most
 	Crumbs = 0.7,     -- what is only crumbs gets this share of them: the one thing a combo is known by always shows
 	PerFrame = 6,     -- coats put on or changed in a frame (half with Settings > Performance)
 	Widest = 0.95,    -- half the width of a slab at most, x the monster's size (horns and ears make a head wider than it is)
@@ -271,6 +287,7 @@ Combos.Looks = {
 Combos.Colours = { -- of what sets them off
 	Snow = SNOW, Ice = { ICE, DEEP, rgb(214, 240, 255) },
 	Fire = { rgb(255, 226, 96), rgb(255, 150, 38), rgb(255, 84, 24) }, Soot = rgb(36, 28, 32),
+	Scorched = rgb(72, 46, 36), Flames = { rgb(255, 84, 24), rgb(255, 122, 30), rgb(255, 152, 40) }, -- (what comes out of a Forge leaves them on the ground)
 	Jolt = { rgb(255, 252, 232), rgb(255, 222, 66) }, -- (a Storm Spire's lightning: yellow, a wet monster's is blue)
 	Star = { rgb(255, 250, 226), rgb(222, 196, 255), rgb(164, 112, 255) }, -- (an Observatory's)
 	Bolt = rgb(150, 240, 255), Steam = rgb(240, 244, 248),

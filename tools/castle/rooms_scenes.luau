@@ -17,6 +17,12 @@ local SCENES = {
 		Turrets = { { "LogRoller", 2, 0, 0 }, { "PopcornPot", 1, -4, -4 } },
 		View = { cam = { 24, 17, -38 }, at = { 1, 6, -5 }, fov = 46 },
 	},
+	-- more of what it serves: a spot at every bounce, a cracked ground, a print of a glove
+	Anvil = {
+		Parts = { { "Room", -4, 0, 0, 0, "Sandstone", nil, "ClayBrickWall" }, { "Wall", 4, 0, 0, 0, "Sandstone" }, { "Wall", -12, 0, 0, 0, "Sandstone" } },
+		Turrets = { { "RockGoat", 2, 0, 0 }, { "GraveDigger", 3, 0, 0 }, { "SpringGlove", 1, 0, -4 } }, Even = true,
+		View = { cam = { 24, 19, -42 }, at = { 0, 4, -9 }, fov = 46 },
+	},
 	Windmill = {
 		Parts = { { "TowerRound", -4, 0, 0, 0, "Timber" }, { "TowerRound", -4, 0, 1, 0, "Timber", "Pointed", "LogHut" }, { "Wall", 4, 3, 0, 0, "Timber" }, { "Wall", 4, 3, 1, 0, "Timber" } },
 		Turrets = { { "PaintPopper", 4, 0, 0 } },
