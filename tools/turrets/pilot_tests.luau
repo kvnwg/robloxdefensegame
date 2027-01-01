@@ -3362,6 +3362,191 @@ if table.find(WAYS, "ChickenCoop") then
 	clean(W, "the chickens")
 end
 
+if table.find(WAYS, "ChessMaster") then
+	print("the board")
+	local W = world("ChessMaster")
+	local t, P, A = W.T, W.T.Item.Act.Pilot, W.T.Item.Act
+	local B = W.req("ReplicatedStorage/Shared/Util/ChessBoard")
+	local S = A.Square
+	-- the rules
+	local function men() local l = {} for i, h in ipairs(A.Home) do l[i] = { F = h[1], R = h[2] } end return l end
+	local free = function() return nil end
+	local function list(l, no, wall)
+		local s = {}
+		for _, m in ipairs(B.Moves(l, no, wall or free)) do table.insert(s, m.F .. m.R) end
+		table.sort(s)
+		return table.concat(s, " ")
+	end
+	local l = men()
+	ok(list(l, 5) == "52 63 83" or list(l, 5) == "63 83", "the knight goes over the others, never onto one (%s)", list(l, 5))
+	ok(list(l, 6) == "12 13 14 15 16 17 18 21 31", "the rook straight, as far as nobody is in its way (%s)", list(l, 6))
+	ok(list(l, 7) == "21 31 51 61" , "the queen is shut in at first (%s)", list(l, 7))
+	ok(list(l, 1) == "23 33 34 43", "a pawn one or two ahead, or aslant (%s)", list(l, 1))
+	ok(list(l, 6, function(_, _, df) return df == 0 and 3 or 0 end) == "12 13 14", "a wall stops the rook (%s)", list(l, 6, function(_, _, df) return df == 0 and 3 or 0 end))
+	local four = B.Moves(l, 2, free)[1].Pawns
+	ok(#four == 4 and four[1].R == 3 and four[4].R == 3, "the pawns go all four together")
+	l[1].R, l[2].R = 8, 8
+	ok(B.Moves(l, 1, free)[1].R == 1, "over the last rank he begins again at the first")
+	l = men()
+	l[5].F, l[5].R = 3, 3
+	four = B.Moves(l, 2, free)[1].Pawns
+	ok(four[1] == nil and four[2] ~= nil, "one with somebody in his way stays, the others go")
+	l = men()
+	l[4].F, l[3].F = 8, 7
+	four = nil
+	for _, m in ipairs(B.Moves(l, 1, free)) do if m.F == l[1].F + 1 and m.R == 3 then four = m.Pawns end end
+	ok(four and four[4] == nil and four[3] ~= nil, "nobody over the edge")
+	-- lifted and put down
+	l = men()
+	local any = function() return true end
+	ok(B.Pick(l, 6.5 * S, 0.5 * S, S, P.Pick, any) == 5, "the man under your hand")
+	ok(B.Pick(l, 6.5 * S, 0.5 * S, S, P.Pick, function(no) return no ~= 5 end) ~= 5, "not one who rests")
+	ok(B.Pick(l, 4 * S, 6 * S, S, P.Pick, any) == nil, "nobody where nobody is")
+	local knight = B.Moves(l, 5, free)
+	ok(B.Drop(l[5], knight, 5.5 * S + 2, 2.5 * S - 2, S, P.Drop) ~= nil and B.Drop(l[5], knight, 5.5 * S + 2, 2.5 * S - 2, S, P.Drop).F == 6, "the nearest square he may go to")
+	ok(B.Drop(l[5], knight, 6.5 * S + 1, 0.5 * S, S, P.Drop) == nil and B.Drop(l[5], knight, 0, 7 * S, S, P.Drop) == nil, "over his own, or far from all of them: nowhere")
+	-- whom it hits
+	local pts = { { U = 5.5 * S, V = 2.5 * S, R = 1 }, { U = 5.5 * S + 9, V = 2.5 * S, R = 1 }, { U = 0, V = 0, R = 1 } }
+	for _, m in ipairs(knight) do if m.F == 6 then
+		local n, check = B.Hits(l, 5, m, pts, A, pts[2])
+		ok(n == 2 and check, "who stands round where he comes down (%d)", n)
+	end end
+	local n = B.Hits(l, 6, { F = 1, R = 8, Line = true }, { { U = 4, V = 30, R = 1 }, { U = 8, V = 50, R = 1 }, { U = 12, V = 30, R = 1 } }, A)
+	ok(n == 2, "and who stands in the rook's way (%d)", n)
+	local board = CFrame.lookAt(V3(3, 0, -5), V3(13, 0, -5))
+	local u, v = B.Put(board, S, B.At(board, S, 6, 3))
+	ok(near(u, 5.5 * S) and near(v, 2.5 * S), "there and back (%.2f, %.2f)", u, v)
+
+	-- played
+	local mobs = crowd(W, 24, 1e18, V3(0, 0, -34))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local r = {} for _, e in ipairs(got) do if e[1] == name then table.insert(r, e) end end return r end
+	local function last(name) local r = all(name) return r[#r] end
+	local no = 0
+	local function at(p) no += 1 send(W, "ManPilot", W.Player, no, p.X - t.CFrame.X, p.Z - t.CFrame.Z) end
+	local function key(down, p) no += 1 send(W, "ManButton", W.Player, down, no, p.X - t.CFrame.X, p.Z - t.CFrame.Z) end
+	local function pilot() return W.Pilots:Of(W.Player) end
+	local function lost() local s = 0 for _, m in ipairs(mobs) do s += m.MaxHealth - m.Health end return s end
+	local function sq(f, r) return B.At(CFrame.lookAt(act.Board.From, act.Board.From + act.Board.Dir), S, f, r) end
+	local function man(i) return sq(act.Men[i].F, act.Men[i].R) end
+	-- lifts man i and lets him go at p
+	local function carry(i, p)
+		key(true, man(i))
+		steps(W, 0.1)
+		key(false, p)
+		steps(W, 0.05)
+	end
+	local function keep() at(act.Board and sq(4, 4) + V3(0.3 * (no % 2), 0, 0) or V3(0, 0, -30 - no % 2)) end
+	local function pass(s) for _ = 1, math.ceil(s / 0.5) do keep() steps(W, 0.5) end end
+	steps(W, 0.3)
+	local own = act.Board ~= nil
+	at(V3(0, 0, -30))
+	steps(W, 0.1)
+	ok(act.Board ~= nil and (own or #all("Lay") == 1), "the board lies where you point")
+	pass(1.5)
+	ok(act.King ~= nil and last("King") and last("King")[2] == act.King.Model, "one of them wears the crown")
+	local before = lost()
+	act.Men[5].F, act.Men[5].R = 4, 2 -- (the knight, with the crowd two ahead)
+	act.Men[2].F = 2 -- (out of his way, and out of the rook's)
+	carry(5, sq(5, 4))
+	ok(#all("Take") == 1 and last("Take")[2] == 5, "he is in your hand")
+	ok(act.Men[5].F == 5 and act.Men[5].R == 4 and last("Jump")[2][1] == 5 and last("Jump")[4] == P.Fall, "and where you let him go")
+	ok(lost() == before, "he isn't down yet")
+	steps(W, P.Fall + 0.1)
+	local hit = last("Hit")
+	ok(lost() > before and hit and hit[3] > 0, "down he comes: %s hit, %s", tostring(hit and hit[3]), tostring(hit and hit[4]))
+	ok(pilot().Skill > 0, "it counts (%.2f)", pilot().Skill)
+	ok(act.Save > 0, "something is put aside (%.2f s)", act.Save / act._rate)
+	-- he rests, somebody else can
+	local takes = #all("Take")
+	carry(5, sq(7, 5))
+	ok(#all("Take") == takes and act.Men[5].F == 5, "he rests for a moment")
+	carry(6, sq(1, 6))
+	ok(act.Men[6].R == 6 and #last("Slide")[3] == 2 and #act.Slides == 1, "the rook's turn")
+	steps(W, 1)
+	ok(#act.Slides == 0, "and he is there")
+	-- against the rules
+	pass(P.Rest)
+	before = #all("Jump") + #all("Slide")
+	carry(6, sq(6, 2))
+	ok(act.Men[6].F == 1 and #all("Back") == 1 and #all("Jump") + #all("Slide") == before, "not by the rules: he is put back")
+	carry(5, sq(8, 8))
+	ok(act.Men[5].F == 5 and #all("Back") == 2, "nor there")
+	-- the pawns
+	local was = {}
+	for i = 1, 4 do was[i] = act.Men[i].F .. act.Men[i].R end
+	pass(0.5)
+	carry(3, sq(act.Men[3].F, act.Men[3].R + 1))
+	local went = 0
+	for i = 1, 4 do if act.Men[i].F .. act.Men[i].R ~= was[i] then went += 1 end end
+	ok(went == #last("Jump")[2] and went >= 3 and last("Jump")[2][1] == 3, "the pawns go together, the one in your hand first (%d)", went)
+	steps(W, 1)
+	-- three checks are mate
+	local function check()
+		act.Checks = act.Checks or 0
+		act.Ready = { 0, 0, 0, 0 }
+		-- (put the knight a jump away from who wears the crown)
+		for _ = 1, 40 do if act.King then break end keep() steps(W, 0.1) end
+		local ku, kv = B.Put(CFrame.lookAt(act.Board.From, act.Board.From + act.Board.Dir), S, act.King.Position)
+		local f, r = math.clamp(math.floor(ku / S) + 1, 1, 8), math.clamp(math.floor(kv / S) + 1, 1, 8)
+		for i, m in ipairs(act.Men) do if m.F == f and m.R == r then m.F, m.R = 8, i % 8 + 1 end end
+		act.Men[5].F, act.Men[5].R = f > 4 and f - 1 or f + 1, r > 4 and r - 2 or r + 2
+		for i, m in ipairs(act.Men) do if i ~= 5 and m.F == act.Men[5].F and m.R == act.Men[5].R then m.F = 8 end end
+		carry(5, sq(f, r))
+		steps(W, P.Fall + 0.1)
+		return last("Hit")
+	end
+	act.Checks = 0
+	hit = check()
+	ok(hit[5] == 1, "check (%s)", tostring(hit[5]))
+	hit = check()
+	ok(hit[5] == 2, "and again (%s)", tostring(hit[5]))
+	local save = act.Save / act._rate
+	before = lost()
+	hit = check()
+	ok(hit[5] == P.Checks and #all("Mate") == 1 and act.Checks == 0, "the third is mate (%s)", tostring(hit[5]))
+	ok(act.Save == 0 and save > 0 and save <= P.Most + 1e-6, "all that was put aside goes into it (%.1f s)", save)
+	ok(act.Men[1].R == A.Home[1][2] and act.Men[5].F == A.Home[5][1], "and all go home")
+	carry(5, sq(6, 3))
+	ok(act.Men[5].F == A.Home[5][1] and act.Hand == nil, "nobody moves while the board kicks")
+	local mid = lost()
+	steps(W, A.Mate)
+	ok(lost() > mid, "everybody on it is hit")
+	-- a move that hits nobody: no penalty
+	pass(1)
+	for _, m in ipairs(mobs) do m.Position = V3(0, m.Position.Y, 60) end
+	-- beside the board: he lays it there
+	local lays = #all("Lay")
+	for i = 1, 30 do at(V3(-40 - i % 2, 0, 3)) W.Step(DT) end
+	steps(W, 0.3)
+	ok(#all("Lay") == lays + 1 and act.Board.Dir.X < -0.9, "point beside it for a moment: it lies there (%.2f)", act.Board.Dir.X)
+	-- rubbish
+	table.clear(got)
+	local from = W.Clock()
+	for i = 1, 90 do
+		keep()
+		key(i % 2 == 1, i % 2 == 1 and man(5) or man(5) + V3(2, 0, 0))
+		W.Step(DT)
+	end
+	ok(#got <= 15 * (W.Clock() - from) + 2, "hammering: %d messages in %.1f s", #got, W.Clock() - from)
+	-- left alone in the middle of a move; got off
+	key(true, man(5))
+	steps(W, 0.1)
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 0.3)
+	ok(act.Hand == nil and act.King == nil, "left alone: he puts him back, nobody wears a crown")
+	pass(0.5)
+	key(true, man(6))
+	steps(W, 0.1)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.5)
+	ok(act.Hand == nil, "got off: the same")
+	steps(W, 8)
+	clean(W, "the board")
+end
+
 if table.find(WAYS, "MoonWinch") then
 	print("the moon")
 	local W = world("MoonWinch")

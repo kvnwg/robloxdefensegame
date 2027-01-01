@@ -492,6 +492,13 @@ local function step(dt: number)
 	PilotHud.Follow()
 end
 
+-- a turret that stands in front of what it plays with (Act.Pilot.Ghost) is see-through for its pilot, as the building under it is
+local function ghost(model, a: number)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = a end
+	end
+end
+
 ---------------------------------------------------------------- on and off (ManningController)
 -- its way, nil when it is aimed in first person like the old ones
 function PilotKit.WayOf(item)
@@ -537,6 +544,7 @@ function PilotKit.On(c, item, way, o)
 		local fn = way.On and way.On[name]
 		return fn ~= nil and safe(k, "On " .. name, fn, k, ...) == true
 	end
+	if k.P.Ghost then ghost(k.Model, k.P.Ghost) end
 	safe(k, "Start", way.Start, k)
 	PilotHud.Show(k.P, o.Jump)
 	RunService:BindToRenderStep("Pilot", Enum.RenderPriority.Camera.Value + 2, step)
@@ -553,6 +561,7 @@ function PilotKit.Off()
 	if k.Two then bindTwo(false) end
 	safe(k, "Stop", k.Way.Stop, k)
 	if k.S then k.S.Pilot = nil end
+	if k.P.Ghost then ghost(k.Model, 0) end
 	PilotHud.Hide()
 	UIS.MouseBehavior = Enum.MouseBehavior.Default
 	UIS.MouseIconEnabled = k.Icon ~= false

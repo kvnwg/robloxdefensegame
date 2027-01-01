@@ -1448,6 +1448,59 @@ function Brains.CastleGiant(W, obj, how, rng)
 end
 
 -- dribbles the moon over the thickest of them and slams it at the top; the average one is a little off, and quite off now and then
+-- The man and the square that hit the most (who wears the crown is worth a few more); a person takes the second best now and then, and longer over it
+function Brains.ChessMaster(W, obj, how, rng)
+	local Board, Aim = W.req("ReplicatedStorage/Shared/Util/ChessBoard"), W.req("ReplicatedStorage/Shared/Util/ActAim")
+	local perfect = how == "Perfect"
+	local plan, wait, last = nil, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, way = t.A, t._act.Pilot
+		local function out(p, down) last = p return { X = p.X - t.Foot.X, Y = p.Z - t.Foot.Z, Down = down } end
+		if plan and plan.Board ~= t.Board then plan = nil end
+		if plan then
+			if now < plan.Take then return out(plan.From, false) end
+			if now < plan.Go then return out(plan.From, true) end
+			if now < plan.Till then return out(plan.To, true) end
+			plan, wait = nil, now + (perfect and 0.1 or 0.15 + 0.45 * rng:NextNumber()) -- (the server has to have heard of it)
+			return out(last, false)
+		end
+		local seen = t:Seen()
+		if not t.Board or not t.Ready or now < t.Busy or now < wait then
+			local m = seen[1]
+			if t.Board and last then return out(last, false) end
+			local d = m and m.Position - t.Foot or t.Front * 25
+			d = W.V3(d.X, 0, d.Z).Unit * (24 + now % 1)
+			return out(t.Foot + d, false)
+		end
+		local frame, wall = way.Frame(t), way.Walls(t)
+		local list = way.Points(t, frame)
+		local king
+		for _, p in ipairs(list) do
+			if p.M == t.King then king = p end
+			if perfect then p.U, p.V = Board.Put(frame, A.Square, Aim.Lead(p.M, 0.6)) end
+		end
+		local function may(no) return now >= t.Ready[Board.Group[no]] end
+		local n, no, to = Board.Best(t.Men, may, wall, list, A, king, perfect and 5 or 2)
+		if not no then
+			-- (nobody on it: the board goes where they are)
+			local m = seen[1]
+			local d = m and W.V3(m.Position.X - t.Foot.X, 0, m.Position.Z - t.Foot.Z)
+			return m and may(5) and d.Magnitude > 1 and out(t.Foot + d.Unit * math.max(d.Magnitude, 14), false) or last and out(last, false) or nil
+		end
+		if not perfect and rng:NextNumber() < 0.35 then
+			local moves = Board.Moves(t.Men, no, wall)
+			if #moves > 0 then to = moves[math.floor(rng:NextNumber() * #moves) + 1] end
+		end
+		local off = perfect and 0 or 3
+		local function at(f, r) return Board.At(frame, A.Square, f, r) + W.V3(off * (rng:NextNumber() - 0.5), 0, off * (rng:NextNumber() - 0.5)) end
+		local take = now + (perfect and 0.14 or 0.25)
+		plan = { Board = t.Board, From = at(t.Men[no].F, t.Men[no].R), To = at(to.F, to.R), Take = take, Go = take + 0.06, Till = take + (perfect and 0.3 or 0.55) }
+		return out(plan.From, false)
+	end
+end
+
 function Brains.MoonWinch(W, obj, how, rng)
 	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
 	local perfect = how == "Perfect"

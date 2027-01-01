@@ -11,6 +11,7 @@
 --            monsters than the turret does by itself; set so that it does what its gauge says: 1.5x to 2.25x of what it does with nobody
 --            on it (tools/turrets/bench.luau <Id> -pAll measures it and says what it should be)
 --   Seat     { X, Y, Z } where its pilot stands, studs from the turret's foot at scale 1 (X right, Z behind); turns with the gun
+--   Ghost    0 to 1? the turret is so much see-through for its pilot (it stands in front of what it plays with)
 --   Word     { X, Y }? where its words come up, shares of the screen (left out: Hud.WordAt)
 local Piloting = {}
 

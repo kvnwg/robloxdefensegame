@@ -29,6 +29,22 @@ return {
 		Share = { P = 0.8, N = 0.85, R = 1, Q = 1.35, M = 2.4 }, -- seconds of its DPS each move is worth
 		Mate = 1.7,            -- seconds checkmate takes; the kick runs from the first rank to the last
 		MateFrom = 0.55, MateRank = 0.07,
+		-- you play him: pick a man up, put him down by the rules (Util.ChessBoard). One of them wears a crown: hit that one three times and it is mate
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "PICK", Button = "CARRY", Hold = true }, Crowd = 1.05, Seat = { X = 3.4, Y = 0, Z = 1.6 }, Word = { X = 0.5, Y = 0.3 },
+			Pick = 9, Drop = 11, Again = 0.15, -- studs from your hand to the man, and to the square; seconds from one to the next
+			Fall = 0.2, Rest = 1.6,      -- seconds until he is down; until he may move again
+			Out = 0.5, Beside = 5, Behind = 4, -- seconds your hand is so far beside the board (or behind him) until he lays it there
+			Heir = 0.6,                  -- seconds until the next one wears the crown
+			Checks = 3, Save = 0.3, Most = 5, -- so many checks are mate; so much of every move is put aside for it, at most so many seconds
+			Good = 0.85,                 -- so much of the most there was to hit is as good as all of it
+			Score = 0.3, Fell = 0.08, ScoreCheck = 0.16, ScoreMate = 0.5,
+			Carry = 7, Lag = 16,         -- studs over the board you carry him; how quickly he comes after your hand
+			Glide = { 62, 74 },
+			Ghost = 0.88,                -- he stands in front of his board: see-through for whoever plays him
+			-- studs behind the board's near edge and over it; Near = where that edge is in the picture (share of the screen from above)
+			Camera = { Back = 26, Up = 31, Near = 0.73, Low = -89, High = 89, Fov = 60, Small = { Back = 28, Up = 32, Near = 0.64, Fov = 70 } },
+		},
 		Cheats = 0.4,          -- a move by the rules that hits less than this share of what he could hit elsewhere: he cheats
 	},
 }

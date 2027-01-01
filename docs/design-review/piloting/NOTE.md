@@ -32,6 +32,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Snow Globe | `globe-desktop.jpg` | `globe-phone.jpg` | `globe-others.jpg` |
 | Two Doors | `doors-desktop.jpg` | `doors-phone.jpg` | `doors-others.jpg` |
 | Moon Winch | `moon-desktop.jpg` | `moon-phone.jpg` | `moon-others.jpg` |
+| Chess Master | `chess-desktop.jpg` | `chess-phone.jpg` | `chess-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
@@ -46,7 +47,7 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wan
 Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2 2.4 2.8 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
 Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
-Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`, Moon Winch 2.8 3.3 5.5 6.4 7.6 7.9 with `CAM="58,26,-54" LOOK="0,12,-24,54"`,
+Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`, Moon Winch 2.8 3.3 5.5 6.4 7.6 7.9 with `CAM="58,26,-54" LOOK="0,12,-24,54"`, Chess Master 2.5 3.4 5 7 11.5 13.5,
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
 Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
@@ -446,6 +447,7 @@ Being on one of these should feel like an event. Films as above. All measured on
 | Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
 | Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
 | Moon Winch | 0.97 | 1.55 / 1.50 / 1.51 | 2.14 / 2.05 / 2.05 | 2.27 / 2.13 / 2.13 |
+| Chess Master | 1.05 | 1.52 / 1.57 / 1.51 | 1.92 / 2.08 / 2.05 | 2.11 / 2.19 / 2.16 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -571,6 +573,19 @@ turn gold) and the next bounce goes higher. After three of those the whole moon 
 - **Its bench found** that the turret lost a part of its damage whenever it was faster than its data (somebody on it, Swift, augments): the big drop counted the seconds since the last one
   by the clock and not by its own pace. Idle went from 1.35x to 1.5x. The same line is in the acts of Playtime, Flying Saucer, Star Bear, Land Whale, Haunted Organ and Tornado Jar.
 - Open: whether slowing down at the top makes the right moment easy to feel without looking at the rings. Only Studio shows that.
+
+## Chess Master: your move
+His men stand on a board as big as the lane. Hold over one and he is in your hand; the squares where he may go by the rules of chess light up. Let go over one of them and he comes
+down on everybody who stands there, and the rook and the queen run over whoever is in their way. One monster wears a crown: three checks are mate, and the whole board is kicked up.
+- It is the first idea (`docs/DIRECTION.md`), played with the real rules: knights jump over the others, rooks and queens don't, the four pawns go together. Every man rests 1.6 seconds
+  after his move, so the question is always which one is best now, and who can reach the crown.
+- **Round 1:** on his board everything was small, he sat in front of the first ranks, and the lit squares (white) were lost on the white ones. -> The camera works out how steep it has
+  to look so that the board's near edge lies just over the gauge; he is see-through for whoever plays him (`Act.Pilot.Ghost`); the squares light up blue.
+- **Round 2:** the crown was as wide as two monsters and hid the one next to it. -> Smaller, and it floats half its own size over the head.
+- Who points beside the board for half a second (the crowd comes from another side) has it laid there.
+- **The robot found** that a man let go within 0.03 s of being picked up never got there: the server hadn't heard of the first press. Nobody's hand is that quick; the robot waits 0.1 s.
+- Whoever doesn't know chess sees the blue squares and needs nothing else.
+- Open: whether the men are easy enough to catch with a thumb (they take the nearest one within 9 studs of your hand). Only Studio shows that.
 
 ## Found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball

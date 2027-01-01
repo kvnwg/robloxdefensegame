@@ -98,6 +98,10 @@ local LOOK = {
 	end,
 	CastleGiant = function(k) local M = k.S.Arms return M and M.Own and M.At + Vector3.new(0, 3, 0) end,
 	GraveDigger = function(k) local M = k.S.Man return M and M.Own and not M.Leap and M.At + Vector3.new(0, 5, 0) end,
+	ChessMaster = function(k) -- (the man in your hand)
+		for _, m in ipairs(k.S.Men) do if m.Lift and m.Lift.At then return m.Lift.At + Vector3.new(0, 4, 0) end end
+		return nil
+	end,
 	MoonWinch = function(k) local B = k.S.Ball return B and B.Own and not B.From and B.At + Vector3.new(0, 2, 0) end, -- (where it lands)
 	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	SnowGlobe = function(k) return k.My.At and k.My.At + Vector3.new(0, 14, 0) or nil end, -- (while you hold it)
@@ -138,7 +142,7 @@ for _, id in ipairs(WAYS) do
 	ok(G.Buffs.Manning and G.Buffs.Manning.Text == "1.5x", "the buff tray says 1.5x (%s)", tostring(G.Buffs.Manning and G.Buffs.Manning.Text))
 	run(0.6)
 	ok((cam.CFrame.Position - own.Position).Magnitude > 3, "the camera is the pilot's")
-	ok(R.Model.PrimaryPart.LocalTransparencyModifier == 0 and named("PilotUI") ~= nil, "you see the turret and the pilot's screen")
+	ok(R.Model.PrimaryPart.LocalTransparencyModifier == (R.Item.Act.Pilot.Ghost or 0) and named("PilotUI") ~= nil, "you see the turret (or through it: Ghost) and the pilot's screen")
 	local wall
 	for _, m in ipairs(W.Workspace.Placed:GetChildren()) do if m:GetAttribute("PlacedId") == "Wall1" then wall = m.PrimaryPart end end
 	ok(wall.LocalTransparencyModifier > 0.5, "the wall it stands on is see-through")
@@ -188,7 +192,7 @@ for _, id in ipairs(WAYS) do
 	G.Off(R)
 	run(1.2)
 	ok((cam.CFrame.Position - (G.Root.CFrame.Position + Vector3.new(0, 6.5, 12))).Magnitude < 0.1 and cam.FieldOfView == 70, "your own camera is back")
-	ok(wall.LocalTransparencyModifier == 0, "the wall is solid again")
+	ok(wall.LocalTransparencyModifier == 0 and R.Model.PrimaryPart.LocalTransparencyModifier == 0, "the wall is solid again, and so is the turret")
 	ok(UIS.MouseBehavior == Enum.MouseBehavior.Default and UIS.MouseIconEnabled ~= false and G.Jumps, "mouse and jumping too")
 	ok(next(G.Binds) == nil and G.Buffs.Manning == nil, "no key and no buff left")
 	ok(me.CameraMode == Enum.CameraMode.Classic and me.CameraMaxZoomDistance == 128 and me.CameraMinZoomDistance == 0.5, "zoom as before")
