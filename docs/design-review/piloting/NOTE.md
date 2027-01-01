@@ -579,9 +579,9 @@ Films as above. Before they were built, each was compared with the ways that are
 | Dragon Egg, the egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
 | Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.50 | 1.99 / 1.93 / 1.94 | 2.13 / 2.03 / 2.06 |
 | Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
-| Rewind Clock | 1.2 | 1.50 / 1.46 / 1.46 | 1.79 / 1.82 / 1.89 | 2.05 / 2.03 / 2.04 |
-| Weather Jar | 1.02 | 1.54 / 1.49 / 1.50 | 1.86 / 1.90 / 1.91 | 2.00 / 2.00 / 1.98 |
-| Pop-Up Book | 1.25 | 1.53 / 1.49 / 1.50 | 1.91 / 2.02 / 2.01 | 2.06 / 2.06 / 2.11 |
+| Rewind Clock | 1.2 | 1.49 / 1.47 / 1.48 | 1.77 / 1.81 / 1.85 | 2.11 / 2.03 / 2.04 |
+| Weather Jar | 1.02 | 1.55 / 1.54 / 1.58 | 1.95 / 1.97 / 1.97 | 2.01 / 2.07 / 2.09 |
+| Pop-Up Book | 1.25 | 1.54 / 1.49 / 1.50 | 1.89 / 2.00 / 1.99 | 2.08 / 2.07 / 2.09 |
 
 ## Haunted Organ: the lane is its keyboard
 Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
