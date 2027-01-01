@@ -618,7 +618,7 @@ do
 	steps(W, 0.2)
 	ok(W.Own[mid] and not W.Own[edge] and W.Hit[edge] and not W.Hit[out] and not W.Hit[mid], "only who stands on the rim gets it on top: %s %s %s %s", tostring(W.Own[mid]), tostring(W.Own[edge]), tostring(W.Hit[edge]), tostring(W.Hit[out]))
 	ok(near(W.Hit[edge] or 0, W.Own[mid] * O.Part, 0.01), "%.2f of a hit of %.2f: %.2f", O.Part, W.Own[mid], W.Hit[edge] or 0)
-	ok(m:GetAttribute("Look") ~= nil and m:GetAttribute("LookAt") ~= nil, "the dome turns to it")
+	ok(m:GetAttribute("Gaze") ~= nil and m:GetAttribute("GazeAt") ~= nil, "the dome turns to it")
 	full(W, t)
 	was = W.Hit[mid] or 0
 	t:Blast(out.Position, 2, 0.5)

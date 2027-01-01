@@ -365,7 +365,7 @@ if real then
 			print(string.format("%s at %.2f (%s)", process.env.SAY, t, table.concat(what, " ")))
 		end
 		for i, r in ipairs(process.env.SAY and R.Rooms or {}) do -- (and when a special room does its thing)
-			for _, name in ipairs({ "Cook", "Spit", "Strike", "LookAt", "Beat", "Blow" }) do
+			for _, name in ipairs({ "Cook", "Spit", "Strike", "GazeAt", "Beat", "Blow" }) do
 				local v = r[1]:GetAttribute(name)
 				r.Was = r.Was or {}
 				if v ~= r.Was[name] then

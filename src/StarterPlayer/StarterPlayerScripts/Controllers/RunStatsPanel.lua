@@ -24,6 +24,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
 local RoomRules = require(ReplicatedStorage.Shared.Util.RoomRules)
 local CFG = require(ReplicatedStorage.Shared.Data.RunStats)
+local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 
 local RunStatsPanel = {}
@@ -343,32 +344,35 @@ function RunStatsPanel.Build(gui, opts)
 	end
 
 	---------------------------------------------------------------- BEST PAIR
-	local pairRow = slot("BestPair", 4, P.PairHeight)
-	pairRow.Visible = false
-	local pairCard = card(pairRow, "Pair", P.PairColor)
-	local pairX = P.PairPicture * 2 + 42
-	local pairPlus = stroke(UIKit.label(pairCard, {
-		Name = "Plus", Text = "+", Max = 24, TextColor3 = P.PairColor, AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 10 + P.PairPicture + 9, 0.5, 0), Size = UDim2.fromOffset(20, 28), ZIndex = 6,
-	}), 2)
-	caption(pairCard, "BEST PAIR", { Position = UDim2.fromOffset(pairX, 8), Size = UDim2.new(1, -(pairX + 160), 0, 14) })
+	local pairRow, pairCard, pairPlus, pairValue
 	local pairNames = {}
-	for i = 1, 2 do
-		pairNames[i] = stroke(UIKit.label(pairCard, {
-			Name = "Name" .. i, Text = "", Max = 17, TextXAlignment = LEFT, Position = UDim2.fromOffset(pairX, 23 + (i - 1) * 21),
-			Size = UDim2.new(1, -(pairX + 160), 0, 20), ZIndex = 4,
+	if GameConfig.Combos then
+		pairRow = slot("BestPair", 4, P.PairHeight)
+		pairRow.Visible = false
+		pairCard = card(pairRow, "Pair", P.PairColor)
+		local pairX = P.PairPicture * 2 + 42
+		pairPlus = stroke(UIKit.label(pairCard, {
+			Name = "Plus", Text = "+", Max = 24, TextColor3 = P.PairColor, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0, 10 + P.PairPicture + 9, 0.5, 0), Size = UDim2.fromOffset(20, 28), ZIndex = 6,
 		}), 2)
+		caption(pairCard, "BEST PAIR", { Position = UDim2.fromOffset(pairX, 8), Size = UDim2.new(1, -(pairX + 160), 0, 14) })
+		for i = 1, 2 do
+			pairNames[i] = stroke(UIKit.label(pairCard, {
+				Name = "Name" .. i, Text = "", Max = 17, TextXAlignment = LEFT, Position = UDim2.fromOffset(pairX, 23 + (i - 1) * 21),
+				Size = UDim2.new(1, -(pairX + 160), 0, 20), ZIndex = 4,
+			}), 2)
+		end
+		pairValue = bigNumber(pairCard, P.PairColor, {
+			Name = "Together", Max = P.TurretText, Align = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10),
+			Size = UDim2.fromOffset(138, P.TurretText + 2),
+		})
+		caption(pairCard, "TOGETHER", { Align = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, P.TurretText + 15), Size = UDim2.fromOffset(138, 14) })
+		UIKit.tooltip(pairCard, "The two that did the most damage together this run")
 	end
-	local pairValue = bigNumber(pairCard, P.PairColor, {
-		Name = "Together", Max = P.TurretText, Align = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10),
-		Size = UDim2.fromOffset(138, P.TurretText + 2),
-	})
-	caption(pairCard, "TOGETHER", { Align = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, P.TurretText + 15), Size = UDim2.fromOffset(138, 14) })
-	UIKit.tooltip(pairCard, "The two that did the most damage together this run")
 	local pairPictures, pairKeys = {}, {}
 
 	---------------------------------------------------------------- tiles
-	local tilesRow = slot("Tiles", 5, P.TileHeight)
+	local tilesRow = slot("Tiles", pairRow and 5 or 4, P.TileHeight)
 	local tileGrid = UIKit.new("UIGridLayout", {
 		CellPadding = UDim2.fromOffset(P.Gap, P.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
 		CellSize = UDim2.new(1 / 5, -math.ceil(P.Gap * 4 / 5), 0, P.TileHeight),
@@ -408,7 +412,7 @@ function RunStatsPanel.Build(gui, opts)
 	end
 
 	---------------------------------------------------------------- BEST PULL
-	local pullRow = slot("BestPull", 6, P.PullHeight)
+	local pullRow = slot("BestPull", pairRow and 6 or 5, P.PullHeight)
 	local pull = card(pullRow, "Pull", P.PullColor)
 	UIKit.glossIcon(pull, "Roll", {
 		Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(44, 44),
@@ -540,6 +544,7 @@ function RunStatsPanel.Build(gui, opts)
 	end
 
 	local function renderPair(pair)
+		if not pairRow then return end
 		local ids = pair and { pair.ItemId, pair.With } or {}
 		local there = ItemCatalog.Get(ids[1]) ~= nil and ItemCatalog.Get(ids[2]) ~= nil
 		if sizeLimit and P.MaxSize then sizeLimit.MaxSize = P.MaxSize + Vector2.new(0, there and P.PairHeight + P.Gap or 0) end
@@ -688,7 +693,8 @@ function RunStatsPanel.Build(gui, opts)
 		request()
 	end
 
-	local rows = { heroRow, turretRow, runnersRow, pairRow, tilesRow, pullRow }
+	local rows = { heroRow, turretRow, runnersRow, tilesRow, pullRow }
+	if pairRow then table.insert(rows, 4, pairRow) end
 	frame:GetPropertyChangedSignal("Visible"):Connect(function()
 		if not frame.Visible then return end
 		layout()

@@ -4,7 +4,7 @@
 -- themselves are castle parts (CastleCubesController). Which things, where: Util.RoomModels; how they move: CastleRoomFx.Moves; numbers:
 -- Data.CastleRooms. Nothing here runs without a room (they need GameConfig.Castle.On and GameConfig.Combos).
 --   From the server, attributes on the room's model (Services.CastleService, Services.CastleRooms): Room, RoomSpots, RoomTop, Health,
---   MaxHealth, Serves, Cook, Beat, Blow, Strike, Spit, Wets, Look, LookAt. On a turret: Rooms = "Forge,Kitchen", Charged. No room, no attribute.
+--   MaxHealth, Serves, Cook, Beat, Blow, Strike, Spit, Wets, Gaze, GazeAt. On a turret: Rooms = "Forge,Kitchen", Charged. No room, no attribute.
 --   Everything they move and throw counts for the one budget of TurretFx.Director, together with the turrets' shows.
 --   A thing falls off in pieces when the wall behind it goes, and is there again when the room stands again.
 --   Controller.Count() -> rooms, parts      for the tests

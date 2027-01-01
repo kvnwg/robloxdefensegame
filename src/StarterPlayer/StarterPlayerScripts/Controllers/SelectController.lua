@@ -34,7 +34,8 @@ local TurretTagController = require(script.Parent.TurretTagController)
 local BuildController = require(script.Parent.BuildController)
 local BuildGhost = require(script.Parent.BuildGhost)
 local SightShade = require(script.Parent.SightShade)
-local SIGHT_EYE_UP = ((require(RS.Shared.Data.GameConfig).Placement or {}).Sight or {}).EyeUp or 1
+local GameConfig = require(RS.Shared.Data.GameConfig)
+local SIGHT_EYE_UP = ((GameConfig.Placement or {}).Sight or {}).EyeUp or 1
 
 local CLICK_TIME = 0.35
 local CLICK_MOVE = 10
@@ -211,20 +212,23 @@ function SelectController:Start()
 	}, grid)
 
 	-- with whom it did the most: its picture, "260K of it with" and its name
-	local withBox = UIKit.new("Frame", {
-		Name = "With", Size = UDim2.new(1, -24, 0, WITH.Height), BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0, Visible = false,
-	}, panel)
-	UIKit.corner(withBox, 10)
-	UIKit.stroke(withBox, 2, UIKit.T.Color.Ink)
-	local withNumber = UIKit.label(withBox, {
-		Name = "Number", Text = "", Max = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
-		Position = UDim2.fromOffset(WITH.Picture + 12, 4), Size = UDim2.new(1, -(WITH.Picture + 18), 0, 19),
-	})
-	local withName = UIKit.label(withBox, {
-		Name = "Partner", Text = "", Max = 16, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
-		Position = UDim2.fromOffset(WITH.Picture + 12, 22), Size = UDim2.new(1, -(WITH.Picture + 18), 0, 20),
-	})
-	UIKit.tooltip(withBox, "The turret or castle room it has done the most damage together with")
+	local withBox, withNumber, withName
+	if GameConfig.Combos then
+		withBox = UIKit.new("Frame", {
+			Name = "With", Size = UDim2.new(1, -24, 0, WITH.Height), BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0, Visible = false,
+		}, panel)
+		UIKit.corner(withBox, 10)
+		UIKit.stroke(withBox, 2, UIKit.T.Color.Ink)
+		withNumber = UIKit.label(withBox, {
+			Name = "Number", Text = "", Max = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
+			Position = UDim2.fromOffset(WITH.Picture + 12, 4), Size = UDim2.new(1, -(WITH.Picture + 18), 0, 19),
+		})
+		withName = UIKit.label(withBox, {
+			Name = "Partner", Text = "", Max = 16, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
+			Position = UDim2.fromOffset(WITH.Picture + 12, 22), Size = UDim2.new(1, -(WITH.Picture + 18), 0, 20),
+		})
+		UIKit.tooltip(withBox, "The turret or castle room it has done the most damage together with")
+	end
 
 	local ownerLabel = UIKit.label(panel, {
 		Name = "Owner", Position = UDim2.new(0, 12, 1, -28), Size = UDim2.new(1, -24, 0, 20), Max = 15,
@@ -382,6 +386,10 @@ function SelectController:Start()
 
 	-- the row under the stats; it comes while the card is open too (then the card grows upwards: the buttons stay where they are)
 	local function showWith(first)
+		if not withBox then
+			if first then panel.Size = UDim2.new(0, CARD_W, 0, cardHigh) end
+			return
+		end
 		local id, n = string.match(tostring(selected:GetAttribute("DealtWith") or ""), "^(.-)|(%d+)$")
 		local other = id and ItemCatalog.ById[id]
 		local new = first or id ~= withId
@@ -561,7 +569,7 @@ function SelectController:Start()
 			ownerLabel.Text = "Placed by " .. (owner and owner.DisplayName or "another player")
 		end
 		cardHigh = 126 + rows * 22 + (mine and 116 or 36) + showAsk(model, item, mine)
-		withBox.Position = UDim2.fromOffset(12, 126 + rows * 22 + 2)
+		if withBox then withBox.Position = UDim2.fromOffset(12, 126 + rows * 22 + 2) end
 		showWith(true)
 
 		-- highlight + ring

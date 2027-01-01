@@ -9,7 +9,7 @@
 --   Rooms   t.Obj.Rooms[room id] = { Item, Model } of the castle's special rooms that serve this turret (Services.CastleRooms sets it): Forge,
 --           Windmill and Observatory work here with every hit (Landed), the Kitchen feeds it (Hungry, Feed; TurretActs asks Again after a
 --           go), the Storm Spire charges it (Hungry, Charge) for its next hit.
---           On the room's model for clients: Beat (Forge), Blow (Windmill), Look (Observatory) = server time, LookAt = where. On the turret's: Charged
+--           On the room's model for clients: Beat (Forge), Blow (Windmill), Gaze (Observatory) = server time, GazeAt = where. On the turret's: Charged
 --   Run Stats  obj.RunStat.With[item id] = the damage it did with that turret or room this run (Book; Services.RunStatsService)
 --   Shows   Combo(what, how, from, points, wide) in the turret's own name: "Shards", "Flare", "Gust", "Bolt", "Steam", "Jump", "Rim" ... (TurretFx.SetOffs)
 -- No combo holds, slows or moves a monster (Data.Grit).
@@ -563,7 +563,7 @@ function SETTLE.Rim(t, c, list, now)
 	end
 	if now >= (c.RimAt or 0) then
 		c.RimAt = now + S.Every
-		mark(list[1].Room, "Look", 0, 0.5, mid)
+		mark(list[1].Room, "Gaze", 0, 0.5, mid)
 		tell(t, "Rim", part == S.Core and "Core" or nil, mid, mid, r)
 	end
 end

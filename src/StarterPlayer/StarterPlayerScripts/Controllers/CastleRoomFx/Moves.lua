@@ -593,10 +593,10 @@ function Moves.Observatory(rec, now, dt)
 	local G, S = rec.G, rec.S
 	local dome, scope = G.Dome, G.Scope
 	if not dome then return end
-	local look = rec.Model:GetAttribute("Look")
+	local look = rec.Model:GetAttribute("Gaze")
 	if look ~= S.Saw then
 		S.Saw = look
-		local to = rec.Model:GetAttribute("LookAt")
+		local to = rec.Model:GetAttribute("GazeAt")
 		if look and now - look < 1 and typeof(to) == "Vector3" then
 			S.Flash, S.To = now, to
 			rec.Busy = now + 0.8

@@ -23,6 +23,29 @@ return {
 			{ Key = "Hold", Label = "SNOW FREEZES", Color = "Blue", Detail = "Snow slows them down and freezes some for a second" },
 			{ Key = "Gust", Label = "WIND PUSHES", Color = "Green", Detail = "The gust blows them back down the lane" },
 		},
+		-- played by hand (Data.Piloting; docs/design-review/piloting): the cloud follows your hand. Hold: hail, and its ice melts into puddles; a tap: lightning, all
+		-- through the puddles it strikes; a swipe: wind, and the cloud has breathed in again
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "SWIPE: WIND", Button = "HAIL", Hold = true },
+			Crowd = 1.02,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.4, Y = 0, Z = 1.6 },
+			Word = { X = 0.78, Y = 0.3 },
+			Fly = 75, Soft = 7,   -- the cloud: studs a second, softly over the last few studs
+			Wide = 10, Beats = 4, -- studs round it that get wet, and so many hits a second (it always drizzles a little)
+			Tap = 0.2,            -- let go sooner than that: lightning; held longer: hail
+			Pours = 2.4, Fills = 7, -- seconds of hail in a full cloud, and until it is full again by itself
+			Puddle = { R = 8.5, Gap = 6.5, Most = 6, Lasts = 7 }, -- studs; a new one so many studs on; so many at once; seconds
+			Save = 0.5, SaveMost = 5, -- so much of what hail and drizzle earn waits for the lightning; seconds of its DPS at most
+			Strikes = 9, Again = 0.35, -- studs round a bolt, seconds between two
+			Swipe = { Far = 24, In = 0.2, Sure = 1.12 }, -- a swipe: so many studs in so many seconds (Sure: your own screen wants a little more, so that the server agrees)
+			Gust = { Under = 0.7, Long = 14, Wide = 24, Push = 12, Speed = 22, Again = 0.9 }, -- no fuller than that; studs on past your hand, across, pushed (Grit), a second; seconds
+			Share = 0.7, Most = 45, Strict = 1.5, -- as good as it gets: so much of everybody in reach in one strike, or so many; to that power...
+			Quick = 2.4, Slow = 5.5, -- ...and so many seconds after the last one; so many: that is worth half
+			Score = { Zap = 0.36, Gust = 0.1, Pour = 0.03 },
+			Glide = { 40, 54 },   -- studs the cloud goes for a radian of your hand: across, and away from you
+			-- (studs: beside the jar, whose umbrella is as big as the picture; Near, Off, Lift = it looks so much before the middle of them, to the left, and over the ground)
+			Camera = { Back = 12, Up = 29, Side = 18, Near = 4, Off = 1, Lift = 2, Low = -89, High = 89, Fov = 46, Turn = 1.1, Loose = 14, Small = { Near = 9, Fov = 47 } },
+		},
 		-- its own numbers
 		Lead = 0.45,           -- seconds the cloud needs to get there
 		Worth = { Snow = 0.9, Wind = 0.9 }, -- of a shot (1): these two reach nearly everybody and hold or push them as well
