@@ -105,8 +105,8 @@ return {
 		TowerSquare = { "Lookout", "Library", "Pigeons", "Armoury", "Alchemy", "Workshop" },
 		Gate = { "Guard" },
 	},
-	-- What only a special room of the castle asks for (Data.CastleRooms Theme: the windmill's workshop, the water spout's bath)
-	AlsoOf = { TowerRound = { "Workshop" }, TowerSquare = { "Bath" } },
+	-- What only a special room of the castle asks for (Data.CastleRooms Theme: the windmill's workshop, the water spout's bath ...)
+	AlsoOf = { TowerRound = { "Workshop" }, TowerSquare = { "Bath", "Observatory" } },
 	-- What a room can be. An entry = "Piece" or { "Piece", from tier, to tier } (1 = Common, 10 = Infinite). Hero: the one big thing you
 	-- know the room by; Key: what belongs to it; Fill: what may stand there too; Rug and Ceiling: one of them. Sets: what stands next to
 	-- each other when it is there ("Hero" = the room's big thing). Special = only for the room of that name
@@ -271,6 +271,13 @@ return {
 			Hero = { "StormCoil" }, Key = { "JarBattery", "Workbench", "Spyglass" }, Fill = { "Blueprint", "ClockworkKnight", "GlowShrooms", "WandStand", "GemPedestal" },
 			Wall = { "PlanBoard", "ToolWall", "PotionShelf" }, Ceiling = { "GrumpyCloud" }, Rug = { "RuneCircle" },
 			Sets = { { "JarBattery", "Spyglass" }, { "Workbench", "Blueprint" }, { "GlowShrooms", "WandStand" } },
+		},
+		Cold = {
+			Name = "Ice House", Special = true,
+			Hero = { "IceChest" }, Key = { "CakeCart", "BottleRack", "CheeseCupboard" }, Fill = { "BreadBasket", "BunnySlippers", "TowelGhost" },
+			Wall = { "FishMount", "SwordfishOver", "HandCandle", "HighShelf" }, Ceiling = { "GrumpyCloud" }, Rug = { "BearRug" },
+			Top = { "SnowGlobe", "HalfCake", "Teapot" },
+			Sets = { { "Hero", "BottleRack" }, { "CakeCart", "CheeseCupboard" } },
 		},
 	},
 }

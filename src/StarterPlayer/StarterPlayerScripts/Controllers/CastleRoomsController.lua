@@ -1,12 +1,15 @@
 -- CastleRoomsController: what is loose on a castle's special rooms and what it does: the cook in his hatch and the snacks he throws, the
--- bellows, the sails, the lions that spit, and a small thing beside every turret a room serves (a bowl, embers, a pinwheel). The rooms
+-- bellows, the sails, the lions that spit, the thundercloud, the doors of the ice house, the kettle of tar, the dome, and a small thing beside
+-- every turret a room serves (a bowl, embers, a pinwheel, a post with a wire, a little telescope). The rooms
 -- themselves are castle parts (CastleCubesController). Which things, where: Util.RoomModels; how they move: CastleRoomFx.Moves; numbers:
 -- Data.CastleRooms. Nothing here runs without a room (they need GameConfig.Castle.On and GameConfig.Combos).
 --   From the server, attributes on the room's model (Services.CastleService, Services.CastleRooms): Room, RoomSpots, RoomTop, Health,
---   MaxHealth, Serves, Cook, Beat, Blow, Spit, Wets. On a turret: Rooms = "Forge,Kitchen". No room, no attribute.
+--   MaxHealth, Serves, Cook, Beat, Blow, Strike, Spit, Wets, Look, LookAt. On a turret: Rooms = "Forge,Kitchen", Charged. No room, no attribute.
+--   Everything they move and throw counts for the one budget of TurretFx.Director, together with the turrets' shows.
 --   A thing falls off in pieces when the wall behind it goes, and is there again when the room stands again.
 --   Controller.Count() -> rooms, parts      for the tests
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Data = require(RS.Shared.Data.CastleRooms)
@@ -16,6 +19,7 @@ local RoomModels = require(RS.Shared.Util.RoomModels)
 local Folder = script.Parent:WaitForChild("CastleRoomFx")
 local Cubes = require(Folder:WaitForChild("Cubes"))
 local Moves = require(Folder:WaitForChild("Moves"))
+local Director = require(script.Parent:WaitForChild("TurretFx"):WaitForChild("Director"))
 local CastleCubes = require(script.Parent:WaitForChild("CastleCubesController"))
 local Kit = require(script.Parent.MonsterFx.Kit)
 
@@ -28,12 +32,14 @@ local rooms = {}   -- [model] = rec
 local tokens = {}  -- [turret model] = { Text, { { P, Off } }, Wheel }
 local connection = nil
 
--- rec = { Model, Box, Kind, R, Ctx, Serves = { placed id }, G = { [id] = group }, S = {}, At, Sig, Share (of its health), Ground, Wide, Find }
--- group = { Frame, CF, Size, Tall, Food, Down, Grow (0 to 1: it comes back), Wear, Till, Boxes = { { P, Off, Size, Food? } }, Was }
+-- rec = { Model, Box, Kind, R, Ctx, Serves = { placed id }, G = { [id] = group }, S = {}, At, Sig, Share (of its health), Ground, Wide, Find,
+--   Busy (server time its action is over: Moves), and for the Director: Hitbox, Shown, Plays, Acc, Duty }
+-- group = { Frame, CF, Size, Tall, Food, Mix, By (its colours go so far towards Mix), Down, Grow (0 to 1: it comes back), Wear, Till,
+--   Boxes = { { P, Off, Size, Color, Food? } }, Was }
 
 ---------------------------------------------------------------- the things
-local HIGH = { Sails = true, Axle = true, Lion = true, Jaw = true, Cheeks = true }
-local ONTOP = { Chimney = true, Smoke = true, Sparks = true, Tank = true, Water = true }
+local HIGH = { Sails = true, Axle = true, Lion = true, Jaw = true, Cheeks = true, Beams = true, Pot = true, Tar = true, Crow = true, Penguin = true, Wing = true }
+local ONTOP = { Chimney = true, Smoke = true, Sparks = true, Tank = true, Water = true, Duck = true, Mast = true, Coil = true, Ball = true, Cloud = true, Drum = true, Dome = true, Scope = true }
 
 local function drop(rec)
 	for _, g in pairs(rec.G or {}) do
@@ -41,6 +47,7 @@ local function drop(rec)
 	end
 	rec.G = nil
 	Moves.Look(rec)
+	Moves.Drop(rec)
 end
 
 local function find(id: string) -- a placed turret by its id
@@ -73,7 +80,7 @@ local function build(rec)
 		local plate = name == "Plate"
 		local g = { Id = t.Id, Frame = t.Frame, K = t.K, CF = CFrame.identity, Size = 1, Tall = 1, Food = 1, Grow = 1, Wear = 0, Boxes = {}, Live = true,
 			Till = DRAW.Stands[ONTOP[name] and (rec.Ctx.Corner > 0 and "Top" or "High") or HIGH[name] and "High" or "Low"] }
-		for i, b in ipairs(t.Boxes) do g.Boxes[i] = { P = Cubes.Take(b.Size, b.Color, b.Glow, b.Clear), Off = b.CFrame, Size = b.Size, Food = plate and i > 1 } end
+		for i, b in ipairs(t.Boxes) do g.Boxes[i] = { P = Cubes.Take(b.Size, b.Color, b.Glow, b.Clear), Off = b.CFrame, Size = b.Size, Color = b.Color, Food = plate and i > 1 } end
 		rec.G[t.Id] = g
 	end
 end
@@ -89,6 +96,11 @@ local function draw(rec, g)
 			for _, b in ipairs(g.Boxes) do Cubes.Hide(b.P) end
 		end
 		return
+	end
+	local by = g.By and math.floor(g.By * 6 + 0.5) / 6 or 0
+	if by ~= (g.DrawnBy or 0) then
+		g.DrawnBy = by
+		for _, b in ipairs(g.Boxes) do b.P.Color = b.Color:Lerp(g.Mix, by) end
 	end
 	if was and was ~= "Down" and was[1] == at and was[2] == k and was[3] == tall and was[4] == food then return end
 	local same = was and was ~= "Down" and was[2] == k and was[3] == tall and was[4] == food
@@ -148,18 +160,16 @@ local function untoken(m)
 	for _, b in ipairs(t and t.List or {}) do Cubes.Give(b.P) end
 end
 
-local PLACE = { Kitchen = { -1, 0 }, Forge = { 1, 0 }, Windmill = { 1, 1 } } -- (beside it, x half its width and depth)
 local function token(m, text: string)
 	untoken(m)
 	local box = m.PrimaryPart
 	if not box then return end
 	local t = { Text = text, List = {}, At = box.CFrame }
 	tokens[m] = t
-	local half = box.Size / 2
 	for kind in string.gmatch(text, "%a+") do
-		local at = PLACE[kind]
-		if at then
-			local foot = CFrame.new(at[1] * math.max(half.X - 0.3, 0.5), -half.Y, at[2] * math.max(half.Z - 0.3, 0.5))
+		local foot = RoomModels.Beside(kind, box.Size)
+		if foot then
+			if kind == "StormSpire" then t.Post = foot * CFrame.new(0, 2.05, 0) end
 			for _, b in ipairs(RoomModels.Token(kind)) do table.insert(t.List, { P = Cubes.Take(b.Size, b.Color, b.Glow), Off = foot * b.CFrame }) end
 			if kind == "Windmill" then
 				local w = RoomModels.Pinwheel()
@@ -212,13 +222,20 @@ local function step(dt: number)
 			wear(rec)
 		end
 		rec.Seen = Kit.Seen(box.Position, 16)
+		rec.Shown = rec.Seen
+		rec.Plays.Act = now < (rec.Busy or 0) or nil
+		rec.Acc += dt
+		if not Director.Turn(rec, Kit.Near(box.Position, DRAW.Move)) then continue end
+		Cubes.For(rec.Duty)
 		local moving = rec.Seen and Kit.Near(box.Position, DRAW.Move) and (rec.Share or 1) > 0
-		if moving then Moves[rec.Kind](rec, now, dt) elseif rec.S.Throw then Moves.Look(rec) end
+		if moving then Moves[rec.Kind](rec, now, rec.Acc) else Moves.Look(rec) end
 		for _, g in pairs(rec.G) do
-			if g.Grow < 1 then g.Grow = math.min(g.Grow + dt / 0.35, 1) end
+			if g.Grow < 1 then g.Grow = math.min(g.Grow + rec.Acc / 0.35, 1) end
 			draw(rec, g)
 		end
+		rec.Acc = 0
 	end
+	Cubes.For(nil)
 	if clock >= lookAt then
 		lookAt = clock + 0.5
 		lookAround()
@@ -227,6 +244,10 @@ local function step(dt: number)
 		if t.Wheel and m.PrimaryPart and Kit.Seen(m.PrimaryPart.Position, 6) then
 			local turn = m.PrimaryPart.CFrame * t.Wheel * CFrame.Angles(0, 0, clock * 2.4 % 6.2832)
 			for _, b in ipairs(t.List) do if b.Turns then Cubes.Move(b.P, turn * b.Off) end end
+		end
+		if t.Post and m.PrimaryPart and (m:GetAttribute("Charged") or 0) > now and clock >= (t.Next or 0) and Kit.Seen(m.PrimaryPart.Position, 6) then
+			t.Next = clock + 0.07
+			Moves.Crackle(m.PrimaryPart.CFrame * t.Post, m.PrimaryPart)
 		end
 	end
 	Cubes.Step(dt)
@@ -246,6 +267,7 @@ local function forget(m)
 	if not rec then return end
 	if rec.G and rec.Seen and rec.At then for _, g in pairs(rec.G) do if not g.Down then fall(rec, g) end end end
 	drop(rec)
+	Director.Leave(rec)
 	rooms[m] = nil
 end
 
@@ -257,15 +279,21 @@ local function read(m)
 	if not (R and R.Built and Moves[kind]) then
 		if rec then
 			drop(rec)
+			Director.Leave(rec)
 			rooms[m] = nil
 		end
 		return
 	end
 	if rec and rec.Kind == kind then return end
-	if rec then drop(rec) end
+	if rec then
+		drop(rec)
+		Director.Leave(rec)
+	end
 	local box = m:FindFirstChild("Frame") or m.PrimaryPart
 	if not box then return end
-	rooms[m] = { Model = m, Box = box, Kind = kind, R = R, S = {}, Find = find, Wide = box.Size.X }
+	rec = { Model = m, Box = box, Kind = kind, R = R, S = {}, Find = find, Wide = box.Size.X, Hitbox = box, Plays = {}, Acc = 0 }
+	rooms[m] = rec
+	Director.Guest(rec, m, (Rules.Read(text)) or {}, m:GetAttribute("Builder") == Players.LocalPlayer.UserId)
 	wake()
 end
 

@@ -1,5 +1,5 @@
 -- RoomModels: what is loose on a castle's special rooms (Data.CastleRooms): the cook in his hatch, the chimney, the bellows, the
--- sails, the lions' heads. The room itself is a castle part like any other, in any look; these are what one knows it by. Plain
+-- sails, the lions' heads, the thundercloud, the kettle, the dome. The room itself is a castle part like any other, in any look; these are what one knows it by. Plain
 -- boxes, sizes in cubes (0.75 studs) unless a line says studs; each thing is a group of its own with its own frame, so that it can
 -- move, and so that its look can be drawn anew without touching anything else. Plain maths, no Instances. Drawn by
 -- Controllers.CastleRoomsController (at the castle), Controllers.CastleGhost and Util.CastleSketch users (in your hand, cards).
@@ -19,8 +19,9 @@
 --   Boxes(kind, ctx) -> { box }                   all of them in the space of the part
 --   Snack(name) -> { box }                        what the cook throws, about its own middle
 --   Token(room id) -> { box }                     what stands beside a turret it serves: a bowl, embers, a little pinwheel (studs, foot = 0)
+--   Beside(room id, size) -> CFrame or nil        where that stands, from the middle of the turret's hitbox of that size
 --   Face(kind, side, u) -> CFrame                 the foot of a side of it, looking out (u = cubes from its middle)
---   Hand(kind, ctx) -> Vector3 (in the part's space)      where the cook's snack leaves
+--   Hand(kind, ctx) -> Vector3 (in the part's space)      where the cook's snack leaves, where the spire's wires are tied
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleRooms"))
 local Parts = require(Shared.Data:WaitForChild("CastleParts"))
@@ -32,13 +33,19 @@ local rgb = Color3.fromRGB
 local RoomModels = {}
 
 -- Wall = the place its thing takes on a side: cubes wide, from row to row. Many: one on each side instead of one in all.
--- Top = cubes square on a corner of the roof. Small = a smaller one beside a doorway: cubes wide, how far from the middle (so U says which it is)
+-- Top = cubes square on a corner of the roof. Small = a smaller one beside a doorway: cubes wide, how far from the middle (so U says which it is).
+-- High = another one over a doorway: cubes wide, from row to row (its U is HIGH)
 local PLACE = {
 	Kitchen = { Wall = { 12, 4, 15 }, Small = { 8, 7 }, Top = 5 },
 	Forge = { Wall = { 14, 0, 12 }, Small = { 8, 7 }, Top = 6 },
 	Windmill = { Wall = { 4, 12, 15 } },
 	WaterSpout = { Wall = { 6, 7, 14 }, Small = { 5, 5.5 }, Many = true, Top = 8 },
+	StormSpire = { Wall = { 8, 4, 15 }, Small = { 5, 5.5 }, Top = 6 },
+	Observatory = { Wall = { 8, 5, 14 }, Small = { 5, 5.5 }, Top = 7 },
+	IceHouse = { Wall = { 10, 0, 12 }, High = { 10, 12, 16 }, Many = true },
+	TarKettle = { Wall = { 10, 12, 16 }, Many = true },
 }
+local HIGH = 0.25
 RoomModels.Place = PLACE
 
 local C = {
@@ -49,6 +56,10 @@ local C = {
 	Tile = rgb(46, 128, 214), TileDark = rgb(30, 96, 178), Water = rgb(118, 206, 255), Stone = rgb(206, 196, 178), Mane = rgb(226, 138, 44), ManeDark = rgb(178, 96, 36),
 	Face = rgb(252, 206, 104), Muzzle = rgb(255, 240, 206), Nose = rgb(126, 66, 44), Duck = rgb(255, 214, 52), Beak = rgb(255, 128, 36),
 	Dark = rgb(34, 30, 40), Moustache = rgb(74, 48, 34),
+	Night = rgb(44, 52, 92), NightLight = rgb(72, 84, 140), Bolt = rgb(255, 224, 70), Spark = rgb(160, 220, 255), Cloud = rgb(112, 122, 156), CloudTop = rgb(150, 160, 192), CloudLow = rgb(78, 84, 116),
+	Ice = rgb(176, 226, 250), IceDeep = rgb(118, 190, 236), IceWhite = rgb(240, 250, 255), Cold = rgb(70, 150, 220), Penguin = rgb(42, 46, 66),
+	Tar = rgb(38, 26, 24), TarLight = rgb(84, 54, 40), Chain = rgb(128, 128, 142), Crow = rgb(46, 42, 60),
+	Dome = rgb(104, 72, 196), DomeDark = rgb(76, 50, 156), Gold = rgb(246, 186, 46), Moon = rgb(255, 240, 180), Lens = rgb(190, 160, 255),
 }
 
 local function shapeOf(kind) return B.Shapes[Data.Rooms[kind].Shape].Cells end
@@ -75,6 +86,7 @@ local function isSmall(kind, spot): boolean
 	local s = PLACE[kind].Small
 	return s ~= nil and math.abs(spot.U) >= s[2]
 end
+local function isHigh(kind, spot): boolean return PLACE[kind].High ~= nil and spot.U == HIGH end
 
 local TRY = { 0, -3, 3, -4, 4 }
 function RoomModels.Spots(kind, sides, doors, load, n)
@@ -87,14 +99,15 @@ function RoomModels.Spots(kind, sides, doors, load, n)
 		local flat = B.Shapes[Data.Rooms[kind].Shape].Body == "Round" and B.FlatFace or l
 		local at = face(kind, side)
 		local tries = {}
-		for _, u in ipairs(TRY) do table.insert(tries, { u, wide }) end
+		for _, u in ipairs(TRY) do table.insert(tries, { u, wide, y0, y1 }) end
 		if P.Small then
-			table.insert(tries, { -P.Small[2], P.Small[1] })
-			table.insert(tries, { P.Small[2], P.Small[1] })
+			table.insert(tries, { -P.Small[2], P.Small[1], y0, y1 })
+			table.insert(tries, { P.Small[2], P.Small[1], y0, y1 })
 		end
+		if P.High then table.insert(tries, { HIGH, table.unpack(P.High) }) end
 		for _, try in ipairs(tries) do
-			local u, wide = try[1], try[2]
-			local ok = math.abs(u) + wide / 2 <= math.max(flat / 2 - 1, wide / 2)
+			local u, wide, y0, y1 = table.unpack(try)
+			local ok = math.abs(u) + wide / 2 <= math.max(flat / 2 - 1, wide / 2) + HIGH
 			for _, d in ipairs(ok and doors or {}) do
 				if d[1] == side and y0 < B.Door.Top then
 					-- (a cell counts from the corner with the smallest x or z; a side's frame may run the other way)
@@ -393,6 +406,206 @@ function BUILD.WaterSpout(list, ctx)
 	end
 end
 
+function BUILD.StormSpire(list, ctx)
+	local spot = ctx.Spots[1]
+	if spot then -- a bolt as high as a door on a dark plate
+		local at = face("StormSpire", spot.Side, spot.U) * CFrame.new(0, 9.5 * CUBE, 0)
+		local size = isSmall("StormSpire", spot) and 0.68 or 1
+		local _, box = group(list, "Sign", at, size)
+		box(-3.4, -5, -0.5, 3.4, 5, 0.1, C.Night)
+		for _, x in ipairs({ -3.9, 3.1 }) do box(x, -5.4, -0.9, x + 0.8, 5.4, 0.1, C.Copper) end
+		for _, y in ipairs({ -5.5, 4.7 }) do box(-3.4, y, -0.8, 3.4, y + 0.8, 0.1, C.CopperDark) end
+		local _, bolt = group(list, "Bolt", at, size)
+		for _, b in ipairs({ { 0.2, 2.9, 2.5, 4.2 }, { -0.5, 1.7, 1.9, 2.9 }, { -1.3, 0.6, 1.2, 1.7 }, { -2.1, -0.5, 2.1, 0.6 }, { -0.5, -1.7, 1.5, -0.5 }, { -1.1, -2.9, 0.7, -1.7 }, { -1.7, -4.2, 0, -2.9 } }) do
+			bolt(b[1], b[2], -0.95, b[3], b[4], -0.4, C.Bolt, GLOW)
+		end
+	end
+	-- the mast: iron, rings of copper round it, a ball on its needle
+	local at, k = nil, 1
+	if ctx.Corner > 0 then
+		at = top("StormSpire", ctx.Corner)
+	elseif spot then
+		at, k = face("StormSpire", spot.Side, spot.U) * CFrame.new(3.2 * CUBE, 13 * CUBE, -1.3 * CUBE), 0.6
+	end
+	if not at then return end
+	local _, box = group(list, "Mast", at, k)
+	box(-2.4, 0, -2.4, 2.4, 1.2, 2.4, C.Iron)
+	box(-1.7, 1.2, -1.7, 1.7, 2.2, 1.7, C.IronLight)
+	box(-0.6, 2.2, -0.6, 0.6, 11, 0.6, C.Iron)
+	box(-1.7, 9.4, -0.35, 1.7, 10.1, 0.35, C.WoodDark)
+	box(-0.35, 9.4, -1.7, 0.35, 10.1, 1.7, C.WoodDark)
+	local _, coil = group(list, "Coil", at, k)
+	for i = 0, 2 do
+		local w = 2 - 0.35 * i
+		coil(-w, 3 + i * 2, -w, w, 4.1 + i * 2, w, i == 1 and C.CopperDark or C.Copper)
+	end
+	local _, ball = group(list, "Ball", at * CFrame.new(0, 12 * CUBE * k, 0), k)
+	ball(-0.95, -0.95, -0.95, 0.95, 0.95, 0.95, C.Copper)
+	ball(-0.6, -1.3, -0.6, 0.6, 1.3, 0.6, C.CopperDark)
+	-- and its own little thundercloud, which is in a bad mood
+	local _, cloud = group(list, "Cloud", at * CFrame.new(0, 21.5 * CUBE * k, 0), k * 1.15)
+	cloud(-3.9, -1.3, -2.3, 3.9, 1.1, 2.3, C.Cloud)
+	cloud(-3, 0.9, -1.8, -0.2, 2.9, 1.9, C.CloudTop)
+	cloud(-0.6, 0.8, -1.6, 2.6, 2.2, 1.6, C.CloudTop)
+	cloud(-3.1, -1.9, -1.8, 3, -1.2, 1.8, C.CloudLow)
+	cloud(3.5, -0.9, -1.5, 4.9, 0.6, 1.5, C.Cloud)
+	for _, m in ipairs({ -1, 1 }) do
+		cloud(m * 1.35 - 0.55, -0.6, -2.5, m * 1.35 + 0.55, 0.45, -2.2, C.White)
+		cloud(m * 1.15 - 0.25, -0.55, -2.65, m * 1.15 + 0.25, 0.05, -2.4, C.Dark)
+		cloud(m * 1.35 - 0.8, 0.35, -2.75, m * 1.35 + 0.8, 0.8, -2.2, C.Dark, { Turn = CFrame.Angles(0, 0, math.rad(20) * m) })
+	end
+	cloud(-0.7, -1.15, -2.5, 0.7, -0.85, -2.2, C.Dark)
+end
+
+function BUILD.Observatory(list, ctx)
+	local spot = ctx.Spots[1]
+	if spot then -- a window full of night: the moon and some stars, in gold
+		local at = face("Observatory", spot.Side, spot.U) * CFrame.new(0, 9.5 * CUBE, 0)
+		local size = isSmall("Observatory", spot) and 0.66 or 1
+		local _, box = group(list, "Sign", at, size)
+		for _, b in ipairs({ { 4.2, 2.3 }, { 3.5, 3.5 }, { 2.3, 4.2 } }) do
+			box(-b[1], -b[2], -0.55, b[1], b[2], 0.1, C.Gold)
+			box(-b[1] + 0.7, -b[2] + 0.7, -0.8, b[1] - 0.7, b[2] - 0.7, -0.4, C.Night)
+		end
+		local _, moon = group(list, "Moon", at, size)
+		for _, b in ipairs({ { -1, 1.5, 1, 2.3 }, { -1.9, 0.6, 0, 1.5 }, { -2.2, -0.8, -0.6, 0.6 }, { -1.9, -1.7, 0, -0.8 }, { -1, -2.5, 1, -1.7 } }) do moon(b[1], b[2], -1.1, b[3], b[4], -0.7, C.Moon, GLOW) end
+		for _, b in ipairs({ { 1.9, 1, 0.55 }, { 1.1, -0.4, 0.4 }, { 2.3, -1.2, 0.4 } }) do moon(b[1] - b[3] / 2, b[2] - b[3] / 2, -1.05, b[1] + b[3] / 2, b[2] + b[3] / 2, -0.7, C.White, GLOW) end
+	end
+	local at, k = nil, 1
+	if ctx.Corner > 0 then
+		at = top("Observatory", ctx.Corner)
+	elseif spot then
+		at, k = face("Observatory", spot.Side, spot.U) * CFrame.new(0, 14 * CUBE, -2 * CUBE), 0.55
+	end
+	if not at then return end
+	local _, drum = group(list, "Drum", at, k)
+	drum(-3.6, 0, -3, 3.6, 4, 3, C.NightLight)
+	drum(-3, 0, -3.6, 3, 4, 3.6, C.NightLight)
+	drum(-3.9, 3.6, -3.2, 3.9, 4.4, 3.2, C.Gold)
+	drum(-3.2, 3.6, -3.9, 3.2, 4.4, 3.9, C.Gold)
+	-- the dome turns, a big telescope looks out of its slit
+	local turn = at * CFrame.new(0, 4.4 * CUBE * k, 0)
+	local _, dome = group(list, "Dome", turn, k)
+	for i, l in ipairs({ { 0, 2.4, 3.6, 2.7 }, { 2.4, 4.4, 3, 2.1 }, { 4.4, 5.8, 2.1, 1.2 } }) do
+		local c = i == 2 and C.DomeDark or C.Dome
+		dome(-l[3], l[1], -l[4], l[3], l[2], l[4], c)
+		dome(-l[4], l[1], -l[3], l[4], l[2], l[3], c)
+	end
+	for _, x in ipairs({ -1.6, 1.1 }) do -- (gold on both sides of the slit)
+		dome(x, 0, -3.85, x + 0.5, 2.5, -3.4, C.Gold)
+		dome(x, 2.4, -3.2, x + 0.5, 4.6, -2.8, C.Gold)
+		dome(x, 4.4, -2.3, x + 0.5, 6.05, 2, C.Gold)
+	end
+	dome(-1.1, 0.2, -3.7, 1.1, 4.4, -2.9, C.Dark)
+	local _, scope = group(list, "Scope", turn * CFrame.new(0, 2.5 * CUBE * k, -1.6 * CUBE * k), k)
+	scope(-0.8, -0.8, -3.6, 0.8, 0.8, 0, C.Copper, { Shine = 0.3 })
+	scope(-1.15, -1.15, -2.4, 1.15, 1.15, -1.8, C.Gold)
+	scope(-1.15, -1.15, -6, 1.15, 1.15, -3.5, C.CopperDark)
+	scope(-1.9, -1.25, -7, 1.9, 1.25, -5.8, C.Gold) -- (round: two across each other)
+	scope(-1.25, -1.9, -7, 1.25, 1.9, -5.8, C.Gold)
+	scope(-1.5, -0.95, -7.15, 1.5, 0.95, -6.8, C.Lens, GLOW)
+	scope(-0.95, -1.5, -7.15, 0.95, 1.5, -6.8, C.Lens, GLOW)
+	scope(-0.9, 0.25, -7.25, -0.2, 0.9, -7, C.White, GLOW)
+end
+
+-- three bars across each other: a snow crystal (cubes, flat)
+local function crystal(box, x, y, z, r, color)
+	for k = 0, 2 do
+		box(x - 0.2, y - r, z - 0.15, x + 0.2, y + r, z + 0.15, color, { Turn = CFrame.Angles(0, 0, k * math.pi / 3), Glow = true })
+	end
+end
+
+function BUILD.IceHouse(list, ctx)
+	for i, spot in ipairs(ctx.Spots) do
+		-- an arch of ice blocks with double doors: a whole one on the ground, a low one over a doorway
+		local high = isHigh("IceHouse", spot)
+		local at = face("IceHouse", spot.Side, high and 0 or spot.U) * CFrame.new(0, (high and 12.3 or 0) * CUBE, 0)
+		local w, h = 3.3, high and 2.9 or 8.6
+		local _, box = group(list, "Arch" .. i, at)
+		box(-w, 0, -0.3, w, h, 0.1, C.Cold, GLOW)
+		for _, m in ipairs({ -1, 1 }) do
+			for k = 0, high and 0 or 2 do
+				local y, step = k * 2.9, high and 2.9 or 2.9
+				local out = k % 2 == 0 and 1.7 or 1.2
+				box(m > 0 and w or -w - out, y, -1.5 - 0.3 * (k % 2), m > 0 and w + out or -w, y + step, 0.1, k % 2 == 0 and C.Ice or C.IceDeep)
+			end
+		end
+		box(-w - 1.3, h, -1.9, w + 1.3, h + 1.7, 0.1, C.Ice)
+		box(-w - 1.6, h + 1.3, -2.3, w + 1.6, h + 2, 0.1, C.IceWhite) -- (snow on it)
+		for k, l in ipairs({ 1.3, 0.8, 1.7, 0.7, 1.4 }) do
+			local x = -4.5 + k * 1.5
+			box(x - 0.36, h + 0.1 - l * (high and 0.6 or 1), -2.05, x + 0.36, h + 0.2, -1.6, C.IceWhite)
+		end
+		if not high then
+			crystal(box, 0, h + 0.75, -2, 1.15, C.White)
+			box(w - 0.4, 0, -2.6, w + 2.2, 0.6, 0.1, C.IceWhite)
+		end
+		for n, m in ipairs({ -1, 1 }) do -- its doors, each on its hinge
+			local _, door = group(list, (n == 1 and "Left" or "Right") .. i, at * CFrame.new(m * w * CUBE, 0, -0.9 * CUBE))
+			local a, b = m < 0 and 0 or -w, m < 0 and w or 0
+			door(a + 0.06, 0.1, -0.4, b - 0.06, h - 0.1, 0.25, C.White)
+			for k = 0, high and 0 or 1 do
+				local y = high and 1.1 or 1.4 + k * 4.8
+				door(a + 0.1, y, -0.6, b - 0.1, y + 0.8, -0.3, C.Cold)
+			end
+			door(m < 0 and w - 0.9 or -w + 0.5, h * 0.42, -0.95, m < 0 and w - 0.5 or -w + 0.9, h * 0.42 + 1.4, -0.3, C.Iron)
+		end
+		if i == 1 then -- who lives there
+			local _, bird = group(list, "Penguin", at * CFrame.new(high and 2.6 * CUBE or 2.4 * CUBE, (h + 2) * CUBE, -1.1 * CUBE), 1.15)
+			bird(-1, 0.3, -0.8, 1, 2.9, 0.9, C.Penguin)
+			bird(-0.7, 0.4, -1, 0.7, 2.4, -0.7, C.White)
+			bird(-0.9, 2.7, -0.8, 0.9, 4, 0.8, C.Penguin)
+			bird(-0.65, 2.8, -0.95, 0.65, 3.5, -0.7, C.White)
+			for _, x in ipairs({ -0.5, 0.25 }) do bird(x, 3.2, -1.05, x + 0.25, 3.5, -0.85, C.Dark) end
+			bird(-0.25, 2.75, -1.6, 0.25, 3.1, -0.9, C.Beak)
+			for _, x in ipairs({ -0.9, 0.2 }) do bird(x, 0, -1.2, x + 0.7, 0.3, 0.3, C.Beak) end
+			for n, m in ipairs({ -1, 1 }) do
+				local _, wing = group(list, "Wing" .. n, at * CFrame.new((high and 2.6 or 2.4) * CUBE, (h + 2) * CUBE, -1.1 * CUBE) * CFrame.new(Vector3.new(m * 1.02, 2.6, 0) * 1.15 * CUBE), 1.15)
+				wing(m < 0 and -0.3 or 0, -1.9, -0.5, m < 0 and 0 or 0.3, 0, 0.6, C.Penguin)
+			end
+		end
+	end
+end
+
+function BUILD.TarKettle(list, ctx)
+	for i, spot in ipairs(ctx.Spots) do
+		-- two beams out of the wall, and a black kettle between them that tips over
+		local at = face("TarKettle", spot.Side, spot.U) * CFrame.new(0, 16 * CUBE, 0)
+		local _, box = group(list, "Beams" .. i, at)
+		for _, m in ipairs({ -1, 1 }) do
+			local x = m * 4.3
+			box(x - 0.55, 0.1, -7.4, x + 0.55, 1.2, 1.6, C.Wood)
+			box(x - 0.7, -0.1, -7.8, x + 0.7, 1.4, -7.2, C.Iron)
+			box(x - 0.4, -2.5, -2.7, x + 0.4, -1.7, 1.6, C.WoodDark, { Turn = CFrame.Angles(math.rad(-42), 0, 0) })
+			for k = 0, 2 do box(x - m * 0.35 - (k % 2 == 0 and 0.35 or 0.15), -1.3 + k * 0.55, -4.9 - (k % 2 == 0 and 0.15 or 0.35), x - m * 0.35 + (k % 2 == 0 and 0.35 or 0.15), -0.65 + k * 0.55, -4.9 + (k % 2 == 0 and 0.15 or 0.35), C.Chain) end
+		end
+		local hang = at * CFrame.new(0, -1.6 * CUBE, -4.9 * CUBE)
+		local _, pot = group(list, "Pot" .. i, hang)
+		pot(-2.9, -3, -2.3, 2.9, 0.6, 2.3, C.Iron)
+		pot(-2.3, -3, -2.9, 2.3, 0.6, 2.9, C.Iron)
+		pot(-2, -4, -2, 2, -3, 2, C.Soot)
+		pot(-3.3, 0.6, -2.6, 3.3, 1.5, 2.6, C.IronLight)
+		pot(-2.6, 0.6, -3.3, 2.6, 1.5, 3.3, C.IronLight)
+		pot(-4.2, -0.35, -0.35, 4.2, 0.35, 0.35, C.IronLight)
+		pot(-1.5, -4.2, -1.5, 1.5, -3.9, 1.5, C.Ember, GLOW) -- (still hot from the fire)
+		for _, d in ipairs({ { -1.9, 2.4 }, { -0.4, 1.3 }, { 1, 3.1 } }) do pot(d[1], 1.55 - d[2], -3.5, d[1] + 0.8, 1.55, -2.8, C.Tar) end
+		local _, tar = group(list, "Tar" .. i, hang)
+		tar(-2.7, 1.3, -2, 2.7, 1.75, 2, C.Tar)
+		tar(-2, 1.3, -2.7, 2, 1.75, 2.7, C.Tar)
+		tar(-1.6, 1.7, -0.6, -0.4, 1.95, 0.6, C.TarLight)
+		tar(0.5, 1.7, 0.4, 1.4, 1.9, 1.3, C.TarLight)
+		if i == 1 then -- a crow on the end of a beam, who has seen it all before
+			local _, crow = group(list, "Crow", at * CFrame.new(4.3 * CUBE, 1.2 * CUBE, -6.2 * CUBE) * CFrame.Angles(0, 0.5, 0))
+			crow(-0.8, 0.5, -1, 0.8, 2, 1.1, C.Crow)
+			crow(-0.65, 1.8, -1.5, 0.65, 3, -0.2, C.Crow)
+			crow(-0.25, 2, -2.3, 0.25, 2.5, -1.4, C.Bolt)
+			crow(-0.5, 0.9, 1, 0.5, 1.4, 2.4, C.Crow)
+			for _, x in ipairs({ -0.72, 0.56 }) do crow(x, 2.3, -1.25, x + 0.16, 2.65, -0.9, C.White) end
+			for _, x in ipairs({ -0.5, 0.25 }) do crow(x, 0, -0.3, x + 0.25, 0.5, 0, C.Bolt) end
+		end
+	end
+end
+
 function RoomModels.Things(kind, ctx)
 	local list = {}
 	if BUILD[kind] then BUILD[kind](list, ctx) end
@@ -416,6 +629,10 @@ end
 
 function RoomModels.Hand(kind, ctx): Vector3
 	local spot = ctx.Spots[1]
+	if kind == "StormSpire" then
+		if ctx.Corner > 0 then return (top(kind, ctx.Corner) * CFrame.new(0, 9.9 * CUBE, 0)).Position end
+		return spot and (face(kind, spot.Side, spot.U) * CFrame.new(3.2 * CUBE, 19 * CUBE, -1.3 * CUBE)).Position or Vector3.new(0, ROWS / 2 * CUBE + 1, 0)
+	end
 	if not spot then return Vector3.new(0, ROWS / 2 * CUBE + 1, 0) end
 	return (face(kind, spot.Side, spot.U) * CFrame.new(1.7 * CUBE, 9.5 * CUBE, -1.6 * CUBE)).Position
 end
@@ -425,11 +642,18 @@ local TOKENS = {
 	Kitchen = { { 0, 0.3, 0, 1.7, 0.6, 1.7, rgb(214, 74, 62) }, { 0, 0.62, 0, 1.3, 0.2, 1.3, rgb(255, 214, 120) } },
 	Forge = { { 0, 0.3, 0, 0.8, 0.6, 0.8, C.Ember, true }, { 0.75, 0.2, 0.2, 0.55, 0.4, 0.55, C.Soot }, { -0.6, 0.2, -0.35, 0.5, 0.4, 0.5, C.Flame, true }, { 0.15, 0.18, -0.75, 0.5, 0.36, 0.5, C.Ember, true } },
 	Windmill = { { 0, 0.9, 0, 0.18, 1.8, 0.18, C.Wood } },
+	StormSpire = { { 0, 0.15, 0, 0.9, 0.3, 0.9, C.Iron }, { 0, 1, 0, 0.3, 1.6, 0.3, C.Copper }, { 0, 1.35, 0, 0.7, 0.2, 0.7, C.CopperDark }, { 0, 2.05, 0, 0.62, 0.62, 0.62, C.Spark, true } },
+	Observatory = { { 0, 0.55, 0, 0.16, 1.1, 0.16, C.Wood }, { 0, 0.08, 0, 0.8, 0.16, 0.8, C.WoodDark }, { 0, 1.25, 0, 0.42, 0.42, 1.3, C.Copper, false, 0.6 }, { 0, 1.62, -0.55, 0.56, 0.56, 0.3, C.Gold, false, 0.6 } },
 }
+local BESIDE = { Kitchen = { -1, 0 }, Forge = { 1, 0 }, Windmill = { 1, 1 }, StormSpire = { -1, 1 }, Observatory = { 0, 1 } } -- (x half its width and depth)
+function RoomModels.Beside(kind, size: Vector3): CFrame?
+	local at = BESIDE[kind]
+	return at and CFrame.new(at[1] * math.max(size.X / 2 - 0.3, 0.5), -size.Y / 2, at[2] * math.max(size.Z / 2 - 0.3, 0.5))
+end
 function RoomModels.Token(kind)
 	local out = {}
 	for i, s in ipairs(TOKENS[kind] or {}) do
-		out[i] = { CFrame = CFrame.new(s[1], s[2], s[3]), Size = Vector3.new(s[4], s[5], s[6]), Color = s[7], Glow = s[8] }
+		out[i] = { CFrame = CFrame.new(s[1], s[2], s[3]) * CFrame.Angles(s[9] or 0, 0, 0), Size = Vector3.new(s[4], s[5], s[6]), Color = s[7], Glow = s[8] }
 	end
 	return out
 end

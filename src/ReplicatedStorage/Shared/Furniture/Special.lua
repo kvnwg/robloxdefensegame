@@ -68,6 +68,17 @@ return {
 			b(4, 1, 0, 2, 1, 1, "heart") b(8, 1, 0, 2, 1, 1, "goo") b(0, 0, 0, 2, 6, 2, "iron-1") b(0, 6, 0, 1, 3, 1, "red") b(0, 4, 0, 2, 1, 1, "yellow") b(12, 0, 0, 2, 4, 2, "steel") b(12, 4, 0, 2, 1, 2, "spark")
 		end,
 	},
+	IceChest = { -- somebody has moved in
+		Mount = "Floor", Size = { 13, 13, 9 }, Solid = { 0, 0, 0, 13, 7, 9 }, Spot = "Middle",
+		Draw = function(v)
+			local b = v.box
+			b(0, 0, 0, 13, 1, 9, "wood-1") b(0, 1, 0, 13, 6, 9, "sky") b(0, 1, 0, 4, 3, 9, "sky+2") b(9, 1, 0, 4, 3, 9, "sky-1") b(4, 4, 0, 5, 3, 9, "sky+1") b(4, 1, 0, 5, 3, 1, "sky+3")
+			v.cut(1, 6, 1, 11, 1, 7) b(1, 5, 1, 11, 1, 7, "white") for i, x in ipairs({ 0, 2, 5, 8, 11 }) do b(x, 7 - i % 3 - 1, 0, 1, i % 3 + 1, 1, "white") end
+			-- a penguin in its bath of snow, and what is left of the fish
+			b(4, 6, 3, 5, 5, 4, "ink") b(5, 6, 2, 3, 4, 1, "white") b(4, 11, 3, 5, 2, 4, "ink") v.dot(5, 10, 2, "white") v.dot(7, 10, 2, "white") b(6, 9, 1, 1, 1, 1, "orange") v.dot(3, 8, 4, "ink") v.dot(9, 8, 4, "ink") v.dot(3, 9, 4, "ink") v.dot(10, 9, 4, "ink")
+			b(4, 10, 2, 5, 1, 1, "ink") v.dot(5, 10, 2, "white") v.dot(7, 10, 2, "white") b(11, 6, 4, 1, 3, 1, "bone") b(10, 9, 4, 3, 1, 1, "bone") v.dot(11, 7, 3, "bone")
+		end,
+	},
 	JarBattery = { -- the pickles are in the one that doesn't hum
 		Mount = "Floor", Size = { 11, 10, 5 }, Solid = { 0, 0, 0, 11, 7, 5 },
 		Draw = function(v)

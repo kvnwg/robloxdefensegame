@@ -206,7 +206,7 @@ function CastleLinks.Parts(who, ix, parts, moved)
 		local p = ix.Parts[id]
 		local R = p and DATA.Rooms[Rooms.KindOf(p) or ""]
 		if R and R.Coat then
-			for _, w in ipairs(Rooms.Wets(ix, p)) do table.insert(wets, { CFrame = w.CFrame, Size = w.Size, Color = R.Color }) end
+			for _, w in ipairs(Rooms.Wets(ix, p)) do table.insert(wets, { CFrame = w.CFrame, Size = w.Size, Color = R.Pool or R.Color }) end
 		end
 	end
 	CastleLinks.Show(who, { Links = Rooms.Links(ix, CastleLinks.Turrets(moved), parts, {}), Parts = ix, Wets = wets })
