@@ -453,7 +453,7 @@ end
 
 local function onGetOffAction(_, state)
 	if not cur then return PASS end
-	if state == BEGIN and os.clock() - cur.Started >= M.Dismount.Settle then
+	if state == BEGIN and os.clock() - cur.Started >= M.Dismount.Settle and not PilotKit.Back() then
 		leave(true)
 	end
 	return SINK
@@ -1021,7 +1021,7 @@ function ManningController:Start()
 
 	PilotKit.Start({
 		GetOff = function()
-			if cur and os.clock() - cur.Started >= M.Dismount.Settle then leave(true) end
+			if cur and os.clock() - cur.Started >= M.Dismount.Settle and not PilotKit.Back() then leave(true) end
 		end,
 		BreakWaiting = breakWaiting,
 	})

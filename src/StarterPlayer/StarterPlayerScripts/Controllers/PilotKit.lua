@@ -29,7 +29,10 @@
 --   k.Far              these views (and PilotAim's) are tilted and zoomed to fill the picture from the turret, just over the gauge, to the crowd round this
 --                      point (Data.Piloting.Camera.Fill; fov = the widest); a way that has a camera of its own sets it, or nil after one of them: as it says
 --   k.Round            (a way sets it) so many studs round k.Spot have to be in the picture (a big ring you play with), over the gauge
+--   k.Turning          the server has made it somebody else (below): this way hears nothing any more, it only draws until that one is there
 --   k.Also             (a way sets it) a second place that mustn't slip under the gauge or out of these views, however near its wall it lies
+-- A turret that becomes another one (the Copycat; Services.PilotService Become, attributes PilotAs and PilotFrom): once TurretFx.Copies has put the picture
+-- up, a new k with that one's way, stage and keys takes over, and GET OFF takes you back to choosing (PilotKit.Back) before it gets you off.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -44,6 +47,7 @@ local PilotHud = require(script.Parent.PilotHud)
 local SightShade = require(script.Parent.SightShade)
 local TurretAimController = require(script.Parent.TurretAimController)
 local TurretShowController = require(script.Parent.TurretShowController)
+local Copies = require(script.Parent.TurretFx.Copies)
 local CameraShakeController = require(script.Parent.CameraShakeController)
 local AudioController = require(script.Parent.AudioController)
 local HapticController = require(script.Parent.HapticController)
@@ -145,6 +149,7 @@ end
 -- the pointer goes out when it moved, 20 times a second at most; a lever that went over at once. It is said twice more after that: a
 -- message of this kind can get lost.
 function Kit:_send(now: number)
+	if self.Turning then return end
 	local kind = self.P.Pointer
 	if not self.SentX then self.SentX, self.SentY = self.X, self.Y end -- (a place on the ground: where it was before you did anything)
 	local far = apart(kind, self.X, self.Y, self.SentX, self.SentY)
@@ -163,6 +168,7 @@ function Kit:_send(now: number)
 end
 
 function Kit:_button(down: boolean, held: number?, side: number?)
+	if self.Turning then return end
 	self.MovedAt = os.clock()
 	self.SentX, self.SentY = self.X, self.Y
 	if remotes.ManButton then remotes.ManButton:FireServer(down, self:_number(), self.X, self.Y, held, side) end
@@ -194,7 +200,7 @@ end
 -- ManningController: click, R2 or the round button. Answers in this very frame. side: a way with two buttons (nil: the left one)
 function PilotKit.Button(down: boolean, side: number?)
 	local k = cur
-	if not k then return end
+	if not k or k.Turning then return end
 	if k.Two then side = side or 1 else side = nil end
 	if not k.Two and not k.P.Keys.Button then return end
 	if not down then
@@ -359,7 +365,7 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.RespectCanCollide = true
 
 function Kit:_through()
-	local list = { self.Model }
+	local list = { self.Model, self.Home.C.Model }
 	for _, m in ipairs(self.Building) do table.insert(list, m) end -- (the building under you is see-through, as when manning)
 	for _, p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(list, p.Character) end end
 	for _, name in ipairs({ "Enemies", "DyingEnemies", "ClientFx", "MonsterFx" }) do
@@ -440,17 +446,23 @@ function Kit:_fill(cf: CFrame, fov: number, far: Vector3, size: Vector2, dt: num
 end
 
 local function ease(k: number): number return k * k * (3 - 2 * k) end
+local turned -- (below)
 
 -- after the game's own camera (which goes on underneath: it takes over again from where you look when you get off)
 local function step(dt: number)
-	local k = cur
-	if not k or not k.Hitbox.Parent then return end
+	local cam = workspace.CurrentCamera
+	local k = cur and turned(cur)
+	if not k then return end
+	if not k.Hitbox.Parent then -- (what it had become is gone, the server says in a moment what now)
+		if k.Host and cam.CameraType == Enum.CameraType.Custom then cam.CFrame, cam.FieldOfView = k.Last, k.LastFov end
+		return
+	end
 	dt = math.min(dt, 0.1)
-	local now, cam = os.clock(), workspace.CurrentCamera
+	local now, skill = os.clock(), tonumber(k.Home.C.Model:GetAttribute("PilotSkill")) or 0
 	k.Now, k.Dt = workspace:GetServerTimeNow(), dt
 	k:_hands(dt)
 	if k.P.Pointer == "Yaw" then k.X = k.Yaw elseif k.P.Pointer == "Lever" then k.X = k.Lever end
-	k.Range = tonumber(player:GetAttribute("ManningRange")) or k.A.Range
+	k.Range = (tonumber(player:GetAttribute("ManningRange")) or k.Home.Item.Act.Range) * k.Reach
 	if k.SentX and apart(k.P.Pointer, k.X, k.Y, k.SentX, k.SentY) >= SEND.Moved[k.P.Pointer] then k.MovedAt = now end
 	k.Playing = now - k.MovedAt < Cfg.Idle
 	k.Far = nil
@@ -461,8 +473,8 @@ local function step(dt: number)
 	k.KickR *= fall
 	k.KickZ *= fall
 	k.Wide *= math.exp(-CAM.KickDamp * dt)
-	k.Shown += ((tonumber(k.Model:GetAttribute("PilotSkill")) or 0) - k.Shown) * math.min(dt * 9, 1)
-	k.Skill = tonumber(k.Model:GetAttribute("PilotSkill")) or 0
+	k.Shown += (skill - k.Shown) * math.min(dt * 9, 1)
+	k.Skill = skill
 	PilotHud.Step(k.Shown, k.Playing, dt)
 	if k.OnBuff and math.abs(k.Shown - k.Told) > 0.03 then
 		k.Told = k.Shown
@@ -504,32 +516,35 @@ function PilotKit.WayOf(item)
 	return nil
 end
 
-function PilotKit.Is(model): boolean return cur ~= nil and cur.Model == model end
+function PilotKit.Is(model): boolean return cur ~= nil and (cur.Model == model or cur.Home.C.Model == model) end
 PilotKit.Hints, PilotKit.Place = PilotHud.Hints, PilotHud.Place -- (the break began or ended; the roll bar moved)
 
--- c = ManningController's record of the gun; o = { Jump = the phone's jump button (ManningHud.JumpRect), Buff = fn(multiplier) as it changes }
-function PilotKit.On(c, item, way, o)
-	local s = TurretShowController.StageOf(c.Model)
-	if not s then return false end
-	local hb, cam = c.Hitbox, workspace.CurrentCamera
+-- a way begins. home = { C = ManningController's record of the gun, Item, Way, O } of the turret itself; was = the k before, when it has become somebody else
+local function begin(home, s, item, way, was)
+	local c, o, cam = home.C, home.O, workspace.CurrentCamera
+	local copy = s.Model ~= c.Model
+	local hb = copy and s.Hitbox or c.Hitbox
 	local look = hb.CFrame.LookVector
+	local turn = was and TurretAimController.YawOf(s.Model) or c.Yaw or 0
+	local from = c.Model:GetAttribute("PilotFrom")
 	local k = setmetatable({
-		Model = c.Model, Hitbox = hb, Item = item, A = item.Act, P = item.Act.Pilot, Way = way, S = s, Show = s.Show, Scale = item.ModelScale or 1,
+		Home = home, Host = copy and c.Model or nil, Heard = from, Reach = copy and item.Stats.Range / home.Item.Stats.Range or 1,
+		Model = s.Model, Hitbox = hb, Item = item, A = item.Act, P = item.Act.Pilot, Way = way, S = s, Show = s.Show, Scale = item.ModelScale or 1,
 		Foot = hb.Position - Vector3.new(0, hb.Size.Y / 2, 0), Hum = c.Hum, Building = c.Building or {}, OnBuff = o.Buff,
-		Yaw = PilotMath.Wrap(PilotMath.Yaw(look) + (c.Yaw or 0)), Pitch = math.rad(-24), Lever = 0, X = 0, Y = 0, Held = false, HeldAt = 0,
+		Yaw = PilotMath.Wrap(PilotMath.Yaw(look) + turn), Pitch = math.rad(-24), Lever = 0, X = 0, Y = 0, Held = false, HeldAt = 0,
 		Two = item.Act.Pilot.Keys.Left ~= nil, Sides = { false, false }, DownAt = { 0, 0 },
-		N = 0, MovedAt = -math.huge, SentAt = 0, Again = 0, Playing = false, Skill = 0, Shown = 0, Told = -1,
+		N = from or 0, MovedAt = -math.huge, SentAt = 0, Again = 0, Playing = false, Skill = was and was.Skill or 0, Shown = was and was.Shown or 0, Told = -1,
 		KickP = 0, KickR = 0, KickZ = 0, Wide = 0, FillNow = true, Filled = 0, Raise = 0, RaiseTo = 0, LookAt = 0, List = {}, ListAt = 0, Now = workspace:GetServerTimeNow(),
-		Last = cam.CFrame, LastFov = cam.FieldOfView, Fov = cam.FieldOfView, Icon = UIS.MouseIconEnabled,
+		Last = was and was.Last or cam.CFrame, LastFov = was and was.LastFov or cam.FieldOfView, Fov = was and was.Fov or cam.FieldOfView,
+		Icon = UIS.MouseIconEnabled,
 	}, Kit)
+	if was then k.Icon = was.Icon end
 	if k.P.Pointer ~= "Point" then
 		k.X = k.P.Pointer == "Yaw" and k.Yaw or 0
 		k.SentX, k.SentY = k.X, 0
 	end
-	out += 1
-	RunService:UnbindFromRenderStep("PilotOut")
 	cur = k
-	letGo()
+	if was then moved.X, moved.Y = 0, 0 else letGo() end -- (a thumb that lies on the screen while it becomes somebody else goes on pointing)
 	table.clear(thumbs)
 	bindTwo(k.Two)
 	k:Cut(CAM.In)
@@ -538,7 +553,60 @@ function PilotKit.On(c, item, way, o)
 		return fn ~= nil and safe(k, "On " .. name, fn, k, ...) == true
 	end
 	safe(k, "Start", way.Start, k)
-	PilotHud.Show(k.P, o.Jump)
+	PilotHud.Show(k.P, o.Jump, copy and home.Item.Act.Pilot.Keys.Back or nil)
+	if copy then PilotHud.Word(string.upper(item.Name), C.Gold, true) end
+	return k
+end
+
+local function finish(k)
+	if k.Two then bindTwo(false) end
+	safe(k, "Stop", k.Way.Stop, k)
+	if k.S then k.S.Pilot = nil end
+	if k.Host and k.Model.Parent then TurretAimController.SetManned(k.Model, nil) end
+end
+
+-- every frame: has the server made it somebody else? Then that one's k, as soon as its picture is up
+turned = function(k)
+	local home = k.Home
+	local host = home.C.Model
+	local from = host:GetAttribute("PilotFrom")
+	if from == nil or from == k.Heard then return k end
+	if k.Turning ~= from then
+		k.Turning = from
+		k.Held, k.Sides = false, { false, false } -- (the server has let go as well)
+		PilotHud.Press(false)
+	end
+	local s, item, way = TurretShowController.StageOf(host), home.Item, home.Way
+	local id = host:GetAttribute("PilotAs")
+	if id then
+		local copy = s and Copies.Of(s)
+		s = copy and copy:GetAttribute("ShowId") == id and TurretShowController.StageOf(copy) or nil
+		item = s and s.Item
+		way = item and PilotKit.WayOf(item)
+	end
+	if not s or not way then return k end
+	finish(k)
+	return begin(home, s, item, way, k)
+end
+
+-- GET OFF on what it has become: the turret itself again, to choose another one. false: there is nothing to go back to, get off
+function PilotKit.Back(): boolean
+	local k = cur
+	local host = k and k.Home.C.Model
+	if not k or k.Leaves or not host:GetAttribute("PilotAs") or not remotes.ManButton then return false end
+	k.Leaves = true -- (and the next time off, whatever the server says)
+	k.N = math.max(k.N, host:GetAttribute("PilotFrom") or 0)
+	remotes.ManButton:FireServer(true, k:_number(), 0, 0, nil, 0)
+	return true
+end
+
+-- c = ManningController's record of the gun; o = { Jump = the phone's jump button (ManningHud.JumpRect), Buff = fn(multiplier) as it changes }
+function PilotKit.On(c, item, way, o)
+	local s = TurretShowController.StageOf(c.Model)
+	if not s then return false end
+	out += 1
+	RunService:UnbindFromRenderStep("PilotOut")
+	begin({ C = c, Item = item, Way = way, O = o }, s, item, way, nil)
 	RunService:BindToRenderStep("Pilot", Enum.RenderPriority.Camera.Value + 2, step)
 	return true
 end
@@ -550,9 +618,7 @@ function PilotKit.Off()
 	cur = nil
 	RunService:UnbindFromRenderStep("Pilot")
 	letGo()
-	if k.Two then bindTwo(false) end
-	safe(k, "Stop", k.Way.Stop, k)
-	if k.S then k.S.Pilot = nil end
+	finish(k)
 	PilotHud.Hide()
 	UIS.MouseBehavior = Enum.MouseBehavior.Default
 	UIS.MouseIconEnabled = k.Icon ~= false

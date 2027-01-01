@@ -157,7 +157,7 @@ function PilotHud.Hints()
 			end
 			key("E")
 		end
-		word("GET OFF")
+		word(shown.Off)
 		return
 	end
 	if isTouch() then
@@ -177,7 +177,7 @@ function PilotHud.Hints()
 			word("START WAVE")
 		end
 		image(Enum.KeyCode.ButtonX)
-		word("GET OFF")
+		word(shown.Off)
 		return
 	end
 	key("MOUSE", true)
@@ -191,7 +191,7 @@ function PilotHud.Hints()
 		word("START WAVE")
 	end
 	key("E")
-	word("GET OFF")
+	word(shown.Off)
 end
 
 ---------------------------------------------------------------- the gauge, the word, the button
@@ -419,7 +419,7 @@ function PilotHud.Build(h)
 	ui = {
 		Gui = gui, Root = root, Dock = dock, Scale = scale, Pill = pill, Number = number, NumberScale = numberScale, Fill = fill, Hints = hints,
 		WordHolder = wordHolder, WordScale = wordScale, Word = word, WordPop = wordPop, Touch = touch, ActHolder = actHolder, Act = act, ActScale = actScale,
-		Halves = halves, TwoHolder = twoHolder, Two = two, TwoScale = twoScale, OffHolder = offHolder, FreeMouse = freeMouse, HintItems = {}, High = 0, Bump = 0,
+		Halves = halves, TwoHolder = twoHolder, Two = two, TwoScale = twoScale, OffHolder = offHolder, GetOff = getOff, FreeMouse = freeMouse, HintItems = {}, High = 0, Bump = 0,
 		Meter = meter, MeterScale = meterScale, MeterFill = meterFill, MeterZone = zone, MeterNeedle = needle,
 	}
 	act.InputBegan:Connect(function(input)
@@ -448,14 +448,14 @@ function PilotHud.Build(h)
 	for _, name in ipairs({ "MenuOpen", "CutsceneUp", "HudHidden" }) do player:GetAttributeChangedSignal(name):Connect(PilotHud.Visibility) end
 end
 
--- P = the turret's Act.Pilot; jump = ManningHud.JumpRect() from before jumping went off
-function PilotHud.Show(P, jump)
+-- P = the turret's Act.Pilot; jump = ManningHud.JumpRect() from before jumping went off; off = what GET OFF is called when it does something else first
+function PilotHud.Show(P, jump, off: string?)
 	if not ui then return end
-	shown = { P = P, Jump = jump, Label = P.Keys.Button or P.Keys.Left or "" }
+	shown = { P = P, Jump = jump, Off = off or "GET OFF", Label = P.Keys.Button or P.Keys.Left or "" }
 	ui.High, ui.Bump, ui.Text, ui.Playing, ui.Bottom = 0, 0, nil, nil, nil
 	ui.Word.Visible, ui.WordAt = false, nil
 	PilotHud.Meter(nil)
-	ui.Act.Text, ui.Two.Text = shown.Label, P.Keys.Right or ""
+	ui.Act.Text, ui.Two.Text, ui.GetOff.Text = shown.Label, P.Keys.Right or "", shown.Off
 	ui.ActScale.Scale, ui.TwoScale.Scale, ui.Down = 1, 1, false
 	PilotHud.Hints()
 	PilotHud.Place()

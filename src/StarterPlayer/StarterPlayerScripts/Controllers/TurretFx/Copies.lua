@@ -57,6 +57,11 @@ local function up(s, e)
 	s.Copies.Add(e.Model, e.Item, e.Paint)
 end
 
+-- a state of it as the server writes it on the host: what it is called on a turret of its own (somebody pilots it: Services.PilotService)
+local function own(name: string): string
+	return name == "Copy_Piloting" and "Piloting" or "Act_" .. string.sub(name, 6)
+end
+
 local function begin(s, id: string, showId: number)
 	local item = ItemCatalog.ById[id]
 	if not item or not item.Act then return end
@@ -79,12 +84,12 @@ local function begin(s, id: string, showId: number)
 			end
 		end
 	end
-	for name, v in pairs({ ItemId = id, Category = "Turret", Owner = host:GetAttribute("Owner"), Mutation = mutation, ShowId = showId,
+	for name, v in pairs({ ItemId = id, Category = "Turret", Owner = host:GetAttribute("Owner"), MannedBy = host:GetAttribute("MannedBy"), Mutation = mutation, ShowId = showId,
 		AimAt = host:GetAttribute("AimAt"), AimTime = host:GetAttribute("AimTime") }) do
 		model:SetAttribute(name, v)
 	end
 	for name, v in pairs(host:GetAttributes()) do
-		if string.sub(name, 1, 5) == "Copy_" then model:SetAttribute("Act_" .. string.sub(name, 6), v) end
+		if string.sub(name, 1, 5) == "Copy_" then model:SetAttribute(own(name), v) end
 	end
 	local hb = s.Hitbox
 	local e = { Model = model, Id = showId, Item = it, Paint = paint, Full = model:GetScale(), High = model.PrimaryPart.Size.Y, T0 = s.At + C.After, Alpha = 0,
@@ -103,10 +108,10 @@ Copies.Drop = drop
 function Copies.Changed(s, name: string)
 	local e = by[s]
 	if not e then return end
-	if name == "AimAt" or name == "AimTime" then
+	if name == "AimAt" or name == "AimTime" or name == "MannedBy" then
 		e.Model:SetAttribute(name, s.Model:GetAttribute(name))
 	elseif string.sub(name, 1, 5) == "Copy_" then
-		e.Model:SetAttribute("Act_" .. string.sub(name, 6), s.Model:GetAttribute(name))
+		e.Model:SetAttribute(own(name), s.Model:GetAttribute(name))
 	end
 end
 
