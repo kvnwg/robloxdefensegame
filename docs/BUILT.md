@@ -487,7 +487,7 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **More tests:** `design_tests.luau`, `hands_tests.luau` (both also `touch`).
 - **Not yet:** styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
 
-### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`, plain boxes until `Castle.Plain = false`; D39)
+### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`; `Castle.Plain` is false since 1f42745; D39)
 Plan `castle/BUILD.md` Part H, critique and pictures `castle/looks/NOTE.md`. Wall, slanted wall, gate, room, round and square tower, bridge, stairs in stone, timber, sandstone and marble, with battlements, pointed
 roofs, doorways anywhere along a side, hatches with ladders, bars and lids while the neighbour is down, walled-up doorways; no window or battlement where parts touch.
 - **New:** `Util.CastleShapes`, `CastleLay`, `CastleSeams` (what lies round a part, as one text attribute), `CastleSketch` (a part in at most 40 boxes: ghost, shelf, saved castles, friends' ghosts),
@@ -502,7 +502,9 @@ roofs, doorways anywhere along a side, hatches with ladders, bars and lids while
   walls. No barrels, crates, lamps or lanterns: `furniture_tests` fails any. Stone brackets under what sticks out, six faces of wall by seed, gold on marble only at foot, windows, doors and top.
 - **Rebuild after a wave** (same commit; dd20fc0 had two faults): parts with room come back stone by stone, the others a wall, floor or roof at a time, all of 20 parts in about 2.5 s; a broken part far away
   can't freeze any more. `inside_tests.luau` lays out every tower and gate; `tools/castle/bake_furniture.luau` bakes the furniture. 145 looks a style, 580 in all.
-- **Known:** bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000).
+- **Finished** (1f42745): `Castle.Plain = false`; round timber towers with posts, a rail and boards, a brace only where a panel is as wide as a wall's bay; no bracket where a turret hangs (`Seams` "G", only the look).
+  614 looks. `Data.CastleParts.Bake.Version` says which looks the baked ones are: `tools/castle/looks_tests.luau` fails when a look has changed, and the game says so in the Output and merges by itself until they're baked again.
+- **Known:** bridge legs aren't solid; the round tower with a pointed roof has 18,600 triangles (budget 18,000), its shelf spiral up to 546 boxes.
 
 ### Turrets that work together: coats and set-offs (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Combos = false`)
 Plan, table of all 54 turrets, rooms and limits: `castle/COMBOS.md`; pictures `castle/combos/`. A monster wears one coat at a time (Burning, Wet, Frosted, Tarred); another turret sets it off: heavy things break the ice (a log in
@@ -510,7 +512,18 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
 - **Code:** `Shared.Data.Combos` (every number, what each of the 54 is and does), `Services.Combos`, calls in `TurretActs` (`t:FireAt`, `t:Cooked`, `opts.Extra`), `TurretFx.Coats`, `TurretFx.SetOffs`, `EnemyHitReactController.Coat`.
 - **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
 - **Not measured:** what cubes on 300 walking monsters cost in Roblox.
-- **Next:** Kitchen, Forge, Windmill, Water Spout; the 55 structures we have become the eight rooms and also give their look.
+- **Next:** Storm Spire, Ice House, Tar Kettle, Observatory, the best pair in Run Stats (Kitchen, Forge, Windmill and Water Spout are built: next entry).
+
+### The castle's special rooms: Kitchen, Forge, Windmill, Water Spout (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
+The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, four built; the other four kinds still only count for the castle's toughness. Table of the 55, rules, numbers: `castle/COMBOS.md` part 11;
+pictures and films `castle/combos/` (`rooms.jpg`, `four.mp4`, `rooms-build.jpg`).
+- **What they do:** the Kitchen feeds a turret every 8 s (its next go hits harder and comes twice), the Forge makes what its turrets throw red hot, the Windmill blows light things up again, the Water Spout wets whoever is near.
+  They serve turrets on them or on a part joined to them (2 to 4 by tier). A room takes a structure slot, comes out of the bag and goes back into it; on a plain part of the same shape it makes that one the room.
+- **Strength** (bench): one room 1.13 to 1.28x for a turret, two rooms or a room and a pair 1.46 to 1.58x. Rooms hold and move no monster; a fed turret has more goes, each paid from Grit.
+- **Code:** `Data.CastleRooms`, `Util.RoomRules`, `Util.RoomModels` (cook, bellows, sails, lions: loose from the walls), `Services.CastleRooms`, `Services.Combos`; clients `CastleRoomsController`, `CastleRoomFx`, `CastleLinks` (lines of cubes
+  to the turrets a room would serve).
+- **LOOK:** four looks for everybody, one more for each of the 55 ever rolled (`Util.CastleStyle`, from the Index, no new save field). Until the 55 are drawn each shows the nearest of the four.
+- **Tests:** `tools/castle/room_tests.luau`, `room_screen_tests.luau`. Not measured: what coats on walking monsters and four rooms at once cost in Roblox.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).
@@ -518,7 +531,7 @@ Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jp
   what falls), `CastleWays` (doorways, hatches, ladders), `CastleState` (health, breaking, coming back), `CastleBody` (a part as a placed thing), `CastleNav` (monsters' map), `CastlePlan` (saves).
 - **Server:** `Services.CastleService` (building, hits, the wave's end, checkpoints, three designs in the profile, `Remotes.CastleRequest`), `Services.CastleHunt` (leads monsters round, in, or to the
   gate; hooks in `EnemyService:SetCastle`). A castle part is a placed thing of `PlacementService` (`obj.Castle`), so turrets, sight, shelter and hazards treat it like a structure.
-- **To try it:** `Castle.On = true`, ADMIN > TOOLS "Castle" (ring, eight sides, take down, report); `Castle.Plain = true` shows plain boxes until the cubes know the new shapes.
+- **To try it:** `Castle.On = true`, ADMIN > TOOLS "Castle" (ring, eight sides, take down, report); `Castle.Plain = true` shows plain boxes, to look for a fault in the rules.
 - **Tests:** `tools/castle/{parts,join,graph,ways,state,service,plan,nav,hunt}_tests.luau`, cost `hunt_bench.luau`: 300 monsters round 60 parts 4.5 to 5.4 ms a frame against 4.2 without (Lune).
 - **Known:** a bridge at a room's very corner gets no door; a round tower centred on four square towers has no room for a ladder; monsters thrown over a wall can pass through upper storeys.
 

@@ -347,6 +347,7 @@ Grit, with the same limit as ever.
 **What one sees.** Before placing: the lines, the water's reach on the ground. On the building: a plate on the sill for each it feeds, embers in the stones
 and beside the turret, a pinwheel. While it happens: the cook swings and throws, the bellows go down and sparks fly, the sails speed up
 half a second before the gust, the lions fill their cheeks. Over the heads: a popped corn as big as a head, a flame that leans over to the next one.
+Inside each has furniture of its own: a kitchen, a forge, the mill's workshop, the spout's bath.
 
 **Looks.** Every part of the castle can wear any look one has: four for everybody, and one more for each of the 55 ever rolled. The LOOK button shows
 them, the rarest first. A look never changes strength. The next new part wears the look picked last. Each of the 55 is the walls of the nearest of the four
@@ -414,7 +415,7 @@ with a roof, battlements, colours and a sign of its own (`Data.CastleTrims` Outf
 | Paradox Barrier | Infinite, 1 in 200Sx | **Tar Kettle** | Stone |
 
 **Pictures** in `combos/`: `rooms.jpg` (the four, desktop), `rooms-phone.jpg`; `four.mp4` and `four-phone.mp4`, a small castle with all four in a fight, `kitchen.mp4`,
-`forge.mp4`, `windmill.mp4`, `water-spout.mp4`; `rooms-build.jpg` (the build screen, desktop and phone). They are drawn from the real scripts, not in Studio.
+`forge.mp4`, `windmill.mp4`, `water-spout.mp4`, each also as `-phone.mp4`; `rooms-build.jpg` (the build screen, desktop and phone). They are drawn from the real scripts, not in Studio.
 How to look: `Castle:<scene>` in `tools/turrets/film.luau`, scenes in `tools/castle/rooms_scenes.luau`; `tools/castle/room_shots.luau` + `screen.js`.
 
 First round of criticism: the lines were too thin to follow, LOOK's last page had a hole in it, a turret in the hand vanished under a pointed roof,
