@@ -30,7 +30,7 @@ local SCENES = {
 	StormSpire = {
 		Parts = { { "TowerSquare", -3, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "Wall", 3, 1, 0, 0, "Stone" }, { "Wall", -11, 1, 0, 0, "Stone" } },
 		Turrets = { { "JunkCannon", 2, 0, 0 }, { "GiantToaster", 3, 0, 0 } },
-		View = { cam = { 25, 19, -43 }, at = { 0, 9.5, -6 }, fov = 48 },
+		View = { cam = { 25, 19, -46 }, at = { 0, 12, -6 }, fov = 50 },
 	},
 	Observatory = {
 		Parts = { { "TowerSquare", -7, 0, 0, 0, "Marble", nil, "AuroraDeck" }, { "Room", -1, 0, 0, 0, "Marble" }, { "Wall", -15, 1, 0, 0, "Marble" } },
@@ -63,6 +63,22 @@ local SCENES = {
 		Parts = {
 			{ "Room", -12, 0, 0, 0, "Stone", nil, "TimberShack" }, { "Room", -12, 0, 1, 0, "Stone" }, { "Room", -4, 0, 0, 0, "Stone", nil, "ClayBrickWall" }, { "Room", -4, 0, 1, 0, "Stone" },
 			{ "TowerSquare", 4, 0, 0, 0, "Stone", nil, "StoneKeep" }, { "TowerSquare", 4, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	Tight2 = {
+		Parts = {
+			{ "TowerSquare", -18, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "TowerSquare", -18, 0, 1, 0, "Stone" }, { "TowerSquare", -12, 0, 0, 0, "Stone", nil, "AuroraDeck" }, { "TowerSquare", -12, 0, 1, 0, "Stone" },
+			{ "TowerRound", -6, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "TowerRound", -6, 0, 1, 0, "Stone" }, { "Gate", 2, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "Room", 2, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	Roofs2 = {
+		Parts = {
+			{ "TowerSquare", -18, 0, 0, 0, "Sandstone", "Pointed", "StormglassKeep" }, { "TowerSquare", -12, 0, 0, 0, "Marble", "Pointed", "AuroraDeck" }, { "TowerRound", -6, 0, 0, 0, "Timber", "Pointed", "IceBlockFort" },
+			{ "Gate", 2, 0, 0, 0, "Stone", "Pointed", "DragonboneBarricade" },
 		},
 		Turrets = {},
 		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
