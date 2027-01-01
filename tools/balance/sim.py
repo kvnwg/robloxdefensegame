@@ -342,7 +342,10 @@ class Sim:
             spawn_s = th["total"] / th["per_sec"] / rush
             spawned = th["total"] if rush >= th["total"] / max(th["per_sec"] * th["max_seconds"], 1) or wave >= 100 else th["per_sec"] * th["max_seconds"]
             spawned = min(spawned, th["total"])
-            dur = min(spawn_s, th["max_seconds"]) + self.cal["WaveTail"] * min(1, max(0.3, load)) + self.cal["Break"]
+            dur = min(spawn_s, th["max_seconds"]) + self.cal["WaveTail"] * min(1, max(0.3, load))
+            if th["castle"]:  # behind a castle one fights on until the clock runs out
+                dur = max(dur, min(1, load) * (th["castle"]["Hold"] + 5))
+            dur += self.cal["Break"]
             coins = (spawned * th["coin_per_kill"] + th["boss_coins"]) * cm
             coins *= self.pickup  # kill Coins drop as gold on the ground (D21)
             kill_coins += coins
@@ -419,7 +422,10 @@ class Sim:
             ok, load, th, *_ = self.wave_check(p, world, w, rolls)
             if not ok:
                 break
-            dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"] + self.cal["Break"]
+            dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"]
+            if th["castle"]:
+                dur = max(dur, min(1, load) * (th["castle"]["Hold"] + 5))
+            dur += self.cal["Break"]
             step = min(4, 101 - w)
             got = step * ((th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4) * self.pickup
                           + th["clear_coins"]) * cm

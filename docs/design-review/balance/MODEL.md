@@ -15,11 +15,14 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `sim.py` | The reference player: plays runs, buys dice and upgrades, rebirths. |
 | `tune.py` | Changes the tunable numbers until the reference player hits the targets in `targets.json`. Writes `out/tuned.json`. |
 | `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale, the last boss's hit on you and the co-op presets (`out/report_extra.json`). |
-| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. |
+| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`; with castles on `Castle.Tough` `Base` and `Start`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
 | `roll_share.py` | What share of rolls lands on turrets and on each structure Kind at a given Luck. Run it before adding items: every new structure dilutes turret rolls. |
 | `act_share.luau`, `act_share.py` | Measure what each new turret gets done of its DPS, with the game's own code, and write `measured/act_share.json` ("New turrets" below). |
 | `act_wave.luau` | Plays one real wave (the game's RunManager, EnemyService and turrets) and says how long it took: the check on the model's load. |
+| `castle_wave.luau` | Plays one real wave against a castle (the game's RunManager, EnemyService, CastleHunt, CastleState and monster powers) and finds the weakest defence that still holds it ("Castles" below). |
+| `castle.py` | How tough a castle is for the reference player and how many hits a wall takes. |
+| `combos.py` | How much combos are worth to players who don't plan them and to those who do ("Combos" below). |
 | `act_fit.py` | Fits the new turrets' DPS per tier (`Data.TurretActRules` `Dps.Crowd`) so they do as much to a horde as the old ones did. |
 | `calibration.json` (optional) | Replaces the model's guessed constants with numbers measured in Studio. |
 
@@ -114,6 +117,25 @@ To check the model against the game, play a wave: `lune run tools/balance/act_wa
 
 A place is kept free for piloting turrets: `calibration.json` `Pilot` {`Share` 0, `Mult` 1} is a player who sits on their best turret `Share` of the time and makes it do `Mult` x as much. As it stands it changes nothing.
 
+### Castles (since 2027-01-01, `GameConfig.Castle.On`)
+
+With the switch on the model counts a castle; `dump_data.luau castle` or `nocastle` writes the data with the switch the other way. What a castle is worth isn't the health of its parts but the time it buys, and that was measured: `castle_wave.luau` plays one real wave (who comes, when, from which sides, how they walk round and in or through a part, their powers and elites, what breaks and what falls are the game's own code). Made up are only the defence, so much damage a second spread over the monsters nearest to the player, and the player: looks round every two seconds and goes where the fewest monsters get at them, into a room, up on a wall, over the yard; takes damage and heals as in the game. It looks for the weakest defence that still holds the wave.
+
+- **A castle lives until the clock runs out.** Everything is whole again after each wave, so a castle of one's best structure loses 1 to 9 of its 16 to 60 parts in two minutes. What ends the wave is the wave clock (D36). So the model gives a wave the clock less `Castle.Late` (25) seconds of the defence's full fire (`calibration.json`; the first monsters have to walk there, the last ones are few), 95 s, instead of the spawn time and 24 s more: 2.5 times as long on wave 9, 1.6 times on wave 29, 1.1 times from wave 60 on. A boss breaks in sooner and is under fire for `Castle.Boss` (38) seconds instead of 27.
+- **Nobody knows the button yet on wave 1.** In Grasslands the model's player only gets `Learn.From` (30%) of that on wave 1, more with every wave and all of it from wave `Learn.Full` (24) on, and the first waves are fitted to that (`Early`). So who builds at once has an easier start, and who never builds isn't dead on wave 2.
+- **Shape.** A ring of walls with a gate, a compact keep, two long walls with a tower between them and a castle thrown together at random need the same defence within about 15% (the table is in `REPORT.md`, the numbers in `measured/castle_waves.json`). No rule was added for it: it is the clock that ends the wave, and it is the same for all. What does count is one place to get into, a room, a gate or a tower: long walls without any need half as much defence again on wave 49, when two sides are open and archers and flyers come.
+- **How much a wall takes** (`Castle.Tough`): like a turret's DPS it grows with the odds ^ 0.45 and steps up x 5 at Legendary, as monsters are fitted to the turrets. Then a wall takes about the same number of hits at wave 5, 30 and 90 for one who goes on rolling better structures (four in five waves within x 1.5 of the middle), and far fewer on old ones. `report.py` sets `Base` so that the middle is `WallHits` (1,200): the first part falls 25 to 45 seconds after the first hit. Because the clock ends the wave, a third of that toughness still holds it; then parts fall every 10 seconds.
+
+```bash
+lune run tools/balance/castle_wave.luau Grasslands 49 ring,keep,line,sprawl hits=1200 need=find bears=1 power=1.11
+```
+
+(`power`: how much more there is to kill than the monsters' own health, `power_mult` of `Threat.wave`. About a minute a layout.)
+
+### Combos (since 2027-01-01, `GameConfig.Combos`)
+
+Monsters aren't fitted to combos. `combos.py` plays the waves the reference player only just holds with a few hundred players' rolls: who places their strongest turrets has a combo working in one game out of eight or so, and it is worth 1 to 3% of their damage. Somebody who picks the team for it gets 4 to 10% on average and 24% at best, because the turret that brings the fire or the cold is often not one of their strongest and takes a slot. The purse caps what one turret gets out of it: 1.3 times with one combo, 1.6 with two (`combo_bench.luau` measures pairs).
+
 ## 3. The monsters
 
 For every world and wave, the model works out, as `WaveMath` and `RunManager` do:
@@ -140,7 +162,7 @@ For every world and wave, the model works out, as `WaveMath` and `RunManager` do
 
 **Twist waves** carry the same monster health as a normal wave. On a Swarm or Stampede wave the crowd is up to 3x denser, so blasts, pierce lines and auras catch that many more monsters (the crowd densities were measured on normal waves). Single-target turrets that kill with every shot need as many more shots: a Swarm wave is where one strong single-target turret struggles.
 
-**A wave holds** when your turrets kill the wave's monster health within the spawn window plus 20 seconds of slack, and the boss within 25 seconds (the minions it calls, and the heals and shields it gives, within the same 25 seconds by your horde damage).
+**A wave holds** (without a castle; with one see "Castles") when your turrets kill the wave's monster health within the spawn window plus 20 seconds of slack, and the boss within 25 seconds (the minions it calls, and the heals and shields it gives, within the same 25 seconds by your horde damage).
 
 **Hit stop (D22):** every hit stops a monster for 0.2 s, and then it can't be stopped again for 0.4 s (bosses 1.2 s). Under steady fire a monster walks and swings at least 2/3 as fast (a boss 6/7). Slower monsters reach your base later, so the model gives the defence more slack (`HitStopSlack`) and a boss more time under fire (`HitStopBoss`). Since the new turrets, stops, holds and pushes are all paid from one budget a monster (Grit, `Data.Grit`), tighter in later waves and for bosses: worked out from its numbers that is 15% more slack and 8% more time (1.15 and 1.08 in `calibration.json`; 1.2 and 1.15 before). Not measured in Studio yet.
 
@@ -188,6 +210,7 @@ You can edit these. Then run the tuner and the report again.
 | `DiceGates` | Ruby, Platinum, Sunfire, Quasar, Astral, Infinity | The best die you can buy with 0, 1, 2, 3, 4 and 5 rebirths. |
 | `BossSpike`, `FinalBossSpike` | 2.5, 6 | How much harder a boss is than the waves around it, and the last boss of a world. |
 | `Growth` | 1.05 | How much stronger monsters get each wave, from Desert on (Grasslands' early growth and late growth are fitted, see `Early`). |
+| `WallHits` | 1,200 | How many hits of a regular monster a castle wall takes on the waves one only just holds ("Castles"). `report.py` picks `Castle.Tough.Base` for it, no re-tune is needed. |
 | `FinalBossHits` | 2 | Hits of the last boss (wave 100) that kill a player with no Health upgrades, in every world (the user's ask of 2026-12-16). Not a tuning target: `report.py` reads it from `targets.json` and picks `Combat.FinalBossDamageTakenMult`, so changing it needs only the report and `apply.py`, no re-tune. |
 
 ## 6. What the tuner changes
@@ -234,6 +257,7 @@ A few constants can't be read from the data, so they are first guesses:
 - how much each world's weather or darkness cuts your defence;
 - how much of the gold on the ground a player picks up (85%);
 - how much the hit stop slows a wave down (`HitStopSlack` 1.15, `HitStopBoss` 1.08);
+- with castles, how a real player moves in theirs: `castle_wave.luau`'s player looks round every two seconds, never panics and never repairs a bad castle;
 - the potions: the model counts their expected time running, while a real player gets them in lucky streaks;
 - how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4);
 - what the monster powers add (section 3): how many monsters a healer or warder reaches and how much of it gets used, how often a front shield faces the shot, what burrowing costs. The admin TOOLS "Power log" counts how often each power goes off in a run; the play log rows show how hard the waves with them were;

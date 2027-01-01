@@ -64,6 +64,8 @@
     "Min": 1.5,
     "Max": 8
   },
+  "_WallHits": "How many hits of the wave's middle monster a castle wall takes, for the reference player on the waves they only just hold (the middle of them). report.py picks Castle.Tough.Base for it; no re-tune is needed. 1,200 hits: the first part of a castle falls 25 to 45 seconds after the first hit on it (castle_wave.luau; it is hit by 60 to 90 monsters at once then).",
+  "WallHits": 1200,
   "_WallHoursFactor": "How long the 'no rebirth' branch keeps playing, as a multiple of the next cycle's length, to find the wall.",
   "WallHoursFactor": 2.0,
   "_Growth": "Monster growth per wave: 'default' for every world but Grasslands (whose early growth and late growth are fitted, see Early), or by world number. Steady growth gives every run a climb: early waves are easy, and your Luck decides how far you get.",
