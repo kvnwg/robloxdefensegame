@@ -7,6 +7,7 @@
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Body = require(script.Parent:WaitForChild("CastleBody"))
+local Style = require(script.Parent:WaitForChild("CastleStyle"))
 local B, CUBE = Data.Build, Data.Cube
 local ROWS = B.Rows
 
@@ -32,7 +33,7 @@ end
 
 function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?)
 	local S = B.Shapes[shape]
-	local T = toneOf(Data.Styles[style or ""] and style :: string or B.Styles[1])
+	local T = toneOf(Style.Drawn(style))
 	local w, d = S.Cells[1], S.Cells[3]
 	local body, crown, trim, fine = {}, {}, {}, {}
 	-- a box from cell x0, y0, z0 to x1, y1, z1 (the part's corner = 0)

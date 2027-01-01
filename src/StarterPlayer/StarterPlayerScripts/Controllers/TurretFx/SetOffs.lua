@@ -1,5 +1,5 @@
 -- TurretFx SetOffs: the moment a combo goes off (Services.Combos sends it as "Combo" in the turret's own name; TurretShowController
--- calls Play). what = "Shards", "Flare", "Gust", "Bolt", "Steam", "Food"; from = where the hit came from; points = where it happened.
+-- calls Play). what = "Shards", "Flare", "Gust", "Bolt", "Steam", "Food", "Drift" (a Windmill's gust); from = where the hit came from; points = where it happened.
 -- Ice breaks the way it was hit (Data.Combos Break). The shell always comes off in plates and splinters fly to those round it, and:
 --   Row    a log or a train ploughs through: plates and spikes of ice go up on both sides of its way, one monster after the other
 --   Ring   something huge comes down: a crown of ice jumps out of the ground round it and runs outward
@@ -14,7 +14,7 @@ local Eye = require(script.Parent.Eye)
 local Pools = require(script.Parent.Pools)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
-local C, DRAW = Cfg.Colours, Cfg.Draw
+local C, DRAW, M = Cfg.Colours, Cfg.Draw, Cfg.Marks
 local V3, UP = Vector3.new, Vector3.yAxis
 local ANG = CFrame.Angles
 
@@ -228,20 +228,26 @@ local function gust(s, _, from: Vector3, points)
 	if not Kit.Visible(from, 14) then return end
 	s:Sound("ComboGust", from)
 	for _, p in ipairs(points) do
-		local way = p - from
-		for k = 0, 4 do
+		-- the flame leans over in an arc above the heads, from the one that burns down to the next
+		local way, n = p - from, Kit.Low() and 4 or 7
+		local out = unit(flat(way), V3(0, 0, -1))
+		for k = 1, n do
+			local u = k / n
 			s:Later(k * 0.035, function()
-				piece(s, from + V3(r(-0.5, 0.5), r(-0.3, 0.9), r(-0.5, 0.5)), 0.95 - k * 0.12, C.Fire[k % 3 + 1], 0.32, { V = way / 0.32 + UP * 5, G = 31, Glow = true, Spin = 0.6 })
+				local at = from + way * u + UP * (1.2 + M.High * 4 * u * (1 - u))
+				local lean = (out + UP * (1.6 - 2.9 * u)).Unit
+				piece(s, CFrame.lookAt(at, at + lean), 0.75 + 0.75 * math.sin(math.pi * math.min(u * 1.15, 1)), C.Fire[k % 3 + 1], 0.42 - 0.02 * k, { V = lean * 3.5, Glow = true, Box = V3(0.75, 0.75, 1.9) })
 			end)
 		end
-		s:Later(0.3, function()
+		s:Later(n * 0.035, function()
 			if Kit.Visible(p, 4) and Kit.Burst() then Kit.Emit("Fire", p, 6, C.Fire[2], 1.2, UP) end
 		end)
 	end
 end
 
 local function food(s, _, _, points, wide: number)
-	for _, p in ipairs(points) do
+	local what = M.Food[s.Model:GetAttribute("Copy") or s.Model:GetAttribute("ItemId")] or M.Food.PopcornPot
+	for i, p in ipairs(points) do
 		if not Kit.Visible(p, wide) then continue end
 		s:Sound("ComboFood", p)
 		s:Ring(s:Ground(p.X, p.Z), wide, 0.24, C.Fire[1], 1)
@@ -249,6 +255,45 @@ local function food(s, _, _, points, wide: number)
 			piece(s, p, r(0.6, 0.9), C.Fire[k % 2 + 1], 0.45, { V = round(k / 7 * 6.2832) * r(6, 11) + UP * r(7, 14), G = 30, Glow = true })
 		end
 		if Kit.Burst() then Kit.Emit("Fire", p, 7, C.Fire[2], 1.4) end
+		-- and one of it as big as a head flies up out of the crowd
+		if i <= 2 then
+			local turn, at = ANG(r(-0.55, 0.55), r(0, 6), r(-0.55, 0.55)), CFrame.new(p + UP * 1.5)
+			for _, b in ipairs(what) do
+				piece(s, at * turn * CFrame.new(b[1], b[2], b[3]), 1, b[7], M.Seconds, { V = UP * M.Up, G = M.Pull, Box = V3(b[4], b[5], b[6]) })
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- wind
+-- A Windmill's gust takes what came down light and lets it down again farther out: long white streaks over the heads, and what it takes along.
+local function drift(s, _, from: Vector3, points, wide: number)
+	local fly = Cfg.SetOff.Windmill.Fly
+	local colours = M.Light[s.Model:GetAttribute("Copy") or s.Model:GetAttribute("ItemId")] or { C.Snow }
+	for _, p in ipairs(points) do
+		if not Kit.Visible((from + p) / 2, 16) then continue end
+		s:Sound("ComboGust", from)
+		local way = flat(p - from)
+		local out = unit(way, V3(0, 0, -1))
+		local side = out:Cross(UP)
+		local few = Kit.Low()
+		for k = 1, few and 3 or 6 do -- the wind
+			s:Later(k * 0.05, function()
+				local at = from - out * r(5, 9) + side * ((k % 3 - 1) * 2.6 + r(-0.6, 0.6)) + UP * r(3, 6)
+				piece(s, CFrame.lookAt(at, at + out), 0.42, M.Wind, 0.5, { V = out * r(36, 46), G = 4, Glow = true, Box = V3(0.8, 0.8, r(11, 16)) })
+			end)
+		end
+		for k = 1, few and 4 or 9 do -- what it carries: up in a swirl, over, and down where it lands
+			local a = k * 2.4
+			local at, to = from + round(a) * r(0.5, 2.5) + UP * r(0, 1), p + round(a + 2) * r(0.5, wide * 0.7)
+			local time = fly * r(0.85, 1.05)
+			piece(s, at, r(0.8, 1.35), colours[k % #colours + 1], time, { V = (to - at) / time + UP * 0.5 * 95 * time, G = 95, Spin = 1, Shrink = false })
+		end
+		s:Later(fly, function()
+			s:Ring(p, wide, 0.26, M.Wind, 0.9)
+			for k = 1, few and 3 or 8 do piece(s, p + UP * 0.5, r(0.45, 0.75), colours[k % #colours + 1], 0.4, { V = round(k * 0.79) * r(8, 13) + UP * r(5, 9), G = 36 }) end
+			if Kit.Burst() then Kit.Emit("Cloud", p + UP, 5, M.Wind, 1.5, UP) end
+		end)
 	end
 end
 
@@ -283,7 +328,7 @@ local function steam(s, _, _, points)
 	end
 end
 
-local PLAY = { Shards = shards, Flare = flare, Gust = gust, Food = food, Bolt = bolt, Steam = steam }
+local PLAY = { Shards = shards, Flare = flare, Gust = gust, Food = food, Drift = drift, Bolt = bolt, Steam = steam }
 
 -- s = the turret's stage
 function SetOffs.Play(s, what: string, how, from, points, wide)

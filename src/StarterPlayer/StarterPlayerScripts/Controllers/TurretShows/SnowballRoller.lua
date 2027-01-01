@@ -6,11 +6,13 @@
 -- A ball somebody steers (Act.Pilot): Steer(ball number, from, seconds it falls, where it lands, yaw, speed); Track(ball number, where, yaw,
 --   radius, monsters in it) about 8 times a second; Burst. Between two tracks it rolls on the way it went. On the pilot's own screen it is
 --   where they steer it: Controllers.TurretPilots.SnowballRoller calls Show.Launch and Show.Swell itself.
+-- At a castle's Forge (s:Served) the ball melts as it rolls: it drips, steams and bursts as warm water.
 local RS = game:GetService("ReplicatedStorage")
 local ActPath = require(RS.Shared.Util.ActPath)
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local SNOW = { Color3.fromHex("ffffff"), Color3.fromHex("e0ecf9"), Color3.fromHex("c4dcf4") }
 local PUFF = Color3.fromHex("f2f8ff")
+local WATER = { Color3.fromHex("5cacfa"), Color3.fromHex("9ad2ff"), Color3.fromHex("3f8be6") }
 local ANG, rad = CFrame.Angles, math.rad
 local BALL = 0.875 -- the prop's radius at size 1
 local LEGS = 6     -- pairs of legs drawn on one ball at most
@@ -65,6 +67,8 @@ function Show.Launch(s, no, from, falls, first, o)
 	local rest = s:Point("Ball", 0, 3.35, -0.55) -- (it starts where the resting one lies, not at the muzzle)
 	local ball = { Picked = 0, Radius = A.Radius }
 	local puffs = 0
+	local melts = s:Served("Forge")
+	o.Hot = false
 	-- down the chute, on out past the wall's edge, then straight down, faster and faster
 	local lip = Vector3.new(first.X, from.Y, first.Z)
 	o.Radius, o.Studs = BALL, math.min(BALL * s.Scale, A.Radius)
@@ -77,9 +81,9 @@ function Show.Launch(s, no, from, falls, first, o)
 	function o.OnEnd(at)
 		local r = ball.Radius
 		s.Balls[no] = nil
-		s:Burst(at + Vector3.new(0, r, 0), SNOW, 26, { Speed = 13 + 3 * r, Size = 0.75, Ground = at.Y })
-		s:Dust(at, 12, PUFF, 2.2)
-		s:Ring(at, ball.Wide or (A.Burst + A.BurstGrow * ball.Picked), 0.35, SNOW[2], 1.4)
+		s:Burst(at + Vector3.new(0, r, 0), melts and WATER or SNOW, 26, { Speed = 13 + 3 * r, Size = 0.75, Ground = at.Y })
+		s:Dust(at, 12, PUFF, melts and 1.4 or 2.2)
+		s:Ring(at, ball.Wide or (A.Burst + A.BurstGrow * ball.Picked), 0.35, melts and WATER[1] or SNOW[2], 1.4)
 		s:Sound("SnowBurst", at)
 	end
 	ball.Throw = s:Throw("Ball", { rest, from, lip, first }, { 0, falls * 0.3, falls * 0.42, falls }, { 0, 0, 0, math.max(from.Y - first.Y, 0) / 4 }, o)
@@ -91,6 +95,11 @@ function Show.Launch(s, no, from, falls, first, o)
 		if ball.Down then
 			puffs += 1
 			s:Dust(ball.Throw.Ground, 2, PUFF, 0.6 + 0.3 * ball.Radius)
+			for _ = 1, melts and 2 or 0 do -- it runs off it
+				local a, r = math.random() * 6.28, ball.Radius
+				s:Cube(ball.Throw.Ground + Vector3.new(math.cos(a) * r, r * (0.8 + math.random()), math.sin(a) * r), 0.3 + 0.1 * r, WATER[math.random(#WATER)], 0.45,
+					{ V = Vector3.new(math.cos(a), 0.4, math.sin(a)) * 3, G = 34, Box = Vector3.new(0.7, 1.5, 0.7) })
+			end
 			if puffs % 3 == 0 then s:Sound("SnowCrunch", ball.Throw.Ground) end
 		end
 		s:Later(0.16, trail)

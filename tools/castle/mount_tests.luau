@@ -728,7 +728,7 @@ do
 	local ray, status
 	local player = { UserId = 7 }
 	e = table.clone(env)
-	for k, val in pairs({ PlacementRules = PR, ItemModels = ItemModels, ItemCatalog = ItemCatalog, BuildGhost = BuildGhost, P = GameConfig.Placement,
+	for k, val in pairs({ PlacementRules = PR, ItemModels = ItemModels, ItemCatalog = ItemCatalog, BuildGhost = BuildGhost, GameConfig = GameConfig, P = GameConfig.Placement,
 		player = player, ui = { SetStatus = function(ok, text) status = (ok and "ok " or "no ") .. text end }, gridOn = true,
 		GRID = 2, SLOT_SNAP = 4, SLOT_MAGNET = M.SlotMagnet, SLOT_COLOR = roblox.Color3.new(1, 1, 0),
 		placedFolder = function() return placedFolder end, clearDeckPreview = function() end, deckPreview = function() end,

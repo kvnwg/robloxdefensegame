@@ -9,10 +9,10 @@
 --     and grips at the ghost itself (move it, pull a row out of it).
 --   * At the part: one line, its words one after the other. Red: why it can't go there. Amber: worth knowing.
 -- PUBLIC: Create(callbacks) -> ui. callbacks: Shape(id), Turn(), Undo(), Redo(), Done(), Floor(by), Place(), Act(name), Grip(name, phase,
---   point), Mark(i), Over("Rolled" or "Saved"), Item(key), Page(), Sell(), Slot(i), Save(). ui: Side("Parts", "Rolled" or "Saved"), Slots(list of
+--   point), Mark(i), Over("Rolled" or "Saved"), Item(key), Page(), Sell(), Slot(i), Save(), Look (there are looks to choose), Wear({ Style } or { Roof }). ui: Side("Parts", "Rolled" or "Saved"), Slots(list of
 --   { Parts, Stand (so many stand: it is going up) } or false, something stands), HoldSlot(i or nil), Stage(i) -> where its picture goes, wide / high,
---   Save(nil, "On" or "Sure"), Build("Go", "Sure", "Stop", "Stands" or "No"), Coming(parts still to come), Items(list of { Key, Item, Mutation, Count, Stat, Unit }), HoldItem(key),
---   Thing(info or nil: { Item, Mutation }), Show(on), Layout(), Hold(id or nil), Size(left, after, size), Past(undo, redo), Floor(level or nil),
+--   Save(nil, "On" or "Sure"), Build("Go", "Sure", "Stop", "Stands" or "No"), Coming(parts still to come), Items(list of { Key, Item, Mutation, Count, Line (what it does) }), HoldItem(key),
+--   Looks(nil or { Shape, Style, Roof, Styles = { style } }): the strip over a chosen part's buttons, Thing(info or nil: { Item, Mutation }), Show(on), Layout(), Hold(id or nil), Size(left, after, size), Past(undo, redo), Floor(level or nil),
 --   Names(list of { Point, Text, Color }): the other players' over what they hold, Act(info or nil), Tick(state), Words(text or nil, kind), WordsAt(point), Nope(), Grips(move, pull), Marks(list), Over(point) ->
 --   is one of its buttons there?
 local GuiService = game:GetService("GuiService")
@@ -31,8 +31,11 @@ local picture = require(script.Parent.CastlePicture).Shape
 local Glyphs = require(script.Parent.CastleGlyphs)
 local ToughUI = require(script.Parent.CastleToughUI)
 local ItemPicture = require(script.Parent.ItemPicture)
+local ItemCatalog = require(Shared:WaitForChild("Util"):WaitForChild("ItemCatalog"))
+local Style = require(Shared.Util:WaitForChild("CastleStyle"))
 
 local T, C, SP = UIKit.T, UIKit.T.Color, UIKit.T.Space
+local LK = BUILD.Looks
 local SH, SV, SIDE, WORDS, HANDLE, SAY = BUILD.Shelf, BUILD.Saved, BUILD.Side, BUILD.Words, BUILD.Handle, BUILD.Say
 local new = UIKit.new
 local WHITE = C.Text
@@ -167,6 +170,25 @@ function CastleBuildUI.Create(on)
 		local l = UIKit.label(b, { Name = "Label", Text = a[2], Max = 14, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -8, 0, 16), ZIndex = 6 })
 		acts[a[1]] = { Button = b, Label = l, Text = a[2], Glyph = a[3], Color = a[4] }
 	end
+
+	-- its looks: the part in every style, and its two roofs
+	local looks = plate("Looks")
+	looks.Visible = false
+	local wear = { Styles = {}, Roofs = {}, Page = 1, Info = nil }
+	local function lookCard(cardName, fn)
+		local b = button(cardName, C.Neutral, looks, fn)
+		b:FindFirstChildOfClass("UIStroke").Color = C.Ink
+		local stage = frame("Stage", { BackgroundColor3 = C.Well, ZIndex = 3, ClipsDescendants = true, Position = UDim2.fromOffset(SH.Stage, SH.Stage), Size = UDim2.new(1, -SH.Stage * 2, 1, -SH.Stage * 2) }, b)
+		UIKit.corner(stage, T.Radius.S)
+		return { Button = b, Stage = stage }
+	end
+	local lookSplit = frame("Split", { BackgroundColor3 = C.Line, AnchorPoint = Vector2.new(0.5, 0.5) }, looks)
+	local dents = {}
+	local lookPage = button("LookPage", C.Neutral, looks, function()
+		wear.Page += 1
+		ui.Looks(wear.Info, true)
+	end)
+	local lookPageText = UIKit.label(lookPage, { Name = "Label", Max = 13, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.new(1, -4, 0, 14), ZIndex = 6 })
 
 	-- a rolled thing that stands
 	local two = plate("Thing")
@@ -378,6 +400,7 @@ function CastleBuildUI.Create(on)
 		ui.Tick(ticked)
 		ui.Side(sideUp)
 		if sideUp == "Rolled" then ui.HoldItem(rolled.Held) elseif sideUp == "Saved" then ui.HoldSlot(saved.Held) else ui.Hold(held) end
+		if wear.Info then ui.Looks(wear.Info) end
 		lineText = nil
 	end
 
@@ -595,8 +618,8 @@ function CastleBuildUI.Create(on)
 			if e.Key == key and rolled.Cards[key] and rolled.Cards[key].Button.Visible then
 				local r, f = rest[rolled.Cards[key].Button], rest[shelf]
 				local x, y = f[1] + r[1] + r[3] / 2, f[2] + r[2]
-				if e.Stat then
-					stat.Text, stat.Visible = e.Unit .. " " .. e.Stat, true
+				if e.Line then
+					stat.Text, stat.Visible = e.Line, true
 					put(stat, x - 110, y - 20 * k, 220, 17 * k)
 					y -= 17 * k
 				end
@@ -677,16 +700,25 @@ function CastleBuildUI.Create(on)
 		local was = act
 		act = info
 		row.Visible, shelf.Visible = info ~= nil, info == nil
-		if info and not was then UIKit.popIn(row) elseif was and not info then ui.Hold(held) end
+		if info and not was then UIKit.popIn(row) elseif was and not info then
+			stat.Visible = false
+			ui.Hold(held)
+		end
 		name.Visible = held ~= nil or info ~= nil
 		if not info then return end
 		-- its name over the middle
 		local f = rest[shelf]
 		name.Text, name.TextColor3 = string.upper(B.Shapes[info.Shape].Name), WHITE
 		put(name, f[1] + f[3] / 2 - 110, f[2] - 32 * k, 220, 28 * k)
+		stat.Visible = info.Item ~= nil
+		if info.Item then -- (a special room: which one, and what it is)
+			stat.Text = string.upper(info.Room)
+			put(stat, f[1] + f[3] / 2 - 160, f[2] - 20 * k, 320, 17 * k)
+			title(info.Item, info.Mutation, f[1] + f[3] / 2, f[2] - 17 * k)
+		end
 		for id, e in pairs(acts) do
 			local can = not info.Fight and (id ~= "Turn" or info.CanTurn ~= false) 
-			e.Button.BackgroundColor3 = not can and C.NeutralDeep or id == "Doors" and info.Doors and C.Teal or e.Color
+			e.Button.BackgroundColor3 = not can and C.NeutralDeep or (id == "Doors" and info.Doors or id == "Look" and info.Looks) and C.Teal or e.Color
 			e.Label.TextColor3 = can and WHITE or C.TextFaint
 			local g = e.Button:FindFirstChild("Glyph")
 			if g then paint(g, can and WHITE or C.TextFaint) end
@@ -695,6 +727,93 @@ function CastleBuildUI.Create(on)
 		-- (a phone's button is small: the hammer says what it does)
 		t.Label.Text = info.Sure and (touch and "ALL %d?" or "ALL %d DOWN?"):format(info.Count) or info.Count > 1 and (touch and "TAKE %d" or "TAKE DOWN %d"):format(info.Count) or touch and "TAKE" or t.Text
 		if info.Sure then UIKit.punch(t.Button, 1.08, 0.16) end
+	end
+
+	function ui.Looks(info, turned) -- (turned: the next page)
+		local was = wear.Info
+		wear.Info = info
+		looks.Visible = info ~= nil
+		if not info then return end
+		local e, r = geo, rest[shelf]
+		local S = B.Shapes[info.Shape]
+		local roofs = (S.Body == "Hollow" or S.Body == "Round") and not S.Gate
+		local card = touch and math.max(e.Card * LK.Card, T.Touch) or e.Card * LK.Card
+		local room = math.floor((e.W - e.Pad * 2 - (roofs and card * 2 + e.Gap + LK.Apart * 2 or 0) + e.Gap) / (card + e.Gap))
+		local fit = math.min(room, LK.Most + 1)
+		local many = #info.Styles <= fit and 1 or math.ceil(#info.Styles / (fit - 1))
+		local each = many == 1 and fit or fit - 1
+		if not turned and (not was or was.Shape ~= info.Shape or was.Style ~= info.Style) then
+			wear.Page = math.ceil((table.find(info.Styles, info.Style) or 1) / each) -- (where the one it wears is)
+		end
+		wear.Page = (wear.Page - 1) % many + 1
+		local n = many == 1 and #info.Styles or each
+		local w = n * (card + e.Gap) - e.Gap + (many > 1 and card + e.Gap or 0) + (roofs and card * 2 + e.Gap + LK.Apart * 2 or 0) + e.Pad * 2
+		local h = card + e.Pad * 2
+		put(looks, r[1] + (r[3] - w) / 2, r[2] - LK.Gap * k - h, w, h)
+		local function show(c, x, mine, style, roof, tint)
+			c.Button.Visible = true
+			c.Button.BackgroundColor3 = mine and C.Gold or C.Neutral
+			c.Button.ZIndex = mine and 3 or 2
+			c.Stage.BackgroundColor3 = tint and C.Well:Lerp(tint, LK.Tint) or C.Well
+			put(c.Button, x, e.Pad, card, card)
+			local key = info.Shape .. Style.Drawn(style) .. tostring(roof)
+			if c.Key ~= key then
+				c.Key = key
+				if c.Picture then c.Picture:Destroy() end
+				c.Picture = picture(c.Stage, info.Shape, Style.Drawn(style), roof)
+			end
+		end
+		local x = e.Pad
+		for i = 1, math.max(n, #wear.Styles) do
+			local style = i <= n and info.Styles[(wear.Page - 1) * each + i]
+			local c = wear.Styles[i]
+			if style and not c then
+				c = lookCard("Look" .. i, function() on.Wear({ Style = wear.Styles[i].Style }) end)
+				wear.Styles[i] = c
+			end
+			if style then
+				c.Style = style
+				local item = not Style.Free(style) and ItemCatalog.Get(style)
+				show(c, x, style == info.Style, style, nil, item and UIKit.tierColor(item.Rarity))
+			elseif c then
+				c.Button.Visible = false
+			end
+			if i <= n then x += card + e.Gap end
+		end
+		local lie = #info.Styles - (wear.Page - 1) * each -- (where none lies on the last page: dents, as on the shelf)
+		for i = 1, math.max(n, #dents) do
+			local dent = i <= n and i > lie
+			if dent and not dents[i] then
+				dents[i] = frame("Socket", { BackgroundColor3 = C.Well }, looks)
+				UIKit.corner(dents[i], T.Radius.S)
+			end
+			if dents[i] then dents[i].Visible = dent end
+			if dent then put(dents[i], e.Pad + (i - 1) * (card + e.Gap) + 3, e.Pad + 3, card - 6, card - 6) end
+		end
+		lookPage.Visible = many > 1
+		if many > 1 then
+			put(lookPage, x, e.Pad, card, card)
+			regl(lookPage, "Up", card * 0.34, { Position = UDim2.fromScale(0.5, 0.38) }).Rotation = 90
+			lookPageText.Text = ("%d/%d"):format(wear.Page, many)
+			x += card + e.Gap
+		end
+		lookSplit.Visible = roofs
+		x += LK.Apart * 2 - e.Gap
+		if roofs then put(lookSplit, x - LK.Apart - 1, e.Pad + 4, 2, card - 8) end
+		for i, roof in ipairs(B.Roofs) do
+			local c = wear.Roofs[i]
+			if not c then
+				c = lookCard("Roof" .. i, function() on.Wear({ Roof = roof }) end)
+				wear.Roofs[i] = c
+			end
+			if roofs then show(c, x + (i - 1) * (card + e.Gap), roof == (info.Roof or B.Roofs[1]), info.Style, roof) else c.Button.Visible = false end
+		end
+		-- whose look it is, over the strip
+		local item = not Style.Free(info.Style) and ItemCatalog.Get(info.Style)
+		stat.Visible, name.Visible = false, true
+		name.Text, name.TextColor3 = string.upper(item and item.Name or info.Style or B.Styles[1]), item and UIKit.tierColor(item.Rarity) or WHITE
+		put(name, r[1] + r[3] / 2 - 160, rest[looks][2] - 32 * k, 320, 28 * k)
+		if not was then UIKit.popIn(looks) elseif was.Style ~= info.Style or was.Roof ~= info.Roof then UIKit.punch(name, 0.6, 0.16) end
 	end
 
 	function ui.Tick(state) -- true: it goes here; false: not here; nil: nothing in hand; "Sure", "Stop": a saved castle (ui.Build)
@@ -841,7 +960,7 @@ function CastleBuildUI.Create(on)
 	end
 
 	function ui.Over(p)
-		for _, o in ipairs({ shelf, size, undo, redo, sell, build, turn, done, floors, eye, tick }) do
+		for _, o in ipairs({ shelf, looks, size, undo, redo, sell, build, turn, done, floors, eye, tick }) do
 			local r = rest[o]
 			if r and (o.Visible or o == shelf) and p.X >= r[1] - 6 and p.X <= r[1] + r[3] + 6 and p.Y >= r[2] - 6 and p.Y <= r[2] + r[4] + 6 then return true end
 		end

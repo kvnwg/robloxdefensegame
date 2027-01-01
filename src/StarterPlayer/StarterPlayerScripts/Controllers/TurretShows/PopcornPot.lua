@@ -49,7 +49,7 @@ local function burst(s, at: Vector3, size: number, prop: string?)
 	local a = math.random() * 6.28
 	local off = Vector3.new(math.cos(a), 0, math.sin(a)) * 2.2
 	local puff = s:Throw(prop or "Puff", { at + UP * 0.4, at + off }, { 0, 0.62 }, { 0, 3.4 }, {
-		Radius = 1, Studs = 0.7,
+		Radius = 1, Studs = 0.7, Hot = false,
 		OnEnd = function(p)
 			s:Burst(p + UP * 0.6, prop == "Burnt" and { COAL, SOOT } or { CREAM, BUTTER }, 3, { Speed = 7, Size = 0.4, Life = 0.45, Ground = p.Y })
 		end,
@@ -118,7 +118,7 @@ function Show.On.Pop(s, no, which, n)
 	local at = kernel.Ground or kernel.P[2]
 	s:End(kernel)
 	s:Sound("CornPop", at)
-	burst(s, at, n > 0 and 1.35 or 1)
+	burst(s, at, n > 0 and 1.35 or 1, s:Served("Forge") and "Golden" or nil) -- (a castle's Forge: roasted as it lands)
 	s:Dust(at + UP * 0.5, 3, STEAM, 1.1)
 	if n > 0 then s:Spark(at + UP, 4, BUTTER, 1.2) end
 end

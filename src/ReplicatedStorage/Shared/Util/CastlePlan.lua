@@ -4,13 +4,14 @@
 -- the same rules as one a player builds (CastleState.Add).
 --
 --   Pack(st, owner) -> plan       st = CastleState; owner = only this player's parts (nil: all). plan = { V = 1, Parts = { { S =
---       shape, X, Z, L = level, T = turn, Y = style, R = roof, D = seed, F = theme, I = Id } } in an order they can be built in,
+--       shape, X, Z, L = level, T = turn, Y = style, R = roof, D = seed, F = theme, I = Id, M = which special room
+--       it is (Part.Room: Util.RoomRules), or nothing } } in an order they can be built in,
 --       Sizes = { [shape] = { steps wide, deep } } as they were then, Shut = { way }, Open = { way } }; a way's name with the
 --       parts' places in the list in place of their Ids ("3-7", "2@4"). Front = 0..3, which way the monsters came from first
 --       (as a part's Turn; CastleService sets it), so that it can be turned to where they come from in another run
 --   Clean(plan) -> plan or nil    a copy with nothing in it but what belongs there (what comes out of a save), in an order it can be
 --       built in. A save outlives the game it was made in: a shape that is gone or has another size now, a storey too high, a
---       place too far out, and what can't stand without those, is left out; an unknown style or roof becomes the first one.
+--       place too far out, and what can't stand without those, is left out; an unknown style or roof becomes the first one, an unknown special room a plain one.
 --       Whatever it is given: never an error. nil: nothing of it is left
 --   Turned(plan, quarters) -> plan        the same castle turned round the middle of the map (turn 1 = its front to the left)
 --   Part(plan, i) -> part         for CastleState.Add
@@ -26,6 +27,8 @@ local B = require(Shared.Data:WaitForChild("CastleParts")).Build
 local Grid = require(script.Parent:WaitForChild("CastleGrid"))
 local Graph = require(script.Parent:WaitForChild("CastleGraph"))
 local Join = require(script.Parent:WaitForChild("CastleJoin"))
+local Style = require(script.Parent:WaitForChild("CastleStyle"))
+local Rooms = require(script.Parent:WaitForChild("RoomRules"))
 
 local CastlePlan = {}
 
@@ -79,7 +82,7 @@ function CastlePlan.Pack(st, owner)
 		for _, p in ipairs(left) do
 			if Join.Check(ix, p, {}) then
 				Graph.Put(ix, p)
-				table.insert(plan.Parts, { S = p.Shape, X = p.X, Z = p.Z, L = p.Level, T = p.Turn, Y = p.Style, R = p.Roof, D = p.Seed, F = p.Theme or "", I = p.Id })
+				table.insert(plan.Parts, { S = p.Shape, X = p.X, Z = p.Z, L = p.Level, T = p.Turn, Y = p.Style, R = p.Roof, D = p.Seed, F = p.Theme or "", I = p.Id, M = p.Room })
 				map[p.Id] = #plan.Parts
 			else
 				table.insert(wait, p)
@@ -118,8 +121,9 @@ function CastlePlan.Clean(plan)
 			if id then ids[id] = true end
 			table.insert(left, { At = i, Save = {
 				S = p.S, X = p.X, Z = p.Z, L = p.L, T = p.T,
-				Y = table.find(B.Styles, p.Y) and p.Y or B.Styles[1], R = table.find(B.Roofs, p.R) and p.R or B.Roofs[1],
+				Y = Style.Known(p.Y) and p.Y or B.Styles[1], R = table.find(B.Roofs, p.R) and p.R or B.Roofs[1],
 				D = whole(p.D, 0, 2 ^ 31) and p.D or i, F = type(p.F) == "string" and #p.F <= 32 and p.F or "", I = id,
+				M = Rooms.ShapeOf(p.M) == p.S and p.M or nil,
 			} })
 		end
 	end
@@ -207,7 +211,7 @@ end
 
 function CastlePlan.Part(plan, i: number)
 	local p = plan.Parts[i]
-	return { Shape = p.S, X = p.X, Z = p.Z, Level = p.L, Turn = p.T, Style = p.Y, Roof = p.R, Seed = p.D, Theme = p.F ~= "" and p.F or nil }
+	return { Shape = p.S, X = p.X, Z = p.Z, Level = p.L, Turn = p.T, Style = p.Y, Roof = p.R, Seed = p.D, Theme = p.F ~= "" and p.F or nil, Room = p.M }
 end
 
 function CastlePlan.Keys(plan, ids)

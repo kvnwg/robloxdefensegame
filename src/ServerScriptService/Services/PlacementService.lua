@@ -37,6 +37,7 @@ local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemStats = require(Util:WaitForChild("ItemStats"))
 local TurretPower = require(Util:WaitForChild("TurretPower"))
 local PlacementRules = require(Util:WaitForChild("PlacementRules"))
+local SpecialRooms = require(Util:WaitForChild("RoomRules"))
 local FortressDeck = require(Util:WaitForChild("FortressDeck"))
 local TurretSight = require(Util:WaitForChild("TurretSight"))
 
@@ -100,6 +101,7 @@ function PlacementService:CountKinds(player)
 			elseif o.Category == "Structure" then s += 1 end
 		end
 	end
+	if self.CastleRooms then s += self.CastleRooms(player) end -- (a castle's special rooms take one each: CastleService)
 	return t, s
 end
 
@@ -1993,7 +1995,12 @@ function PlacementService:Restore(player, list, world: number?)
 			self:FlushDecks()
 		end
 		local item = ItemCatalog.Get(e.ItemId) or ItemCatalog.StandIn(e.ItemId, world)
-		if item and GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then item = nil end
+		if item and GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then
+			if SpecialRooms.Of(item) then -- (one of the castle's special rooms now: it is in the bag, to be built)
+				RunPlayerService:AddItem(player, { ItemId = item.Id, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, WasPlaced = true })
+			end
+			item = nil
+		end
 		if item then
 			local entry = { ItemId = item.Id, Mutation = e.Mutation, Trait = e.Trait, SellValue = e.SellValue, HealthFrac = tonumber(e.HealthFrac),
 				CellFracs = type(e.CellFracs) == "table" and e.CellFracs or nil, Uid = HttpService:GenerateGUID(false),

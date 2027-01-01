@@ -24,7 +24,7 @@ window.views = (S.views || []).map(v => { const vw = Math.round((v.w || 150) * 2
 r.setSize(W, H); document.body.appendChild(r.domElement);
 const cam = camera(S.cam, W, H), world = sky(S.night), solid = [], groups = S.lights.map(() => []);
 const g = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshStandardMaterial({ color: '#79b356', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; world.add(g);
-for (const b of S.boxes) { const m = mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9, transparent: b.t > 0, opacity: 1 - b.t })); m.castShadow = m.receiveShadow = b.t < .5; world.add(m); (b.g ? groups[b.g - 1] : solid).push(b); }
+for (const b of S.boxes) { const m = mesh(b, new T.MeshStandardMaterial({ color: b.c, roughness: .9, transparent: b.t > 0, depthWrite: b.t <= .5, opacity: 1 - b.t })); m.castShadow = m.receiveShadow = b.t < .5; world.add(m); (b.g ? groups[b.g - 1] : solid).push(b); }
 // the box a small man would stand in, for the size
 for (const p of S.men || []) for (const [x, y, z, w, h, d, c] of [[-.5, 1, 0, .95, 2, 1, '#2b3a55'], [.5, 1, 0, .95, 2, 1, '#2b3a55'], [0, 3, 0, 2, 2, 1, '#ff8a1f'], [-1.5, 3, 0, .95, 2, 1, '#f2c095'], [1.5, 3, 0, .95, 2, 1, '#f2c095'], [0, 4.6, 0, 1.2, 1.2, 1.2, '#f2c095']]) { const m = mesh({ m: [p[0] + x, p[1] + y, p[2] + z, 1, 0, 0, 0, 1, 0, 0, 0, 1], s: [w, h, d] }, new T.MeshStandardMaterial({ color: c })); m.castShadow = true; world.add(m); }
 r.render(world, cam); r.autoClear = false;

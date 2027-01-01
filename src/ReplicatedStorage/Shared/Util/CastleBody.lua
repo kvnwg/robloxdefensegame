@@ -21,6 +21,7 @@ local Shared = script.Parent.Parent
 local C = require(Shared:WaitForChild("Data"):WaitForChild("GameConfig")).Castle
 local Data = require(Shared.Data:WaitForChild("CastleParts"))
 local Grid = require(script.Parent:WaitForChild("CastleGrid"))
+local Style = require(script.Parent:WaitForChild("CastleStyle"))
 local B, CUBE = Data.Build, Data.Cube
 
 local CastleBody = {}
@@ -72,7 +73,7 @@ local items = {}
 function CastleBody.Item(shape, style)
 	local S = Grid.Shape(shape)
 	if not S then return nil end
-	style = Data.Styles[style] and style or B.Styles[1]
+	style = Style.Drawn(style)
 	local id = shape .. "/" .. style
 	if not items[id] then
 		local look = B.Brackets[style] or B.Brackets[B.Styles[1]]

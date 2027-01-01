@@ -10,6 +10,7 @@
 --    hangs it right there, at that height, on a bracket; pointing at a top stands it there (PlacementRules.MountAt /
 --    MountPlacement, spec { HostId, Mount }). A slot still pulls it in within Mounts.SlotMagnet studs. Where it can't
 --    go (a door, a neighbour, another turret) the ghost turns red and the status line says why.
+--  * What a turret would work with where it hangs now (turrets that set each other off, the castle's special rooms): lines of cubes (CastleLinks).
 --  * Range ring under the ghost: turret Range, wall / barricade / spiked ring AttractRadius, war bell LureRadius,
 --    a brazier's reach (ItemStats.Compute with the entry's mutation and trait). Preview() tells LaunchPadController
 --    where a launch pad ghost stands, so it can draw the pad's arc.
@@ -52,6 +53,7 @@ local ItemModels = require(RS.Shared.Util.ItemModels)
 local ItemStats = require(RS.Shared.Util.ItemStats)
 local PlacementRules = require(RS.Shared.Util.PlacementRules)
 local FortressDeck = require(RS.Shared.Util.FortressDeck)
+local RoomRules = require(RS.Shared.Util.RoomRules)
 local GameConfig = require(RS.Shared.Data.GameConfig)
 local UIKit = require(script.Parent.UIKit)
 local BuildGhost = require(script.Parent.BuildGhost)
@@ -634,6 +636,43 @@ local function evaluateSpot(s)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or why)
 end
 
+local function castle()
+	return GameConfig.Castle.On and require(script.Parent.CastleBuildController) or nil
+end
+
+-- A pointed roof would hide the turret in your hand, and makes way for it once it stands there: it is off already while you hold one over it
+-- (on this screen only: what its cubes are drawn by, Util.CastleSeams, without the roof)
+local roofed = nil -- { Model, Was, Now, Carry }
+local function open(host)
+	local r = roofed
+	if r and r.Model == host and host:GetAttribute("Seams") == r.Now then return end
+	if r then
+		roofed = nil
+		-- (something stands on it by now: the server has taken the roof off for good)
+		if r.Model:GetAttribute("Seams") == r.Now and r.Model:GetAttribute("Carry") == r.Carry then r.Model:SetAttribute("Seams", r.Was) end
+	end
+	local was = host and host:GetAttribute("Seams")
+	local now = type(was) == "string" and string.match(was, "^(.-);?P$")
+	if not now then return end
+	roofed = { Model = host, Was = was, Now = now, Carry = host:GetAttribute("Carry") }
+	host:SetAttribute("Seams", now)
+end
+
+-- the turret in your hand hangs at cf now (on = the castle part it hangs on): what it would work with there. nil: nowhere
+local function linked(s, cf, on, swapped)
+	if not GameConfig.Combos or s.Item.Category ~= "Turret" then return end
+	local Links = require(script.Parent.CastleLinks)
+	if not cf then return Links.Hide("Turret") end
+	local Mirror = GameConfig.Castle.On and require(script.Parent.CastleMirror)
+	local ix = Mirror and Mirror.State().Plan or nil
+	local gone, list = { [tostring(swapped)] = true }, {}
+	for _, m in ipairs(s.Ignore or {}) do gone[tostring(m:GetAttribute("PlacedId"))] = true end
+	for _, t in ipairs(Links.Turrets()) do if not gone[t.Id] then table.insert(list, t) end end
+	table.insert(list, { Id = "hand", Item = s.Item.Id, On = on, At = cf.Position, High = ItemModels.Size(s.Item).Y / 2, Model = s.Ghost.Model,
+		Range = ItemStats.Compute(s.Item, s.Entry.Mutation, s.Entry.Trait).Range })
+	Links.Show("Turret", { Links = RoomRules.Links(ix, list, {}, { hand = true }), Parts = ix })
+end
+
 -- Decide where the item would go for the current target point. Sets s.Spec / s.Valid / s.Reason.
 local function evaluate(s)
 	if s.Spot then evaluateSpot(s) return end
@@ -677,6 +716,7 @@ local function evaluate(s)
 		s.SwapHL.Enabled = true
 		clearDeckPreview(s)
 		s.Ghost:Show(cf, nil, true, hm, hold) -- (its ring's blind spots: from where that turret stands)
+		linked(s, cf, tonumber(string.match(hm:GetAttribute("ManHost") or "", "^Castle(%d+)$")), hm:GetAttribute("PlacedId"))
 		ui.SetStatus(true, s.Reason)
 		return
 	end
@@ -765,7 +805,10 @@ local function evaluate(s)
 	s.Spec = s.Valid and spec or nil
 	deckPreview(s, deckHost, result and result.CFrame or nil, size)
 	-- (mounted: its ring shoots past that structure, D38)
-	s.Ghost:Show(cf, result, s.Valid, best and best.Host or mount and hm or nil, hold)
+	local host = best and best.Host or mount and hm or nil
+	s.Ghost:Show(cf, result, s.Valid, host, hold)
+	linked(s, s.Valid and cf or nil, host and host:GetAttribute("CastleId"))
+	open(item.Category == "Turret" and host or nil)
 	ui.SetStatus(s.Valid, s.Valid and "Good spot!" or tostring(reason or "Can't place here"))
 end
 
@@ -846,6 +889,7 @@ local function step(dt)
 	if not point then
 		ui.SetStatus(false, "Point at the ground")
 		s.Valid, s.Spec = false, nil
+		linked(s, nil)
 		return
 	end
 	s.Target = point
@@ -893,10 +937,6 @@ local function continueWith(s, entry)
 end
 
 -- the castle's build screen (castle step 2): with the switch on, B and STRUCTURES open it instead of the tray
-local function castle()
-	return GameConfig.Castle.On and require(script.Parent.CastleBuildController) or nil
-end
-
 function BuildController.IsBuilding(): boolean
 	local c = castle()
 	return current ~= nil or c ~= nil and c.IsOpen()
@@ -930,6 +970,8 @@ function BuildController.Stop(only: boolean?)
 	end
 	clearMarkers(s)
 	clearDeckPreview(s)
+	linked(s, nil)
+	open(nil)
 	s.Ghost:Destroy()
 	if s.SwapHL then
 		s.SwapHL:Destroy()
@@ -957,6 +999,7 @@ function BuildController.Begin(entry, opts)
 		return
 	end
 	if GameConfig.Castle.On and GameConfig.Castle.Replaces[item.Kind] then
+		if RoomRules.Of(item) then castle().Room(entry) end -- (a special room: a part of the castle)
 		return -- (the castle takes its place)
 	end
 	local screen = opts ~= nil and opts.Screen or nil
@@ -1058,12 +1101,12 @@ local function secondPiece(item, at: Vector3)
 	end)
 end
 
--- Groups of placeable bag items for the tray (one card per item + mutation). keep(item): only these.
-local function trayGroups(keep)
+-- Groups of placeable bag items for the tray (one card per item + mutation). keep(item), one(entry): only these.
+local function trayGroups(keep, one)
 	local groups, byKey = {}, {}
 	for _, e in ipairs(inventory) do
 		local it = ItemCatalog.ById[e.ItemId]
-		if it and (it.Category == "Turret" or it.Category == "Structure") and (not keep or keep(it)) then
+		if it and (it.Category == "Turret" or it.Category == "Structure") and (not keep or keep(it)) and (not one or one(e)) then
 			local key = tostring(e.ItemId) .. "|" .. tostring(e.Mutation or "")
 			local g = byKey[key]
 			if not g then
