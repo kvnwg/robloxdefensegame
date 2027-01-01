@@ -391,20 +391,20 @@ local function rides(s, d, now, dt)
 	local first = not s.P
 	s.P, s.V, s.Rode = s.P or seat(s), s.V or Vector3.zero, true
 	local before, was = s.P, s.Yaw
-	if first then s.Lift, s.Floor = s.P.Y - at.Y, at.Y end
-	s.Floor = (s.Floor or at.Y) + (at.Y - (s.Floor or at.Y)) * math.min(dt * 5, 1)
+	if first then s.Lift, s.Under = s.P.Y - at.Y, at.Y end
+	s.Under = (s.Under or at.Y) + (at.Y - (s.Under or at.Y)) * math.min(dt * 5, 1)
 	-- low while it breathes; over the nest and what that stands on always high enough
 	local foot = seat(s)
 	local off = V3(at.X - foot.X, 0, at.Z - foot.Z).Magnitude
 	local high = low and R.Low[1] + R.Low[2] * size or R.High[1] + R.High[2] * size
-	high = math.max(high, (foot.Y + 5 * size - s.Floor) * math.clamp((30 - off) / 14, 0, 1))
+	high = math.max(high, (foot.Y + 5 * size - s.Under) * math.clamp((30 - off) / 14, 0, 1))
 	s.Lift = (s.Lift or high) + (high - (s.Lift or high)) * (1 - math.exp(-(low and 5.5 or 3) * dt))
 	local x, z = at.X, at.Z
 	if not M then
 		local k = 1 - math.exp(-8 * dt)
 		x, z = s.P.X + (at.X - s.P.X) * k, s.P.Z + (at.Z - s.P.Z) * k
 	end
-	s.P = V3(x, s.Floor + s.Lift + 0.6 * size * sin(now * 2.6), z)
+	s.P = V3(x, s.Under + s.Lift + 0.6 * size * sin(now * 2.6), z)
 	local v = (s.P - before) / math.max(dt, 1e-3)
 	s.V = s.V:Lerp(v.Magnitude > 95 and v.Unit * 95 or v, math.min(dt * 8, 1))
 	local turn
