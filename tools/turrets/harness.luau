@@ -248,11 +248,12 @@ function H.World(o)
 			Category = "Structure", Kind = "Wall", Owner = player, CFrame = CFrame.new(w.X or 0, (w.BaseY or 0) + w.H / 2, w.Z or 0), Size = size,
 			Children = {}, Health = 1e9, MaxHealth = 1e9, Kills = 0 })
 	end
-	-- t = { X, Z, Y (its foot), Yaw (degrees, 0 looks to -Z, where the lane is), Host, Mount, Mutation, Trait, Size }
+	-- t = { X, Z, Y (its foot), Yaw (degrees, 0 looks to -Z, where the lane is), Host, Mount, Mutation, Trait, Size, Dps }
 	function W.Turret1(id, t)
 		nextId += 1
 		local item = assert(W.Catalog.Get(id), "no turret " .. id)
 		local stats = W.req("ReplicatedStorage/Shared/Util/ItemStats").Compute(item, t.Mutation, t.Trait)
+		if t.Dps then stats.Damage = t.Dps / stats.FireRate end -- (films: turrets of very different odds side by side)
 		local s = item.ModelScale or 1
 		local size = V3(4 * s, 5 * s, 4 * s)
 		local model = make("Model", id, workspace)

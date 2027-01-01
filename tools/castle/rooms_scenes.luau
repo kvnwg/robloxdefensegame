@@ -27,6 +27,37 @@ local SCENES = {
 		Turrets = { { "RockGoat", 2, 0, 0 } },
 		View = { cam = { 24, 16, -40 }, at = { 0, 6, -8 }, fov = 46 },
 	},
+	StormSpire = {
+		Parts = { { "TowerSquare", -3, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "Wall", 3, 1, 0, 0, "Stone" }, { "Wall", -11, 1, 0, 0, "Stone" } },
+		Turrets = { { "JunkCannon", 2, 0, 0 }, { "GiantToaster", 3, 0, 0 } },
+		View = { cam = { 25, 19, -43 }, at = { 0, 9.5, -6 }, fov = 48 },
+	},
+	Observatory = {
+		Parts = { { "TowerSquare", -7, 0, 0, 0, "Marble", nil, "AuroraDeck" }, { "Room", -1, 0, 0, 0, "Marble" }, { "Wall", -15, 1, 0, 0, "Marble" } },
+		Turrets = { { "GenieLamp", 2, 0, 0 } },
+		View = { cam = { 58, 27, -50 }, at = { -2, 5, -19 }, fov = 50 },
+	},
+	IceHouse = {
+		Parts = { { "TowerRound", -4, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "Wall", 4, 3, 0, 0, "Stone" }, { "Wall", -12, 3, 0, 0, "Stone" } },
+		Turrets = { { "LogRoller", 2, 0, 0 } },
+		View = { cam = { 20, 15, -41 }, at = { 0, 5.5, -9 }, fov = 46 },
+	},
+	TarKettle = {
+		Parts = { { "Gate", -4, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "Wall", 4, 1, 0, 0, "Stone" }, { "Wall", -12, 1, 0, 0, "Stone" } },
+		Turrets = { { "GiantToaster", 2, 0, 0 } },
+		View = { cam = { 20, 15, -38 }, at = { 0, 7, -8 }, fov = 46 },
+	},
+	-- all eight in one castle: what shows when everything happens at once
+	Eight = {
+		Even = true, -- (all its turrets as strong as the first)
+		Parts = {
+			{ "Gate", -4, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "TowerSquare", 4, -1, 0, 0, "Stone", nil, "StoneKeep" }, { "TowerSquare", -10, -1, 0, 0, "Stone", nil, "StormglassKeep" },
+			{ "Room", 10, 0, 0, 0, "Stone", nil, "ClayBrickWall" }, { "Room", -18, 0, 0, 0, "Stone", nil, "MarbleFortress" }, { "TowerRound", 18, 0, 0, 0, "Stone" },
+			{ "TowerRound", 18, 0, 1, 0, "Stone", "Pointed", "LogHut" }, { "TowerRound", -26, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "TowerSquare", -17, 2, 1, 0, "Stone", nil, "AuroraDeck" },
+		},
+		Turrets = { { "GiantToaster", 1, -4, 0 }, { "LogRoller", 4, -3, -4 }, { "ChickenCoop", 1, 5, 0 }, { "PaintPopper", 6, 4, -4 }, { "JunkCannon", 3, 2.5, -2.5 }, { "GenieLamp", 9, -3, -3 } },
+		View = { cam = { 38, 34, -82 }, at = { -1, 11, -8 }, fov = 50 },
+	},
 	-- a doorway in front and a storey on top: less room for what one knows them by
 	Tight = {
 		Parts = {
@@ -53,7 +84,7 @@ local SCENES = {
 		Turrets = {},
 		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
 	},
-	-- all four in one small castle
+	-- the first four in one small castle
 	Four = {
 		Parts = {
 			{ "TowerSquare", -3, 0, 0, 0, "Marble", nil, "StoneKeep" }, { "Room", 3, 0, 0, 0, "Marble", nil, "MarbleFortress" }, { "Room", -11, 0, 0, 0, "Marble", nil, "ClayBrickWall" },
@@ -70,7 +101,7 @@ return function(R, name)
 	CUBE = R.Data.Cube
 	local STEP, ROWS = R.Build.Step, R.Build.Rows
 	local ix = R.Graph.Index({})
-	local S = { Index = ix, Parts = {}, Boxes = {}, Turrets = {}, Solid = {}, View = spec.View }
+	local S = { Index = ix, Parts = {}, Boxes = {}, Turrets = {}, Solid = {}, View = spec.View, Even = spec.Even }
 	for i, p in ipairs(spec.Parts) do
 		local part = { Id = i, Shape = p[1], X = p[2], Z = p[3], Level = p[4], Turn = p[5], Style = p[6], Roof = p[7], Seed = i * 7, Room = p[8] and p[8] .. "|||10" or nil }
 		local ok, why = R.Join.Check(ix, part, { Radius = R.Config.BuildRadius })

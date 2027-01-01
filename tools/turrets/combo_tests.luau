@@ -392,6 +392,11 @@ do
 		for _, s in pairs(c.By) do by += s end
 		for _, s in pairs(c.With) do with += s end
 		ok(by >= c.Extra - 1e-3 and with >= c.Extra - 1e-3, "who gets the credit: %.2f and %.2f of %.2f", by, with, c.Extra)
+		local stat, done = t.Obj.RunStat, 0
+		for id, d in pairs(stat.With or {}) do done += d end
+		local says = c.Extra / (c.Own * pilot + c.Extra) -- (what comes on top isn't made stronger by a pilot)
+		local share = done / stat.Damage / says
+		ok(done < stat.Damage and share > 0.9 and share < 1.1, "Run Stats: %.1f%% of it done together, the purse says %.1f%%", done / stat.Damage * 100, says * 100)
 		clean(W, "purse")
 	end
 	-- with a pilot the extra is as strong as without
@@ -519,6 +524,219 @@ do
 	clean(W, "messages")
 end
 
+section("the special rooms")
+do
+	local function room(W, kind, item)
+		local m = W.Wall({ X = 40, Z = 30, W = 6, H = 6, D = 6 }).Model
+		return { Item = item or kind, Model = m }, m
+	end
+	local function serve(W, t, kind)
+		local r, m = room(W, kind)
+		t.Obj.Rooms = t.Obj.Rooms or {}
+		t.Obj.Rooms[kind] = r
+		return r, m
+	end
+	-- Storm Spire: nothing until it is charged, then the next hit jumps on, once
+	local W, t = world()
+	local S = W.Data.SetOff.StormSpire
+	local list = {}
+	for i = 1, 9 do list[i] = stand(W, (i - 1) * 6, -20) end
+	local lone = stand(W, 0, -70)
+	steps(W, 0.3)
+	local r, m = serve(W, t, "StormSpire")
+	full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	ok(W.Extra == 0, "a wire without lightning does nothing: %.2f", W.Extra)
+	ok(W.Combos.Hungry(t, "StormSpire"), "with monsters about it can use some")
+	W.Combos.Charge(t, r)
+	ok(t.Obj.Model:GetAttribute("Charged") ~= nil, "a client sees that it is charged")
+	local c = full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	local n = 0
+	for i = 2, 9 do if W.Hit[list[i]] then n += 1 end end
+	ok(n == S.Jumps and W.Hit[list[2]] and W.Hit[list[S.Jumps + 1]] and not W.Hit[list[1]] and not W.Hit[lone], "from one to the next, %d of them: %d", S.Jumps, n)
+	ok(near(W.Extra, c.Hold * S.Spend, 0.02), "a charge is worth %.2f s, not %.2f", c.Hold * S.Spend, W.Extra)
+	ok(t.Obj.Charge == nil and t.Obj.Model:GetAttribute("Charged") == nil and W.Said.Combo == 1, "and then it is gone")
+	local was = W.Extra
+	full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	ok(W.Extra == was, "the hit after it is a plain one")
+	W.Combos.Charge(t, r)
+	steps(W, S.Holds + 0.2)
+	full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	ok(W.Extra == was, "a charge doesn't keep for ever")
+	W.Combos.Charge(t, r)
+	full(W, t)
+	t:Hurt(lone, 0.5)
+	steps(W, 0.2)
+	ok(W.Hit[lone] and t.Obj.Charge == nil, "nobody near: it strikes the same one again")
+	c.Left = 0
+	ok(not W.Combos.Hungry(t, "StormSpire"), "with an empty purse it isn't its turn")
+	-- on a wet one: that hits twice as hard, out of the same purse
+	W, t = world()
+	local a, b = stand(W, 0, -20), stand(W, 5, -20)
+	steps(W, 0.3)
+	r = serve(W, t, "StormSpire")
+	t:Soak(b, 5)
+	W.Combos.Charge(t, r)
+	c = full(W, t)
+	c.Left = 1
+	t:Hurt(a, 0.5)
+	steps(W, 0.2)
+	ok(W.Hit[b] and W.Hit[b] > S.Spend and c.Extra <= 1 + 0.6 * c.Own + 1e-6, "wet: %.2f out of a purse of 1, %.2f spent", W.Hit[b] or 0, c.Extra)
+	ok((c.By.StormSpire or 0) > 0 and (c.By.Bolt or 0) > 0, "and each of the two gets what is its own")
+	ok(near((t.Obj.RunStat.With or {}).StormSpire, (W.Hit[a] or 0) * t.Dps + W.Hit[b] * t.Dps, 1), "Run Stats: all of it was done with the spire")
+	clean(W, "storm spire")
+
+	-- Kitchen: what it gave is done with it, whatever hit that goes into, and no more than that
+	W, t = world()
+	a = stand(W, 0, -20)
+	steps(W, 0.3)
+	serve(W, t, "Kitchen")
+	c = full(W, t)
+	W.Combos.Feed(t, "BarnFortress")
+	local got = t._snack
+	t._purse = 0
+	for _ = 1, 6 do t:Hurt(a, 0.7) end
+	local with = t.Obj.RunStat.With or {}
+	ok(got > 0.5 and near(with.BarnFortress, got * t._rate * t.Dps, got * t.Dps * 0.02) and with.BarnFortress <= t.Obj.RunStat.Damage + 1e-6, "Run Stats: a snack of %.2f s is %.2f s of damage with the kitchen", got, (with.BarnFortress or 0) / t.Dps)
+	clean(W, "kitchen")
+
+	-- Observatory: the rim of a blast
+	W, t = world()
+	local O = W.Data.SetOff.Observatory
+	local mid, edge, out = stand(W, 0, -20), stand(W, 7.6, -20), stand(W, 14, -20)
+	steps(W, 0.3)
+	r, m = serve(W, t, "Observatory")
+	c = full(W, t)
+	t:Blast(mid.Position, 6, 0.5)
+	steps(W, 0.2)
+	ok(W.Own[mid] and not W.Own[edge] and W.Hit[edge] and not W.Hit[out] and not W.Hit[mid], "only who stands on the rim gets it on top: %s %s %s %s", tostring(W.Own[mid]), tostring(W.Own[edge]), tostring(W.Hit[edge]), tostring(W.Hit[out]))
+	ok(near(W.Hit[edge] or 0, W.Own[mid] * O.Part, 0.01), "%.2f of a hit of %.2f: %.2f", O.Part, W.Own[mid], W.Hit[edge] or 0)
+	ok(m:GetAttribute("Look") ~= nil and m:GetAttribute("LookAt") ~= nil, "the dome turns to it")
+	full(W, t)
+	was = W.Hit[mid] or 0
+	t:Blast(out.Position, 2, 0.5)
+	steps(W, 0.2)
+	ok((W.Hit[out] or 0) > 0 and near(W.Hit[out], 0.5 * O.Core, 0.05), "nobody there: the light gathers in the middle (%.2f)", W.Hit[out] or 0)
+	c.Left = 0
+	local x = W.Extra
+	t._purse = t._bank
+	t:Blast(mid.Position, 6, 0.5)
+	steps(W, 0.1)
+	ok(W.Extra - x <= 0.5 * 0.6 + 1e-6, "an empty purse: only what this hit itself puts in (%.3f)", W.Extra - x)
+	clean(W, "observatory")
+
+	-- Tar Kettle and Ice House: their coats, from above
+	W, t = world()
+	a, b = stand(W, 0, -20), stand(W, 4, -20)
+	steps(W, 0.3)
+	W.Acts:Coat({ a }, "Frosted", 6, "IceBlockFort")
+	ok(W.Combos.CoatOf(a) == "Frosted" and W.Combos.CoatOf(b) == nil and W.Extra == 0, "the Ice House frosts and does no damage")
+	W.Acts:Coat({ a, b }, "Tarred", 6, "IronGateBarricade")
+	ok(W.Combos.CoatOf(a) == "Tarred" and W.Combos.CoatOf(b) == "Tarred" and W.Extra == 0, "the kettle tars and does no damage")
+	steps(W, 6.3)
+	ok(W.Combos.CoatOf(a) == nil and W.Combos.CoatOf(b) == nil, "it wears off")
+	full(W, t)
+	t:Burn(a, 0.1, 5)
+	W.Acts:Coat({ a, b }, "Tarred", 6, "IronGateBarricade")
+	steps(W, 0.3)
+	ok((W.Hit[a] or 0) > 0 and (W.Hit[b] or 0) > 0, "on one that burns already it flares up at once, over who is beside it too: %.2f %.2f", W.Hit[a] or 0, W.Hit[b] or 0)
+	W.Acts:Coat({ a }, "Wet", 5, "StoneKeep")
+	ok(W.Combos.CoatOf(a) == "Wet" and not a.BurnUntil, "and water puts it out")
+	clean(W, "tar and ice")
+end
+
+section("Run Stats")
+do
+	local W = H.World({ Wave = 25, GameConfig = { Combos = true }, Player = V3(0, 3, 60) })
+	local never = { Connect = function() return { Disconnect = function() end } end }
+	rawset(W.Player, "CharacterAdded", never)
+	rawset(W.Player, "Character", nil)
+	rawset(W.RunState.Parent.Parent.Players, "PlayerAdded", never)
+	W.Stub("RunPlayerService", { Get = function() return nil end })
+	W.Stub("Stats", { On = function() end })
+	local Place = W.req("ServerScriptService/Services/PlacementService")
+	Place.OnAdded, Place.OnRemoved = Place.OnAdded or function() end, Place.OnRemoved or function() end
+	W.req("ServerScriptService/Services/LuckService").GetLuck = function() return 5 end
+	W.req("ServerScriptService/Services/LuckService").BoostMult = function() return 1 end
+	W.StartTurrets()
+	local RS = W.req("ServerScriptService/Services/RunStatsService")
+	local a, b = W.Turret1("TornadoJar", { X = 0, Z = 0 }), W.Turret1("GiantToaster", { X = 8, Z = 0 })
+	local owner = a.Owner
+	a.Entry, b.Entry = { Uid = "a" }, { Uid = "b" }
+	RS:Reset()
+	local snap = RS:Get(owner)
+	ok(snap ~= nil and snap.Pair == nil and a.Model:GetAttribute("DealtWith") == nil, "nothing together yet")
+	a.RunStat.Damage, a.RunStat.With = 1000, { GiantToaster = 260, MarbleFortress = 90 }
+	b.RunStat.Damage, b.RunStat.With = 400, { TornadoJar = 30.4, Gone = 9999 }
+	W.Step(1)
+	RS.Sync()
+	ok(a.Model:GetAttribute("DealtWith") == "GiantToaster|260", "the one it did the most with: %s", tostring(a.Model:GetAttribute("DealtWith")))
+	ok(b.Model:GetAttribute("DealtWith") == "TornadoJar|30", "whole numbers, and nobody the game doesn't know: %s", tostring(b.Model:GetAttribute("DealtWith")))
+	local pair = RS:Get(owner).Pair
+	ok(pair and pair.ItemId == "TornadoJar" and pair.With == "GiantToaster" and pair.Damage == 260, "the best pair")
+	RS:Reset()
+	ok(RS:Get(owner).Pair == nil and a.Model:GetAttribute("DealtWith") == nil, "a new run starts from nothing")
+end
+
+section("the little pictures on the cards")
+do
+	local W = H.World({ GameConfig = { Combos = true } })
+	local G, D = W.req("ReplicatedStorage/Shared/Data/GameConfig"), W.req("ReplicatedStorage/Shared/Data/Combos")
+	local Rooms, Glyphs = W.req("ReplicatedStorage/Shared/Data/CastleRooms"), W.req("ReplicatedStorage/Shared/Data/CastleBuild").Glyphs
+	local Rules = W.req("ReplicatedStorage/Shared/Util/RoomRules")
+	G.Castle.On = true
+	for _, sign in ipairs(D.Signs.Order) do
+		local g, w = Glyphs[sign], D.Signs[sign]
+		ok(g ~= nil and #g <= 8 and w ~= nil and w.Gives ~= nil and w.Takes ~= nil, "%s has a picture and words", sign)
+		for _, row in ipairs(g or {}) do ok(#row == 8, "%s: every row is 8 wide", sign) end
+		ok((Rooms.Rooms[sign] and Rooms.Rooms[sign].Color or D.CoatColours[sign]) ~= nil, "%s has a colour", sign)
+	end
+	local function of(id)
+		local gives, takes, n = {}, {}, 0
+		for _, s in ipairs(Rules.Signs(id)) do
+			n += 1
+			if s.Gives then gives[s.Sign] = true else takes[s.Sign] = true end
+		end
+		return gives, takes, n
+	end
+	local has, most, none = 0, 0, {}
+	for id, it in pairs(W.Catalog.ById) do
+		if D.Turrets[id] then
+			local gives, takes, n = of(id)
+			has += 1
+			most = math.max(most, n)
+			if n == 0 then table.insert(none, id) end
+			ok((D.Brings[id] == nil) or gives[D.Brings[id]] == true, "%s shows what it brings", id)
+			for kind, R in pairs(Rooms.Rooms) do
+				if R.Goes then ok((takes[kind] == true) == (Rules.Fits(kind, id) == true), "%s and a %s", id, kind) end
+			end
+		elseif Rooms.Items[id] then
+			local gives, takes, n = of(id)
+			local kind = Rules.Of(id)
+			ok(n == 1 and next(takes) == nil and gives[Rooms.Rooms[kind].Coat or kind] == true, "%s shows what it is", id)
+		end
+	end
+	ok(has >= 50 and most <= 5, "at most five on a card: %d", most)
+	ok(#none <= 1, "only the one that copies others has none: %s", table.concat(none, " "))
+	for _, p in ipairs({ { "GiantToaster", "TubeMan", "Burning" }, { "SnowballRoller", "LogRoller", "Frosted" }, { "GiantBathtub", "WeatherJar", "Wet" } }) do
+		local gives, _, _ = of(p[1])
+		local _, takes = of(p[2])
+		ok(gives[p[3]] and takes[p[3]], "%s and %s show the same one", p[1], p[2])
+	end
+	G.Castle.On = false
+	local _, takes = of("RockGoat")
+	ok(not takes.Kitchen and takes.Frosted, "no castle: no rooms on the cards")
+	G.Combos = false
+	ok(#Rules.Signs("RockGoat") == 0 and #Rules.Signs("GiantToaster") == 0, "switched off: none")
+end
+
 if not quick then
 	section("all 54 with everything on, and with everything off")
 	local W0 = H.World({})
@@ -538,6 +756,11 @@ if not quick then
 			local dps = item.Stats.Damage * item.Stats.FireRate
 			local wall = W.Wall({ X = 0, Z = 0, W = 60, H = 8, D = 10 })
 			local t = W.Acts:Get(W.Turret1(id, { X = 0, Z = 0, Y = 8, Host = wall, Slot = 1 }))
+			if on then -- and all five rooms that serve turrets, a bolt every two seconds and a snack whenever it eats
+				local rooms = {}
+				for _, k in ipairs({ "Kitchen", "Forge", "Windmill", "StormSpire", "Observatory" }) do rooms[k] = { Item = k, Model = wall.Model } end
+				t.Obj.Rooms = rooms
+			end
 			local own, extra = 0, 0
 			W.Acts.Watch = function(o, _, real, _, opts) if o == t or o == t._copy then if opts and opts.Extra then extra += real else own += real end end end
 			local list, coats = {}, { "Frosted", "Tarred", "Burning", "Wet" }
@@ -553,14 +776,23 @@ if not quick then
 						if coat == "Burning" then t:Burn(m, 0.05, 4) elseif coat == "Wet" then t:Soak(m, 5) else C.Coat(t, m, coat) end
 					end
 				end
+				if on and i % 60 == 30 then
+					local o = t._copy or t
+					if C.Hungry(o, "StormSpire") then C.Charge(o, t.Obj.Rooms.StormSpire) end
+					if C.Hungry(o, "Kitchen") then C.Feed(o, "Kitchen") end
+				end
 				W.Step(DT)
 			end
 			clean(W, id .. (on and " on" or " off"))
 			local c = t._copy and t._copy._combo or t._combo
 			if on and c then
 				ok(c.Extra <= 0.5 + 0.6 * c.Own + 1e-6, "%s: %.2f extra on %.2f", id, c.Extra, c.Own)
+				local stat, done = t.Obj.RunStat, 0
+				for _, d in pairs(stat.With or {}) do done += d end
+				ok(done > 0 and done <= stat.Damage * 0.62, "%s: %.0f%% of its damage together with others", id, done / stat.Damage * 100)
 			elseif not on then
 				ok(extra == 0 and not c, "%s: extra with the switch off", id)
+				ok(t.Obj.RunStat.With == nil, "%s: done together with the switch off", id)
 				for _, m in ipairs(list) do ok(m.Coat == nil and m.CoatBy == nil and m.Model:GetAttribute("Coat") == nil, "%s: a coat with the switch off", id) end
 			end
 		end

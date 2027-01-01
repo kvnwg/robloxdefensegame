@@ -27,6 +27,7 @@ RunStats.Panel = {
 	TileColumnsNarrow = 3,
 	TileWideAt = 520,
 	PullHeight = 64,         -- the best pull row
+	PairHeight = 72, PairPicture = 60, PairFit = 0.76, -- the best pair (GameConfig.Combos): the two that did the most damage together, and their pictures
 	RunnersWideAt = 470,     -- from this body width the runner-up turrets sit beside the strongest one, else below it
 	RunnerHeight = 42,       -- one runner-up line (name, then its numbers); the turret card has room for two
 	StageWidth = 124,        -- the strongest turret's 3D stage
@@ -41,6 +42,7 @@ RunStats.Panel = {
 	CoinColor = Color3.fromRGB(255, 214, 70),
 	TurretColor = Color3.fromRGB(255, 150, 70),
 	PullColor = Color3.fromRGB(190, 120, 255),
+	PairColor = Color3.fromRGB(255, 205, 84),
 	ChainColor = Color3.fromRGB(255, 120, 200),
 	ModelYaw = 215, ModelPitch = 18, ModelFit = 1.0, ModelSway = 6, -- the turret's 3D picture (UIKit.modelIcon)
 	-- tiles: icon (Data.Icons key) and colour per stat

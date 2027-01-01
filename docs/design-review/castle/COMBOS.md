@@ -3,7 +3,7 @@
 User, 2026-12-31: "the structures don't work togther and neither do the turrets, i want them to compliment eachother ... like a
 sepcific type of turret might be buffed by a certain type of tower ... but it has to make sense". It takes the place of the material,
 room and turret tables in `PROPOSAL.md`, which were made for the old turrets. **Built so far: step 1, the coats and what sets them off
-(part 10), behind `GameConfig.Combos = false`, and step 2, the first four rooms (part 11), behind that and `Castle.On`.** What the engine had
+(part 10), behind `GameConfig.Combos = false`, and all eight rooms (parts 11 and 12), behind that and `Castle.On`.** What the engine had
 before is marked *(is there)*.
 
 Three rules carry all of it:
@@ -177,6 +177,9 @@ Every turret gets a second, small **combo purse**. It fills with 0.3 s of the tu
 for it, **0.6 s a second at most**, and holds 3 s. Every extra hit is paid from it; when it's empty the hit is just a normal hit. The
 hit limit (1.5 s; elite 3, boss 6) stands. So one combo can't be more than 1.3x and all together not more than 1.6x of what the bench
 measures without them, whatever players come up with. A cheap turret can't lend an expensive one more than that either.
+**That top is a hard one, not an average:** what combos paid can never be more than 0.6 of what the turret did by itself, plus the 0.5 s it
+starts with; the purse has nothing else to give. Every bench run and the tests of all 54 stop with an error if it is ever more. The bench
+compares two different fights, with and without, so its number has noise: one horde of Windmill + Water Spout + Weather Jar said 1.62, four said 1.58.
 
 | Combo | What the extra hit is | Aim in the bench (crowd) |
 |---|---|---|
@@ -332,7 +335,10 @@ structure slot. With no spot left for another part, point at a plain room of you
 
 A room holds and moves nobody itself. A fed turret that throws or trips monsters has more goes, so it does that more often too (Boss on a Leash moves them
 38% more studs, Banana Monkey 15%; Two Doors holds them 2.6% of the time instead of 2.3%). Each monster pays every one of them from its own
-Grit, with the same limit as ever.
+Grit, with the same limit as ever. **A boss** isn't held or moved longer by a fed turret (`combo_bench boss`, a wave-90 boss for 60 s, three times each, with
+and without the room): Boss on a Leash stands it still for 5.3 s (5.3 without the Kitchen), Banana Monkey 4.6 (4.9), Two Doors 5.1 (4.9), Giant Cat 5.1 (5.1), Frog King
+1.0 (0.9), Monster Flinger 2.6 (2.7), Hungry Chest 4.9 (4.9); Forge + Spring Glove 4.9 (4.9), + Log Roller 5.0 (4.9); Windmill + Tornado Jar 5.0 (5.0), + Tube Man
+5.1 (5.1). Nobody moves a boss at all, fed or not (`Data.Grit`). So a fed go needs no rule of its own against bosses.
 
 | Where | What |
 |---|---|
@@ -356,7 +362,7 @@ with a roof, battlements, colours and a sign of its own (`Data.CastleTrims` Outf
 The first four rooms are known from afar by one big thing on their roof (soup pot, glowing chimney, sails, tank with a duck), and their awning and sails
 have the colour of the banners: `room-looks/NOTE.md`, with pictures and films.
 
-**What the 55 are now.** The last four kinds of room aren't built: with both switches on these structures still count for the toughness, as today.
+**What the 55 are now.**
 
 | Structure (its look) | Odds | Room | Looks like, until it is drawn |
 |---|---|---|---|
@@ -424,3 +430,76 @@ First round of criticism: the lines were too thin to follow, LOOK's last page ha
 gust and food drowned in the crowd, the Forge glowed only at its mouth. Second round: lines of nearly double size, dents as on the shelf, the roof
 comes off under the turret, one clear mark over the heads, embers in the stones. Still weak: with four rooms and four turrets at work a fight
 is busy, and one follows one or two of them at a time; whether that is fun or noise only Studio tells.
+
+## 12. The last four rooms: what is built (2027-01-01)
+
+Storm Spire, Observatory, Ice House and Tar Kettle, behind the same two switches. Whom they serve, slots, lines, falling and standing again are as in part 11;
+none of the 55 is without a room now.
+
+| Room | Numbers |
+|---|---|
+| Storm Spire | every 7 s for each turret it serves: 0.8 s the cloud swells, 0.35 s the spark runs down the wire; the turret's next hit (within 5 s) jumps on to 5 monsters it didn't hit, at most 13 studs from one to the next, for 0.8 of what is in the combo purse. A wet one takes it twice |
+| Observatory | every hit comes down a third wider: who stands on the rim gets 0.8 of it. Nobody there: the light gathers in the middle, 0.3 of it once more |
+| Ice House | every 7 s, 16 studs out from each side it uses: frosted for 6 s. No damage |
+| Tar Kettle | every 9 s, 10 studs out: tarred for 6 s. No damage. Tar on one that burns already flares up at once, in the name of whoever lit it |
+
+BENCH
+
+**What one sees.** Storm Spire: a cloud with a face over a copper coil, a sagging copper wire to every turret it serves. The cloud goes black and comes down, flashes
+white, lightning into the coil, three sparks run down the wire, which lights up behind them, the turret crackles until its next hit, and from there crooked yellow
+lightning goes from head to head. Yellow on purpose: blue lightning is the one on a wet monster. Observatory: a dark blue dome with a long gold telescope that looks at the
+sky until something comes down, then swings over and sends a violet ray; the blow itself is a third bigger (fist, moon, anvil, its ring and shadow) and a ring of
+standing stars marks the rim. Ice House: an arch of ice blocks with double doors, a penguin on top that flaps when they open; the cold rolls out and everybody in it is white with snow. Tar
+Kettle: a black kettle between two beams over the gate, a crow on it; it rocks, tips, the tar comes down in a sheet and lies there as a black pool.
+
+**A busy fight.** All eight in one castle, with six turrets and 90 monsters. What is the most important thing shows first:
+1. **Turns on the server** (`Data.CastleRooms` `Turns`): the rooms with a clock of their own start at least 0.4 s apart; none waits more than 1.6 s for that.
+2. **One budget with the turrets** (`Data.TurretShow` `Budget`, `TurretFx.Director`): a room is a guest there and pays by the same rules. In the middle of its one action it
+   counts 1,500 points more than one that only turns or smokes, so smoke and idling go first, then other players' things, then yours.
+3. **Loose cubes:** smoke, flakes and drips get at most 40% of a room's cubes, the crumbs of a set-off at most 70% of theirs. So the one thing a combo is known by
+   (the flying corn, the jump, the ring of stars, the flare) always has room. With more than half of them in the air a set-off shows that one thing and no crumbs.
+
+| Parts moved in a frame (mean, 99% of the frames, most) | Scene | Budget |
+|---|---|---|
+| desktop | 350, 521, 628 | 900 |
+| phone | 318, 460, 528 | 500 |
+| Settings > Performance | 295, 428, 488 | 400 |
+
+The few frames over it are the ones something begins in; the Director gives them back a quarter of a second later. Frames a second on a real phone have to be measured in Studio.
+
+**Built where:** as in part 11, and `Controllers/TurretFx/SetOffs` (the jump, the rim), `TurretFx/Stage` (wider things), `Services/Combos` (Charge, Jump, Rim, Poured).
+
+**Pictures** in `combos/`: `rooms2.jpg` and `rooms2-phone.jpg` (the four), `rooms2-build.jpg` (the build screen, desktop and phone); films `storm-spire.mp4`, `observatory.mp4`,
+`ice-house.mp4`, `tar-kettle.mp4`, `eight.mp4` (all eight), each also as `-phone.mp4`. Drawn from the real scripts, not in Studio.
+
+First round of criticism: the lightning was pale blue on a blue sky and hidden in its own glowing ball; the dome looked like a camera; the breath like boxes of glass; the
+crowd died before one saw a second action. Second round (phone): a black cloud gave no flash, so the strike was easy to miss: it lights up now; the spire's blue lines and the
+kettle's brown ones were lost on stone and roofs while placing: yellow and fire orange, and the ground under the kettle is dark. Two faults of the film tool came to light:
+coats never showed on the monsters of a castle scene, and a part that changed its colour kept the last one instead of its own (pale monsters after a hit). Both are fixed and the first four
+rooms are filmed again. Still weak: in a castle with all eight one follows two or three things at a time, the others are there to be found; whether that is rich or too much
+only a fight in Studio tells.
+
+## 13. On the cards: what works together, and what it did (2027-01-01)
+
+Part 5's first and last point, with `GameConfig.Combos` only (the rooms' ones with the castle too).
+
+**Little pictures on the cards of the bag** (`Controllers/ComboSigns`, `Util/RoomRules` `Signs`, `Data/Combos` `Signs`). There are nine: the five rooms that serve turrets (chef's
+hat, anvil, sails, lightning, star) and the four coats (flame, drop, snowflake, tar). The same picture on two cards: those two work together. Filled: it brings that (the
+Kitchen its hat, the toaster its flame). Hollow: it can use it. Bright as soon as one owns something that goes with it, in the bag or placed, and it hops once then; dark
+until that day, so a dark one says what to look out for. A turret has one to four of them in a row under its quirk (its card is 24 px higher), a room one on its
+picture. Only the Copycat has none. The tooltip says it in words ("A Kitchen feeds it"). They are drawn from small squares like the castle's other pictures, in the
+room's or coat's colour; no icon of the pack fits. Where the card of a room said "TURRETS CHARGED" under PLACE it says "TURRETS" now.
+
+**"260K of it with ..."** on the card of a placed turret (`Services/Combos` `Book`, `RunStatsService` attribute `DealtWith`, `SelectController`): of all it has dealt this run,
+how much came from working together with the one it did the most with, and that one's picture. Counted is what the purse paid, what a charge or a snack made of a hit
+and what burns on afterwards. Nothing together yet: no line.
+
+**Your best pair** in Run Stats (`RunStatsPanel`): both pictures, both names and what they did together. No pair yet: no line, the window is as it was.
+
+**Pictures** in `combos/`: `cards.jpg` (desktop), `cards-phone.jpg` (phone); tool `tools/castle/panel_shots.luau`. In them the icons of Roblox are missing, the quirk tags stand too
+far right and the shadows behind windows are too big: the tool can't draw those.
+
+First round of criticism: every picture was dark (they were lit before the panel opened); the badge lay over the penguin and the sails: it sits top left now; "TURRETS CHARGED" ran
+under PLACE; the star looked like a plus, the drop like a ball. Second round (phone): the frames touched each other, and thin lines ran through the pictures at a phone's
+scale: the blocks they are made of overlap now. Still weak: on a phone the pictures are about 20 px, their words only come by holding the card; whether a new
+player gets "same picture = goes together" without a word, only somebody who plays can tell.

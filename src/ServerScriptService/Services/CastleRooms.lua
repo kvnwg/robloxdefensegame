@@ -1,13 +1,15 @@
--- CastleRooms: what a castle's special rooms do in a fight (Kitchen, Forge, Windmill, Water Spout; numbers Data.CastleRooms, rules
+-- CastleRooms: what a castle's special rooms do in a fight (Kitchen, Forge, Windmill, Storm Spire ...; numbers Data.CastleRooms, rules
 -- Util.RoomRules, plan docs/design-review/castle/COMBOS.md part 11). Only with GameConfig.Castle.On and GameConfig.Combos, both; else Init
 -- does nothing. The rooms are parts of the castle: Services.CastleService builds them out of the bag, breaks them and puts them up again.
 --   * Whom each serves is worked out again whenever the castle or a turret changes, from what stands at the moment: a broken room does
---     nothing. A turret knows it by obj.Rooms = { [room id] = { Id, Item, Model } } (Services.Combos: Forge and Windmill work there, with
---     every hit) and the attribute Rooms = "Forge,Kitchen" on its model.
+--     nothing. A turret knows it by obj.Rooms = { [room id] = { Id, Item, Model } } (Services.Combos: Forge, Windmill and Observatory work
+--     there, with every hit) and the attribute Rooms = "Forge,Kitchen" on its model.
 --   * The Kitchen throws its turrets a snack in turn, each one every R.Every seconds, while it has somebody to shoot at.
---   * The Water Spout soaks who stands before its free outer walls (Util.RoomRules Wets), every R.Every seconds, when somebody does.
---   On a room's model for clients: Serves = "placed id,...", Cook = "placed id|server time it leaves his hand|snack", Spit = server time,
---   Wets = "side,..." (its own sides that spit), and Beat, Blow (Services.Combos).
+--   * The Storm Spire sends a bolt down the wire to its turrets in the same way: their next hit jumps on.
+--   * Water Spout, Ice House and Tar Kettle put their coat on who stands before their free outer walls (Util.RoomRules Wets), every R.Every
+--     seconds, when somebody does.
+--   On a room's model for clients: Serves = "placed id,...", Cook = "placed id|server time it leaves his hand|snack", Strike = "placed id|server
+--   time the lightning hits the needle", Spit = server time, Wets = "side,..." (its own sides that spit), and Beat, Blow, Look, LookAt (Services.Combos).
 --   CastleRooms:List() -> { room }       for the tests and the bench: { Id, Kind, R, Item, Model, Obj, Serves = { placed thing }, Wets }
 --   CastleRooms:Use(list)                these instead of the castle's (the bench: tools/turrets/combo_bench.luau); nil: the castle's again
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +23,7 @@ local TurretActs = require(script.Parent:WaitForChild("TurretActs"))
 local Combos = require(script.Parent:WaitForChild("Combos"))
 
 local TICK = 0.1    -- seconds between two looks at them
+local TURNS = Data.Turns
 local AGAIN = 1     -- seconds after which whom they serve is worked out again anyhow (a Copycat has become something else)
 
 local CastleRooms = {}
@@ -108,35 +111,66 @@ local function work()
 	end
 end
 
----------------------------------------------------------------- the Kitchen
--- somebody hungry whose turn it is: whoever ate longest ago
-local function cook(r, now: number)
-	local R = r.R
-	if r.Throw then -- it is in the air
-		if now >= r.Throw.Lands then
-			local obj = r.Throw.Obj
-			r.Throw = nil
-			local t = not obj.Dead and obj.Rooms and obj.Rooms.Kitchen == r and TurretActs:Get(obj)
+---------------------------------------------------------------- one after the other
+-- With many rooms something would go off somewhere all the time: those with a clock of their own let each other go first, for a moment (Data Turns).
+local lastAt = -math.huge
+local function myTurn(r, now: number): boolean
+	r.Waits = r.Waits or now
+	if now < lastAt + TURNS.Gap and now < r.Waits + TURNS.Most then return false end
+	lastAt, r.Waits = now, nil
+	return true
+end
+
+-- who of its turrets comes next: whoever had his longest ago, every R.Every seconds, if he can use it
+local function next1(r, now: number)
+	local best, since
+	for _, obj in ipairs(r.Serves) do
+		local t = TurretActs:Get(obj)
+		local had = obj.Had and obj.Had[r.Kind] or -math.huge
+		if t and now >= had + r.R.Every and Combos.Hungry(t._copy or t, r.Kind) and (not since or had < since) then best, since = obj, had end
+	end
+	return best
+end
+
+-- it takes `seconds` until `what` (attribute, text) is with him, then give(t, room)
+local function serve(r, now: number, seconds: number, tell, give)
+	if r.Way then -- it is on its way
+		if now >= r.Way.Lands then
+			local obj = r.Way.Obj
+			r.Way = nil
+			local t = not obj.Dead and obj.Rooms and obj.Rooms[r.Kind] == r and TurretActs:Get(obj)
 			t = t and (t._copy or t)
-			if t and Combos.Hungry(t) then Combos.Feed(t, r.Item) end
+			if t and Combos.Hungry(t, r.Kind) then give(t, r) end
 		end
 		return
 	end
 	if now < r.Next or #r.Serves == 0 then return end
-	local best, since
-	for _, obj in ipairs(r.Serves) do
-		local t = TurretActs:Get(obj)
-		local at = obj.FedAt or -math.huge
-		if t and now >= at + R.Every and Combos.Hungry(t._copy or t) and (not since or at < since) then best, since = obj, at end
-	end
-	if not best then return end
-	best.FedAt = now
-	r.Next = now + math.max(R.Every / math.max(#r.Serves, 1), R.Wind + R.Fly + TICK)
-	r.Throw = { Obj = best, Lands = now + R.Wind + R.Fly }
-	set(r.Model, "Cook", ("%s|%.2f|%s"):format(tostring(best.Id), workspace:GetServerTimeNow() + R.Wind, Data.Snacks[countsAs(best)] or "Bun"))
+	local obj = next1(r, now)
+	if not obj or not myTurn(r, now) then return end
+	obj.Had = obj.Had or {}
+	obj.Had[r.Kind] = now
+	r.Next = now + math.max(r.R.Every / math.max(#r.Serves, 1), seconds + TICK)
+	r.Way = { Obj = obj, Lands = now + seconds }
+	tell(obj)
 end
 
----------------------------------------------------------------- the Water Spout
+-- the Kitchen: a snack flies to it
+local function cook(r, now: number)
+	local R = r.R
+	serve(r, now, R.Wind + R.Fly, function(obj)
+		set(r.Model, "Cook", ("%s|%.2f|%s"):format(tostring(obj.Id), workspace:GetServerTimeNow() + R.Wind, Data.Snacks[countsAs(obj)] or "Bun"))
+	end, function(t) Combos.Feed(t, r.Item) end)
+end
+
+-- the Storm Spire: lightning into its needle, and down the wire
+local function bolt(r, now: number)
+	local R = r.R
+	serve(r, now, R.Gather + R.Run, function(obj)
+		set(r.Model, "Strike", ("%s|%.2f"):format(tostring(obj.Id), workspace:GetServerTimeNow() + R.Gather))
+	end, Combos.Charge)
+end
+
+---------------------------------------------------------------- what puts a coat on: Water Spout, Ice House, Tar Kettle
 -- those who stand in front of the walls it uses
 local function before(r)
 	local list = {}
@@ -156,20 +190,20 @@ end
 
 local function spit(r, now: number)
 	local R = r.R
-	if r.Wet then
-		if now >= r.Wet then
-			r.Wet = nil
-			for _, m in ipairs(before(r)) do TurretActs:Wet(m, R.Seconds, r.Item) end
+	if r.Out then
+		if now >= r.Out then
+			r.Out = nil
+			TurretActs:Coat(before(r), R.Coat, R.Seconds, r.Item)
 		end
 		return
 	end
-	if now < r.Next or not r.Wets or #r.Wets == 0 or #before(r) == 0 then return end
+	if now < r.Next or not r.Wets or #r.Wets == 0 or #before(r) == 0 or not myTurn(r, now) then return end
 	r.Next = now + R.Every
-	r.Wet = now + R.Swell + R.Fly
+	r.Out = now + R.Swell + R.Fly
 	set(r.Model, "Spit", workspace:GetServerTimeNow() + R.Swell)
 end
 
-local DO = { Kitchen = cook, WaterSpout = spit }
+local DO = { Kitchen = cook, StormSpire = bolt, WaterSpout = spit, IceHouse = spit, TarKettle = spit }
 
 function CastleRooms:Step(now: number)
 	if dirty or now >= nextWork or CastleService and seen ~= CastleService:Version() then

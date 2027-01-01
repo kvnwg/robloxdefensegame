@@ -26,6 +26,7 @@
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
 --   s:Served(room)              does that special room of the castle serve it ("Forge": what it throws glows by itself, unless o.Hot = false)
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
+--                (the same for the "Observatory": what Data.Combos Wide names, s:Ring, s:Spot and s:Beam come out a third bigger by themselves)
 --                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:Hop(throw, high, seconds), s:End(throw),
 --                s:Stick(throw, prop, off, size) = one more prop on it, s:Redirect(throw, points, times, arcs, o) = on to somewhere else from where it is
 --   s:Actor(prop, size)   a thing of show.Props you pose yourself every Step (a helper, a hornet) -> a, or nil when there are too
@@ -53,6 +54,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
 local Rules = require(RS.Shared.Data.TurretActRules)
+local Combos = require(RS.Shared.Data.Combos)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local Eye = require(script.Parent.Eye)
 local Director = require(script.Parent.Director)
@@ -113,6 +115,7 @@ function Stage.new(model, item, show)
 		At = workspace:GetServerTimeNow(), State = {}, Plays = {}, Timers = {}, Spots = {}, SpotWas = {}, Beams = {}, Actors = {}, Ropes = {}, Pets = {}, Load = {}, Acc = 0,
 		Duty = Director.New(model, item),
 	}, Stage)
+	s:Widen()
 	s.Groups, s.List = groupsOf(model, hitbox)
 	s.Sphere = 0 -- (studs from the middle of the hitbox to the model's farthest corner, with some room to move)
 	for _, g in ipairs(s.List) do s.Sphere = math.max(s.Sphere, 1.2 * ((g.Rest.Position - hitbox.Position).Magnitude + g.Reach) + 1) end
@@ -127,8 +130,15 @@ function Stage.new(model, item, show)
 	return s
 end
 
+-- Under an Observatory what comes from the sky is that much bigger.
+function Stage:Widen()
+	self.Wider = self:Served("Observatory") and Combos.SetOff.Observatory.Wider or 1
+	for a in pairs(self.Actors) do a.Big = a.Wide and self.Wider or 1 end
+end
+
 -- An attribute of the model changed (TurretShowController listens).
 function Stage:Changed(attribute: string)
+	if attribute == "Rooms" then self:Widen() end
 	if string.sub(attribute, 1, #STATE) ~= STATE then return end
 	local name = string.sub(attribute, #STATE + 1)
 	local v = self.Model:GetAttribute(attribute)
@@ -305,6 +315,7 @@ function Stage:Spark(at: Vector3, n: number, colour: Color3, size: number?)
 end
 
 function Stage:Ring(at: Vector3, radius: number, seconds: number, colour: Color3, width: number?)
+	radius *= self.Wider
 	if Kit.Visible(at, radius) then
 		Kit.Shockwave(at, radius * 0.15, radius, { { Width = width or 1, Color = colour, T = 0.2 } }, seconds, 0.2)
 	end
@@ -327,6 +338,7 @@ function Stage:Spot(name: string, at: Vector3?, radius: number?, colour: Color3?
 		self.Spots[name] = a
 		self.SpotWas[name] = {}
 	end
+	radius, hole = radius * self.Wider, hole and hole * self.Wider
 	local was = self.SpotWas[name] -- (written only where something about it changed)
 	local small = Eye.Small(at)
 	hole, transparency = hole or 0, transparency or 0.5
@@ -350,6 +362,7 @@ function Stage:Beam(name: string, from: Vector3?, to: Vector3?, w0: number?, w1:
 		if not b then return end
 		self.Beams[name] = b
 	end
+	if self.Wider > 1 then w0, w1 = w0 == w1 and w0 * self.Wider or w0, w1 * self.Wider end
 	local small = Eye.Small(from)
 	if not b.From or (from - b.From).Magnitude > small then b.From, b.A0.Position = from, from end
 	if not b.To or (to - b.To).Magnitude > small then b.To, b.A1.Position = to, to end
@@ -371,7 +384,11 @@ end
 ---------------------------------------------------------------- helpers, ropes, pets, carried monsters (TurretFx.Actors, Pets, Held)
 function Stage:Actor(prop: string, size: number?)
 	local a = Actors.New(propOf(self, prop), self.Item, self.Model:GetAttribute("Mutation") or "", (size or 1) * self.Scale, self.Duty)
-	if a then self.Actors[a] = true end
+	if a then
+		self.Actors[a] = true
+		a.Wide = Combos.Wide[prop]
+		a.Big = a.Wide and self.Wider or 1
+	end
 	return a
 end
 

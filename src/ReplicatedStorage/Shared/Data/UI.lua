@@ -633,7 +633,7 @@ UI.Bag = {
 	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
 	-- long number doesn't fit beside PLACE
 	Stat = { Size = 19, MinSize = 13, UnitSize = 10, UnitColor = Color3.fromHex("C9D1E2") },
-	TierSize = 12, RoleSize = 11,                          -- the rarity line under the name: tier (its colours) · role
+	TierSize = 12, RoleSize = 11, RoleMinSize = 8,         -- the rarity line under the name: tier (its colours) · role; a long one shrinks
 	Stage = 92,                                            -- px, height of the picture area
 	StageTop = 0.38, StageBottom = 0.8,                    -- tier colour darkened this much at the stage's top / bottom
 	StageGlow = 0.55,                                      -- soft light behind the model (0 = none)

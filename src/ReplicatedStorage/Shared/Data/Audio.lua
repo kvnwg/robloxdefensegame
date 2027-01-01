@@ -564,6 +564,8 @@ Audio.Sfx = {
 	ComboGust     = { Id = id(12222065), Volume = 0.2, Speed = 1.35, Pitch = 0.1, Gap = 0.2 },                       -- launching rocket, quick: the fire jumps over
 	ComboFood     = { Id = id(12222065), Volume = 0.4, Speed = 0.95, Pitch = 0.1, Gap = 0.12 },                      -- launching rocket: dinner is burning
 	ComboBolt     = { Id = id(9114277757), Volume = 0.55, Speed = 0.95, Pitch = 0.1, Gap = 0.1 },                    -- Electric Zaps 12 (PSE): wet and struck
+	ComboJump     = { Id = id(9114277757), Volume = 0.5, Speed = 1.25, Pitch = 0.1, Gap = 0.15 },                    -- Electric Zaps 12 (PSE), higher: from one to the next to the next
+	ComboRim      = { Id = id(9116394545), Volume = 1.1, Speed = 1.5, Pitch = 0.06, Gap = 0.6 },                     -- Magic Glows chiming hits (PSE), higher: starlight runs out to the rim
 	ComboSteam    = { Id = id(9125640290), Volume = 0.35, Speed = 1.9, Pitch = 0.12, Gap = 0.12 },                   -- Magic Poofs (PSE), fast: pssst
 
 	-- a castle's special rooms (Controllers.CastleRoomFx.Moves): one of a kind at a time is enough
@@ -572,6 +574,10 @@ Audio.Sfx = {
 	RoomBellows   = { Id = id(137418155440140), Volume = 0.22, Speed = 2.3, Pitch = 0.1, Gap = 0.35 },               -- WX_Wind_Gust_Strong_02, fast: a puff of the bellows
 	RoomWind      = { Id = id(137418155440140), Volume = 0.4, Speed = 1.15, Pitch = 0.06, Gap = 0.6 },               -- WX_Wind_Gust_Strong_02: the sails take a run
 	RoomSpout     = { Id = id(137418155440140), Volume = 0.45, Speed = 1.55, Pitch = 0.06, Gap = 0.4, Layer = "TubSplash" }, -- the same, faster: the lions spit
+	RoomBolt      = { Id = id(9114277757), Volume = 0.6, Speed = 0.7, Pitch = 0.06, Gap = 0.3 },                     -- Electric Zaps 12 (PSE), low: into the needle
+	RoomFrost     = { Id = id(137418155440140), Volume = 0.34, Speed = 1.9, Pitch = 0.06, Gap = 0.4, Layer = "ComboIce" }, -- a gust, quick, and ice: the doors fly open
+	RoomTar       = { Id = id(9125640290), Volume = 0.55, Speed = 0.42, Pitch = 0.06, Gap = 0.4 },                   -- Magic Poofs (PSE), very low: blubb
+	RoomStars     = { Id = id(9116785204), Volume = 0.2, Speed = 1.5, Pitch = 0.08, Gap = 1 },                       -- ratchet clicks: the dome turns
 
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew

@@ -10,6 +10,9 @@
 --   (moved, swapped, fallen, dropped, mounted again, placed again from the bag), so it shows its kept total at once;
 --   after that syncDealt writes it at most every Data.RunStats.DealtSyncSeconds, and only when it changed, because a
 --   horde can land hundreds of hits a second.
+--   Done together (GameConfig.Combos): rec.With[item id] = how much of its damage a turret did with that turret or room
+--   (Services.Combos Book). The one it did the most with goes on its model as DealtWith = "<item id>|<damage>" (the
+--   select card: "260K of it with ..."), the best pair of all your turrets into the snapshot (Pair).
 --   Everything starts from zero when a run starts (RunManager calls Reset) and stays readable after the run ends,
 --   until the next one.
 -- Remote RunStats (RemoteEvent): the open panel sends "Get" about once a second (Data.RunStats.RefreshSeconds); the
@@ -45,7 +48,7 @@ local RunStatsService = {}
 
 local run = nil     -- this run's totals; nil before the first run
 local people = {}   -- [UserId] = one player's numbers (kept when they leave, for Print)
-local turrets = {}  -- [RunStatId] = { Id, OwnerId, ItemId, Mutation, Damage, Kills, Live }
+local turrets = {}  -- [RunStatId] = { Id, OwnerId, ItemId, Mutation, Damage, Kills, Live, With }
 local inited = false
 
 local function serverNow(): number
@@ -70,6 +73,17 @@ end
 ---------------------------------------------------------------- turret records
 local DEALT_ATTR = "DamageDealt" -- model attribute: the damage a placed turret has dealt this run (the select card)
 
+local WITH_ATTR = "DealtWith"
+
+-- with whom it did the most, and how much (nil: nothing yet)
+local function bestWith(rec)
+	local best, most
+	for id, d in pairs(rec.With or {}) do
+		if d >= 1 and ItemCatalog.ById[id] and (not most or d > most or d == most and id < best) then best, most = id, d end
+	end
+	return best, most and math.min(most, rec.Damage)
+end
+
 -- Puts a placed turret's damage done on its model, if it changed. NaN is never written (it never equals itself, so it
 -- would be sent again every time).
 local function writeDealt(obj)
@@ -78,6 +92,9 @@ local function writeDealt(obj)
 	local d = tonumber(rec.Damage) or 0
 	if d ~= d then return end
 	if model:GetAttribute(DEALT_ATTR) ~= d then model:SetAttribute(DEALT_ATTR, d) end
+	local id, n = bestWith(rec)
+	local with = id and ("%s|%.0f"):format(id, n) or nil
+	if model:GetAttribute(WITH_ATTR) ~= with then model:SetAttribute(WITH_ATTR, with) end
 end
 
 -- Every placed turret's damage done onto its model (the loop in Init runs it every DealtSyncSeconds). The hits
@@ -89,6 +106,8 @@ local function syncDealt()
 		if obj.RunStat then writeDealt(obj) end
 	end
 end
+
+RunStatsService.Sync = syncDealt -- (tests)
 
 -- A turret was placed (also after a move, a fall or a drop): give it its record. The id is the bag entry's
 -- RunStatId (written on the first placement, from the entry's Uid), so a turret placed again keeps its numbers.
@@ -220,6 +239,13 @@ local function snapshot(player)
 	for i = 1, math.min(#list, CFG.TopTurrets or 3) do
 		local rec = list[i]
 		out.Top[i] = { ItemId = rec.ItemId, Mutation = rec.Mutation, Damage = rec.Damage, Kills = rec.Kills, Where = whereOf(rec, player) }
+	end
+	-- the two of yours that did the most together
+	for _, rec in ipairs(list) do
+		local id, n = bestWith(rec)
+		if id and (not out.Pair or n > out.Pair.Damage) then
+			out.Pair = { ItemId = rec.ItemId, Mutation = rec.Mutation, With = id, Damage = n }
+		end
 	end
 	if r.Best then
 		out.Best = { ItemId = r.Best.ItemId, Mutation = r.Best.Mutation, Chance = r.Best.Chance }
