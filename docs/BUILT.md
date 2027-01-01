@@ -647,6 +647,12 @@ egg and ride the dragon once it has hatched. A show can take the pilot's body al
 **Moon Winch, Chess Master, Playtime, Instant Replay, Boss on a Leash** (b56ce15, `NOTE.md`; Cosmic, Celestial, and three Infinites): dribble the moon, your move, red light green light, you film, fetch. Shared: `Util/ChessBoard`,
   `PilotAim.Hand` (a pointer over the ground in a picture of its own), `PilotMoves.High` / `OnTop`, `Act.Pilot.Ghost` (the turret see-through for its pilot), `shot.Of`. `PilotKit._clear`, for every way: the camera climbs over a structure in
   the way and comes nearer, softly, only when climbing doesn't help. Boss on a Leash on the ground is 1.61x with an idle pilot, a hair over the limit (its own act).
+**Land Whale, Copycat, Flying Saucer** (284c024, `NOTE.md` "The Cosmics"): you swim under the lane and leap; you choose one of your turrets and play that one's way; you fly and let go at speed. New: `Util/WhaleDive`, `Motif`, `SaucerFlight`,
+  `TurretFx/WhaleSea`, `SaucerRide`. 51 of 54 have their way now (left: Star Bear, The Cursor, Pocket Black Hole).
+- **A turret that becomes another one while somebody is on it** (`PilotService` `p:Become(t, c)`, model attributes `PilotAs`, `PilotFrom`, `Copy_Piloting`; client `PilotKit` `k.Turning`, `PilotKit.Back`): E on a painted copy goes back to choosing (REPAINT),
+  a second E gets off. It can't paint another Copycat, the Instant Replay or the Human Cannonball.
+- **A copy hits as soft as its card says** (`TurretActs` `share`): a copy of a turret that holds or moves monsters did more than its card. `k:Label(text, "Up")`: the button says LET GO.
+- **Pay by the clock** (`_rate`) in Haunted Organ, Tornado Jar, Star Bear and Land Whale: no free damage while nobody is there. **Known:** the Snow Globe holds monsters about 15% of the time when played (5% allowed), being brought into line.
 
 ### Piloting: Pinball Cannon, Party Cake, Dice Thrower (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Two flippers and a ball you keep alive (five flips in a row = three balls); a stack of party hats, one per head, a rocket per hat when you let go; a die as big as a hut you shake, throw and push over with a big glove

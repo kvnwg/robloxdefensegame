@@ -1795,6 +1795,15 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting the whale, the copycat and the saucer (2027-01-01, D27, D40; brief Part 64)
+Look: `docs/design-review/piloting/` `whale-*`, `copycat-*`, `saucer-*`. In a wave of 30 or more, desktop, phone and gamepad, once with a tall structure right behind you; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Land Whale:** under the lane you see their feet. LEAP, then FLOP: her whole length lands along the row, SPLASH! Too dark down there? Can you see through the ground from below? Does grass hide her shadow?
+3. **Copycat:** point at a turret of yours (its name shows), PAINT: now you play that one's way. E once: choose again (REPAINT). E twice: off. Alone on the map you paint by hand.
+4. **Copycat beside a Snow Globe:** its card says 0.75 and the damage it has dealt fits that. Flying into the globe the picture passes its own glass for a moment: does it bother you?
+5. **Flying Saucer:** hold to beam, let go while you fly: the cow bowls along the row (MOO-SPLAT!) and trots back. Does it slide nicely or slip? On a phone: does the camera move too fast, does the dome cover the wave card?
+6. **Banana Monkey** on a phone: turn your back on him, he stays clear of the gauge.
+
 ### Piloting the moon, the chess set, the toys, the camera and the boss (2027-01-01, D27, D40; brief Part 60)
 Look: `docs/design-review/piloting/` `moon-*`, `chess-*`, `playtime-*`, `instant-replay-*`, `leash-*`. In a wave of 30 or more, desktop, phone and gamepad; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.

@@ -103,9 +103,9 @@ The same for all of them:
 | Weather Jar | Swipe for wind, tap for lightning, hold for hail (built) |
 | Pop-Up Book | The page's word (SHARK, SHIP, KNIGHT...) stands in the crowd in giant letters: push one and they fall like dominoes, then the one it names jumps out (built) |
 | Moon Winch | Dribble the moon like a ball: slam it at the top of its bounce and it gets bigger, up to a full moon (built) |
-| Land Whale | Dive under the lane. You see them from below: pick a spot and jump |
-| Copycat | Point at any turret you own: now you pilot a painted copy of that one |
-| Flying Saucer | Fly it. Beam them up, carry them off, let go |
+| Land Whale | Swim under the lane where you only see their feet, leap, and drop on them with your whole length (built) |
+| Copycat | Point at any turret you own and play it its own way; with none beside you, you paint by hand (built) |
+| Flying Saucer | Fly it (it slides), beam them up, let go at speed: the cow bowls through the row (built) |
 | Star Bear | Join the stars with one line. The better you draw the bear, the bigger it is |
 | The Cursor | It's your own mouse: drag a box round them and drop them in the bin |
 | Pocket Black Hole | Hold to pull them in. Let go before it's too full and it spits a star where you aim |
