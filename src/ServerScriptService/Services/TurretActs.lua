@@ -340,7 +340,10 @@ local function strike(t, m, secs, opts)
 		Single = opts and opts.Single or nil, Taker = t.Obj }
 	local unit = t.Dps * (boss and t._boss or 1) / (extra and t._boost or 1)
 	if real * unit <= 0 then return cut, false, 0 end
+	local rec = combos and t.Obj.RunStat
+	local had = rec and rec.Damage
 	local killed, over = Kit.Hit(t.Obj, m, real * unit, source)
+	if rec then Combos.Book(t, rec.Damage - had, real, extra) end
 	t._hitAt = os.clock()
 	if t._man then
 		t._hits += 1
@@ -534,6 +537,7 @@ function T:Burn(m, seconds: number, over: number, opts): boolean
 	end
 	rec.Left += need * f
 	rec.F = f
+	if extra then rec.Who = self._combo.Who or rec.Who end -- (with whom it is)
 	rec.Ends = math.max(rec.Ends, now + math.clamp(over, BURN.Min, BURN.Max))
 	m.BurnUntil = math.max(m.BurnUntil or 0, rec.Ends)
 	m.Model:SetAttribute("BurnUntil", workspace:GetServerTimeNow() + m.BurnUntil - now)
@@ -591,7 +595,7 @@ local function burnTick(now)
 				local ticks = math.max(1, math.floor((rec.Ends - now) / BURN.Tick + 0.5))
 				local s = rec.Left / ticks
 				rec.Left -= s
-				strike(t, m, s, rec.Extra and EXTRA or TICK)
+				if rec.Extra then Combos.As(t, rec.Who, strike, t, m, s, EXTRA) else strike(t, m, s, TICK) end
 				if rec.Left <= 1e-6 then by[key] = nil end
 			end
 		end

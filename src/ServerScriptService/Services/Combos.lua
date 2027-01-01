@@ -10,6 +10,7 @@
 --           Windmill and Observatory work here with every hit (Landed), the Kitchen feeds it (Hungry, Feed; TurretActs asks Again after a
 --           go), the Storm Spire charges it (Hungry, Charge) for its next hit.
 --           On the room's model for clients: Beat (Forge), Blow (Windmill), Look (Observatory) = server time, LookAt = where. On the turret's: Charged
+--   Run Stats  obj.RunStat.With[item id] = the damage it did with that turret or room this run (Book; Services.RunStatsService)
 --   Shows   Combo(what, how, from, points, wide) in the turret's own name: "Shards", "Flare", "Gust", "Bolt", "Steam", "Jump", "Rim" ... (TurretFx.SetOffs)
 -- No combo holds, slows or moves a monster (Data.Grit).
 local RS = game:GetService("ReplicatedStorage")
@@ -72,6 +73,29 @@ local function pay(c, combo: string, who: string?, now: number, fn, ...)
 	c.Now, c.Who = combo, who
 	fn(...)
 	c.Now, c.Who = was, whose
+end
+-- the same for something that was paid long ago (a fire that burns on)
+function Combos.As(t, who: string?, fn, ...)
+	local c = purse(t)
+	local whose = c.Who
+	c.Who = who
+	fn(...)
+	c.Who = whose
+end
+
+-- A hit has landed (damage; real = the seconds of its DPS it was): so much of it was done together with another one.
+function Combos.Book(t, damage: number, real: number, extra: boolean?)
+	local rec, c = t.Obj.RunStat, purse(t)
+	if not (damage > 0) or not (real > 0) then return end
+	local function give(who: string?, share: number)
+		if not who or share <= 0 then return end
+		rec.With = rec.With or {}
+		rec.With[who] = (rec.With[who] or 0) + damage * math.min(share, 1)
+	end
+	if extra then return give(c.Who, 1) end
+	local bolt = c.Bolt or 0
+	give(c.BoltBy, bolt / real)
+	give(c.FedBy, math.min(c.Fed or 0, real - bolt) / real) -- (what the Kitchen gave it)
 end
 
 ---------------------------------------------------------------- telling clients
@@ -205,7 +229,7 @@ function Combos.Bolt(t, m, secs: number, room: number, extra: boolean?): number
 	end)
 	if not extra then
 		more /= t._boost or 1 -- (a pilot makes the hit stronger, not what comes on top)
-		c.Bolt = more
+		c.Bolt, c.BoltBy = more, m.CoatBy
 	end
 	tell(t, "Bolt", nil, nil, m.Position)
 	return 1 + more / secs
@@ -277,7 +301,7 @@ function Combos.Feed(t, who: string?)
 	end)
 	c.Left = math.max(c.Left - (s - got), 0)
 	t._snack += got
-	c.Again = true
+	c.Again, c.FedBy = true, who
 end
 -- For TurretActs: it pays s seconds of a hit out of the snack
 function Combos.Ate(t, s: number)
