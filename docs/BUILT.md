@@ -536,7 +536,9 @@ pictures and films `castle/combos/` (`rooms.jpg`, `rooms2.jpg`, `eight.mp4`, `ro
   (`tools/turrets/castle_bench.luau`). Bosses at wave 90 stand no longer with rooms than without. Rooms hold and move no monster; a fed turret has more goes, each paid from Grit.
 - **Code:** `Data.CastleRooms`, `Util.RoomRules`, `Util.RoomModels` (cook, bellows, sails, lions: loose from the walls), `Services.CastleRooms`, `Services.Combos`; clients `CastleRoomsController`, `CastleRoomFx`, `CastleLinks` (lines of cubes
   to the turrets a room would serve).
-- **Looks:** the LOOK button's entry. A special room wears its rolled structure's outfit until the player picks another.
+- **Looks:** the LOOK button's entry. A special room wears its rolled structure's outfit until the player picks another. Since f2b6723 Kitchen, Forge, Windmill and Water Spout carry one big sign on the roof (soup pot, glowing chimney,
+  sails, tank with a duck), known from 60 studs on a phone; awning and sails take the banner's colour (`RoomModels.Dye`); review `castle/room-looks/NOTE.md`, test `tools/castle/room_looks_tests.luau`. The other four still have their first models.
+- **Fixed with it** (a4cbabe, `CastleCubesController`, `CastleCubes.Draw`): a damaged part's loose cubes were sometimes never merged again (up to 1,075 parts at rest in the test castle; now about 800).
 - **Tests:** `tools/castle/room_tests.luau`, `room_screen_tests.luau`. Rooms share the turrets' effects budget (`TurretFx.Director` guests) and take turns. Not measured: what coats on walking monsters and eight rooms at once cost in Roblox.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)

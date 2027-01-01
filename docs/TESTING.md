@@ -1649,6 +1649,8 @@ Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test onl
 8. All eight rooms and eight turrets in one fight, desktop and phone: can you follow it, or is it too much? Frame time in the script profiler, also with Performance on.
 9. Bag: the Kitchen and the Rock Goat show the same picture, bright; alone it is dark. Do you get it without words? No text runs out of a card ("Common · Burning Toast").
 10. After a wave click a turret: "... of it with" and the partner's picture, the buttons don't move. Run Stats: BEST PAIR. Both switches off: no pictures, no such line, no BEST PAIR.
+11. From 60 studs, also from behind, desktop and phone: can you tell Kitchen, Forge, Windmill and Water Spout apart (`castle/room-looks/`)? LOOK > FLAG another colour: awning and sails follow. Damage a castle for a few waves: the
+   number of parts at rest goes back to about what it was.
 
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
 With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
