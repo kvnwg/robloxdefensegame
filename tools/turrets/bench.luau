@@ -257,7 +257,7 @@ end
 -- What piloting is worth (-pAll): its damage against the same turret with nobody on it, for the robot that does nothing, the average and the
 -- perfect one, over so many hordes each. User, 2026-12-31: at most 2.25x, whatever it hits (5% more is luck).
 -- And what it holds and moves: Grit pays for all of it, so with a pilot they stand still and are moved as long as without one (HOLDS more is luck).
-local HORDES = { HornetHive = 6 } -- so many each where two are not enough (one hornet more or less early on, and it ends elsewhere); 2 for all others
+local HORDES = { HornetHive = 6, LandWhale = 6 } -- so many each where two are not enough (one hornet more or less early on, and it ends elsewhere; a whale falls a dozen times in all); 2 for all others
 -- One that holds nobody by itself and does with a pilot (the Land Whale's mouth): NEW of their time at most.
 local HOLDS, NEW = 1.3, 0.05
 -- seconds without a hit or a show while it is piloted (2.2): more for what is on its way over the lane the whole time

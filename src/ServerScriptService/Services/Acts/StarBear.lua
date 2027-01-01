@@ -20,7 +20,7 @@ function StarBear.Start(t)
 end
 
 local function pay(t, now, share)
-	local shot = t:Shot(t:Budget(math.min(now - t.Spent, t.A.Bank)) * share)
+	local shot = t:Shot(t:Budget(math.min(now - t.Spent, t.A.Bank) * t._rate) * share)
 	t.Spent = now
 	return shot
 end
@@ -117,7 +117,7 @@ local function pound(t, now)
 	local A = t.A
 	local at = t.Bear + t.Dir * A.Paws * 1.3
 	t:Show("Pound", t.Bear, t.Dir, A.Rear, A.PoundRadius)
-	local shot = t:Shot(t:Budget(math.min(now - t.Pounded, A.Bank)) * A.PoundShare)
+	local shot = t:Shot(t:Budget(math.min(now - t.Pounded, A.Bank) * t._rate) * A.PoundShare)
 	t.Pounded, t.Spent = now, now
 	t:Later(A.Rear, function()
 		t:Blast(at + UP, A.PoundRadius, shot.Left, { Shot = shot, From = at + UP * 20 })

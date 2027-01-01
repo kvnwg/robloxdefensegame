@@ -50,6 +50,7 @@ return {
 			Bump = 0.4, BumpShare = 0.22,  -- its back runs into those over it so often; this much of its DPS
 			Full = 30, Good = 0.8,         -- falling on this much of the most it could have fallen on (Full monsters at most) is as good as it gets
 			Most = 7,                      -- seconds of its DPS it puts into one jump at most
+			Spend = 0.8,                   -- at least so much of what it has saved up goes into the next one (what fell on nobody comes back)
 			-- who stands where it comes out ends in its mouth and leaves it again through the hole in its back (paid from their Grit; never towards the castle)
 			Gulp = { Radius = 7, Most = 5, Size = 3.2, Seconds = 1.25, Far = 34, Arc = 24 },
 			-- under the lane it is so many studs down, and the camera right behind it, looking up so many degrees: the whale below, their feet above it.

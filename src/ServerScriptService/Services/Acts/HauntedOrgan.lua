@@ -58,7 +58,7 @@ function HauntedOrgan.Act(t, now)
 	local note = tune[t.NoteAt]
 	if not note then
 		local dir = flat(aim - t.Foot)
-		chorus(t, now, dir.Magnitude > 0.5 and dir.Unit or t.Front, t:Budget(math.min(now - t.Since, A.Bank * 0.8)) * A.ChorusShare, A.ChorusWait)
+		chorus(t, now, dir.Magnitude > 0.5 and dir.Unit or t.Front, t:Budget(math.min(now - t.Since, A.Bank * 0.8) * t._rate) * A.ChorusShare, A.ChorusWait)
 		t.Since = now
 		t.Tune, t.NoteAt = t.Tune % #A.Tunes + 1, 0
 		return A.Rest

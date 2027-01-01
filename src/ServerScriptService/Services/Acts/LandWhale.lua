@@ -50,7 +50,7 @@ local function jump(t, now, m, aim)
 		t.Side = -t.Side
 		best *= t.Side
 	end
-	local shot = t:Shot(t:Budget(math.min(now - t.Jumped, A.Bank)) * A.JumpShare)
+	local shot = t:Shot(t:Budget(math.min(now - t.Jumped, A.Bank) * t._rate) * A.JumpShare)
 	t.Jumped, t.Busy = now + wait_, now + wait_ + A.Lie
 	t:Aim(mid)
 	t:Show("Jump", t.At, mid, best, A.Under, A.Air)
@@ -238,7 +238,8 @@ local function flop(t, D, L, now)
 	local A, P, p = t.A, t.A.Pilot, D.By
 	local dir = PilotMath.Dir(L.Yaw)
 	local half = dir * (A.Long - A.Wide) * 0.5
-	local shot = t:Shot(math.min(t:Budget(p:Due(t)), P.Most * t._rate))
+	-- (what a leap into nothing left in the purse comes with the next one: Budget alone would keep half of it back)
+	local shot = t:Shot(math.min(math.max(t:Budget(p:Due(t)), t._purse * t._rate * P.Spend), P.Most * t._rate))
 	local all = shot.Total
 	local mid = L.Mid
 	local n = t:Line(mid - half + UP, mid + half + UP, A.Wide, all * (1 - A.SplashPart), { Shot = shot, From = mid + UP * 20, Kind = "Water" })

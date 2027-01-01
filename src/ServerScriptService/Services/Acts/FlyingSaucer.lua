@@ -49,7 +49,7 @@ end
 local function trip(t, now, at)
 	local A = t.A
 	t.Trips += 1
-	-- (at a quicker pace it has more to spend: most of that here, the rest Budget finds in the purse)
+	-- (Budget counts in its own seconds: quicker, more of them go by. Not quite all of them: fewer hang there each time, so less of it is wasted; all of them would be 1.6x instead of 1.5x)
 	local shot = t:Shot(t:Budget(math.min(now - t.Spent, A.Bank) * (0.15 + 0.85 * t._rate)))
 	t.Spent = now
 	local under = t:Near(at + UP, A.Radius)

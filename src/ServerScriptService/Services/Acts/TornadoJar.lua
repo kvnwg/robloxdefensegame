@@ -80,7 +80,7 @@ local function gust(t, now, at, seconds)
 	if #near < A.GustFrom then return end
 	table.sort(near, function(a, b) return (a.Position - at).Magnitude < (b.Position - at).Magnitude end)
 	local away = unit(flat(at - t.Foot), t.Front)
-	local shot = t:Shot(seconds or t:Budget(math.min(now - t.Gusted, A.Bank * 0.7)) * A.GustShare)
+	local shot = t:Shot(seconds or t:Budget(math.min(now - t.Gusted, A.Bank * 0.7) * t._rate) * A.GustShare)
 	local list, lands, times = {}, {}, {}
 	local up = 0
 	for i = 1, math.min(#near, A.Lift) do
