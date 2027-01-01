@@ -169,6 +169,11 @@ for _, id in ipairs(ids) do
 		for name in src:gmatch('Sound%("(%w+)"') do
 			check(id .. " show", Audio.Sfx[name] ~= nil, "no sound " .. name .. " in Data.Audio")
 		end
+		-- (a part of the show that is a module of its own, TurretFx.<Id of it>: what it listens to counts as well)
+		for name in src:gmatch("TurretFx%.(%u%w*)%)") do
+			local part = SHOWS:gsub("TurretShows/$", "TurretFx/") .. name .. ".lua"
+			if fs.isFile(part) then src ..= fs.readFile(part) end
+		end
 		if fs.isFile(ACTS .. id .. ".lua") then
 			local act = fs.readFile(ACTS .. id .. ".lua")
 			for name in act:gmatch('t:Show%("(%w+)"') do

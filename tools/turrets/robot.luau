@@ -1192,8 +1192,75 @@ function Brains.ChickenCoop(W, obj, how, rng)
 	end
 end
 
--- Land Whale: swims so that the crowd lies along the way it would fall, leaps, and drops when its shadow has the most of them (the average one: swims
--- at the thickest spot, leaps when that is about far enough ahead, and drops about over it)
+-- fetches the cow, gets going along the longest row it can find from there, and lets go when she would slide through most of them
+function Brains.FlyingSaucer(W, obj, how, rng)
+	local Flight = W.req("ReplicatedStorage/Shared/Util/SaucerFlight")
+	local Act = W.req("ServerScriptService/Services/Acts/FlyingSaucer")
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look, down, wants, freeAt, goes = nil, 0, nil, nil, 0, false, 1, 0, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local P, F, list = t.A.Pilot, t.Fly, t:Seen()
+		if #list == 0 and not (F and F.Beam) then return nil end
+		if not x then x, z = t.Front.X * 30, t.Front.Z * 30 end
+		if not F then
+			x += rng:NextNumber() - 0.5
+			return { X = x, Y = z, Down = false }
+		end
+		local C = F.Cow
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.22)
+			if down then
+				local cow, n = C.Mode == "Up", #F.List
+				local r = Flight.Wide(P, n, cow)
+				local function worth(f)
+					local mid, stop = Act.Pilot.Lands(t, f)
+					return Flight.On(list, mid.X, mid.Z, stop.X, stop.Z, r)
+				end
+				local best, there = P.Good * math.min(Flight.Best(list, r, P), P.Full), worth(F)
+				local long = F.Beam and now - F.Beam or 0
+				if perfect then
+					local top, i0 = nil, goes
+					for i = 0, 11 do -- (that way, and letting go a bit later)
+						local dx, dz = 45 * math.cos(i * math.pi / 6), 45 * math.sin(i * math.pi / 6)
+						local f = { X = F.X, Z = F.Z, VX = F.VX, VZ = F.VZ }
+						for k = 1, 9 do
+							Flight.Fly(f, f.X + dx, f.Z + dz, 0.12, P)
+							local w = worth(f) * (1 - 0.03 * k) * (i == i0 and 1.25 or 1) -- (it sticks to what it is at)
+							if w > (top or 0) then top, goes, gx, gz = w, i, F.X + dx - t.Foot.X, F.Z + dz - t.Foot.Z end
+						end
+					end
+				else
+					local bx, bz = thick(list, 9)
+					if bx then -- (on over them, not to them)
+						local dx, dz = bx - F.X, bz - F.Z
+						local d = math.max(math.sqrt(dx * dx + dz * dz), 1)
+						gx, gz = bx + dx / d * 25 - t.Foot.X, bz + dz / d * 25 - t.Foot.Z
+					end
+				end
+				if F.Beam and long > P.Up + 0.1 and there > 0 and there >= best * (perfect and (long > 2 and 0.6 or long > 1.3 and 0.85 or 0.97) or wants) or long > 3.2 then
+					down, freeAt = false, now + (perfect and 0 or 0.1 + 0.15 * rng:NextNumber())
+				end
+			elseif now >= freeAt then
+				gx, gz = C.X - t.Foot.X, C.Z - t.Foot.Z
+				if C.Mode == "Grass" and math.sqrt((C.X - F.X) ^ 2 + (C.Z - F.Z) ^ 2) < P.Radius * (perfect and 0.95 or 0.7) then
+					down, wants = true, 0.45 + 0.5 * rng:NextNumber()
+				end
+			end
+			if gx and not perfect then gx, gz = gx + 5 * (rng:NextNumber() - 0.5), gz + 5 * (rng:NextNumber() - 0.5) end
+		end
+		if gx then
+			local dx, dz = gx - x, gz - z
+			local far = math.sqrt(dx * dx + dz * dz)
+			local go = math.min((perfect and 130 or 70) * dt, far)
+			if far > 1e-3 then x, z = x + dx / far * go, z + dz / far * go end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Brains.LandWhale(W, obj, how, rng)
 	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
 	local Dive = W.req("ReplicatedStorage/Shared/Util/WhaleDive")

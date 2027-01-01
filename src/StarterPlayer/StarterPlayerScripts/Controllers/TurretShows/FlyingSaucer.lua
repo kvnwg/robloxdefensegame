@@ -1,7 +1,8 @@
 -- Flying Saucer: the little saucer over the alien's head sets off, and by the time it is over the lane it is forty-two studs wide. Beam on,
 -- and up go the monsters, paddling, to hang in a ring under it. Out of its belly comes a rubber hammer, two prongs or a camera. Then
 -- it lets go of them. Now and then a cow falls out too, chews a while where it landed, and is fetched again.
--- From the act (Services.Acts.FlyingSaucer): Fly, Beam, Cow, Home, and the state Away (listed there).
+-- From the act (Services.Acts.FlyingSaucer): Fly, Beam, Cow, Home, and the state Away (listed there). Somebody flies it: TurretFx.SaucerRide.
+local SaucerRide = require(script.Parent.Parent.TurretFx.SaucerRide)
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
 local UP = Vector3.yAxis
 
@@ -120,7 +121,7 @@ function Show.On.Fly(s, from, to, seconds)
 	fly(s, w.P, to + UP * HIGH, seconds, 1)
 end
 
-local function hit(s, tool, r, n, t)
+local function hit(s, tool, r, n)
 	local at = r.At:Lerp(r.To, (n - 0.5) / r.Tests)
 	at = s:Ground(at.X, at.Z)
 	s.Joy, r.Jolt = s.At, s.At
@@ -142,8 +143,8 @@ local function hit(s, tool, r, n, t)
 	if #r.List == 0 then -- (nobody hangs there: it does it to those on the ground)
 		s:Burst(at + UP * 5, { BULB, WHITE, VOLT }, 8, { Speed = 16, Up = 1.4, Size = 0.9, Life = 0.5, Ground = at.Y })
 	end
-	return t
 end
+local Ride = SaucerRide(Show, { Ship = ship, Hit = hit, Tools = TOOLS, High = HIGH })
 
 function Show.On.Beam(s, at, to, list, lands, times, tests, trip)
 	local A = s.A
@@ -274,8 +275,9 @@ local function ray(s, w, now)
 	local g = s:Ground(w.P.X, w.P.Z)
 	local on = math.clamp(math.min(t / 0.14, (r.Till + 0.12 - t) / 0.12), 0, 1)
 	local R = s.A.Radius
-	s:Beam("Ray", w.P - UP * 4.4, g, 8.5 * on, 2.05 * R * on, MINT, 0.55)
-	s:Beam("Core", w.P - UP * 4.4, g, 5 * on, R * on, WHITE, 0.75)
+	local low, top = w.P - UP * 4.4 * w.Size, math.max(w.Size, 0.6)
+	s:Beam("Ray", low, g, 8.5 * top * on, 2.05 * R * on, MINT, 0.55)
+	s:Beam("Core", low, g, 5 * top * on, R * on, WHITE, 0.75)
 	s:Spot("Under", g, R * on, MINT, 0.6)
 	s:Spot("Edge", g, R * on + 0.5, WHITE, 0.35, math.max(R * on - 0.3, 0.1))
 	for i = 1, s.Low and 1 or 3 do
@@ -301,9 +303,9 @@ local function ray(s, w, now)
 		local u = (t - s.A.Up) / s.A.Each % 1
 		local out = math.clamp(math.min(u / 0.22, (1 - u) / 0.18), 0, 1)
 		if w.Tool then
-			w.Tool.Size = 0.2 + 0.8 * smooth(out) + (#r.List == 0 and 0.35 * out or 0)
+			w.Tool.Size = (0.2 + 0.8 * smooth(out) + (#r.List == 0 and 0.35 * out or 0)) * w.Size
 			local swing = smooth(math.clamp((u - 0.25) / 0.45, 0, 1))
-			w.Tool.CF = CF(w.P - UP * 3) * (tool == "Hammer" and ANG(0, 1 + swing * 2 * math.pi, 0) * ANG(rad(33) * math.min(out, 1), 0, 0)
+			w.Tool.CF = CF(w.P - UP * 3 * w.Size) * (tool == "Hammer" and ANG(0, 1 + swing * 2 * math.pi, 0) * ANG(rad(33) * math.min(out, 1), 0, 0)
 				or tool == "Camera" and ANG(0, now * 1.2, 0) or ANG(0, now * 5, 0) * ANG(0, 0, rad(6) * sin(now * 40)))
 		end
 	elseif w.Tool then
@@ -314,10 +316,10 @@ local function ray(s, w, now)
 	local z = r.Zap and now - r.Zap
 	for i = 1, 5 do
 		if z and z < 0.22 then
-			local from = w.P - UP * 13
+			local from = w.P - UP * 13 * w.Size
 			local to
 			if #r.List > 0 then
-				if i <= #r.List then to = slot(s, i, #r.List, t) end
+				if i <= #r.List then to = (r.Hang or slot)(r.Hang and i or s, r.Hang and t or i, #r.List, t) end
 			else
 				to = g + V3(cos(i * 1.257), 0.3, sin(i * 1.257)) * 6
 			end
@@ -359,7 +361,9 @@ function Show.Step(s, dt, now)
 	if w and w.A then
 		local was = w.P
 		local l, r = w.Leg, w.Ray
-		if l then
+		if Ride.Ship(s, w, dt, now) then
+			r = w.Ray
+		elseif l then
 			local u = math.clamp((now - l.T0) / l.D, 0, 1)
 			local e = smooth(u)
 			w.P = l.From:Lerp(l.Home and dock(s) or l.To, e) + UP * 6 * sin(u * math.pi) * (l.S0 ~= l.S1 and 1 or 0)
@@ -369,7 +373,7 @@ function Show.Step(s, dt, now)
 				s.Ship, s.Big, w = nil, nil, nil
 				s:Ring(s:Point(nil, 0, 0.95, 0), 4, 0.3, MINT, 0.6)
 			end
-		elseif r then
+		elseif r and not r.Hang then
 			local u = math.clamp((now - r.T0 - s.A.Up) / (r.Tests * s.A.Each), 0, 1)
 			w.P = r.At:Lerp(r.To, u) + UP * HIGH
 		end
@@ -385,6 +389,7 @@ function Show.Step(s, dt, now)
 		end
 	end
 	cow(s, now)
+	Ride.Cow(s, dt, now)
 	crop(s, now)
 
 	-- at home
@@ -416,6 +421,7 @@ function Show.Cleanup(s)
 	end
 	for _, a in ipairs(s.Hoops) do s:Free(a) end
 	if s.Cow then s:Free(s.Cow.A) end
+	Ride.Free(s)
 	s.Ship, s.Cow = nil, nil
 	table.clear(s.Hoops)
 end

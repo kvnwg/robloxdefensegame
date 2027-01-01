@@ -3367,6 +3367,123 @@ for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
 end
 
+if table.find(WAYS, "FlyingSaucer") then
+	print("the saucer")
+	local W = world("FlyingSaucer")
+	local t = W.T
+	local A, P = t.Item.Act, t.Item.Act.Pilot
+	local Flight = W.req("ReplicatedStorage/Shared/Util/SaucerFlight")
+	local Way = W.req("ServerScriptService/Services/Acts/FlyingSaucer").Pilot
+	mount(W, t)
+	local list = shown(W)
+	local act, n, press = W.Acts:Get(t), 0, 0
+	local function go(x, z) n += 1 send(W, "ManPilot", W.Player, n, x + 0.3 * (n % 2), z) end
+	local function button(down, x, z)
+		press += 1
+		send(W, "ManButton", W.Player, down, press, x, z)
+	end
+	go(0, -50)
+	W.Step(DT)
+	local F = act.Fly
+	ok(F ~= nil and count(list, "Steer") == 1, "out it comes, yours")
+	-- it comes after your hand, late, as Util.SaucerFlight says (the client flies the same way), and swings past
+	local own, past = { X = F.X, Z = F.Z, VX = F.VX, VZ = F.VZ }, 0
+	steps(W, 3, function()
+		go(0, -70)
+		past = math.min(past, F.Z)
+	end)
+	ok(math.abs(F.Z + 70) < 3, "to your hand (%.1f)", F.Z)
+	ok(past < -70.3, "and a bit past it on the way (%.1f)", past)
+	for _ = 1, 60 do Flight.Fly(own, 40, -40, 1 / 60, P) end
+	local two = { X = act.Foot.X, Z = own.Z, VX = 0, VZ = 0 }
+	Flight.Fly(two, 40, -40, 0.5, P)
+	local three = { X = act.Foot.X, Z = own.Z, VX = 0, VZ = 0 }
+	for _ = 1, 30 do Flight.Fly(three, 40, -40, 1 / 60, P) end
+	ok(near(two.X, three.X, 0.05) and near(two.Z, three.Z, 0.05), "the same however many steps it takes")
+	-- the beam: up to Act.Lift of them, the cow, never a boss
+	local function stand(x, z) F.X, F.Z, F.VX, F.VZ = x, z, 0, 0 end
+	local function cow(x, z) F.Cow.Mode, F.Cow.X, F.Cow.Z, F.Cow.Since = "Grass", x, z, W.Clock() end
+	local at = V3(0, 0, -60)
+	local many = crowd(W, 14, 1e13, at)
+	local boss = W.Spawn({ Health = 1e16, Speed = 0.001, At = at + V3(4, 0, 2), Boss = true })
+	local was = boss.Position
+	stand(0, -60)
+	cow(5, -60)
+	button(true, 0, -60)
+	steps(W, 1, function() go(0, -60) end)
+	local up = 0
+	for _, m in ipairs(many) do if m.Gone then up += 1 end end
+	ok(up == A.Lift and #F.List == A.Lift, "%d of them under it (at most %d)", up, A.Lift)
+	ok(F.Cow.Mode == "Up" and count(list, "CowUp") == 1, "and the cow")
+	ok(not boss.Gone and (boss.Position - was).Magnitude < 1, "but never a boss")
+	-- let go at full speed: they land on ahead and slide on through those who stand there
+	local row = {}
+	for i = 1, 16 do row[i] = W.Spawn({ Health = 1e13, Speed = 0.001, At = V3((i - 8) * 2.2, 0, -84) }) end
+	F.X, F.Z, F.VX, F.VZ = -40, -84, 50, 0
+	local before = {}
+	for i, m in ipairs(row) do before[i] = m.Health end
+	local mid, stop = Way.Lands(act, F)
+	ok(mid.X > F.X + 15 and stop.X > mid.X + 15, "it would land ahead (%.0f) and slide on (%.0f)", mid.X - F.X, stop.X - mid.X)
+	local skill = W.Pilots:Of(W.Player).Skill
+	button(false, 0, -84)
+	W.Step(DT)
+	ok(count(list, "Drop") == 1 and #F.List == 0, "let go: they fall")
+	steps(W, P.Fall + P.Slide + 0.1, function() go(0, -84) end)
+	local hit = 0
+	for i, m in ipairs(row) do if m.Health < before[i] then hit += 1 end end
+	ok(count(list, "Bomb") == 1 and hit >= 8, "the cow goes through them: %d of 16", hit)
+	ok(W.Pilots:Of(W.Player).Skill > skill + 0.15, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	local still = 0
+	for _, m in ipairs(many) do if m.Gone then still += 1 end end
+	ok(still == 0, "everybody is down again (%d not)", still)
+	ok(F.Cow.Mode == "Grass" and math.abs(F.Cow.X - stop.X) < 3, "the cow gets up where she stopped")
+	steps(W, P.Graze + 6, function() go(-40, -60) end)
+	local far = math.sqrt((F.Cow.X - F.X) ^ 2 + (F.Cow.Z - F.Z) ^ 2)
+	ok(far < P.CowNear + 2, "and comes trotting after it (%.0f studs from it)", far)
+	-- held too long: they slip out, one way or another everybody comes down
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	steps(W, 3.2, function() go(0, -60) end)
+	local five = crowd(W, 5, 1e13, at)
+	stand(0, -60)
+	button(true, 0, -60)
+	local most, all, away = 0, 0, 0
+	steps(W, 20, function()
+		go(0, -60)
+		F.VX, F.VZ = 0, 0
+		for i, m in ipairs(five) do
+			all += DT
+			if m.Gone then away += DT else m.Position = at + V3(i - 3, m.Position.Y, 0) end
+			most = math.max(most, m.Gone and 1 or 0)
+		end
+	end)
+	ok(count(list, "Slip") > 0, "held for too long they slip out")
+	ok(most > 0 and away / all < 0.45, "and it can't keep the same five: %.0f%% of 20 s with the beam on them (their Grit: 3 s, and 0.3 more a second)", 100 * away / all)
+	button(false, 0, -60)
+	steps(W, 1, function() go(0, -60) end)
+	-- off while they hang there: down they come, and it goes on by itself; then home
+	steps(W, 4, function() go(0, -60) end)
+	stand(0, -60)
+	button(true, 0, -60)
+	steps(W, 0.5, function() go(0, -60) end)
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, P.Fall + 0.3)
+	local left = 0
+	for _, m in ipairs(five) do if m.Gone then left += 1 end end
+	ok(act.Fly == nil and count(list, "Leave") >= 1, "off: it does as it likes again")
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	steps(W, A.Stay + A.Out + 2)
+	ok(t.Model:GetAttribute("Act_Away") ~= true, "and home when nobody is there")
+	-- however it flies, nothing it throws lies on the castle
+	local on = 0
+	for i = 1, 400 do
+		local a = i * 0.7
+		local p, q = Way.Lands(act, { X = (i * 37 % 120) - 60, Z = (i * 53 % 110) - 55, VX = math.cos(a) * P.Speed, VZ = math.sin(a) * P.Speed })
+		for _, e in ipairs({ p, q }) do if math.abs(e.X) < 29.5 and math.abs(e.Z) < 4.5 then on += 1 end end
+	end
+	ok(on == 0, "never on the castle (%d)", on)
+	clean(W, "the saucer")
+end
+
 if table.find(WAYS, "LandWhale") then
 	print("the whale under the lane")
 	local W = world("LandWhale")

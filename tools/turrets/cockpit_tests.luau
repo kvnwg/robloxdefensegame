@@ -116,6 +116,10 @@ local LOOK = {
 		if not my.On or k.Now < my.Since + 0.8 then return nil end
 		return Vector3.new(my.X - 24 * math.sin(my.Yaw), k.Foot.Y, my.Z - 24 * math.cos(my.Yaw))
 	end,
+	FlyingSaucer = function(k) -- (whom it has beamed up, or the ground under it)
+		if not k.My.On or k.Now < k.My.Since + 1 or not k.S.Ship then return nil end
+		return k.My.Beam and k.S.Ship.P - Vector3.new(0, 11, 0) or Vector3.new(k.My.X, k.Foot.Y, k.My.Z)
+	end,
 	DiceThrower = function(k) return k.Lies and k.Lies.At end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
