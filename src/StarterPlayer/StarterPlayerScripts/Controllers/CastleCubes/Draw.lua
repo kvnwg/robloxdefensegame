@@ -495,6 +495,7 @@ local function ask(rec, sections, soon: boolean) -- merge these sections (what s
 		job.Lost = function() -- (it has changed meanwhile)
 			rec.Jobs[job] = nil
 			rec.Waiting = false
+			if Draw.Ready then Draw.Ready(rec) end -- (so that it is asked for again)
 		end
 		rec.Jobs[job] = true
 		Bake.Set(job)
@@ -792,7 +793,12 @@ function Draw.Refresh(rec): boolean
 	end
 	for job in pairs(rec.Jobs) do
 		if job.Failed then rec.NoSets = true end
-		if whole or job.Failed or not same(rec, job) then dropJob(rec, job) elseif job.Result then install(rec, job) end
+		if whole or job.Failed or not same(rec, job) then
+			dropJob(rec, job)
+			rec.SetMark = nil -- (what it was for still has to be merged: the controller asks again once the part is quiet)
+		elseif job.Result then
+			install(rec, job)
+		end
 	end
 	if whole then rec.Full = false elseif not room(rec) then return false end
 	for k in ipairs(rec.Sec) do

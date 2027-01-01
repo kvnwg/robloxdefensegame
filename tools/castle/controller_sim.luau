@@ -359,7 +359,7 @@ local function world(options)
 	end
 	W.Controller, W.Test = requireNode(main), requireNode(serverTest)
 	W.Data, W.Util = requireNode(data.Kids.CastleParts), requireNode(util.Kids.CastleParts)
-	W.Pool, W.Movers, W.Draw = requireNode(folder.Kids.Pool), requireNode(folder.Kids.Movers), requireNode(folder.Kids.Draw)
+	W.Pool, W.Movers, W.Draw, W.Bake = requireNode(folder.Kids.Pool), requireNode(folder.Kids.Movers), requireNode(folder.Kids.Draw), requireNode(folder.Kids.Bake)
 	W.Air = {} -- [part] = a cube in the air
 	local fall, fly, landed, give = W.Movers.Fall, W.Movers.Fly, W.Movers.Landed, W.Pool.Give
 	W.Movers.Fall = function(o, ...) W.Air[o.P] = true return fall(o, ...) end
@@ -935,6 +935,68 @@ if mine() then
 	W.Swift = nil
 	W.Camera.CFrame = CFrame.new(0, 12, 30)
 	W:Run(3)
+	-- What is left of a broken part is merged when it is quiet, whatever comes in between: the merge is overtaken by a change, before
+	-- or after the part is looked at again, or the part is still being drawn when its turn comes (loose cubes lay there for good)
+	f = W:Part("TowerRound", "Stone", 3, "Flat", CFrame.new(0, 0, 0), 0.9)
+	W:Run(3)
+	local r = W.Recs[f]
+	local function wakeUp() -- (the way a mesh that is ready does)
+		for l, own in ipairs(r.Plan.Looks) do if r.Copy[l] == nil then W.Bake.Ready(own.Name) end end
+	end
+	local function loose()
+		local n = 0
+		for _, list in pairs(r.Stone) do n += #list end
+		return n
+	end
+	local function calmAgain(what, share, disturb)
+		hurt(f, share, 2)
+		local before = disturb()
+		W:Run(6)
+		check(loose() < 30 and next(r.Jobs) == nil, ("%s: %d loose parts are never merged"):format(what, loose()))
+		check(not before or before >= 30, ("%s: only %d parts were loose, that shows nothing"):format(what, before or 0))
+	end
+	local function overtake(job) for k in pairs(job.In) do r.Ver[k] += 1 r.DirtySec[k] = true end end
+	local function quiet() -- until it is at rest, and its last merge still to come
+		until_(W, 10, function() return r.SetMark == r.Mark and next(r.Jobs) == nil end)
+		return loose()
+	end
+	calmAgain("left alone", 0.8, function() end)
+	calmAgain("merges are overtaken before they begin", 0.7, function()
+		local n, set, at, lost = quiet(), W.Bake.Set, nil, 0
+		W.Bake.Set = function(job)
+			at = at or W.Now
+			if W.Now < at + 0.01 then -- (all that are asked for at once)
+				local boxes = job.Boxes
+				job.Boxes = function(pause)
+					lost += 1
+					overtake(job)
+					return boxes(pause)
+				end
+			end
+			return set(job)
+		end
+		W:Run(3)
+		W.Bake.Set = set
+		check(lost > 0, "merges are overtaken before they begin: there were none")
+		return n
+	end)
+	calmAgain("merges are overtaken, then the part is looked at", 0.6, function()
+		until_(W, 10, function() return r.SetMark == r.Mark and next(r.Jobs) ~= nil end)
+		local n = loose()
+		for job in pairs(r.Jobs) do overtake(job) end
+		wakeUp()
+		return n
+	end)
+	calmAgain("still being drawn when its turn comes", 0.5, function()
+		local n, q = quiet(), W.Data.Quality[W.Controller.Stats().Quality]
+		local setup = q.Setup
+		W.Draw.Ready(r)
+		r.SetMark, r.More, r.DirtyStone[next(r.Stone)], q.Setup = r.Mark, true, true, 0 -- (no room to draw the last of it)
+		W:Run(W.Data.Break.Quiet + 0.5)
+		q.Setup = setup
+		return n
+	end)
+	W:Remove(f)
 	-- a cube called back in the middle of its flight falls from where it is, one that hasn't left just goes
 	local P, M, rec2 = W.Pool, W.Movers, {}
 	local lost = 0
