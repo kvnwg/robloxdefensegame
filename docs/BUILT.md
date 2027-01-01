@@ -485,7 +485,18 @@ Plan, critique and pictures: `castle/build-screen/NOTE.md`; what it shares with 
 - **Friends' ghosts:** `Controllers.CastleHands`, `Util.CastleHand` (what a player holds as a short text, player attribute `CastleHand`, `Remotes.CastleHand`), a colour and a name each, only while your own screen is open.
 - **Bridge at a room's corner:** clicks on a step further in, where the door fits (`Castle.Snap.NoDoor`).
 - **More tests:** `design_tests.luau`, `hands_tests.luau` (both also `touch`).
-- **Not yet:** styles (LOOK is hidden), special rooms, the balance fit. Keep the switch off.
+- **LOOK and special rooms** have entries of their own below. **Not yet:** the balance fit. Keep the switch off.
+
+### The castle's LOOK button (2027-01-01, in `src/`, not in Studio yet; behind `Castle.On = false`; D39)
+Plan, critique, cost and pictures: `castle/look-button/NOTE.md` (`three-castles.jpg`: three castles from the same eight shapes); names and rules: `castle/BUILD.md` Part G "LOOK". Free, at any time, one undo for a whole group, never changes strength.
+- **On the screen:** choose a part, LOOK: WALLS, TOP (battlements or a roof, and its colour), FLAG (sign and colour of banners), and one button for how far a tap reaches: this part, its row, all of its kind, everything.
+- **Who has what:** everybody the 4 materials, 4 battlements, the pointed roof, 10 colours, 8 signs. Each of the 55 rolled structures ever rolled (Index, no new save field) brings its outfit and a sign of its own; horns, dome and
+  spire come with the first outfit that has them. Nothing is for sale.
+- **Code:** `Data.CastleTrims`, `Util.CastleTrim` (a part's choice as a short text, attribute `Trim`; `W` in a saved castle), `Util.CastleLook`, `Controllers.CastleLookUI`, `CastleService:Look`, `CastleState.Wear`. In a fight all but
+  swapping a roof and battlements (one walks there).
+- **Drawing:** banners and flags are looks of their own, a roof in another colour is merged once on the player's machine (a whole Summit in other colours about 0.27 s, an estimate). 625 baked looks, `Bake.Version` 81220.
+- **Tests:** `tools/castle/look_tests.luau`, `room_screen_tests`, `cube_tests` ("dressed" castles), `controller_sim` 56 to 59.
+- **Known:** the 55 have no stonework of their own, each is one of the four walls with other trimmings; a square dome is flat on top from close by; white cloth on marble is hard to see.
 
 ### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`; `Castle.Plain` is false since 1f42745; D39)
 Plan `castle/BUILD.md` Part H, critique and pictures `castle/looks/NOTE.md`. Wall, slanted wall, gate, room, round and square tower, bridge, stairs in stone, timber, sandstone and marble, with battlements, pointed
@@ -522,7 +533,7 @@ pictures and films `castle/combos/` (`rooms.jpg`, `four.mp4`, `rooms-build.jpg`)
 - **Strength** (bench): one room 1.13 to 1.28x for a turret, two rooms or a room and a pair 1.46 to 1.58x. Rooms hold and move no monster; a fed turret has more goes, each paid from Grit.
 - **Code:** `Data.CastleRooms`, `Util.RoomRules`, `Util.RoomModels` (cook, bellows, sails, lions: loose from the walls), `Services.CastleRooms`, `Services.Combos`; clients `CastleRoomsController`, `CastleRoomFx`, `CastleLinks` (lines of cubes
   to the turrets a room would serve).
-- **LOOK:** four looks for everybody, one more for each of the 55 ever rolled (`Util.CastleStyle`, from the Index, no new save field). Until the 55 are drawn each shows the nearest of the four.
+- **Looks:** the LOOK button's entry. A special room wears its rolled structure's outfit until the player picks another.
 - **Tests:** `tools/castle/room_tests.luau`, `room_screen_tests.luau`. Not measured: what coats on walking monsters and four rooms at once cost in Roblox.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)

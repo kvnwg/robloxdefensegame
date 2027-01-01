@@ -82,9 +82,11 @@ return {
 		View = { Yaw = 205, Pitch = 24, Fov = 26, Fit = 0.8 },
 		Views = { Room = { Fit = 0.98 }, Bridge = { Pitch = 14 }, Stairs = { Yaw = 235 } },
 	},
-	-- LOOK: over the buttons of the chosen part a strip with that part in every style one has, and its two roofs
+	-- LOOK (CastleLookUI): tabs where the buttons of the chosen part were, over them a strip of cards
 	Looks = {
-		Most = 7, Card = 0.86, Gap = 8, Apart = 9, -- styles at once (the rest on the next page); a card, of one of the shelf; pixels over the buttons; between styles and roofs
+		Most = 7, Wide = 11, Card = 0.86, Gap = 8, Apart = 5, -- pictures at once (the rest on the next page), other cards; a card, of one of the shelf; pixels over the tabs; between cards and brush
+		Fit = 0.94, -- how much of a card its picture fills
+		Clear = { Low = 0.55, Side = 0.12, Up = 0.2 }, -- lower on the screen than that (or nearer a side) the camera goes to the part; how far over the middle it then is (of the distance)
 		Tint = 0.42, -- how much of its tier's colour the stage of a rolled one has
 	},
 	-- the third side of the shelf: the saved castles, three wide cards, each with a picture of its own parts
@@ -116,7 +118,25 @@ return {
 		Move = { "....##....", "...####...", "....##....", ".#..##..#.", "##########", "##########", ".#..##..#.", "....##....", "...####...", "....##...." },
 		Pull = { "......#...", "......##..", "#########.", "##########", "#########.", "......##..", "......#..." },
 		Hammer = { "..#####...", ".########.", ".########.", "..#####.#.", "....##....", "....##....", "....##....", "....##....", "....##...." },
-		Look = { "......##..", ".....####.", "....####..", "...####...", "..####....", ".####.....", "####......", "###......." },
+		Look = { ".########..", ".##########", ".########.#", "..........#", ".....######", ".....##....", "....####...", "....####...", "....####..." },
+		Wall = { "##.######.##", "##.######.##", "............", "#####.######", "#####.######", "............", "##.######.##", "##.######.##" },
+		Top = { ".....#.....", "....###....", "...#####...", "..#######..", ".#########.", "###########", "..#######..", "..#######.." },
+		Flag = { "##########.", "#########..", "########...", "########...", "#########..", "##########.", "##.........", "##.........", "##........." },
+		Back = { "....##....", "..####....", ".####.....", "##########", "##########", ".####.....", "..####....", "....##...." },
+		-- how far a look reaches: this one, its row, all of its kind, everything
+		One = { "......", ".####.", ".####.", ".####.", ".####.", "......" },
+		Row = { "..............", "####.####.####", "####.####.####", "####.####.####", "####.####.####", ".............." },
+		Kind = { "###.###.###", "###.###.###", "###.###.###", "...........", "###.....###", "###.....###", "###.....###" },
+		All = { "###.###.###", "###.###.###", "###.###.###", "...........", "###.###.###", "###.###.###", "###.###.###" },
+		-- what can be on top (Data.CastleTrims Tops; o = the wall under a roof)
+		TopSquare = { "###.###.###", "###.###.###", "###.###.###", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopStakes = { ".#...#...#.", "###.###.###", "###.###.###", "###.###.###", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopSteps = { "..#.....#..", ".###...###.", "#####.#####", "#####.#####", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopBalls = { ".#...#...#.", "###.###.###", ".#...#...#.", "###########", ".#.#.#.#.#.", ".#.#.#.#.#.", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopHorns = { "#..#...#..#", "####...####", "####...####", "####...####", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopCone = { ".....#.....", "....###....", "...#####...", "..#######..", ".#########.", "###########", "..ooooooo..", "..ooooooo..", "..ooooooo.." },
+		TopDome = { ".....#.....", "...#####...", "..#######..", ".#########.", ".#########.", "..#######..", "..ooooooo..", "..ooooooo..", "..ooooooo.." },
+		TopSpire = { ".....#.....", "....###....", "....###....", "...#####...", "...#####...", "..#######..", "..#######..", ".#########.", "..ooooooo..", "..ooooooo.." },
 		Shield = { "##########", "##########", "####..####", "###....###", "###....###", ".###..###.", ".########.", "..######..", "....##...." },
 		Bag = { "...####...", "..##..##..", "..##..##..", ".########.", "##########", "##########", "##########", "##########", ".########." },
 		Save = { "....##....", "....##....", "....##....", ".########.", "..######..", "...####...", "....##....", "##......##", "##......##", "##########" },

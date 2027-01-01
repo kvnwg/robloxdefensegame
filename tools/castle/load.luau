@@ -9,6 +9,7 @@ local roblox = require("@lune/roblox")
 
 local M = {}
 M.Data = "src/ReplicatedStorage/Shared/Data/CastleParts.lua"
+M.Trims = "src/ReplicatedStorage/Shared/Data/CastleTrims.lua"
 M.Folder = "src/ReplicatedStorage/Shared/Util/"
 M.Order = { "CastleLay", "CastleGrid", "CastleMasonry", "CastleShapes", "CastleParts" } -- each needs only those before it
 
@@ -34,7 +35,7 @@ function M.module(path, need, vector3)
 end
 
 function M.load(vector3)
-	local need = { CastleParts = run(M.Data, {}, vector3) } -- (Data.CastleParts and Util.CastleParts: nobody here needs the second)
+	local need = { CastleParts = run(M.Data, {}, vector3), CastleTrims = run(M.Trims, {}, vector3) } -- (Data.CastleParts and Util.CastleParts: nobody here needs the second)
 	for _, name in ipairs(M.Order) do
 		local got = M.module(M.Folder .. name .. ".lua", need, vector3)
 		if name == "CastleParts" then return got, need.CastleParts, need.CastleMasonry, need.CastleShapes, need.CastleGrid, need.CastleLay end

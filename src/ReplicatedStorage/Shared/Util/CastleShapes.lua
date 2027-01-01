@@ -15,9 +15,13 @@
 --     Joins = { [side] = { { a, b } } } = where a part of the same storey touches it (cells a to b - 1 along that side; nil = it
 --       stands alone), Eaves = where a roof reaches out (Util.CastleSeams; nil = all round), Walled = { { side, first cell } } =
 --       doorways that were walled up, Legs = { { x, 0 or 1 } } = pairs of legs under a bridge, from x on (0) or up to it (1),
---       Bare = nothing on top at all, Juts = where the part over it sticks out, High = it doesn't stand on the ground
+--       Bare = nothing on top at all, Juts = where the part over it sticks out, High = it doesn't stand on the ground,
+--       Trim = what it wears besides its walls (Util.CastleTrim.Of; nil: what its style has). A look with another form, colour or sign than
+--       the style's own has a name of its own ("Rim6.0_Stone:Horns", "Cone_Stone~Violet"); banners are the same in every style,
+--       Room = a special room, { { side, a, b } } = where its things hang (Util.RoomModels.Over): no banner there, no flag on its roof
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
+local Trims = require(Shared.Data:WaitForChild("CastleTrims"))
 local Masonry = require(script.Parent:WaitForChild("CastleMasonry"))
 local Lay = require(script.Parent:WaitForChild("CastleLay"))
 local Grid = require(script.Parent:WaitForChild("CastleGrid"))
@@ -86,6 +90,51 @@ local function together(styleName: string, plan, parts)
 	end
 	for key, what in pairs(away) do if L.At[key] == nil then L.At[key] = what end end
 	return L
+end
+
+---------------------------------------------------------------- what it wears besides its walls
+local function ownTrim(styleName: string)
+	local own = Trims.Own[styleName]
+	return { Teeth = own.Teeth, Roof = own.Roof, Paint = own.Paint, Flag = own.Flag, Sign = own.Sign, Own = own }
+end
+-- the same look with some of its roles in other colours
+local function recolored(e, tag: string, roles)
+	local lay = e.Lay
+	e.Name ..= tag
+	e.Lay = function(pause)
+		local L = lay(pause)
+		for _, st in ipairs(L.Stones) do st.Role = roles[st.Role] or st.Role end
+		return L
+	end
+	return e
+end
+local function painted(e, trim) -- a piece of a roof
+	if trim.Paint == trim.Own.Paint then return e end
+	return recolored(e, "~" .. trim.Paint, { Roof = "Roof~" .. trim.Paint, RoofEdge = not trim.Own.GoldEdge and "Edge~" .. trim.Paint or nil })
+end
+local function flagged(e, trim) -- something with cloth on it
+	if trim.Flag == trim.Own.Flag then return e end
+	return recolored(e, "~" .. trim.Flag, { Cloth = "Cloth~" .. trim.Flag })
+end
+
+-- a banner before side s of a box w x d, its middle over cell `mid` of that side (from its left end), one cube out
+local function hang(add, trim, s: number, mid: number, w: number, d: number, sign: string?)
+	local turn, x, z = onSide(s, mid - (sign and 5 or 3), w, d)
+	local px, pz = place(turn, x, z, 0, -1)
+	add(("Banner_%s%s"):format(trim.Flag, sign and "." .. sign or ""), function() return Masonry.Banner(trim.Flag, sign) end, turn, px, pz)
+end
+-- is there room for one from cell a to b of side s (from the left)? Not where a part stands beside it or sticks out over it, nor
+-- where the roof or the battlements of a lower one rise before it, or a special room has its hatch, its mouth or a lion
+local besideOn
+local function roomFor(ways, s: number, a: number, b: number, w: number, d: number): boolean
+	if ways.Juts and ways.Juts[s] and #ways.Juts[s] > 0 then return false end
+	for _, r in ipairs(besideOn(ways, s, w, d)) do if a < r[2] and b >= r[1] then return false end end
+	for _, r in ipairs(ways.Rises and ways.Rises[s] or {}) do
+		local from = fromLeft(s, r[1], r[2] - r[1], w, d)
+		if a < from + r[2] - r[1] + 1 and b >= from - 1 then return false end -- (an eave, the ball on a post)
+	end
+	for _, r in ipairs(ways.Room or {}) do if r[1] == s and a < r[3] and b >= r[2] then return false end end
+	return true
 end
 
 ---------------------------------------------------------------- the straight sides of rooms and towers
@@ -229,6 +278,8 @@ end
 local function rim(add, styleName: string, shape: string, ways)
 	local cells, slanted, S = railsOf(shape, ways)
 	if not S then return end
+	local form, own = ways.Trim.Teeth, styleName
+	if form ~= ways.Trim.Own.Teeth then styleName ..= ":" .. form end -- (only in the names)
 	local w, d = S.Cells[1], S.Cells[3]
 	local function run(s, u, long)
 		-- in lengths that begin where the pattern does, so that there are few looks
@@ -237,7 +288,7 @@ local function rim(add, styleName: string, shape: string, ways)
 			local n = phase > 0 and min(long, 6 - phase) or long >= 6 and long - long % 6 or long
 			if phase == 3 and long % 6 == 0 then n = long end -- (between two corners)
 			local turn, x, z = onSide(s, u, w, d)
-			add(("Rim%d.%d_%s"):format(n, phase, styleName), function() return Masonry.Rim(styleName, n, phase) end, turn, x, z, true)
+			add(("Rim%d.%d_%s"):format(n, phase, styleName), function() return Masonry.Rim(own, n, phase, form) end, turn, x, z, true)
 			u += n
 			long -= n
 		end
@@ -257,7 +308,7 @@ local function rim(add, styleName: string, shape: string, ways)
 		for edge = 1, 2 do
 			runs(function(u) return slanted[edge][u] end, Masonry.SlantLong, function(a, b)
 				if b - a >= 2 then
-					add(("RimSlant%d_%d.%d_%s"):format(edge, a, b, styleName), function() return Masonry.RimSlant(styleName, edge == 2, a, b) end, 0, 0, 0, true)
+					add(("RimSlant%d_%d.%d_%s"):format(edge, a, b, styleName), function() return Masonry.RimSlant(own, edge == 2, a, b, form) end, 0, 0, 0, true)
 				end
 			end)
 		end
@@ -284,7 +335,7 @@ local function rim(add, styleName: string, shape: string, ways)
 			local left, right = corner((s + 2) % 4 + 1), corner(s)
 			if left == "Both" then
 				local turn, x, z = onSide(s, 0, w, d)
-				add("RimCorner_" .. styleName, function() return Masonry.RimCorner(styleName) end, turn, x, z, true)
+				add("RimCorner_" .. styleName, function() return Masonry.RimCorner(own, form) end, turn, x, z, true)
 				first = 3
 			elseif left == "This" then
 				first = 1
@@ -299,7 +350,9 @@ local function rim(add, styleName: string, shape: string, ways)
 			if S.Gate and (s == 1 or s == 3) and a <= 6 and b >= 17 then -- the gable over the arch
 				run(s, a, 6 - a)
 				local turn, x, z = onSide(s, 6, w, d)
-				add("GateCrest_" .. styleName, function() return Masonry.GateCrest(styleName) end, turn, x, z, true)
+				local trim = ways.Trim
+				local tag = trim.Sign == trim.Own.Sign and trim.Flag == trim.Own.Flag and "" or "~" .. trim.Flag .. "." .. (trim.Sign or "")
+				recolored(add("GateCrest_" .. own, function() return Masonry.GateCrest(own, trim.Sign) end, turn, x, z, true), tag, { Cloth = "Cloth~" .. trim.Flag, ClothTrim = "Mark~" .. trim.Flag })
 				run(s, 18, b - 17)
 			else
 				run(s, a, b - a + 1)
@@ -325,19 +378,22 @@ local function rim(add, styleName: string, shape: string, ways)
 			end
 			if found > 0 and not flat then
 				local turn, sx, sz = onSide(s, 0, w, d)
-				add(("RimRound%d_%s"):format(k, styleName), function() return Masonry.RimRound(styleName, k) end, turn, sx, sz, true)
+				add(("RimRound%d_%s"):format(k, styleName), function() return Masonry.RimRound(own, k, form) end, turn, sx, sz, true)
 			end
 		end
 	end
 end
 
-local function pointed(add, styleName: string, shape: string, ways)
+local function pointed(put, styleName: string, shape: string, ways)
+	local trim = ways.Trim
+	local form = trim.Roof ~= "Cone" and trim.Roof or nil
+	local function add(...) return painted(put(...), trim) end
 	local S = B.Shapes[shape]
 	local w, d = S.Cells[1], S.Cells[3]
 	if S.Body == "Round" then
 		for s = 1, 4 do
 			local turn, x, z = onSide(s, 0, w, d)
-			add("Cone_" .. styleName, function() return Masonry.Cone(styleName) end, turn, x, z, true)
+			add(("Cone%s_%s"):format(form or "", styleName), function() return Masonry.Cone(styleName, form) end, turn, x, z, true)
 		end
 		local free = {}
 		for j = 0, 15 do free[j] = ways.Eaves == nil end
@@ -355,7 +411,7 @@ local function pointed(add, styleName: string, shape: string, ways)
 		end
 		return
 	end
-	add(("Roof%dx%d_%s"):format(w, d, styleName), function() return Masonry.Roof(styleName, w, d) end, 0, 0, 0, true)
+	add(("Roof%s%dx%d_%s"):format(form or "", w, d, styleName), function() return Masonry.Roof(styleName, w, d, form) end, 0, 0, 0, true)
 	-- a side's eaves, from its left end; they end where a part stands beside it
 	local free = {}
 	for s = 1, 4 do
@@ -464,7 +520,7 @@ function doorsOn(ways, s: number, w: number, d: number)
 	return list
 end
 -- the stretches of a side that a part touches, from the left
-local function besideOn(ways, s: number, w: number, d: number)
+function besideOn(ways, s: number, w: number, d: number)
 	local list = {}
 	for _, r in ipairs(ways.Joins and ways.Joins[s] or {}) do
 		local a = fromLeft(s, r[1], r[2] - r[1], w, d)
@@ -481,9 +537,23 @@ end
 
 CastleShapes.Joined = joined
 
+-- (a storey with another one on it hangs half as many banners: a tower full of them is wallpaper)
+local function lower(ways): boolean return ways.Covered ~= nil and next(ways.Covered) ~= nil end
+
 local function square(add, styleName, variant, ways, S)
-	local n = S.Cells[1]
-	for s = 1, 4 do side(add, styleName, n, s, doorsOn(ways, s, n, n), besideOn(ways, s, n, n), variant) end
+	local n, trim = S.Cells[1], ways.Trim
+	local all = trim.Full and not lower(ways)
+	for s = 1, 4 do
+		local doors, beside = doorsOn(ways, s, n, n), besideOn(ways, s, n, n)
+		side(add, styleName, n, s, doors, beside, variant)
+		-- narrow banners beside its windows and doors: in stone, or when the player chose some
+		if trim.Sign and (trim.Full or styleName == "Stone") then
+			for _, b in ipairs(baysOf(styleName, n, doors, beside, (s + variant) % Data.Variants)) do
+				local mid = b[3] + (b[2] - 1) // 2
+				if b[1] == "Plain" and b[2] >= 5 and (all or b[6] == "B") and roomFor(ways, s, mid - 3, mid + 3, n, n) then hang(add, trim, s, mid, n, n) end
+			end
+		end
+	end
 	decks(add, styleName, n, false, ways)
 	ladders(add, styleName, ways, 1)
 end
@@ -509,17 +579,39 @@ function Shape.TowerRound(add, styleName, variant, ways, S)
 		local a, b = flat ~= nil, ways.Flat[s % 4 + 1] ~= nil
 		local orn = (s + variant) % 2 == 0 and "A" or "B"
 		add(("Arc%s%s%s_%s"):format(a and "F" or "O", b and "F" or "O", orn, styleName), function() return Masonry.Arc(styleName, a, b, orn) end, turn, x, z)
+		-- a banner between two windows, when the player chose one; not beside a part that is wider than the flat stretch it joins
+		local trim = ways.Trim
+		if trim.Full and trim.Sign and (orn == "A" or not lower(ways)) and roomFor(ways, s, (n + FLAT) // 2 + 1, n, n, n) and roomFor(ways, s % 4 + 1, 0, (n - FLAT) // 2 - 2, n, n) then
+			add(("BannerRound_%s.%s"):format(trim.Flag, trim.Sign), function() return Masonry.Banner(trim.Flag, trim.Sign, Masonry.Flats + 3) end, turn, x, z)
+		end
 	end
 	decks(add, styleName, n, true, ways)
 	ladders(add, styleName, ways, 1)
 end
 
-function Shape.Wall(add, styleName, variant, ways)
+function Shape.Wall(add, styleName, variant, ways, S)
 	local a, b = not joined(ways, 4), not joined(ways, 2)
 	add(("Wall%s%s_%s_%d"):format(a and "F" or "J", b and "F" or "J", styleName, variant), function(pause) return Masonry.Wall(styleName, variant, a, b, pause) end)
+	local trim, w, d = ways.Trim, S.Cells[1], S.Cells[3]
+	for k, s in ipairs({ 1, 3 }) do
+		local at = trim.Sign and Masonry.BannerAt(styleName, variant, k == 2, trim.Full)
+		if at then
+			local mid = fromLeft(s, at, 1, w, d)
+			if roomFor(ways, s, mid - 5, mid + 5, w, d) then hang(add, trim, s, mid, w, d, trim.Sign) end
+		end
+	end
 end
-function Shape.SlantWall(add, styleName, variant)
+function Shape.SlantWall(add, styleName, variant, ways)
 	add(("Slant_%s_%d"):format(styleName, variant), function(pause) return Masonry.Slant(styleName, variant, pause) end)
+	local trim, under = ways.Trim, false
+	for s = 1, 4 do under = under or ways.Juts ~= nil and ways.Juts[s] ~= nil and #ways.Juts[s] > 0 or ways.Rises ~= nil and ways.Rises[s] ~= nil end
+	for k = 1, 2 do
+		if trim.Sign and not under and Masonry.BannerAt(styleName, variant, k == 2, trim.Full) then
+			add(("BannerSlant%d_%s.%s"):format(k, trim.Flag, trim.Sign), function()
+				return Masonry.Banner(trim.Flag, trim.Sign, Masonry.Slanted, Masonry.SlantLong // 2 - 1, k == 2)
+			end)
+		end
+	end
 end
 
 function Shape.Bridge(add, styleName, _, ways, S)
@@ -543,7 +635,7 @@ end
 function Shape.Gate(add, styleName, _, ways, S)
 	local w, d = S.Cells[1], S.Cells[3]
 	for _, turn in ipairs({ 0, 2 }) do
-		add("GateFace_" .. styleName, function() return Masonry.GateFace(styleName) end, turn, turn == 2 and w or 0, turn == 2 and d or 0)
+		flagged(add("GateFace_" .. styleName, function() return Masonry.GateFace(styleName) end, turn, turn == 2 and w or 0, turn == 2 and d or 0), ways.Trim)
 		local s = turn == 0 and 4 or 2
 		-- (the post is the left one, turned for the right: its first cell from the front face on)
 		local from, walled
@@ -598,21 +690,53 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 		return e
 	end
 	ways = table.clone(ways or {})
+	local trim = ways.Trim or ownTrim(styleName)
+	ways.Trim = trim
 	Shape[shape](add, styleName, variant, ways, S)
 	if ways.High then raised(list, styleName) end
 	jetties(add, styleName, ways, S)
 	if ways.Bare then return list end
-	if ways.Pointed then pointed(add, styleName, shape, ways) else rim(add, styleName, shape, ways) end
-	if S.Gate and not ways.Pointed then -- flags on the two front corners, when there are battlements to stand behind
-		local corners = {}
-		for _, e in ipairs(list) do if e.Name:match("^RimCorner") then corners[e.Turn] = true end end
-		local under = ways.Covered or {} -- (nor under what stands there)
-		for k = 0, 2 do
-			if under[Grid.Key(k, 0)] then corners[0] = nil end
-			if under[Grid.Key(S.Cells[1] / B.Step - 1, k)] then corners[1] = nil end
+	local w, d = S.Cells[1], S.Cells[3]
+	if ways.Pointed then
+		pointed(add, styleName, shape, ways)
+		if trim.Full and trim.Sign then
+			local row, x, z = Masonry.RoofTop(trim.Roof, S.Body ~= "Round" and w or nil, d)
+			local dome = trim.Roof == "Dome"
+			add(("Pennant%d%s_%s"):format(row, dome and "S" or "", trim.Flag), function() return Masonry.Pennant(trim.Flag, row, dome) end, 0, x, z, true)
 		end
-		if corners[0] then add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, 0, 0, 0, true) end
-		if corners[1] then add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, 1, S.Cells[1], 0, true) end
+		return list
+	end
+	rim(add, styleName, shape, ways)
+	if not trim.Sign or not S.Gate and (ways.Room or not (trim.Full and S.Body == "Hollow")) then return list end
+	-- flags on the two front corners of a gate, or a big one on a corner of a room (not of a special
+	-- one, ways.Room: its chimney, sails or tank are up there), where there are battlements to stand behind
+	local corners = {}
+	for _, e in ipairs(list) do if e.Name:match("^RimCorner") then corners[e.Turn] = true end end
+	local under = ways.Covered or {} -- (nor under what stands there)
+	local at = Masonry.Behind(trim.Teeth)
+	local function free(turn: number, long: number): boolean -- its corner, and so many steps along the way it flies
+		if not corners[turn] then return false end
+		local _, x, z = onSide(turn + 1, 0, w, d)
+		for k = 0, long - 1 do
+			local px, pz = place(turn, x, z, k * B.Step + 1, 1)
+			if under[Grid.Key(px // B.Step, pz // B.Step)] then return false end
+		end
+		return true
+	end
+	if S.Gate then
+		for turn = 0, 1 do
+			if free(turn, 3) then
+				flagged(add("GateFlag_" .. styleName .. (at ~= Masonry.Behind(trim.Own.Teeth) and ":" .. at or ""), function() return Masonry.GateFlag(styleName, at) end, turn, turn == 1 and w or 0, 0, true), trim)
+			end
+		end
+		return list
+	end
+	for _, turn in ipairs({ 2, 3, 1, 0 }) do
+		if free(turn, 5) then
+			local _, x, z = onSide(turn + 1, 0, w, d)
+			add(("Flag%d_%s.%s"):format(at, trim.Flag, trim.Sign), function() return Masonry.Flag(trim.Flag, trim.Sign, at) end, turn, x, z, true)
+			break
+		end
 	end
 	return list
 end
@@ -663,6 +787,7 @@ function CastleShapes.Frames(shape: string)
 		if body == "Round" then
 			frames[body] = table.create(Masonry.Facets)
 			for j = 1, Masonry.Facets do frames[body][j] = Masonry.FacetFrames[j - 1] end
+			for f, frame in pairs(Masonry.FlatFrames) do frames[body][f] = frame end -- (for the banners before them)
 		elseif body == "Slant" then
 			frames[body] = { [Masonry.Slanted] = Masonry.SlantFrame }
 		else
@@ -673,7 +798,8 @@ function CastleShapes.Frames(shape: string)
 end
 -- the frame a look's frame f becomes when the look is turned
 function CastleShapes.TurnedFrame(f: number, turn: number): number
-	return f <= Masonry.Facets and (f - 1 + turn * Masonry.Facets // 4) % Masonry.Facets + 1 or f
+	local first = f <= Masonry.Facets and 1 or f > Masonry.Flats and Masonry.Flats + 1 or nil
+	return first and (f - first + turn * Masonry.Facets // 4) % Masonry.Facets + first or f
 end
 
 return CastleShapes
