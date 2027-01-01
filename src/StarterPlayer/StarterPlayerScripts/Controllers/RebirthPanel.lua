@@ -26,7 +26,7 @@ local Dice = require(ReplicatedStorage.Shared.Data.Dice)
 
 local UI = RebirthStats.UI
 local RebirthPanel = {}
--- a rebirth puts your dice back to a new player's: this die equipped (Data.Dice.Start, Iron since 2026-12-18)
+-- a rebirth puts your dice back to a new player's: this die equipped (Data.Dice.Start, Wooden since 2027-01-01)
 local START_DIE = (Dice.ById[Dice.Start] or {}).Name or tostring(Dice.Start)
 
 local function fmtX(v)

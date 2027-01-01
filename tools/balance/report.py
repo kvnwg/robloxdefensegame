@@ -21,7 +21,9 @@ from model import (HERE, Defence, GameData, Loadout, act_share, load_calibration
                    wave_needs)
 from sim import Policy, Profile, Sim, hours, wave_slots
 from svgchart import BLUES, INK2, SERIES, Chart
-import night_spread
+import castle
+import combos
+import first_run
 import tune_lib
 
 class CoopSim(Sim):
@@ -175,6 +177,7 @@ class Report:
         self.md = []
         self.rs_fair, self.rs_new = self.rs_proposal()
         self.acts = [i for i in self.gd.items if i.act]  # the new turrets (GameConfig.NewTurrets)
+        self.castle = bool((self.gd.gc.get("Castle") or {}).get("On"))
 
     # --- sims -----------------------------------------------------------------------------------------------------
     def scales(self):
@@ -275,7 +278,7 @@ class Report:
 
         self.h(2, "1. The journey: rebirths and walls")
         self.p("The reference player plays solo with Auto Roll and AUTO WAVE on, buys the best value die or upgrade "
-               "after each run, sells half of what they roll, continues from checkpoints, and rebirths as soon as "
+               "after each run and in the breaks between waves, sells half of what they roll, continues from checkpoints, and rebirths as soon as "
                "they can. They buy nothing with Robux.")
         rows = []
         for i, step in enumerate(steps):
@@ -320,7 +323,60 @@ class Report:
         self.chart_journey()
         self.p("![Progress over time](progress.svg)")
         self.p()
+        self.first_half_hour()
         self.free_rebirths()
+
+    def first_half_hour(self):
+        """A new player's first run with real dice (first_run.py), before and after, and the model's first 30 minutes."""
+        coins = self.targets.get("StartCoins", 300)
+        self.h(3, "A new player's first half hour")
+        s = self.tuned(Policy())
+        p = s.new_profile(coins=coins)
+        s.shop_permanent(p)
+        names = {b["Id"]: b["Name"] for b in self.gd.tree.values()}
+        dice_by = {d["Id"]: d for d in self.gd.dice}
+        first = " and ".join(f"{names[k]} {'I' * v}" for k, v in p.tree.items() if v)
+        self.p(f"A new profile has the {self.gd.dice[p.die]['Name']} die (x{self.gd.dice[p.die]['Luck']:g} Luck) and {coins:g} Coins. "
+               f"The model's player spends them on {first}. Every roll below is really rolled ({2 * 750:,} first runs each, with "
+               "random mutations, traits and nights; `first_run.py`), for two players: one buys in the breaks of the run, the "
+               "other only after it.")
+        rows, self.first = [], {}
+        for when, sim in ((("Before", self.current(Policy())),) if self.now_path else ()) + (("Now", s),):
+            fr, res = first_run.play(sim, coins, 1500, players=("shops", "waits"))
+            for who, text in (("shops", "buys in the breaks"), ("waits", "buys after the run")):
+                logs = res[who]
+                free, ever, _ = first_run.commons(fr, logs)
+                c, med = first_run.ends(logs)
+                n = len(logs)
+                self.first[(when, who)] = {"free": free, "ever": ever, "ten": c[10] / n, "median": med, "fr": fr, "logs": logs,
+                                           "mean": sum(w * k for w, k in c.items()) / n}
+                rows.append([f"{when}: {text}", f"{free:.1f}", f"{ever:.1f}", f"{first_run.common_share(logs, 0, 5):.0%}",
+                             f"{first_run.common_share(logs, 6, 20):.0%}", f"{c[10] / n:.0%}", f"wave {med}",
+                             f"{self.first[(when, who)]['mean']:.0f}"])
+        self.table([f"First run ({len(fr.commons)} Common turrets)", "Commons seen in the 20 free rolls", "in the whole run",
+                    "Commons among the turrets rolled, waves 1-5", "waves 6-20", "Lost at the wave-10 boss", "Half are out by",
+                    "Lost at, on average"], rows)
+        fr, logs = self.first[("Now", "shops")]["fr"], self.first[("Now", "shops")]["logs"]
+        each = first_run.commons(fr, logs)[2]
+        item = {i.id: i for i in self.gd.items}
+        self.p("In the 20 free rolls a player sees " + ", ".join(f"{item[k].name} (1 in {item[k].chance:g}) {u:.0%}" for k, (u, _) in each.items())
+               + " of the time.")
+        got = first_run.boughts(logs)
+        dice = [(k[1], v) for k, v in got.items() if k[0] == "die" and v[0] >= 0.1]
+        luck1 = got.get(("tree", "Luck", 1))
+        self.p("The player who buys in the breaks gets " + ", ".join(
+            [f"Luck I after wave {luck1[1]} ({luck1[2]:.0f} min, {luck1[0]:.0%} of players get that far)"] * bool(luck1)
+            + [f"the {dice_by[k]['Name']} die after wave {v[1]} ({v[2]:.0f} min, {v[0]:.0%})" for k, v in sorted(dice, key=lambda x: x[1][1])]) + ".")
+        s = self.tuned(Policy(max_hours=0.5)).run()
+        rows, t0 = [], 0.0
+        for x in s.samples:
+            buys = [dice_by[w]["Name"] + " die" if kind == "die" else f"{names[w]} {lvl}"
+                    for t, kind, w, _, _, lvl in s.purchases if t0 <= t < x["t"] and (kind == "die" or w == "Luck")]
+            rows.append([f"{t0 / 60:.0f} to {x['t'] / 60:.0f} min", f"{self.gd.world(x['world'])['Name']}, to wave {x['wave'] + 1 if x['wave'] < 100 else 100}",
+                         ", ".join(buys) or "-", f"x{num(x['luck'])}"])
+            t0 = x["t"]
+        self.p("The model's average player, run by run (dice and Luck upgrades only):")
+        self.table(["When", "Run", "Buys on the way", "Luck after it"], rows, ["---", "---", "---", "--:"])
 
     def free_rebirths(self):
         """The daily streak's Day-7 free rebirth (+1 rebirth, nothing reset: ProgressionService:FreeRebirth): how much
@@ -431,10 +487,11 @@ class Report:
             boss_txt = f" and {boss[0][1]:.0%} on the wave-{boss[0][0]} boss" if boss else ""
             self.p("Monster health = the data's health x the world's **HealthMult** x **growth**^(wave - 1) (all the "
                    f"existing multipliers stay). **Grasslands' first {up} waves are set by how hard they are for a new "
-                   "player** (`Early` in `targets.json`; your 'make waves 1-25 harder now' of 2026-12-18): a fresh "
-                   f"profile (the die its starting Coins buy, 3 turrets) uses about {l1:.0%} of its turrets' damage "
-                   f"on wave {w1}, {l2:.0%} on wave {w2}{boss_txt}. Until then Grasslands kept its 2026-12-15 numbers, "
-                   "where the same player used 13%, 20% and 43%. That gives Grasslands health "
+                   "player** (`Early` in `targets.json`; fitted again to the Wooden start, 2027-01-01): a fresh "
+                   f"profile (the Wooden die, 3 turrets, buying in the breaks) uses about {l1:.0%} of its turrets' damage "
+                   f"on wave {w1}, {l2:.0%} on wave {w2}{boss_txt}. These shares look lower than the 30%, 60% and 65% "
+                   "of the Iron start because this player buys in the breaks; the real dice in section 1 show that the "
+                   "first run ends about where it did. That gives Grasslands health "
                    f"x{S_new[1]['HealthMult']:.3g} and {g1:.1f}% more a wave. **From wave {up + 1} its monsters grow "
                    f"{gl:.1f}% a wave** (`Waves.LateGrowthFrom`, `LateGrowthPerWave`), so a player without a rebirth "
                    f"gets stuck around wave {wall} and needs the first rebirth (wave 50) to clear it. One Divine or "
@@ -480,10 +537,10 @@ class Report:
         rows = []
         for k in range(1, 9):
             w = self.gd.world(k)
-            W = w["Waves"]
+            W = self.gd_now.world(k)["Waves"]
             n = S_new[k]
             from model import Threat
-            th_old, th_new = Threat(self.gd, k, S_old[k]), Threat(self.gd, k, n)
+            th_old, th_new = Threat(self.gd_now, k, S_old[k]), Threat(self.gd, k, n)
             sb = self.step_back(th_new, Threat(self.gd, k - 1, S_new[k - 1])) if k > 1 else ""
             late = (f", from wave {n['LateFrom'] + 1}: {n['LateGrowth']:.3f}" if n.get("LateFrom") and n.get("LateGrowth")
                     else "")
@@ -684,9 +741,10 @@ class Report:
                "necessary: without one, your Luck stops growing and the monsters keep getting stronger. Prices "
                "climb inside a group so each rebirth comes at its target hour.")
         rows = []
+        now = {d["Id"]: d["Price"] for d in self.gd_now.dice}
         for d in self.gd.dice:
             rows.append([d["Name"] if "Name" in d else d["Id"], num(d["Luck"]), self.knobs["DiceRebirths"][d["Id"]],
-                         num(d["Price"]), num(self.knobs["DicePrices"][d["Id"]])])
+                         num(now.get(d["Id"], d["Price"])), num(self.knobs["DicePrices"][d["Id"]])])
         self.table(["Die", "Luck", "Rebirths needed", "Price now", "Price tuned"], rows)
         self.post_game()
 
@@ -867,7 +925,7 @@ class Report:
             luck = sim.luck(prof)
             rolls = 3000.0
             hp = self.best_structure(k, luck, rolls)
-            th_now, th_new = Threat(self.gd, k), Threat(self.gd, k, S[k])
+            th_now, th_new = Threat(self.gd_now, k), Threat(self.gd, k, S[k])
             W = self.gd.world(k)["Waves"]
             ros = th_now.roster(wave)
             raw = sum(e["Damage"] * f for e, f in ros) * W["DamageGrowthPerWave"] ** (wave - 1) * gc["EnemyDamageMult"] * H["DamageMult"]
@@ -891,7 +949,102 @@ class Report:
         self.table(["Player at their wall", "Where", "Best wall or room (health)", "Hit now", "10 attackers break it in",
                     "Hit tuned", "10 attackers, tuned"], rows,
                    ["---", "---", "--:", "--:", "--:", "--:", "--:"])
-        self.p(f"`Combat.StructureDamageMult` = {self.struct_mult:g} puts the middle of that column at about 25 s.")
+        self.p(f"`Combat.StructureDamageMult` = {self.struct_mult:g} puts the middle of that column at about 25 s."
+               + (" With castles on, walls and rooms from the bag aren't placed any more; the number still sets how long rings, "
+                  "bells, fences, arches and barracks last." if self.castle else ""))
+        if self.castle:
+            self.section_castle()
+        if self.gd.gc.get("Combos"):
+            self.section_combos()
+
+    def with_castle(self, use, learned=False):
+        """The tuned game for somebody who gets `use` of what a castle does (0 = never builds one, 1 = as measured); learned: from
+        wave 1 of Grasslands on."""
+        cal = copy.deepcopy(self.cal)
+        cal["Castle"]["Use"] = use
+        if learned:
+            cal["Castle"]["Learn"]["From"] = 1.0
+        return lambda policy: Sim(self.gd, cal, policy, scales=self.scales(), knobs=self.sim_knobs(), defence=self.defence)
+
+    def section_castle(self):
+        """What the castle does (GameConfig.Castle), and how much a wall takes (Castle.Tough.Base)."""
+        C, cal = self.gd.gc["Castle"], self.cal["Castle"]
+        clock = self.gd.gc["Run"]["WaveClock"]
+        self.p("**Your castle.** Monsters go round it and in, or have to break through a part, and it is whole again after every "
+               "wave. Measured with the game's own wave, monster, power and castle code (`castle_wave.luau`): somebody inside a "
+               "castle of their best structure lives until the wave clock runs out. So a castle doesn't add damage, it buys the "
+               f"whole clock: about {clock['Seconds'] - cal['Late']} s of your turrets' full fire a wave (the last wave "
+               f"{clock['LastWaveSeconds'] - cal['Late']} s) instead of the spawn time and about 24 s more, and a boss is under "
+               f"fire for about {cal['Boss']} s instead of 27 s. The monsters below are fitted to somebody who builds one "
+               f"(in Grasslands bit by bit: {cal['Learn']['From']:.0%} of it on wave 1, all of it from wave {cal['Learn']['Full']}).")
+        rows = []
+        for name, make in (("Castle as the model builds it", self.tuned), ("A whole castle from wave 1", self.with_castle(1, True)),
+                           ("Never builds", self.with_castle(0))):
+            s = make(Policy())
+            p = s.new_profile(coins=self.targets.get("StartCoins", 300))
+            s.shop_permanent(p)
+            trace = []
+            s.play_run(p, 1, 1, 0.0, trace=trace, bosses=True, keep_going=True, upto=60)
+            load = {t["wave"]: t["load"] for t in trace}
+            lost = next((t["wave"] for t in trace if t["load"] > 1), None)
+            s2, _, times, _ = self.journey(make, self.last_hours * 2, branch_factor=0)
+            rows.append([name] + [f"{load[w]:.0%}" for w in (1, 10, 24)] + [f"wave {lost}" if lost else "after wave 60",
+                        ", ".join(f"{t:.1f}" for t in times[:5]) or "none"])
+        self.table(["Grasslands, a new player", "Load wave 1", "Wave 10 (boss)", "Wave 24", "First run ends at", "Rebirths (h)"], rows)
+        got = load_json(os.path.join(HERE, "measured", "castle_waves.json"))
+        names = {"ring": "Ring of walls and a gate", "keep": "Compact keep, three storeys", "line": "Long walls with one tower",
+                 "sprawl": "Thrown together (random)"}
+        waves = sorted({(r["World"], r["Wave"]) for r in got["Waves"]}, key=lambda x: (self.gd_order(x[0]), x[1]))
+        by = {(r["World"], r["Wave"], r["Layout"]): r for r in got["Waves"]}
+        rows, all_ = [], {k: [] for k in names}
+        for w in waves:
+            vals = {k: by[(*w, k)]["Need"] for k in names if (*w, k) in by}
+            mid = statistics.mean(vals.values())
+            for k, v in vals.items():
+                all_[k].append(mid / v)
+            rows.append([f"{w[0]} {w[1]}"] + [f"{mid / vals[k]:.2f}" if k in vals else "-" for k in names])
+        rows.append(["**On average**"] + [f"**{statistics.mean(v):.2f}**" for v in all_.values()])
+        self.p("**Shape is taste.** The same waves, parts and toughness, four ways to build; 1 = the middle of the four, 1.10 = holds "
+               "with a tenth less damage (one run each, so one wave says little by itself, about 0.1 is luck):")
+        self.table(["Wave"] + list(names.values()), rows)
+        self.p("What does count is something to get into: a room, a gate or a tower. The same long walls without one lose to "
+               "archers and flyers when two sides are open (they need about 40% more damage on wave 49).")
+        want = load_json(TARGETS_JSON)["WallHits"]
+        waves = castle.frontier(self.tuned(Policy(max_hours=self.last_hours * 1.2, max_rebirths=5)), mult=self.struct_mult)
+        hits = sorted(w["Hits"] for w in waves)
+        T = C["Tough"]
+        mid = hits[len(hits) // 2]
+        base = float(f"{T['Base'] * want / mid:.2g}")
+        self.castle_base, self.castle_start = base, float(f"{base * 1.5:.2g}")
+        k = base / T["Base"]
+        some = []
+        for w in waves:
+            if not some or (w["Rebirths"], w["World"]) != (some[-1]["Rebirths"], some[-1]["World"]):
+                some.append(w)
+        rows = [[f"{hours(w['T']):.1f} h, {reb(w['Rebirths'])}", where((w["World"] - 1) * 100 + w["Wave"]), num(w["Tough"] * k), f"{w['Hits'] * k:,.0f}",
+                 f"{w['Unlucky'] * k / w['Hit']:,.0f}", f"{w['BossHits'] * k:,.0f}" if w["BossHits"] else "-"] for w in some]
+        self.p(f"**A wall takes about as many hits all game** if you go on rolling better structures: `Castle.Tough.Base` {base:g} puts the "
+               f"middle at {want:,} hits of a regular monster (four in five waves {hits[len(hits) // 10] * k:,.0f} to "
+               f"{hits[-1 - len(hits) // 10] * k:,.0f}); then the first part falls 25 to 45 s after the first hit. On old structures it "
+               "falls much sooner. The waves the reference player only just holds, the first for each world and rebirth:")
+        self.table(["When", "Where", "Wall's toughness", "Hits it takes", "One in ten players", "Hits of the boss"], rows,
+                   ["---", "---", "--:", "--:", "--:", "--:"])
+
+    def section_combos(self):
+        waves = combos.journey(self.tuned(Policy(max_hours=self.last_hours * 1.2, max_rebirths=5)))
+        self.combos = waves
+        self.p("**Combos** (`combos.py`). A turret whose coat is there does up to 1.3x as much, 1.6x with two combos (the purse). "
+               "Played for the waves the reference player only just holds: many players' rolls, their strongest turrets placed "
+               "(*by chance*), and the best team they could make of the same bag (*planned*); how much stronger the whole defence is:")
+        rows = [[cap, n, f"x{v['Chance'][0]:.2f}", f"x{v['Plan'][0]:.2f}", f"x{v['Plan'][2]:.2f}", f"{v['Works'][0]:.0%}", f"{v['Could'][0]:.0%}"]
+                for cap, n, v in combos.by_turrets(waves)]
+        self.table(["Turrets", "Waves", "By chance", "Planned", "Planned, best wave", "Have one working by chance", "Could have one"], rows)
+        mean = statistics.mean(w["Chance"] for w in waves)
+        self.p(f"By chance it is x{mean:.2f}: too little to fit monsters to, so they aren't, and nobody is punished for not using combos. "
+               "Planning is worth more turret damage on top, and less than a rebirth: no wall moves by more than a few waves.")
+
+    def gd_order(self, world_id):
+        return next(w["Order"] for w in self.gd.worlds if w["Id"] == world_id)
 
     # --- 6. item ladder -----------------------------------------------------------------------------------------------
     def section_items(self):
@@ -1119,42 +1272,35 @@ class Report:
             v = self.early[1]
             up = int(v["UpTo"])
             loads = sorted((int(w), float(x)) for w, x in v["Load"].items())
-            ends = self.first_run_ends()
-            by_day = ("the same as by day" if ends[1] == ends[0] else f"by day it ends at {at(ends[1])}")
-            fl_txt = (f" A new player starts with the Iron die (your 'sure', 2026-12-18) and spends the 300 starting "
-                      f"Coins on upgrades; the model's first run then ends at {at(ends[0])} (counting the nights by "
-                      f"their share of the day: {by_day}; in a run where every wave falls at night, at "
-                      f"{at(ends[2])})." if ends[0] else "")
-            out.append(f"- **Grasslands' first {up} waves are harder** (your 'make waves 1-25 harder now', 2026-12-18): "
-                       f"a new player's turrets use about {loads[0][1]:.0%} of their damage on wave {loads[0][0]} and "
-                       f"{loads[-1][1]:.0%} on wave {loads[-1][0]} (13% and 20% before), so the first bosses are a real "
-                       f"test.{fl_txt} From wave {up + 1} monsters grow {(S1['LateGrowth'] - 1) * 100:.1f}% a wave, so "
-                       f"a player who never rebirths still gets stuck around wave {self.targets['Walls'][0]}. One Divine "
-                       "or rarer turret alone still clears every Grasslands wave (section 2).\n")
+            bl = sorted((int(w), float(x)) for w, x in (v.get("BossLoad") or {}).items())
+            F = self.first
+            new, old = F[("Now", "shops")], F.get(("Before", "shops"))
+            new2, old2 = F[("Now", "waits")], F.get(("Before", "waits"))
+            die = self.gd.dice[self.gd.start_die]
+            was = lambda x, k, f: f" ({format(x[k], f)} before)" if x else ""  # noqa: E731
+            out.append(f"- **A new player starts on the {die['Name']} die** (your 'i thinik u just gotta decrease their starting luck "
+                       f"buddy', 2027-01-01): x{die['Luck']:g} Luck, so the Common turrets come up: {new['free']:.1f} of the "
+                       f"{len(new['fr'].commons)}{was(old, 'free', '.1f')} in the 20 free rolls and {new['ever']:.1f}{was(old, 'ever', '.1f')} by "
+                       "the end of the first run. Stone (500 Coins) and Iron (1,500) are the first things to save for.\n")
+            out.append(f"- **Grasslands' first {up} waves are fitted to that player**, about as hard as before: with real dice a first run "
+                       f"ends at wave {new['mean']:.0f} on average{was(old, 'mean', '.0f')} for one who buys in the breaks and at wave "
+                       f"{new2['mean']:.0f}{was(old2, 'mean', '.0f')} for one who buys only after the run; {new['ten']:.0%}{was(old, 'ten', '.0%')} "
+                       f"and {new2['ten']:.0%}{was(old2, 'ten', '.0%')} of them lose at the wave-10 boss. On average luck the first one's "
+                       f"turrets use {loads[0][1]:.0%} of their damage on wave {loads[0][0]}, {loads[-1][1]:.0%} on wave {loads[-1][0]}"
+                       + (f" and {bl[0][1]:.0%} on the wave-{bl[0][0]} boss" if bl else "") + f". From wave {up + 1} monsters grow "
+                       f"{(S1['LateGrowth'] - 1) * 100:.1f}% a wave, so a player who never rebirths still gets stuck around wave "
+                       f"{self.targets['Walls'][0]}. One Divine or rarer turret alone still clears every Grasslands wave (section 2).\n")
         dn = ((self.gd.world(1).get("Mechanics") or {}).get("DayNight")) or {}
         if dn.get("NightEnemyHealthMult", 1) != 1:
-            sp = night_spread.spread(self.tuned(Policy()), self.targets.get("StartCoins", 300))
-
-            def ends_txt(c):
-                top, acc = [], 0
-                for w, n in c.most_common():
-                    top.append((w, n))
-                    acc += n
-                    if acc >= 0.9 * sp["runs"]:
-                        break
-                parts = [f"{at(w + 1 if w < 100 else None)} in {100 * n / sp['runs']:.0f}%" for w, n in sorted(top)]
-                return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1]
-            mid = sp["fixed"][1]
+            share = self.tuned(Policy()).daynight[1][2]
+            ends = self.first_run_ends()
             out.append(f"- **Grasslands nights are in the model** (2026-12-18): at night monsters spawn "
                        f"{dn['NightEnemyHealthMult']:g}x tougher and walk {dn.get('NightEnemySpeedMult', 1):g}x faster, "
-                       f"for {dn['NightFraction']:.0%} of each {dn['CycleSeconds'] / 60:g}-minute day. When a wave falls "
-                       "in a night depends on how long the waves take and when START is pressed, so the model counts "
-                       f"the night on every wave by its share of the day ({sp['share']:.0%}). A run doesn't average: a "
-                       "boss spawns at its wave's start, in the day or at night. Played through "
-                       f"{sp['runs']:,} random clocks (`night_spread.py`), a new player's first run ends at "
-                       f"{ends_txt(sp['start'])} of runs when START is pressed by hand, and at {ends_txt(sp['auto'])} "
-                       f"with AUTO WAVE on; the model's share says {at(mid + 1 if mid < 100 else None)}. One Divine or "
-                       "rarer turret alone is still checked at full night (section 2).\n")
+                       f"for {dn['NightFraction']:.0%} of each {dn['CycleSeconds'] / 60:g}-minute day. The model counts the night on "
+                       f"every wave by its share of the day ({share:.0%}): with average luck a new player who buys in the breaks then "
+                       f"first loses at {at(ends[0])} (by day at {at(ends[1])}, with every wave at night at {at(ends[2])}). The real "
+                       "dice above (section 1) play random clocks. One Divine or rarer turret alone is still checked at full night "
+                       "(section 2).\n")
         if self.gd.gc["Placement"]["Limits"].get("WaveStep"):
             out.append("- **A turret and a structure slot every 25 waves** (your ask of 2026-12-18): the model fights "
                        "waves 26–50 with one more turret, 51–75 with two and 76–100 with three, on top of what rebirths "
@@ -1176,6 +1322,11 @@ class Report:
             out.append(f"- **The {len(self.acts)} new turrets** ('replace all previous turrets with these ideas', 2026-12-31) are "
                        "what the reference player rolls and places, each counted with what it was measured to do with its DPS "
                        "(end of section 2).\n")
+        if self.castle:
+            out.append("- **Castles are counted** (`Castle.On`): one who builds has the whole wave clock for a wave, so monsters are "
+                       "tougher than without; which shape one builds hardly matters (section 5, *Your castle*).\n")
+        if getattr(self, "combos", None):
+            out.append("- **Combos are a bonus:** monsters aren't tougher for them (section 5, *Combos*).\n")
         out.append("- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new "
                    "prices; every world " + ("after Grasslands " if 1 in self.pinned else "") + "gets a monster "
                    "strength (HealthMult, growth a wave, boss health); monsters "
@@ -1191,11 +1342,9 @@ class Report:
             out.append("- **To decide:** if you'd rather have the first wall in Grasslands after all (then one Legendary "
                        "turret alone needs minutes to hours for late Grasslands).\n")
         if 1 in self.early:
-            out.append("- **Still a guess until you've played it:** the Studio bot (the free Wooden die, no upgrades) "
-                       "died at waves 22 to 31 on the old, easier numbers, sooner than the model said. A fresh profile "
-                       "starts on Iron now, as the model's does, but a real first run may still end sooner than the "
-                       "model's. Play it with the admin MONSTERS HEALTH slider and tell the terminal what felt "
-                       "right.\n")
+            out.append("- **Still a guess until you've played it:** the model keeps every turret alive and never counts your own "
+                       "health, so a real first run may end sooner than the model's. Play it with the admin MONSTERS HEALTH slider "
+                       "and tell the terminal what felt right.\n")
         if 1 in self.keep:
             best = self.tuned_meta["history"][self.tuned_meta["best_round"] - 1]
             fl = best.get("first_loss")
@@ -1213,7 +1362,7 @@ class Report:
         self.h(1, "Balance report")
         self.p("Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/out/tuned.json` "
                "(targets: `tools/balance/targets.json`). How the model works: `MODEL.md`. *Now* is the game data "
-               + ("before the change these numbers are for: the old turrets and the monsters fitted to them" if self.now_path else
+               + ("before the change these numbers are for: the Iron start and the monsters fitted to it" if self.now_path else
                   "in `tools/balance/out/data.json` (dumped from `src/`)") + ", *tuned* the proposal.")
         at = len(self.md)
         self.section_journey()
@@ -1230,6 +1379,7 @@ class Report:
         extra = {"StructureDamageMult": getattr(self, "struct_mult", None), "RollSpeedCosts": getattr(self, "rs_new", None),
                  "FinalBossDamageTakenMult": getattr(self, "final_mult", None), "FinalBossHits": self.final_hits,
                  "CoopPresetLuck": getattr(self, "coop_new", None),
+                 "CastleToughBase": getattr(self, "castle_base", None), "CastleToughStart": getattr(self, "castle_start", None),
                  "Gaps": [(k, a.id, b.id, r) for k, a, b, r in getattr(self, "gaps", [])]}
         with open(os.path.join(HERE, "out", "report_extra.json"), "w", encoding="utf-8") as f:
             json.dump(extra, f, indent=1)

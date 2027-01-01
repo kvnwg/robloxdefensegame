@@ -1,7 +1,7 @@
 {
  "StructureDamageMult": 0.032,
  "RollSpeedCosts": [
-  30.0,
+  80.0,
   300.0,
   2000.0,
   12000.0,
@@ -14,11 +14,13 @@
   "Grasslands": 250000,
   "Desert": 600000000,
   "Snow": 1000000000000,
-  "Swamp": 15000000000000.0,
+  "Swamp": 15000000000000,
   "Volcano": 400000000000000,
   "OceanIslands": 6000000000000000,
   "HauntedForest": 3000000000000000000,
   "SkyRealm": 7.5e+19
  },
+ "CastleToughBase": null,
+ "CastleToughStart": null,
  "Gaps": []
 }

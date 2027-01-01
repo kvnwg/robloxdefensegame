@@ -11,7 +11,7 @@ local R = { rbx = rbx, DT = 1 / 20 }
 -- o = { Seed, Wave (the last wave cleared: the run opens in the break after it), Continue = true, Save = a profile (kept
 --   between two worlds: { Checkpoints, GambleReadyAt, ... }), Spawns = { [name] = Vector3 } (else one, 240 studs north),
 --   Count = monsters a wave is cut down to (default 4), Before = function(W) changes the data before the run starts,
---   NoStart = true }
+--   NoStart = true, Powers = true: monster powers and elites as in the game (else none) }
 function R.Run(o)
 	o = o or {}
 	local W = H.World({ Wave = 0, Seed = o.Seed, Player = V3(0, 3, 40) })
@@ -132,8 +132,8 @@ function R.Run(o)
 	W.Bag = bag
 	W.Stub("RunPlayerService", { Get = function() return bag end, ResetAll = function() table.clear(bag.Inventory) end, Sync = function() end,
 		AddItem = function(_, _, e) table.insert(bag.Inventory, e) return e end, WaveCleared = function(_, n) log("WaveCleared", n) end })
-	W.Stub("MonsterPowers", { PickElite = function() return nil end, MakeElite = function(_, e) return e end, Reset = function() end, SetStats = function() end,
-		Log = function() end, Count = function() return 0 end, Bigger = function(e) return e end })
+	if not o.Powers then W.Stub("MonsterPowers", { PickElite = function() return nil end, MakeElite = function(_, e) return e end, Reset = function() end, SetStats = function() end,
+		Log = function() end, Count = function() return 0 end, Bigger = function(e) return e end }) end
 	W.Stub("ManningService", { Dismount = function(_, _, why) log("Dismount", why) end })
 	W.Revives = 0
 	W.Stub("MonetizationService", { ConsumeRevive = function()
