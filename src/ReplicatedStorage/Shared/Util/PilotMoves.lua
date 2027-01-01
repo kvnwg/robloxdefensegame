@@ -416,6 +416,19 @@ function PilotMoves.Dive(s, low: boolean, size: number, dt: number, W): number
 	return far + (near - far) * s.Low
 end
 
+-- A swipe: the point x, z went W.Far studs or more within W.In seconds. s = { } keeps where it was. Returns where it began and which way it went; then
+-- the next one begins from here.
+function PilotMoves.Swipe(s, x: number, z: number, now: number, W, sure: number?): (number?, number?, number?, number?)
+	table.insert(s, { now, x, z })
+	while #s > 1 and now - s[1][1] > W.In do table.remove(s, 1) end
+	local a = s[1]
+	local dx, dz = x - a[2], z - a[3]
+	local far = math.sqrt(dx * dx + dz * dz)
+	if far < W.Far * (sure or 1) then return nil end
+	table.clear(s)
+	return a[2], a[3], dx / far, dz / far
+end
+
 -- The long hand of a clock as big as a field: s = { A = where it is, V, To = where your hand wants it, Zero } in degrees, clockwise, round after round. It is
 -- heavy, and never farther behind your hand than W.Ahead: W.Speed degrees a second at most, back W.Back. What lies between Zero and it is time that can be
 -- turned back, one round at most; at Zero it stands still (your hand pulls in vain, W.Strain degrees).

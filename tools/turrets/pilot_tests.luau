@@ -2126,6 +2126,136 @@ if table.find(WAYS, "RewindClock") then
 	clean(W, "clock")
 end
 
+if table.find(WAYS, "WeatherJar") then
+	print("three weathers, one button")
+	local W = world("WeatherJar")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- a swipe is quick and goes far
+	local function swipe(studs, seconds)
+		local s, x, dx, dz = {}, nil, nil, nil
+		for i = 0, 30 do
+			local u = math.min(i / 30 / seconds, 1) * studs
+			x, _, dx, dz = M.Swipe(s, u * 0.6, u * -0.8, i / 30, P.Swipe)
+			if x then return true, dx, dz end
+		end
+		return false
+	end
+	local yes, dx, dz = swipe(P.Swipe.Far + 3, 0.15)
+	ok(yes and math.abs(dx - 0.6) < 1e-6 and math.abs(dz + 0.8) < 1e-6, "a swipe, and which way")
+	ok(not swipe(P.Swipe.Far - 3, 0.15) and not swipe(P.Swipe.Far * 2, 0.8), "a small one or a slow one isn't")
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	mount(W, t)
+	steps(W, 0.2)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function count(name) local n = 0 for _, e in ipairs(got) do if e[1] == name then n += 1 end end return n end
+	local move, moved = W.Enemy.Move, {}
+	function W.Enemy:Move(m, to, ...)
+		local from = m.Ground or m.Position
+		local studs, secs = move(self, m, to, ...)
+		if studs > 0 then moved[m] = (moved[m] or 0) + studs moved.Worst = math.min(moved.Worst or 0, math.sqrt(to.X ^ 2 + to.Z ^ 2) - math.sqrt(from.X ^ 2 + from.Z ^ 2)) end -- (the castle is at 0, 0)
+		return studs, secs
+	end
+	local n, p, x, z = 0, W.Pilots:Of(W.Player), 0, -40
+	local function hand(tx, tz, seconds)
+		local k = math.max(math.floor(seconds / DT + 0.5), 1)
+		local fx, fz = x, z
+		for i = 1, k do
+			x, z = fx + (tx - fx) * i / k, fz + (tz - fz) * i / k
+			n += 1
+			send(W, "ManPilot", W.Player, n, x, z)
+			W.Step(DT)
+		end
+	end
+	local function button(down, held)
+		n += 1
+		send(W, "ManButton", W.Player, down, n, x, z, held)
+	end
+	local mobs = {}
+	for i = 1, 20 do mobs[i] = W.Spawn({ Health = 1e15, Speed = 0.001, At = V3(i % 5 * 3 - 6, 0, -36 - i // 5 * 3) }) end
+	local boss = W.Spawn({ Health = 1e18, Speed = 0.001, Size = 4, Boss = true, At = V3(8, 0, -42) })
+	local function lost() local sum = 0 for _, m in ipairs(mobs) do sum += 1e15 - m.Health end return sum + 1e18 - boss.Health end
+	hand(1, -40, 0.3)
+	hand(0, -42, 1)
+	local F = act.Sky
+	ok(F ~= nil and lost() > 0 and #F.Wet == 0 and F.Water == 1, "it hangs over them and drizzles, and nothing is missing from it")
+	button(true)
+	hand(1, -41, 1.2)
+	ok(F.Pours, "held: hail")
+	ok(#F.Wet >= 1 and F.Water < 0.65 and F.Water > 0.4 and F.Saved > 0, "a puddle under it, the cloud is thinner (%.2f), and something is put by (%.1f s)", F.Water, F.Saved)
+	hand(0, -42, 2)
+	ok(F.Water == 0 and not F.Pours, "and then it has rained out")
+	button(false, 3.2)
+	ok(count("Zap") == 0, "letting go of that is no tap")
+	local soaked = 0
+	for _, m in ipairs(mobs) do if (m.SoakUntil or 0) > W.Clock() then soaked += 1 end end
+	ok(soaked == 0, "its own puddles don't count as wet: the lightning isn't paid twice")
+	-- a tap beside the crowd, in reach of the puddle: everybody in it
+	hand(0, -42, 0.2)
+	local before, skill = lost(), p.Skill
+	button(true)
+	hand(0, -42, 0.08)
+	button(false, 0.08)
+	steps(W, DT * 2)
+	local zapped
+	for _, e in ipairs(got) do if e[1] == "Zap" then zapped = e end end
+	ok(zapped and #zapped[3] >= 1 and zapped[5] >= 12 and lost() > before and F.Saved < 0.5 and p.Skill > skill, "a tap: lightning through the puddle (%d hit), with all that was put by", zapped and zapped[5] or 0)
+	ok(#F.Wet == 0, "and the puddle has gone up in steam")
+	-- wind: away from the castle
+	hand(0, -28, 0.5)
+	table.clear(moved)
+	hand(3, -60, 0.15)
+	hand(3, -60, 0.1)
+	local pushed = 0
+	for _, m in ipairs(mobs) do if moved[m] then pushed += 1 end end
+	ok(count("Gust") == 1 and pushed >= 12 and not moved[boss] and F.Water > 0.95, "a swipe: it blows them away (%d of 20, never the boss), and the cloud is full again", pushed)
+	local far = 0
+	for m, studs in pairs(moved) do if m ~= "Worst" then far = math.max(far, studs) end end
+	ok(far <= P.Gust.Push + 0.5, "%.1f studs, and it has to go by their grit", far)
+	hand(0, -28, 0.15)
+	hand(0, -28, 0.1)
+	ok(count("Gust") == 1, "no wind out of a full cloud: move as quickly as you like")
+	-- towards the castle: nobody comes any closer
+	steps(W, 2)
+	button(true)
+	hand(0, -50, 1.4)
+	button(false, 1.4)
+	hand(0, -66, 0.6)
+	table.clear(moved)
+	hand(4, -30, 0.15)
+	hand(4, -30, 0.1)
+	ok(count("Gust") == 2 and (moved.Worst or 0) >= -0.3, "a swipe home: wind, but nobody is blown towards the castle (%.1f)", moved.Worst or 0)
+	-- a lightning strike at nothing: no harm done
+	hand(50, -30, 1.2)
+	local saved = F.Saved
+	button(true)
+	hand(50, -30, 0.06)
+	button(false, 0.06)
+	steps(W, DT * 2)
+	ok(count("Zap") == 2 and F.Saved >= saved, "lightning at nobody: what was put by stays")
+	-- a hand gone wild: what its DPS is worth, and no more pushing than their grit allows
+	local from = W.Clock()
+	before = lost()
+	table.clear(moved)
+	for i = 1, 500 do
+		if i % 3 == 0 then button(i % 6 == 0, math.random() * 0.3) end
+		hand((math.random() - 0.5) * 30, -20 - math.random() * 50, DT)
+	end
+	local most, secs = 0, W.Clock() - from
+	for m, studs in pairs(moved) do if m ~= "Worst" then most = math.max(most, studs) end end
+	local dps = act.Dps * (P.Crowd or 1)
+	ok(lost() - before <= dps * (secs + act.A.Bank + 1), "a hand gone wild gets what its DPS is worth, no more (%.2f)", (lost() - before) / (dps * secs))
+	ok(most <= 36 + 2 * secs + 1, "and what their grit allows (%.0f studs in %.0f s)", most, secs)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Sky == nil and count("Dry") == 1, "off it: the puddles dry up, and it goes by itself again")
+	W.Enemy.Move = move
+	clean(W, "weather")
+end
+
 if table.find(WAYS, "HauntedOrgan") then
 	print("the lane is a keyboard")
 	local W = world("HauntedOrgan")

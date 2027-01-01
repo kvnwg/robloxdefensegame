@@ -579,6 +579,7 @@ Films as above. Before they were built, each was compared with the ways that are
 | Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.50 | 1.99 / 1.93 / 1.94 | 2.13 / 2.03 / 2.06 |
 | Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
 | Rewind Clock | 1.2 | 1.50 / 1.46 / 1.46 | 1.79 / 1.82 / 1.89 | 2.05 / 2.03 / 2.04 |
+| Weather Jar | 1.02 | 1.54 / 1.49 / 1.50 | 1.86 / 1.90 / 1.91 | 2.00 / 2.00 / 1.98 |
 
 ## Haunted Organ: the lane is its keyboard
 Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
@@ -651,3 +652,21 @@ Wait too long and the front ones have stepped off the dial at the castle: TOO LA
 - **Found on the way:** the films never showed a colour that went back to what it was at first (`preview.js`), nor a part that became neon later. Both right now: in older films
   something may look lit that wasn't.
 - Films with good hands; the others' view with `CAM="40,26,-66" LOOK="-2,3,-28,52"`.
+
+## Weather Jar: a cloud with three tempers
+Your pointer is a cloud with a face. It always drizzles a little on whoever stands under it. Hold: it grins and hail pours out of it, melts into a puddle, and the cloud
+gets thinner and thinner until it squeezes its eyes shut. A tap: it turns purple, and its lightning runs on through the puddle and everybody in it, KABOOM! x20. A
+swipe: it blows up its cheeks and blows them the way you swiped, back out into the water, WHOOOSH!, and has breathed in again: fat and ready. Hail, lightning, wind.
+- **Not like the others:** three gestures on one thing, each of them good for the next one. The coop's eggs lie in a line you drew and the next press blows them up; here
+  nothing goes off by itself or lies in wait, the water only makes the one bolt bigger, and the cloud has to be filled again by hand.
+- **Not paid twice:** the puddles are the pilot's own and don't count as "wet" for the other turrets. Half of what hail and drizzle earn waits for the lightning;
+  at nobody it stays put by. With the combos on, monsters that another turret soaked conduct as they always do, from the combo's own purse.
+- Wind only comes out of a cloud that isn't full: a quick hand with a full one is just a quick hand. It pushes 12 studs (Grit), never towards the castle, never a boss.
+  Snow is left out: it holds them, and a pilot would do nothing else.
+- What counts: how many one bolt gets, and how soon after the last.
+- **Round 1:** the cloud hung over the upper edge of the picture, where nobody saw it, its own umbrella stood in the middle, and the lumps of ice were as big as the monsters. -> A
+  camera beside the jar; for its own pilot the cloud hangs low and is half as big (others see it high up and as wide as the lane); smaller ice.
+- **Round 2:** the lightning was one thin line for a sixth of a second. -> It comes down into every puddle at once, then runs along the ground from one to the next; the
+  puddles flash, rings run out, steam rises. Desktop: a little farther off again, or the jar was cut in half.
+- Films with good hands; the others' view with . (: six moments out of one longer film.)
+- A name trap more:  is how far up you may look (degrees), not a height.

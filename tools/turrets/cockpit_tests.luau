@@ -114,6 +114,7 @@ local LOOK = {
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HauntedOrgan = function(k) return k.Spot end, -- (the key your hands are on)
 	RewindClock = function(k) return k.S.Dial and k.S.Dial.Position end, -- (the middle of its dial)
+	WeatherJar = function(k) return k.S.Cloud and k.S.Cloud.CF and k.S.Cloud.CF.Position end, -- (the cloud)
 	TornadoJar = function(k) return k.Spot end, -- (where the storm stands)
 	DragonEgg = function(k) return k.S.Rider and k.S.Rider.Position end, -- (you, up there)
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,

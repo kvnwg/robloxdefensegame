@@ -1186,6 +1186,70 @@ function Brains.RewindClock(W, obj, how, rng)
 end
 
 -- looks where they are thickest, hands over the eyes, and looks again as soon as somebody there turns round (or a little too early, or too late)
+-- hail over the thickest of them, lightning into the puddle, a swipe away from the castle, and again
+function Brains.WeatherJar(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, mode, at, look, tx, tz = nil, nil, "Pour", 0, 0, nil, nil
+	local ax, az, down = 0, 0, false
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local F, P, list = t.Sky, t.A.Pilot, t:Seen()
+		if not x then x, z = t.Front.X * 36, t.Front.Z * 36 end
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.4)
+			local lead = {}
+			for _, m in ipairs(list) do table.insert(lead, { Position = m.Position }) end
+			local bx, bz = thick(lead, P.Wide)
+			if bx then
+				ax, az = perfect and 0 or 9 * (rng:NextNumber() - 0.5), perfect and 0 or 9 * (rng:NextNumber() - 0.5)
+				tx, tz = bx - t.Foot.X + ax, bz - t.Foot.Z + az
+			end
+		end
+		if tx and not F then x, z, down, mode = tx, tz, false, "Pour" end
+		if not tx or not F then return { X = x, Y = z, Down = false } end
+		local function go(gx, gz, step)
+			local dx, dz = gx - x, gz - z
+			local d = math.sqrt(dx * dx + dz * dz)
+			local k = math.min(step / math.max(d, 1e-3), 1)
+			x, z = x + dx * k, z + dz * k
+			return d <= step
+		end
+		if mode == "Pour" then
+			go(tx, tz, perfect and 2 or 1.2)
+			local near = (F.X - tx) ^ 2 + (F.Z - tz) ^ 2 < 36
+			if down then
+				local n = 0
+				for _, m in ipairs(list) do
+					for _, w in ipairs(F.Wet) do
+						if (m.Position.X - t.Foot.X - w.X) ^ 2 + (m.Position.Z - t.Foot.Z - w.Z) ^ 2 < (P.Puddle.R + 1) ^ 2 then n += 1 break end
+					end
+				end
+				local most = math.min(#list * P.Share, P.Most)
+				if F.Water <= 0.02 or perfect and now - at > 0.9 and n >= most * 0.95 or not perfect and now - at > 1 + rng:NextNumber() * 8 then down, mode, at = false, "Wait", now end
+			elseif near and #list > 0 and F.Water > 0.25 then
+				down, at = true, now
+			end
+		elseif mode == "Wait" then
+			if now - at > (perfect and 0.1 or 0.45) then mode, at, down = "Tap", now, true end
+		elseif mode == "Tap" then
+			if now - at > 0.09 then
+				down, at = false, now
+				mode = F.Water < P.Gust.Under and "Aim" or "Pour"
+			end
+		elseif mode == "Aim" then -- (to the castle's side of them)
+			local d = math.sqrt(tx * tx + tz * tz)
+			local k = math.max(d - 12, 6) / math.max(d, 1)
+			if go(tx * k, tz * k, perfect and 1.5 or 1) and now - at > (perfect and 0.12 or 0.6) then mode, at = "Swipe", now end
+		elseif mode == "Swipe" then
+			local d = math.sqrt(tx * tx + tz * tz)
+			go(tx * (d + 26) / d, tz * (d + 26) / d, 7)
+			if now - at > 0.24 then mode, at = "Pour", now end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Brains.GardenGnomes(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, shut, from, plan = nil, nil, nil, nil, 0
