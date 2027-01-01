@@ -1674,6 +1674,14 @@ Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau
 4. Never a hole or a flicker while something changes, also with the phone emulator and Settings > Performance.
 5. Frame times with 60 parts: at rest, with a third half broken, with 300 monsters. RenderCPUFrameTime and part counts into `STUDIO.md`. How big is the place file after the baking?
 
+### Walls of bone, lava and clockwork (2027-01-01, D39; brief Part 59)
+Look: `docs/design-review/castle/stonework/` (`castles.jpg`, `from-60-studs-phone.jpg`, `look-sheet-phone.jpg`). `Castle.On = true` in the test only.
+1. ADMIN > ITEMS: Dragonbone Barricade, Magma Rampart, Starwheel Hall. LOOK > WALLS: each on a wall, a slanted wall, a gate, a room, both towers, a bridge and stairs; LOOK > TOP shows FANGS, BROKEN ROCK and COG TEETH.
+2. Give a castle of 60 parts one of them (LOOK > EVERYTHING): how long until it is all there, and the frame time meanwhile, on this machine and with the script profiler. Numbers into `STUDIO.md`. These walls aren't baked.
+3. At night: do the cracks glow nicely, or too bright? From 60 studs on a phone: which is which?
+4. Break a few parts in a wave and let the wave end: they crumble and come back in their own stone.
+5. A phone 667 wide: with LOOK open nothing lies on the cards, every card can be hit with a thumb.
+
 ### The castle's LOOK button (2027-01-01, D39)
 Look: `docs/design-review/castle/look-button/*.jpg`. Bake the looks again first (625). For the test only: `Castle.On = true`, back afterwards.
 1. Build screen, choose a room, LOOK: WALLS, TOP, FLAG and THIS ROOM. Tap each of the four walls, the roofs, a colour: it changes at once, the part is outlined white. Note how long a new colour really takes to appear.
