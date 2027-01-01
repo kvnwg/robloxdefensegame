@@ -61,7 +61,7 @@ return {
 		TarKettle = {
 			Name = "Tar Kettle", Role = "Tars monsters before it", Unit = "SIDES TARRED", Shape = "Gate", Theme = "Guard", Coat = "Tarred", Built = true,
 			Color = rgb(255, 128, 36), Light = rgb(255, 170, 90), Pool = rgb(44, 34, 40), -- (its lines are the fire it waits for)
-			Every = 9, Swell = 0.8, Fly = 0.5, Out = 10, Spread = 1, High = 14, Seconds = 6, -- (the kettle rocks, and tips over)
+			Every = 8, Swell = 0.8, Fly = 0.5, Out = 14, Spread = 1, High = 14, Seconds = 7, -- (the kettle rocks, and tips over)
 		},
 	},
 	-- With many of them in one castle they take turns, so that one sees one thing after the other: seconds from one to the next, and the

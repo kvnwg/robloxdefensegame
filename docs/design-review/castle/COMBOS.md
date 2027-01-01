@@ -55,7 +55,7 @@ so nobody has all of them. They are castle parts: they join, open into each othe
 |---|---|---|
 | **Water Spout** | every 6 s its lion heads spit over the ground out to 16 studs: wet | blue-tiled tank on top, a stone lion's head in every outer wall |
 | **Ice House** | every 7 s its doors open and a cold breath rolls out 16 studs: frosted | white ice blocks, low round door, icicles, blue light inside |
-| **Tar Kettle** (sits on a gate or wall) | every 9 s it tips over the edge, 10 studs: tarred | a black kettle on a wooden crane over the battlements, slow bubbles |
+| **Tar Kettle** (sits on a gate or wall) | every 8 s it tips over the edge, 14 studs: tarred | a black kettle on a wooden crane over the battlements, slow bubbles |
 
 The four you asked about, at the **Forge**: *Popcorn Pot*: the kernels are hot already, all pop as they land. *Snowball*: melts on
 the way and bursts as warm water (wet, not frosted), so it is a bad neighbour and you see it dripping. *Fisherman's bucket*:
@@ -77,9 +77,16 @@ your Luck has outgrown it (1 in 35 at Luck 1,000: 4% in 400 rolls). By odds; W =
 | Ice House | Scaffold Deck 400, Crystal Bastion 220M, Dawnward 15T, Blackstar 1.5Qi; W3 two |
 | Tar Kettle | Iron Gate 5K, Dragonbone 200B, Paradox 200Sx; W5, W7 one each |
 
-Worked out from the game's own roll rules, in Grasslands: after the 20 free rolls of a new player (Luck 5) 71% have a Kitchen, 63%
-a Forge, 68% a Windmill, 73% a Water Spout. After 400 rolls (about ten waves) every room has a 47% chance or better at any Luck from
-5 to 100Qi, mostly over 90% (the Observatory from Luck 100M on, about when turrets from the sky come).
+Rolled out with the game's own rules (Luck badges too), in Grasslands, for a new player on the Wooden die (Luck 1, since 2027-01-01):
+
+| After | Kitchen | Windmill | Forge | Water Spout | Ice House | Storm Spire | Tar Kettle |
+|---|---|---|---|---|---|---|---|
+| the 20 free rolls | 81% | 75% | 52% | 24% | 6% | 1% | 1% |
+| 60 rolls | 99% | 99% | 89% | 55% | 17% | 5% | 1% |
+| 400 rolls (about ten waves), still at Luck 1 | 100% | 100% | 100% | 99% | 72% | 27% | 11% |
+| 400 rolls at Luck 5 | 100% | 100% | 100% | 100% | 99% | 80% | 42% |
+
+More Luck brings the last three; the Observatory comes from Luck 100M on, about when turrets from the sky do.
 
 **A rarer one is not stronger, it serves more turrets:** 2 (Common to Rare), 3 (Epic to Mythic), 4 (Divine and up), nearest first;
 for the three coat rooms: that many sides. Two of the same room beside one turret count once. Mutations count for toughness only.
@@ -99,7 +106,7 @@ doesn't do better, and a material with a strength makes everybody build in the s
 
 | Turret | Room | Also goes with | Because |
 |---|---|---|---|
-| **Common:** Wobbly Tube Man | Windmill | Giant Toaster | he is a fan: a slap blows the fire on to the next two |
+| **Common:** Wobbly Tube Man | Windmill | Giant Toaster | he is a fan: a slap blows the fire on to the next two. **With the toaster one of the first combos there are** |
 | Rock Goat | Kitchen | a tall tower *(is there)*; snow | goats eat anything; boulders break ice |
 | Spring Glove | Forge | Giant Toaster | punches a burning one into its friends |
 | Giant Toaster | Storm Spire | Popcorn Pot | it's a metal box with a plug; its fire cooks the corn |
@@ -109,7 +116,7 @@ doesn't do better, and a material with a strength makes everybody build in the s
 | Banana Monkey | Kitchen | Hot Potato | eats; those that slipped lie close together when it goes off |
 | Giant Yo-Yo | Forge | a tall tower *(is there)*; snow | breaks ice on the way out, hits the rest on the way back |
 | Chicken Coop | Kitchen | Giant Toaster | corn; an egg beside a fire goes off |
-| **Rare:** Snowball Roller | Water Spout | Log Roller, Rock Goat | wet ones freeze through, heavy things break them. **The first combo most players find** |
+| **Rare:** Snowball Roller | Water Spout | Log Roller, Rock Goat | wet ones freeze through, heavy things break them |
 | The Fisherman | Kitchen | a tall tower *(is there)*; Snowball Roller | bait; a frosted one shatters where he drops it |
 | Jack-in-the-Box | Storm Spire | Baby Volcano, lightning fence | a spring of steel; they run back through the lava and the line |
 | Paint Popper | Windmill | Hungry Chest, war bell | paint flies on; three of one colour need to stand close |
@@ -154,9 +161,21 @@ doesn't do better, and a material with a strength makes everybody build in the s
 | Instant Replay | Observatory | everything *(is there)* | a camera has a lens; more to film |
 | Boss on a Leash | Kitchen, Storm Spire | snow | a bone; an iron chain |
 
-**The first ten minutes.** A new player has the 20 free rolls and two or three waves. After 60 rolls 93% or more have a Snowball
-Roller, and as many something heavy (logs, Fisherman): white monsters, a log, crash. That needs no room at all. Next come the Kitchen
-with monkey or chickens, and the Forge with logs.
+**The first ten minutes** belong to the Commons. In the 20 free rolls a new player sees 3.2 of the five, after 60 rolls 4.7, and 99% of players
+have at least one combo in the bag before the first wave, 79% one that needs no room:
+
+| The first combos | After 20 rolls | After 60 |
+|---|---|---|
+| **Kitchen** with goat, mousetrap, monkey or chickens | 76% | 99% |
+| **Giant Toaster** with popcorn, chickens or glove: what burns goes off, or is punched into its friends | 67% | 99% |
+| **Windmill** with Tube Man or popcorn | 56% | 97% |
+| **Forge** with logs, goat or glove | 48% | 89% |
+| **Giant Toaster + Tube Man**: he slaps the fire on to the next two | 42% | 89% |
+| **Snowball Roller** with something heavy (logs, goat, mousetrap): white monsters, a boulder, crash | 14% | 38% |
+
+So the toaster is the heart of waves 1 to 10 (it lights, four others set it off), the Kitchen the first room, and ice the thing for the second run.
+Four of the five Commons have a room *and* a partner among what comes up with them; the toaster's room (Storm Spire) comes later, but it is everybody's
+partner. Measured at wave 5 in part 12.
 
 ## 5. How one sees it (no text, no pop-ups, D34)
 
@@ -211,9 +230,20 @@ compares two different fights, with and without, so its number has noise: one ho
 | How it feels | cracks and falling things | everything in front of the gate burns | blue flashes from tower to tower |
 | Weak spot | little at its own feet; few walls to break | anything that flies; a second side opening | nothing works until it has two rooms; few turrets per side |
 
-They can be equal because all have the same top (1.6x). That will be checked, not believed: the three run the same waves in the bench
-with turrets of the same odds, and none may do over 10% more than another. A fourth, "no combos, just pretty", must still hold the
-waves the model gives a normal player.
+They can be equal because all have the same top (1.6x). **Measured** (`tools/turrets/castle_bench.luau`, three hordes each: three rooms and six turrets a castle,
+every turret with the same DPS, against the same horde with and without combos):
+
+| Castle | with / without combos | of its turrets' DPS that comes down, with and without |
+|---|---|---|
+| The High Crag | 1.22 | 1.21 / 0.99 |
+| The Hot Gate | 1.20 | 1.04 / 0.86 |
+| The Storm Yard | 1.12 | 1.16 / 1.03 |
+| Everything at once: one of each of the eight rooms | 1.50 | 1.41 / 0.94 |
+
+The combos of the best of the three are worth 9% more than those of the least (aim: 10 at most). Without a combo the three do 0.86 to 1.03 of their DPS, and that difference is the turrets',
+not the castle's. All eight rooms at once do more, because every turret gets two combos then, but never over 1.6, and they take eight structure slots: a player starts with three, has six from wave
+76 on, and eight with four rebirths. Not measured yet: the three castles with six to eight rooms of their own kind (they should come to the same 1.5), and "no combos, just pretty" against real
+waves (that is the balance model's: `tools/balance/combos.py`).
 
 ## 8. What is thin
 
@@ -226,10 +256,11 @@ waves the model gives a normal player.
   the thing itself glows, so a log, a boulder and a popped corn don't look alike, and corn (all of it bursts as it lands) and snow (melts, bursts as warm
   water) act differently. But a glove, a yo-yo, dice and a steel ball all leave the same thing behind: a monster that burns. My next step for it: what
   a hot thing leaves behind follows `Break`, as the ice does: a log a burning furrow, the moon a ring of fire, a boulder a spot at every bounce.
-- **Four Commons are hardly ever seen.** New players start with the Iron die (Luck 5), and rolls skip whatever is easier than your
-  Luck: after 100 rolls only 1 to 2% of players have seen the Tube Man, the Goat or the Glove; the Toaster 95% at Luck 5, but 2% once
-  the first Luck upgrade is bought. Their combos are real, but not the first ones. That is about the rolling, not this plan.
-- **All strengths are aims,** nothing is measured. Coats on 300 monsters on a phone is the biggest open question.
+- **The Commons are a matter of the first two runs.** New players start on the Wooden die (Luck 1), so they see all five; but rolls skip whatever is
+  easier than your Luck, so with the first Luck upgrade goat, glove and Tube Man get rare (at Luck 2, 150 rolls: 62%, 76%, 39%) and from Luck 15 on
+  hardly one of the five comes up. Their combos are the ones that teach the game; later turrets have to bring the same ideas again (Hot Potato and Disco Ball
+  the fire, Tornado Jar the wind, Junk Cannon the heavy things), and they do.
+- **Measured with a made-up horde** (parts 6, 11 and 12), not in Studio. Coats on 300 monsters on a real phone is the biggest open question.
 - **Left out on purpose:** a Powder Store (its turrets all have a better room; "blows up when it falls" may come back), a Crypt
   (Grave Digger and Instant Replay do it already), a Music Room, anything that pays Coins.
 
@@ -441,9 +472,27 @@ none of the 55 is without a room now.
 | Storm Spire | every 7 s for each turret it serves: 0.8 s the cloud swells, 0.35 s the spark runs down the wire; the turret's next hit (within 5 s) jumps on to 5 monsters it didn't hit, at most 13 studs from one to the next, for 0.8 of what is in the combo purse. A wet one takes it twice |
 | Observatory | every hit comes down a third wider: who stands on the rim gets 0.8 of it. Nobody there: the light gathers in the middle, 0.3 of it once more |
 | Ice House | every 7 s, 16 studs out from each side it uses: frosted for 6 s. No damage |
-| Tar Kettle | every 9 s, 10 studs out: tarred for 6 s. No damage. Tar on one that burns already flares up at once, in the name of whoever lit it |
+| Tar Kettle | every 8 s, 14 studs out: tarred for 7 s. No damage. Tar on one that burns already flares up at once, in the name of whoever lit it |
 
-BENCH
+**Measured** (`combo_bench`, walls 0, 8 and 24, one turret to serve; one horde each, so ± 0.05, those with a * over two or more):
+
+| Room | with one turret |
+|---|---|
+| Storm Spire | Giant Toaster 1.30, Mousetrap 1.27, Jack-in-the-Box 1.27, Junk Cannon 1.27, Human Cannonball 1.28, Disco Ball 1.27, Hungry Chest 1.27, Pinball Cannon 1.31, Wanted Poster 1.29, Genie Lamp 1.28, Ghost Train 1.29, Rewind Clock 1.28, Flying Saucer 1.28, The Cursor 1.26*, Boss on a Leash 1.30; Giant Bathtub 1.46 (two combos: it wets them itself) |
+| Observatory | Genie Lamp 1.29, Shrink Lamp 1.28, Weather Jar 1.30*, Moon Winch 1.31, Flying Saucer 1.30, Star Bear 1.24, Pocket Black Hole 1.30, Playtime 1.30, Instant Replay 1.30 |
+| Ice House | Rock Goat 1.22, Log Roller 1.31, Frog King 1.25, Moon Winch 1.26 |
+| Tar Kettle | Giant Toaster 1.26, Hot Potato 1.25, Disco Ball 1.22, Baby Volcano 1.25, Party Cake 1.24, Dragon Egg 1.28 |
+| Two or three together (1.6 at most) | Storm Spire + Water Spout + Junk Cannon 1.32, Storm Spire + Kitchen + Hungry Chest 1.37, Storm Spire + Forge + Ice House + Ghost Train 1.57, Storm Spire + Kitchen + Ice House + Boss on a Leash 1.50, Observatory + Ice House + Moon Winch 1.57, Observatory + Storm Spire + Ice House + Genie Lamp 1.57, Observatory + Windmill + Water Spout + Weather Jar 1.61 (of its own it got exactly 0.60: the cap), Forge + Tar Kettle + Log Roller 1.36 |
+
+The kettle was the weak one at first (Hot Potato 1.11, Dragon Egg 1.06, Baby Volcano 1.06, Disco Ball 1.02): its pool was smaller than the reach of those fires, and a
+flare was as big as the hit that lit it, which is nothing for a beam that ticks. Now the pool is 14 studs, and a spark is enough (`SetOff.Flare.Least`, 0.3 s of DPS).
+
+**The first combos at wave 5** (what a new player has): Toaster + Tube Man 1.28, + Popcorn Pot 1.31, + Chicken Coop 1.30, + Spring Glove 1.11; Snowball Roller + Rock Goat 1.29,
++ Mousetrap 1.28; Kitchen + Rock Goat 1.15, + Mousetrap 1.18; Windmill + Tube Man 1.19; Forge + Spring Glove 1.19. All five Commons get something out of it.
+
+**A boss** of wave 90 is held, stopped and moved no longer with these rooms than without (60 s in reach, two hordes each): Storm Spire + Hungry Chest 4.9 s (5.0 without), + Disco
+Ball 4.8 (4.7), Storm Spire + Kitchen + Boss on a Leash 4.6 (4.7), Observatory + Flying Saucer 4.2 (4.3), + Pocket Black Hole 4.9 (4.9), Ice House + Frog King 0.9 (0.9),
+Tar Kettle + Water Spout + Two Doors 4.9 (5.0). Nobody moves a boss. Of its Grit one monster lost 37% at most with a fed Boss on a Leash (28% without).
 
 **What one sees.** Storm Spire: a cloud with a face over a copper coil, a sagging copper wire to every turret it serves. The cloud goes black and comes down, flashes
 white, lightning into the coil, three sparks run down the wire, which lights up behind them, the turret crackles until its next hit, and from there crooked yellow
