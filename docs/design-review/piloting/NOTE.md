@@ -35,6 +35,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Chess Master | `chess-desktop.jpg` | `chess-phone.jpg` | `chess-others.jpg` |
 | Playtime | `playtime-desktop.jpg` | `playtime-phone.jpg` | `playtime-others.jpg` |
 | Instant Replay | `instant-replay-desktop.jpg` | `instant-replay-phone.jpg` | `instant-replay-others.jpg` |
+| Boss on a Leash | `leash-desktop.jpg` | `leash-phone.jpg` | `leash-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
@@ -51,6 +52,7 @@ Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for 
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
 Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`, Moon Winch 2.8 3.3 5.5 6.4 7.6 7.9 with `CAM="58,26,-54" LOOK="0,12,-24,54"`, Chess Master 2.5 3.4 5 7 11.5 13.5, Playtime 3.2 5 6.4 6.95 8.1 8.6 (others 3.2 4.2 4.8 6 6.5 8 with `CAM="32,20,48" LOOK="14,26,-60"`),
 Instant Replay 2.9 3.95 6.1 7.5 8.4 8.8 (others 2.9 3.95 6.1 8.9 9.25 9.7 with `CAM="40,28,20" LOOK="0,17,-32,64"`),
+Boss on a Leash with HOW=Perfect 3 4.5 5 6.9 7.35 7.5 (others 3.4 4.5 5 5.4 5.55 7.1 with `CAM="38,18,12" LOOK="2,9,-32,64"`),
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
 Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
@@ -453,6 +455,7 @@ Being on one of these should feel like an event. Films as above. All measured on
 | Chess Master | 1.05 | 1.52 / 1.57 / 1.51 | 1.92 / 2.08 / 2.05 | 2.11 / 2.19 / 2.16 |
 | Playtime | 1.07 | 1.54 / 1.51 / 1.50 | 2.10 / 1.90 / 1.92 | 2.26 / 2.01 / 2.00 |
 | Instant Replay | 1.23 | 1.50 / 1.52 / 1.53 | 1.75 / 2.13 / 2.10 | 1.81 / 2.17 / 2.11 |
+| Boss on a Leash | 1.03 | 1.61 / 1.51 / 1.53 | 2.19 / 1.95 / 1.94 | 2.28 / 2.00 / 1.98 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -618,6 +621,23 @@ out of the past, in blue, pink and gold. Three good takes and it is a wrap: THE,
   big as they were built. Nobody films meanwhile.
 - **Round 3:** sweeping quickly to and fro over the crowd was as good as a calm hand: the time in the picture was added up. -> It has to be in one go. Too fast is BLURRY! now.
 - Hands that do nothing for 3 seconds: the turret films and replays by itself as before.
+
+## Boss on a Leash: fetch!
+The strongest turret there is, and you are a dog with a ball. You are the boss, on your chain: you gallop where your hand points, over everybody in your way. A press throws your ball high
+up to where you point; a ring closes on the place. Be there when it comes down, and you jump, catch it in the air and land on them with all your weight. After every catch you are bigger. The third
+time the sky goes dark, your name comes down on its bone, and you come down as big as you were in your own wave, in three rings.
+- **Near DIRECTION.md, with a game in it:** "You are the boss you beat: walk out there and slam". Walking and slamming alone would have been the Grave Digger (walk, strike) and the Land
+  Whale (pick a place, jump). Nobody else catches what they throw themselves.
+- The choice in it: straight there and wait, or round through the crowd and just make it. A good catch counts everybody since the throw, run over and landed on, against what there
+  is to get in the two thickest places.
+- **Not too strong:** every hit is paid from its one DPS (bench table above). Whoever is thrown aside or knocked over pays from Grit, at most one every 0.16 seconds; nobody is held.
+- **Round 1:** the ball flew out of the top of the picture, the picture spun whenever you ran past the castle, and the third catch happened above the edge of the screen. -> A lower throw;
+  the picture turns the slower the nearer you are to the castle; it goes back and up with the big jump.
+- **Round 2:** from up there the big landing looked small. -> The camera dives down with it: at the moment it lands the boss fills a third of the picture.
+- **Round 3 (phone):** thrown towards the castle, ring and point lay under the gauge. -> The picture looks nearer to the castle then, on a phone still a little more.
+- Whichever boss you beat last is the one you are: filmed with the Great Sand Wyrm, the Slime Monarch and the Magma Crab, too (`STATE="Boss=MagmaCrab"`). They run, jump and catch with the bones the turret's own
+  act uses.
+- Open: the ball is in front of the mouth, not between teeth (bosses have no jaw that opens). Whether 46 studs a second feel quick or slippery with a thumb: `Speed`, `Quick`, `Soft`.
 
 ## Found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball
