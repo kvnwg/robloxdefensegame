@@ -62,7 +62,7 @@ return {
 			Glide = { 44, 60 },    -- studs your hand moves it for a radian, across and away from you
 			Word = { X = 0.74, Y = 0.24 },
 			-- (By = studs further round to the side when they stand at the wall, or the jar is in the way; Off = the middle of the picture is so far to their left)
-			Camera = { Back = 42, Up = 36, Side = 14, By = 20, Near = 4, Off = 4, Turn = 1.2, Along = 2.2, Crowd = 0.7, Fov = 48, Low = -89, High = 89, Small = { Back = 39, Up = 34, Near = 11, Off = 7, Fov = 52 } },
+			Camera = { Back = 42, Up = 36, Side = 14, By = 20, Near = 4, Down = 0.5, Off = 4, Turn = 1.2, Along = 2.2, Crowd = 0.7, Fov = 48, Low = -89, High = 89, Small = { Back = 39, Up = 34, Near = 14, Down = 0.5, Off = 7, Fov = 54 } },
 		},
 	},
 }

@@ -135,7 +135,9 @@ function Way.Step(k, dt)
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local close = 1 - math.clamp((off.Magnitude - 14) / 16, 0, 1) -- (1: they stand at the foot of the wall)
 	local by = CAM.By * close
-	local mid = my.Focus - dir * (CAM.Near * (1 - close * 1.3)) - side * CAM.Off -- (the gauge and the buttons are at the bottom)
+	-- (the storm nearer to the jar than the crowd: a little more of the near side, or it stands behind the gauge)
+	my.Low = (my.Low or 0) + (math.clamp((my.Focus - at):Dot(dir) - 4, 0, 16) * CAM.Down - (my.Low or 0)) * (1 - math.exp(-3 * dt))
+	local mid = my.Focus - dir * (CAM.Near * (1 - close * 1.1) + my.Low) - side * CAM.Off -- (the gauge and the buttons are at the bottom)
 	return CFrame.lookAt(mid - dir * (CAM.Back - by * 0.4) + side * (CAM.Side + by) + UP * CAM.Up, mid), CAM.Fov, my.Focus + UP * 6
 end
 
