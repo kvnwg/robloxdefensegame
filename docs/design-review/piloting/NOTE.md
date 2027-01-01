@@ -551,7 +551,7 @@ others, with a sofa, a bath tub and a piano after them. The falls are counted: 1
 - Changed from the first idea (carrying the exit about while they walk in): the act does that by itself already, and with a crowd nobody saw who came from where. Two doors
   over each other everybody understands at once.
 
-## Three things found on the way
+## Found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball
   over to the server's could push it into a wall, and whoever is inside a wall doesn't meet it any more (yours rolled through, the server's slid along); and with
   the hand turned right round, yours could turn left and the server's right. -> The pull stops at walls and is spread over all frames (before: a jerk 8 times a
@@ -559,3 +559,5 @@ others, with a sofa, a bath tub and a piano after them. The falls are counted: 1
 - **Chicken Coop on a phone:** with the corn drawn from in front of the coop to behind it one end was outside of the picture. -> The farther apart the two ends, the
   higher the camera; and no pointer (`PilotAim.Glide`) goes farther back than the lower edge of the picture.
 - **Every way:** a press counts where you pointed when you pressed, also when the next move came in the same frame (`PilotService`).
+- **Dice Thrower and Pinball Cannon**, after the two branches came together: the picture that fills itself tilted away from the die while it lay there (off the screen a third of the
+  time). -> The die's own camera says so now (`k.Far = nil`, as the Human Cannonball does), and both have a camera of their own on phones (`Camera.Small`).
