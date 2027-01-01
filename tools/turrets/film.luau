@@ -392,7 +392,7 @@ else
 	onStep = scene.Setup()
 end
 
-local numbers, parts, frames = {}, {}, {}
+local numbers, parts, frames = {}, {}, {} -- numbers[part][its material]: a part that is used again can be of another one
 local function comps(cf) return { cf:GetComponents() } end
 local function shot()
 	local list = {}
@@ -400,11 +400,13 @@ local function shot()
 		if d:IsA("BasePart") and d.CFrame.Position.Y > -500 then
 			local t = 1 - (1 - d.Transparency) * (1 - d.LocalTransparencyModifier)
 			if t < 0.99 and d.Name ~= "Anchor" then
-				if not numbers[d] then
-					table.insert(parts, { k = d.ClassName == "Part" and d.Shape.Name or d.ClassName, cf = comps(d.CFrame), s = { 1, 1, 1 }, c = d.Color:ToHex(), m = d.Material.Name, t = 0, r = d.Reflectance })
-					numbers[d] = #parts - 1
+				local of, stuff = numbers[d] or {}, d.Material.Name
+				numbers[d] = of
+				if not of[stuff] then
+					table.insert(parts, { k = d.ClassName == "Part" and d.Shape.Name or d.ClassName, cf = comps(d.CFrame), s = { 1, 1, 1 }, c = d.Color:ToHex(), m = stuff, t = 0, r = d.Reflectance })
+					of[stuff] = #parts - 1
 				end
-				table.insert(list, { numbers[d], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t })
+				table.insert(list, { of[stuff], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t })
 			end
 		end
 	end
