@@ -1121,6 +1121,11 @@ FIXES line "the structures don't work togther  and neither do the turrets...". *
 RoomModels; `Services/CastleRooms`; `Controllers/` CastleLinks, CastleRoomsController and the folder `CastleRoomFx`. What is saved keeps `Castle.On = false` and `GameConfig.Combos = false`.
 **Check:** TESTING "The castle's special rooms", desktop and phone, day and night, real screenshots into `castle/combos/`, at least two critique rounds; frame times into `STUDIO.md`.
 
+## Part 49: piloting nine Mythics and Divines (added 2027-01-01, after Part 48)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** after Part 46, `git diff --name-status 3a66e35 5550b1b -- src`. New scripts: `Controllers/TurretPilots/` WantedPoster, GenieLamp, GiantBathtub, ShrinkLamp, GhostTrain,
+GraveDigger, CastleGiant, SnowGlobe, TwoDoors. The camera of all the older ways changes too.
+**Check:** TESTING "Piloting nine Mythics and Divines", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 
