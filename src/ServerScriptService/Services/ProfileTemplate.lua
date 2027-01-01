@@ -10,10 +10,11 @@ return {
 	SchemaVersion = 1,
 
 	-- Currencies and permanent progression
-	Coins = 300,          -- the one currency (D17), kept between runs; a new player starts with this many
+	Coins = 300,          -- the one currency (D17), kept between runs; a new player starts with this many: less than the first thing
+	                      -- that gives Luck costs (Luck I 400, Stone 500), so the first rolls are made at x1
 	TotalCoinsEarned = 0,
-	OwnedDice = Dice.StartOwned(), -- the start dice: Wooden, Stone and Iron (Data.Dice.Start, user decision 2026-12-18)
-	EquippedDie = Dice.Start,      -- new players start with the Iron die equipped (was Wooden)
+	OwnedDice = Dice.StartOwned(), -- the start dice: only Wooden (Data.Dice.Start, user decision 2027-01-01)
+	EquippedDie = Dice.Start,      -- x1 Luck, so the Common turrets come up (Iron from 2026-12-18 until then)
 	Upgrades = { Luck = 0, Money = 0, RollSpeed = 0, Storage = 0, StartingCoins = 0, -- hexes owned per branch (Data.UpgradeTree)
 		TurretDamage = 0, CoreHealth = 0, SellValue = 0, WalkSpeed = 0, Fortune = 0 },
 	UpgradeTreeVersion = 0, -- set to UpgradeTree.Version once old levels are converted to hexes (ProgressionService)

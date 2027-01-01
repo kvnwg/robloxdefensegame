@@ -35,6 +35,7 @@ class Policy:
     #                                             "Rolls": n (Double Roll), "Nonstop": True (Nonstop Rolling)}
     max_hours: float = 80.0
     max_rebirths: int = 8
+    shop_in_run: bool = True     # also buys in the breaks of a run (the Upgrade menu is open there), not only after it
 
 
 @dataclass
@@ -91,7 +92,7 @@ class Sim:
         self.t = 0.0
         self.extra_luck = 1.0  # the tuner's correction for its anchor players (1 in a normal simulation)
         self.purchases = []  # (t, kind, what, cost, rebirths): every die and upgrade hex bought
-        # a new profile's die and what a rebirth resets to (Data.Dice.Start: Iron since 2026-12-18)
+        # a new profile's die and what a rebirth resets to (Data.Dice.Start: Wooden since 2027-01-01)
         self.start_die = self.gd.start_die
         # day and night (Grasslands, DayNightService): (monster health x, walk speed x, share of the waves at night).
         # A monster's health and speed are set when it spawns, at night NightEnemyHealthMult and NightEnemySpeedMult;
@@ -361,6 +362,12 @@ class Sim:
             p.total_item_rolls += new_rolls
             self.t += dur
             p.coins += coins
+            if self.pol.shop_in_run:  # the shop is open during a run: buy in the break
+                old = self.luck(p)
+                self.shop_permanent(p)
+                item_rolls *= old / self.luck(p)  # the rolls so far, at the new Luck (as at a CONTINUE)
+                roll_s, cm, wb = self.roll_seconds(p), self.coin_mult(p), self.wave_bonus(p)
+                sell_tree = 1 + self.tree_value(p, "SellValue")
             if not lost:
                 last_ok = wave
             p.highest_wave = max(p.highest_wave, wave)

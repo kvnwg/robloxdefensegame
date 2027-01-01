@@ -64,7 +64,8 @@ class Knobs:
         # starter dice: Wooden and the dice a new profile can buy with its starting Coins keep their data price, so the
         # first run doesn't depend on the tuned prices
         self.start_coins = targets.get("StartCoins", 300)
-        self.starter = {i for i, d in enumerate(gd.dice) if self.gates[i] == 0 and d["Price"] <= self.start_coins}
+        names = targets.get("StarterDice") or ["Wooden", "Stone", "Iron"]
+        self.starter = {i for i, d in enumerate(gd.dice) if self.gates[i] == 0 and d["Id"] in names}
         self.scale = {r: 10.0 ** (3 + 3 * r) for r in self.groups}  # price level per group (its first die's price)
         # groups whose rebirth has no hour target keep a fixed price level (targets PriceLevels)
         for r, lvl in (targets.get("PriceLevels") or {}).items():
@@ -232,7 +233,7 @@ class Tuner:
         Sky Realm, or the furthest one). Before the first simulation: a guess with the top die of the cycle."""
         gd = self.gd
         if r < 0:
-            p = self.probe.new_profile(coins=self.k.start_coins)  # the start die (Iron since 2026-12-18)
+            p = self.probe.new_profile(coins=self.k.start_coins)  # the start die (Data.Dice.Start)
             self.probe.shop_permanent(p)
             return p
         if r in self.anchor_prof:
@@ -404,8 +405,8 @@ class Tuner:
         In a fresh profile's run from wave 1: HealthMult so the first plain wave in Load takes its load (wave 1's
         monsters are HealthMult x the data's), HealthGrowth so the last one does (the waves between climb evenly),
         BossHealthMult so the boss wave in BossLoad does (the other bosses keep their size next to the waves). From
-        wave UpTo + 1 its monsters grow by LateGrowth a wave (fit_late). None of this depends on dice prices: a
-        fresh profile only has what its starting Coins buy, whose prices the data keeps."""
+        wave UpTo + 1 its monsters grow by LateGrowth a wave (fit_late). The fresh profile buys in the breaks, so the
+        prices of the first dice count (the data sets the starter dice's, PriceLevels the others')."""
         v = self.k.early[k]
         self.k.world[k]["LateFrom"] = int(v["UpTo"])
         loads = sorted((int(w), float(x)) for w, x in v["Load"].items())
@@ -428,8 +429,9 @@ class Tuner:
     def fit_late(self, k, walls):
         """World k climbs faster after wave LateFrom (targets Keep, Early): LateGrowth so the strongest cycle walled
         in it stops at its wall, but never so fast that one turret of targets SoloClear alone (the weakest Divine)
-        stops clearing a wave before the last. With castles it may also be slower than before LateFrom: a castle buys
-        the early waves, which spawn in less time than it holds, far more than the late ones."""
+        stops clearing a wave before the last. It may be slower than the growth before LateFrom: a new player on the
+        Wooden die gets stronger much faster in the first 25 waves than anyone after them (2027-01-01), and a castle
+        buys the early waves, which spawn in less time than it holds, far more than the late ones."""
         here = sorted((r, at(P)[1]) for r, P in walls.items() if at(P)[0] == k)
         solo = self.solo_spec(k)
 
@@ -442,9 +444,7 @@ class Tuner:
             r, wave = here[-1]
             return self.first_fail(k, r, sc, upto=wave) >= wave
 
-        lo = math.log10(self.k.world[k]["HealthGrowth"])
-        if (self.gd.gc.get("Castle") or {}).get("On"):
-            lo = min(lo, math.log10(self.t["Growth"]["default"]))
+        lo = math.log10(min(self.k.world[k]["HealthGrowth"], self.t["Growth"]["default"]))
         self.k.world[k]["LateGrowth"] = 10 ** bisect(ok, lo, math.log10(1.4), n=24)
         for r, _ in here:
             walls.pop(r)

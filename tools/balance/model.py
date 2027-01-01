@@ -237,8 +237,8 @@ class GameData:
         self.enemies = {e["Id"]: e for e in d["enemies"]}
         self.worlds = sorted(d["worlds"], key=lambda w: w["Order"])
         self.dice = sorted(d["dice"], key=lambda x: x["Order"])
-        # the die a new profile has equipped, and what a rebirth resets you to (Data.Dice.Start; user, 2026-12-18:
-        # new players start with the Iron die); the dice under it are owned too, so it is the least you ever have
+        # the die a new profile has equipped, and what a rebirth resets you to (Data.Dice.Start: Wooden
+        # since 2027-01-01, Iron before); the dice under it are owned too, so it is the least you ever have
         if "diceStart" not in d:
             raise KeyError("data.json has no diceStart: re-run `lune run tools/balance/dump_data.luau`")
         self.start_die = next(i for i, x in enumerate(self.dice) if x["Id"] == d["diceStart"])
