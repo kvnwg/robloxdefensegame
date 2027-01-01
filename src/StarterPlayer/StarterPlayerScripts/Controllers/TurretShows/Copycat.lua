@@ -2,7 +2,9 @@
 -- then blue, then yellow; then a whole bucket over their heads, and the picture is finished: a splash with its paw in it.
 -- Beside another turret it whirls round its foot with the brush, the easel sinks away, and the picture gets up (TurretFx.Copies draws
 -- it and plays its show). From then on the cat hovers over its shoulder and dabs at it now and then.
--- From the act (Services.Acts.Copycat): Stroke, Bucket (listed there). From the engine: the attributes Copy and CopyShow of the model.
+-- From the act (Services.Acts.Copycat): Stroke, Bucket, Eye (listed there). From the engine: the attributes Copy and CopyShow of the model.
+-- Somebody pilots it: it flies over to the turret they point at (Eye), holds a golden frame round it and takes its measure with the brush.
+-- On their own screen also s.Hand = { At } (TurretPilots.Copycat): no turret there to paint, they pull its strokes, and it follows their hand.
 local ANG, CF, V3, rad, sin, cos, pi = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos, math.pi
 local UP = Vector3.yAxis
 local hex = Color3.fromHex
@@ -38,6 +40,22 @@ function Show.Props.Stroke(k)
 		end
 	end
 end
+function Show.Props.Frame(k) -- a picture frame, 10 studs wide inside and as high, standing on the ground, its back to -Z
+	local GOLD, LIGHT_GOLD = hex("f2b632"), hex("ffe08a")
+	k:Mirror(function(s)
+		k:Box(nil, "Gilt", s * 5.5, 5.5, 0, 1, 12, 0.8, GOLD)
+		k:Box(nil, "GiltLight", s * 5.06, 5.5, 0, 0.3, 10.2, 1, LIGHT_GOLD)
+		for _, y in ipairs({ -0.4, 11.4 }) do k:Box(nil, "GiltLight", s * 5.5, y, 0, 1.9, 1.9, 1.1, LIGHT_GOLD, { rz = 45 }) end
+	end)
+	for _, y in ipairs({ 0, 11 }) do k:Box(nil, "Gilt", 0, y, 0, 10.4, 1, 0.8, GOLD) end
+	for _, y in ipairs({ 0.44, 10.56 }) do k:Box(nil, "GiltLight", 0, y, 0, 10.2, 0.3, 1, LIGHT_GOLD) end
+	k:Box(nil, "Plaque", 0, 0, 0.5, 3.4, 0.7, 0.3, WHITE)
+	for i, c in ipairs({ PINK, CYAN, YELLOW }) do k:Box(nil, "Blot", (i - 2) * 3.1 + 0.6, 11.2, 0.5, 0.9, 0.7 + 0.5 * i, 0.3, c) end
+end
+function Show.Props.Band(k) -- (pulled long with Stretch: 1 stud along -Z) where a stroke would go
+	k:Box(nil, "Band", 0, 0.1, -0.5, 16, 0.12, 1, WHITE, { transp = 0.45, glow = true, shadow = false })
+	k:Mirror(function(s) k:Box(nil, "Edge", s * 8.1, 0.14, -0.5, 0.6, 0.16, 1, WHITE, { glow = true, shadow = false }) end)
+end
 function Show.Props.Bucket(k) -- (in studs) about its middle, open at the top
 	k:Disc(nil, "Tin", 0, 0, 0, 7, 6.4, hex("c9d3de"))
 	k:Disc(nil, "Ink", 0, -0.2, 0, 7.3, 2.6, VIOLET)
@@ -68,7 +86,57 @@ local function flat(v) return V3(v.X, 0, v.Z) end
 local function smooth(k) return k * k * (3 - 2 * k) end
 -- (what it paints lies between it and the wall: whoever stands there sees the lane, and its face)
 local function beyond(s, p, far) return flat(p - s.Hitbox.Position + V3(0, 0, -0.01)).Unit * far end
+-- where it flies while it paints at p. For its pilot lower and to the right of it: there it covers nobody and is never out of the picture
+local function over(s, p, more)
+	if not s.Hand then return p + UP * ABOVE + beyond(s, p, FAR + (more or 0)) end
+	local out = beyond(s, p, 1)
+	return p + UP * 8 + V3(-out.Z, 0, out.X) * 11 + out * 3
+end
 local function ink(s, c) if s.Ink ~= c then s.Ink = c s:Colour("Wet", c) end end
+
+---------------------------------------------------------------- choosing a model
+function Show.On.Eye(s, at, size)
+	local e = s.Eye
+	if not at then
+		if e then
+			e.Out = s.At
+			s.Eye, s.EyeWas = nil, e
+		end
+		return
+	end
+	if e and (e.At - at).Magnitude < 0.5 then return end
+	if s.EyeWas then
+		s:Free(s.EyeWas.A)
+		s.EyeWas = nil
+	end
+	local big = math.max(size.X, size.Z) * 1.25 / 10
+	s.Eye = { At = at, High = size.Y, Deep = size.Z / 2, T0 = s.At, K = math.max(big, size.Y * 1.3 / 10), A = e and e.A or s:Actor("Frame", 1 / s.Scale), From = e and e.CF }
+	s:Sound(e and "CopycatDab" or "CopycatFly", at)
+end
+
+local function frame(s, now)
+	local e = s.Eye or s.EyeWas
+	if not e or not e.A then return end
+	if e.Out then
+		local k = (now - e.Out) / 0.3
+		if k >= 1 then
+			s:Free(e.A)
+			s.EyeWas = nil
+			return
+		end
+		e.A.Size = e.K * (1 - k * k)
+		e.A.CF = e.CF * CF(0, 3 * k, 0) * ANG(0, 0, k * 1.4)
+		return
+	end
+	-- it swings over from the last one and hangs there, a little crooked
+	local t = now - e.T0
+	local k = smooth(math.clamp(t / 0.28, 0, 1))
+	local swing = math.exp(-5 * t) * sin(t * 16) * 9
+	local to = CF(e.At + UP * 0.5) * (s.Hitbox.CFrame.Rotation) * ANG(rad(-4), 0, rad(swing + 1.5 * sin(now * 2)))
+	e.CF = e.From and e.From:Lerp(to, k) + UP * 3 * sin(k * pi) or to
+	e.A.CF = e.CF
+	e.A.Size = e.From and e.K or e.K * (0.4 + 0.6 * k)
+end
 
 function Show.Setup(s)
 	s.Strokes, s.K, s.Ease, s.Yaw = {}, 1, 1, 0
@@ -99,9 +167,10 @@ function Show.On.Stroke(s, n, a, b, lead, sweep)
 	if actor then
 		s:Colour("Paint", colour, actor)
 		s:Colour("Streak", LIGHT[colour], actor)
-		local e = { No = n, A = actor, T0 = s.At + lead, For = sweep, High = {}, Colour = colour, From = a, To = b, Till = s.At + 9 }
+		-- (one that was pulled by hand may be shorter: its pieces lie closer together)
+		local e = { No = n, A = actor, T0 = s.At + lead, For = sweep, High = {}, Colour = colour, From = a, To = b, Till = s.At + 9, Short = 1 - math.min((b - a).Magnitude / (STEP * #PIECES), 1) }
 		for i in ipairs(PIECES) do
-			local p = a + dir * (i - 0.5) * STEP
+			local p = a + dir * (i - 0.5) * STEP * (1 - e.Short)
 			e.High[i] = s:Ground(p.X, p.Z).Y - a.Y
 		end
 		s.Strokes[n] = e
@@ -125,7 +194,7 @@ local function strokes(s, now)
 			local k = math.clamp(done - i + 1, 0, 1)
 			local wet = 1 + 1.4 * math.clamp(1 - (done - i) / 5, 0, 1)
 			local down = (1 - k) * 4 + (e.Sink or 0) * 1.5
-			a.Groups[name].CF = CF(sin(i * 0.9 + e.No) * 0.9, e.High[i] - down + 0.12 * (wet - 1) + 0.14 * e.No, 0) -- (the later one on top)
+			a.Groups[name].CF = CF(sin(i * 0.9 + e.No) * 0.9, e.High[i] - down + 0.12 * (wet - 1) + 0.14 * e.No, (i - 0.5) * STEP * e.Short) -- (the later one on top)
 		end
 		if now > e.Till then wash(s, e) end
 	end
@@ -244,6 +313,7 @@ function Show.Step(s, dt, now)
 	become(s, now)
 	strokes(s, now)
 	splash(s, now)
+	frame(s, now)
 	local C, f = s.A.Copies, s.Scale
 	local g = s.Groups
 	local home = s:Home("Head")
@@ -253,7 +323,15 @@ function Show.Step(s, dt, now)
 
 	-- where it is, how big, which way it looks (look: a point), how it leans; tip: where the end of its brush is
 	local want, size, look, lean, tip, at = home.Position + UP * 0.12 * f * bob, 1, nil, 0, nil, nil
-	if s.Copying then
+	local eye = s.Eye
+	if eye and eye.CF then -- over the frame from the lane's side, its face to you: how high? how wide?
+		size = 1.15
+		local front, side = flat(s.Hitbox.CFrame.LookVector), s.Hitbox.CFrame.RightVector
+		want = eye.At + front * (eye.Deep + 3.5) + side * (3.2 * eye.K + 0.6 * sin(now * 1.3)) + UP * (0.8 * eye.High + 2.2 + 0.4 * bob)
+		look = eye.At - front * 9 + UP * (0.8 * eye.High + 1)
+		tip = eye.At + UP * eye.High * (0.75 + 0.35 * sin(now * 3.1)) + front * 0.5 * eye.Deep
+		if (s.P - want).Magnitude > 9 then tip = nil end
+	elseif s.Copying then
 		local t = now - s.Began
 		local whirl = C.After + C.Pop
 		if t < whirl then
@@ -280,18 +358,22 @@ function Show.Step(s, dt, now)
 			if d < 1 then tip = s.Dab.At + UP * sin(d * 12) * 0.4 * f end
 		end
 		size = BESIDE
+	elseif s.Hand and not (job and now < job.Up) then -- (on its pilot's own screen) over their hand, the brush ready
+		size = OUT * 0.75
+		want = over(s, s.Hand.At) + UP * bob
+		look, tip = s.Hand.At, s.Hand.At + UP * (s.Hand.Down and 0.5 or 3 + bob)
 	elseif job then
-		size = OUT
+		size = s.Hand and OUT * 0.75 or OUT
 		local p = job.A
 		if now < job.Down then
 			local k = smooth(math.clamp((now - job.T0) / (job.Down - job.T0), 0, 1))
-			at = job.From:Lerp(p + UP * ABOVE + beyond(s, p, FAR + (job.Far or 0)), k) + UP * 5 * sin(k * pi)
+			at = job.From:Lerp(over(s, p, job.Far), k) + UP * 5 * sin(k * pi)
 			lean = 22 * sin(k * pi)
 			if not job.Bucket and k > 0.6 then tip = p + UP * 6 * (1 - k) / 0.4 end
 		elseif now < job.Up then
 			local k = (now - job.Down) / (job.Up - job.Down)
 			p = job.A:Lerp(job.B, k)
-			at, lean = p + UP * (ABOVE - 2 * sin(k * pi)) + beyond(s, p, FAR + (job.Far or 0)), 26
+			at, lean = over(s, p, job.Far) - UP * 2 * sin(k * pi), 26
 			if not job.Bucket then
 				tip = p + UP * 0.5
 				s:Cube(CF(p + UP + V3(math.random() - 0.5, 0, math.random() - 0.5) * 12) * ANG(now, now, 0), 1.3, math.random() < 0.6 and job.Colour or LIGHT[job.Colour], 0.55,
@@ -306,10 +388,10 @@ function Show.Step(s, dt, now)
 	if at then
 		s.P = at
 	else
-		s.P = s.P:Lerp(want, 1 - math.exp(-dt * (s.Job and 5 or 3.4)))
+		s.P = s.P:Lerp(want, 1 - math.exp(-dt * (eye and 8 or s.Hand and 11 or s.Job and 5 or 3.4)))
 	end
 	-- (big out there, small at home)
-	local away = s.Copying and 1 or math.clamp((s.P - home.Position).Magnitude / 22, 0, 1)
+	local away = (s.Copying or eye) and 1 or math.clamp((s.P - home.Position).Magnitude / 22, 0, 1)
 	s.K += ((1 + (size - 1) * away) - s.K) * (1 - math.exp(-dt * 9))
 	if math.abs(s.K - 1) < 0.02 then s.K = 1 end
 	local k = s.K
@@ -359,7 +441,7 @@ end
 
 function Show.Cleanup(s)
 	for _, e in pairs(s.Strokes) do s:Free(e.A) end
-	s.Strokes, s.Splash = {}, nil
+	s.Strokes, s.Splash, s.Eye, s.EyeWas = {}, nil, nil, nil
 end
 
 return Show

@@ -36,5 +36,26 @@ return {
 		Bites = 5, Wet = 0.45,     -- so many stretches of a stroke hit whoever stands there; this share is left for when it dries, on everybody in it
 		Dry = 0.3,                 -- ...seconds after the brush has passed
 		Fall = 0.85, Splash = 21,  -- the bucket: seconds till it is empty on their heads, studs round it
+		-- piloted (docs/design-review/piloting/PLAN.md): point at any turret of yours; it paints that one, and you play the picture that one's own
+		-- way, with the Copycat's DPS. E: choose again. It stays what you chose when you get off. Nobody there to paint: you pull its strokes yourself.
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "POINT", Button = "PAINT", Hold = true, Back = "REPAINT" },
+			Seat = { X = 1.9, Y = 0.72, Z = 2.1 },
+			Crowd = 1.2,           -- its own strokes are paid for hitting many at most so much (a picture: as much as the turret it is)
+			Reach = 85, Look = 0.25, -- studs to the farthest turret it can paint, seconds between looks who there is
+			-- its own strokes: hold where one begins, let go where it ends; every fourth is the bucket
+			Every = 1.35,          -- seconds from one to the next
+			Short = 15, Long = 46, -- studs
+			Good = { 0.68, 1 }, Full = 16,   -- of those the best stroke would hit: nothing and all of it; so many count as a lot
+			Weight = 0.34,         -- what one counts for how good you are
+			Glide = { 62, 78 },    -- studs the hand moves over the ground for a radian, across and away
+			Camera = { Back = 12, Up = 17, Side = -5, Low = -89, High = 89, Fov = 60, Loose = 16, Turn = 1.5, See = 0.9,
+				Small = { Back = 9, Up = 13, Side = -5, Low = -89, High = 89, Fov = 54, Loose = 16, Turn = 1.5, See = 0.9 } },
+			Round = 14,            -- studs round your hand that are always in the picture
+			-- choosing: the picture of your own castle. Back and Up of Far = studs for each stud it is wide, and at least and at most so many
+			Castle = { Far = { 0.8, 33, 64 }, Steep = 40, Fov = 58, Follow = 5, Half = 0.55, Low = 0.04, Pull = 7,
+				Small = { Far = { 0.9, 36, 68 }, Steep = 40, Fov = 60, Follow = 5, Half = 0.75, Low = 0.06, Pull = 7 } },
+			Easel = { Back = 14, Up = 14, Side = 0, Look = 2, Fov = 60, Over = 0.45 }, -- while it paints: the camera at its foot, and seconds to get there
+		},
 	},
 }
