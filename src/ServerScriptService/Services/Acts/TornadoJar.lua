@@ -45,7 +45,7 @@ local function takeIn(t, now, at)
 	local A, mix = t.A, t.Mix
 	for m, till in pairs(t.Mine) do if till <= now then t.Mine[m] = nil end end
 	for _, m in ipairs(t:Near(at + UP * A.Radius, A.Radius)) do
-		if not t.Mine[m] then
+		if not t.Mine[m] and m.CoatFrom ~= t then -- (a coat of its own it doesn't take in again, or it would never lose it)
 			if now < (m.BurnUntil or 0) then mix.F, mix.S, mix.W = now + A.MixFor, nil, nil end
 			if now < (m.SoakUntil or 0) then mix.W, mix.F = now + A.MixFor, nil end
 		end
