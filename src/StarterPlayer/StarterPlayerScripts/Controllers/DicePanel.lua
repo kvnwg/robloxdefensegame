@@ -11,7 +11,7 @@ local Dice = require(ReplicatedStorage.Shared.Data.Dice)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local DicePanel = {}
-local START_OWNED = Dice.StartOwned() -- a new profile's dice (Wooden, Stone, Iron), until the snapshot comes
+local START_OWNED = Dice.StartOwned() -- a new profile's dice (Wooden), until the snapshot comes
 
 -- opts.Page: built as the Dice tab of the upgrade screen (ProgressMenuController, user request 2026-12-17)
 function DicePanel.Build(gui, opts)

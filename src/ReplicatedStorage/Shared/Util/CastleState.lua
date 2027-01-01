@@ -376,7 +376,8 @@ function CastleState.Raise(st)
 end
 
 function CastleState.ToughOf(n: number, mult: number?): number
-	return C.Tough.Base * math.max(n, 1) ^ C.Tough.Exponent * (mult or 1)
+	local T = C.Tough
+	return T.Base * math.max(n, 1) ^ T.Exponent * (n > T.RareFrom and T.Rare or 1) * (mult or 1)
 end
 
 function CastleState.Rolled(st, health: number, tier: number?, from): boolean

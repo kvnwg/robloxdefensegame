@@ -1,5 +1,6 @@
 -- Haunted Organ (Divine): an organ with a grin: seven ivory keys for teeth, two stops for eyes, seven brass pipes for a head of hair,
 -- and behind the pipes a red bellows that never stops breathing. A pair of white gloves plays it. Nobody is in them.
+-- (Tube1 to Tube7 = the brass of the pipes: a show lights them.)
 -- Groups: Head (the whole organ) > Key1 to Key7 (they tip down about their back edge), Pipe1 to Pipe7 (each about its foot, its Y runs up:
 --   it can be stretched), Pupils, Bellows (its Y runs up), Wheel (behind, about Z), GloveL, GloveR.
 return function(k)
@@ -36,7 +37,7 @@ return function(k)
 		local x, h, g = (i - 4) * 0.5, 4.1 - n * 0.72, "Pipe" .. i
 		local z = 0.3 - n * n * 0.05
 		k:Group(g, "Head", x, 4.2, z)
-		k:Disc(g, "Pipe", x, 4.2 + h / 2, z, 0.47, h, BRASS, { axis = "Y" })
+		k:Disc(g, "Tube" .. i, x, 4.2 + h / 2, z, 0.47, h, BRASS, { axis = "Y" })
 		k:Box(g, "PipeMouth", x, 4.95, z - 0.2, 0.27, 0.5, 0.12, C.Ink)
 	end
 	k:Box("Head", "Rail", 0, 5.52, -0.02, 3.5, 0.2, 0.3, WOOD)

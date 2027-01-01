@@ -295,7 +295,7 @@ function A.Restore(player, _, d)
 	d.Rebirths = tonumber(b.Rebirths) or 0
 	d.HighestUnlockedWorld = math.max(1, tonumber(b.HighestUnlockedWorld) or 1)
 	d.AdminBackup = nil
-	ProgressionService:EnsureStartDice(player) -- a backup kept before 2026-12-18 has only Wooden: the start dice too, as on a load
+	ProgressionService:EnsureStartDice(player) -- as on a load: whatever start die the backup lacks
 	refresh(player)
 	return true, "Your real progress is back"
 end

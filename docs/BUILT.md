@@ -604,7 +604,9 @@ of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. 
 
 ### Piloting: nine Mythics and Divines (2027-01-01, in `src/`, not in Studio yet; D27, D40)
 Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Ghost Train, Grave Digger, Castle Giant, Snow Globe, Two Doors: one line each in `docs/DIRECTION.md`, pictures, critique and measured numbers in `docs/design-review/piloting/`.
-37 of 54 have their way now.
+**Haunted Organ, Tornado Jar, Dragon Egg** (6bb7564, `NOTE.md` "The big ones"): the lane is the organ's keyboard, no button and no beat; the storm is heavy and does a slalom for fire, snow, logs and a cow; you balance on the
+egg and ride the dragon once it has hatched. A show can take the pilot's body along (`s.Rider`, `ManningController`): only on the screens, to the server you stand beside the turret. New maths in `Util.PilotMoves` (Key, OnSlab, Drift, Balance, Fly, Dive).
+40 of 54 have their way now.
 - **The usual views fill the picture** (`Data.Piloting.Camera.Fill`): `Kit:Over`, `Kit:Lane`, `PilotAim.Look` and `Glide` tilt and zoom until the turret stands just over the gauge and the crowd reaches the top. A way with a camera of its own
   sets `k.Far = nil`; `k.Round` and `k.Also` name what must stay in the picture; `Camera.Small` in a turret's `Act.Pilot` is its phone camera (read it through `PilotAim.Cam`).
 - **A press counts where you pointed when you pressed** (`PilotService`), also when the pointer moved in the same frame.

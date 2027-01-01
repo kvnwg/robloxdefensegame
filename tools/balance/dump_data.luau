@@ -1,9 +1,9 @@
 --!nocheck
 -- dump_data.luau: loads the game's real data modules (src/ReplicatedStorage/Shared) outside Studio with Lune and
 -- writes them as JSON for the balance simulator. Run from the repo root:
---   lune run tools/balance/dump_data.luau [old|new] > tools/balance/out/data.json
+--   lune run tools/balance/dump_data.luau [old|new] [castle|nocastle] [combos|nocombos] > tools/balance/out/data.json
 -- old / new: with the old or the new turrets, whatever GameConfig.NewTurrets says (model.py reads another file with the
--- environment variable BALANCE_DATA). With the new ones, a turret that is in the list of TURRET-BUILD.md but has no module yet
+-- environment variable BALANCE_DATA). castle, combos: the same for GameConfig.Castle.On and GameConfig.Combos. With the new ones, a turret that is in the list of TURRET-BUILD.md but has no module yet
 -- is made up from its line there (odds, DPS by the game's formula, the reach of its tier's others) and marked Planned.
 -- The module loader (Roblox stubs, the instance tree over src/) is in loader.luau.
 local fs = require("@lune/fs")
@@ -46,7 +46,12 @@ local function clean(v, depth)
 end
 
 local GameConfig = req(Data.GameConfig)
-if process.args[1] == "old" or process.args[1] == "new" then GameConfig.NewTurrets = process.args[1] == "new" end
+for _, a in ipairs(process.args) do
+	if a == "old" or a == "new" then GameConfig.NewTurrets = a == "new"
+	elseif a == "castle" or a == "nocastle" then GameConfig.Castle.On = a == "castle"
+	elseif a == "combos" or a == "nocombos" then GameConfig.Combos = a == "combos"
+	else error("dump_data: what is " .. a .. "?") end
+end
 local ItemCatalog = req(Util.ItemCatalog)
 local items, known, reach = {}, {}, {}
 for _, it in ipairs(ItemCatalog.All) do
@@ -105,5 +110,11 @@ local out = {
 	monsterPowers = clean(req(Data.MonsterPowers)),
 	waveTwists = clean(req(Data.WaveTwists)),
 	elites = clean(req(Data.Elites)),
+	-- what fits what (combos.py)
+	combos = {
+		Turrets = clean(req(Data.Combos).Turrets), Purse = clean(req(Data.Combos).Purse), Brings = clean(req(Data.Combos).Brings),
+		Lightning = clean(req(Data.Combos).Lightning), Rooms = clean(req(Data.CastleRooms).Rooms), Items = clean(req(Data.CastleRooms).Items),
+		Serves = clean(req(Data.CastleRooms).Serves),
+	},
 }
 print(serde.encode("json", out, false))
