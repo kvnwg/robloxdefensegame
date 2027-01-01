@@ -413,6 +413,7 @@ Plan, pictures, critique, cost: `look-button/NOTE.md`. Free, at any time, also o
   In a fight a roof doesn't become battlements or the other way round (one walks there); everything else changes.
 - **Who has what:** everybody the four materials, four battlements, the pointed roof, ten colours, eight signs or none. Each rolled structure (player's Index) gives its look and its
   sign; horns, dome and spire come with the first look that has them. Nothing is for sale.
+- **Special rooms** wear looks like any part; no banner hangs behind their things and no flag stands on their roof (`RoomModels.Over`, `CastleShapes` ways.Room). Pictures: `rooms_export.luau`.
 - **Parts of another player** can't be changed; a saved castle somebody else's run knows more looks of than this player owns comes back without them.
 - **Test:** `look_tests`; also in `hands_tests`, `state_tests`, `plan_tests`, `room_screen_tests` (by mouse and thumb), `cube_tests` (castles "dressed") and `controller_sim` 56 to 59.
 

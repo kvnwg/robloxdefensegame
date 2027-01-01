@@ -184,12 +184,36 @@ do
 	local CP = R.Parts or R.CastleParts or require("./draw").Parts
 	local function flags(room)
 		local n = 0
-		local ways = { Trim = Trim.Of("Stone", "//Red/Star"), Room = room }
+		local ways = { Trim = Trim.Of("Stone", "//Red/Star"), Room = room and {} or nil }
 		for _, look in ipairs(CP.Plan("Room", "Stone", 1, nil, nil, ways).Looks) do if look.Name:find("^Flag") then n += 1 end end
 		return n
 	end
 	ok("a flag on a room", flags(nil) == 1, flags(nil))
 	ok("none on a special one", flags(true) == 0, flags(true))
+	-- and no banner behind what hangs on its walls
+	for kind, room in pairs({ Kitchen = "TimberShack|||10", Forge = "ClayBrickWall|||10", Windmill = "LogHut|||10", WaterSpout = "StoneKeep|||10" }) do
+		local shape = R.RoomData.Rooms[kind].Shape
+		local n = R.Build.Shapes[shape].Cells[1]
+		for _, u in ipairs({ 0, -3, 4, -7, 7 }) do
+			for side = 1, 4 do
+				local over = R.RoomModels.Over(room, ("%d:%s"):format(side, u))
+				ok("one thing on that side", #over == 1 and over[1][1] == side and over[1][2] < n / 2 + u and over[1][3] > n / 2 + u)
+				for _, style in ipairs(R.Build.Styles) do
+					local plan = CP.Plan(shape, style, 3, nil, nil, { Trim = Trim.Of(style, "//Red/Star"), Room = over })
+					for l, look in ipairs(plan.Looks) do
+						if look.Name:find("^Banner_") then
+							local x, _, z, t = CP.LookAt(plan, l)
+							if t == side - 1 then -- its foot: along the side, in cells from the left
+								local c, s = ({ 1, 0, -1, 0 })[t + 1], ({ 0, 1, 0, -1 })[t + 1]
+								local from = (x * c + z * s) / R.Data.Cube + n / 2
+								ok("a banner beside it", from + 6 <= over[1][2] + 0.6 or from >= over[1][3] - 0.6, ("%s %s side %d: %s from %.1f, %d to %d"):format(kind, style, side, look.Name, from, over[1][2], over[1][3]))
+							end
+						end
+					end
+				end
+			end
+		end
+	end
 end
 -- a saved castle keeps it
 local packed = R.Plan.Clean(R.Plan.Pack(CS:State()))

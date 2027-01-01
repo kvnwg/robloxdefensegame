@@ -34,6 +34,7 @@ Names, requests, who may what: `../BUILD.md` Part G "LOOK".
 |---|---|
 | `choice-desktop.jpg`, `choice-phone.jpg` | WALLS, TOP, a roof's colour, FLAG for everything |
 | `three-castles.jpg`, `three-castles-player.jpg` | three players, the same eight shapes: stone and timber with violet domes and stars; timber with horns, green roofs and a skull; marble with teal spires and hearts. From outside, and from where a player stands (the first desktop size, the others phone) |
+| `special-rooms.jpg` | Kitchen, Forge, Windmill, Water Spout in looks somebody picked |
 | `saved-and-friends-phone.jpg` | what a friend is about to build, and the saved castles, in their looks |
 
 ## Critique
@@ -51,7 +52,8 @@ broad blade, a hilt and a knob; the tiles are grey.
 **Round 2.** White cloth on marble is hard to see: that is a player's choice, the strip shows it. The small banners beside a window had a plus that became a
 white cross on red. *Now* a long diamond. **Still weaker than the rest:** a look from a rolled structure is one of the four walls with other trimmings; the 55 have no stonework of their own. A square
 dome is flat on top from close by.
-**Special rooms.** A Kitchen, Forge, Windmill or Water Spout that wears a sign had a flagpole beside its chimney or sails. *Now* none has one; its banners and the colours stay.
+**Special rooms.** A Kitchen, Forge, Windmill or Water Spout that wears a sign had a flagpole beside its chimney or sails. *Now* none has one, and no banner hangs
+behind its hatch, its fire or a lion's head (`special-rooms.jpg`); the other banners and the colours stay. How the four rooms themselves look is the next job.
 
 **Found by the tests on the way** (castles that wear everything, `cube_tests`): tiles of steep roofs and domes shimmered where two lay on top of each other; a flag's mast stood in the
 corner post of a railing; the end of a dome's pennant hung too far out and dropped first. All three fixed.

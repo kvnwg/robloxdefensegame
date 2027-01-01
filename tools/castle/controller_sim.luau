@@ -284,7 +284,7 @@ local function world(options)
 	rs.Raw.Kids[shared] = true
 	local data, util = under(shared, "Data"), under(shared, "Util")
 	for _, name in ipairs({ "CastleParts", "CastleRooms", "CastleTrims", "GameConfig" }) do under(data, name, "src/ReplicatedStorage/Shared/Data/" .. name .. ".lua") end
-	for _, name in ipairs({ "CastleParts", "CastleStyle", "CastleTrim", "CastleMasonry", "CastleLay", "CastleGrid", "CastleGraph", "CastleShapes", "CastleSeams", "CastleBody", "CastleWays", "CastleJoin", "CastleState", "MountMath" }) do
+	for _, name in ipairs({ "CastleParts", "CastleStyle", "CastleTrim", "CastleMasonry", "CastleLay", "CastleGrid", "CastleGraph", "CastleShapes", "CastleSeams", "CastleBody", "CastleWays", "CastleJoin", "CastleState", "MountMath", "RoomModels" }) do
 		under(util, name, "src/ReplicatedStorage/Shared/Util/" .. name .. ".lua")
 	end
 	if options.Furniture then under(util, "CastleFurniture", options.Furniture) end

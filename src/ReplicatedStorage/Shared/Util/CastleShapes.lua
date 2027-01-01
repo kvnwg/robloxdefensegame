@@ -18,7 +18,7 @@
 --       Bare = nothing on top at all, Juts = where the part over it sticks out, High = it doesn't stand on the ground,
 --       Trim = what it wears besides its walls (Util.CastleTrim.Of; nil: what its style has). A look with another form, colour or sign than
 --       the style's own has a name of its own ("Rim6.0_Stone:Horns", "Cone_Stone~Violet"); banners are the same in every style,
---       Room = a special room: no flag on its roof
+--       Room = a special room, { { side, a, b } } = where its things hang (Util.RoomModels.Over): no banner there, no flag on its roof
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Trims = require(Shared.Data:WaitForChild("CastleTrims"))
@@ -123,11 +123,13 @@ local function hang(add, trim, s: number, mid: number, w: number, d: number, sig
 	local px, pz = place(turn, x, z, 0, -1)
 	add(("Banner_%s%s"):format(trim.Flag, sign and "." .. sign or ""), function() return Masonry.Banner(trim.Flag, sign) end, turn, px, pz)
 end
--- is there room for one from cell a to b of side s (from the left)? Not where a part stands beside it or sticks out over it
+-- is there room for one from cell a to b of side s (from the left)? Not where a part stands beside it or sticks out over it, nor
+-- where a special room has its hatch, its mouth or a lion
 local besideOn
 local function roomFor(ways, s: number, a: number, b: number, w: number, d: number): boolean
 	if ways.Juts and ways.Juts[s] and #ways.Juts[s] > 0 then return false end
 	for _, r in ipairs(besideOn(ways, s, w, d)) do if a < r[2] and b >= r[1] then return false end end
+	for _, r in ipairs(ways.Room or {}) do if r[1] == s and a < r[3] and b >= r[2] then return false end end
 	return true
 end
 

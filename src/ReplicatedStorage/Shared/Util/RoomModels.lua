@@ -12,6 +12,8 @@
 --       right, 3 back right, 4 back left), clear of free = { { x0, z0, x1, z1 } } (cells) and of turrets; last = where it was. 0: no room
 --   Dress(kind, sides, n, cuts, doors, load, last) -> spots, corner      both for a part of a castle: cuts = its CastleWays Cuts (what of its
 --       roof is a hatch or lies under something is taken)
+--   Over(room, spots) -> { { side, a, b } } or nil: not a special room      what of its sides they cover (no banner hangs there:
+--       Util.CastleShapes ways.Room): cells from that side's left end, looking at it from outside. Both are attributes of its model (Room, RoomSpots)
 --   Rect(kind, corner) -> { x0, z0, x1, z1 } or nil           that corner in cells (nobody hangs a turret there)
 --   Things(kind, ctx) -> { { Id, K, Frame = CFrame, Boxes = { { CFrame, Size, Color, Glow?, Clear?, Shine? } } } }     in the space of the part's cells
 --       (Util.CastleBody.Cells), studs. ctx = { Spots, Corner, Serves, Snacks = { snack names on the plates } }
@@ -204,6 +206,20 @@ function RoomModels.Snack(name)
 	local out = {}
 	for i, s in ipairs(SNACKS[name] or SNACKS.Bun) do
 		out[i] = { CFrame = CFrame.new(s[1] * CUBE, s[2] * CUBE, s[3] * CUBE), Size = Vector3.new(s[4], s[5], s[6]) * CUBE, Color = s[7] }
+	end
+	return out
+end
+
+function RoomModels.Over(room: string?, spots: string?)
+	local item = Data.Items[string.match(room or "", "^[%w_]+")]
+	if not item then return nil end
+	local kind, out = item[1], {}
+	local P = PLACE[kind]
+	for side, u in string.gmatch(P and spots or "", "(%d):([-%d.]+)") do
+		local s, at = tonumber(side), tonumber(u)
+		local half = (isSmall(kind, { U = at }) and P.Small[1] or P.Wall[1]) / 2
+		local mid = long(kind, s) / 2 + at
+		table.insert(out, { s, math.floor(mid - half), math.ceil(mid + half) })
 	end
 	return out
 end
