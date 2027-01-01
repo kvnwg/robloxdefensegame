@@ -972,6 +972,32 @@ function CastleService:Room(player, id, uid)
 	return true, "Changed"
 end
 
+-- RECALL ALL (PlacementService:RecallAll): this player's special rooms, at most so many, the rarest first, go back into the bag and
+-- plain ones stand in their place. One step to take back. -> how many, why none
+function CastleService:RoomsBack(player, most: number): (number, string?)
+	if not st or most < 1 then return 0 end
+	if st.Fight then return 0, State.Why.Fight end
+	local ids, worth, list = {}, {}, {}
+	for id, p in pairs(st.Plan.Parts) do
+		if p.Room and p.Owner == player.UserId then
+			local item = Rooms.Read(p.Room)
+			worth[id] = item and item.Chance or 0
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids, function(a, b) if worth[a] ~= worth[b] then return worth[a] > worth[b] end return a < b end)
+	for i = 1, math.min(#ids, most) do
+		local to = table.clone(st.Plan.Parts[ids[i]])
+		to.Room, to.Theme = false, themeOf(to.Seed) or ""
+		list[i] = { Id = ids[i], To = to }
+	end
+	if #list == 0 then return 0 end
+	local opts = options(player)
+	opts.Blocked = nil
+	local ev, why = doIt(player, list, opts)
+	return ev and #list or 0, not ev and why or nil
+end
+
 function CastleService:Undo(player, back)
 	if not st or not running() then return false, State.Why.Gone end
 	local h = past(player)
@@ -1355,6 +1381,7 @@ function CastleService:Init()
 	PlacementService.OnCleared = function() self:Clear() end
 	PlacementService.CastleHost = function(id) return recs[id] and recs[id].Obj or nil end
 	PlacementService.CastleRooms = roomsOf
+	PlacementService.CastleRoomsBack = function(player, most) return self:RoomsBack(player, most) end
 	-- a turret goes on a part or comes off: a pointed roof makes way for it, a doorway behind it is walled up
 	local function turret(obj)
 		if obj.Category ~= "Turret" or not obj.Host or not obj.Host.Castle or not st then return end
