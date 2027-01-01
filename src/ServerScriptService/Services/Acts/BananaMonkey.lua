@@ -134,7 +134,11 @@ function BananaMonkey.Glide(t, S, now)
 					local side = V3(m.Position.X - at.X, 0, m.Position.Z - at.Z)
 					side -= S.Dir * side:Dot(S.Dir)
 					side = side.Magnitude > 0.05 and side.Unit or V3(-S.Dir.Z, 0, S.Dir.X)
-					if t:Hold(m, "Slip", t.A.Slip * 0.6) > 0 then t:Move(m, m.Ground + (side + S.Dir * 0.6).Unit * P.Aside, 2.2, 0.35, { Flip = true }) end
+					-- now and then one goes flying; everybody else is hit where it stands and walks on
+					if now >= S.FlyAt and t:Hold(m, "Slip", P.Fly) > 0 then
+						S.FlyAt = now + P.FlyEvery
+						t:Move(m, m.Ground + (side + S.Dir * 0.6).Unit * P.Aside, P.High, P.Fly, { Flip = true })
+					end
 					if #S.Tell < 8 then table.insert(S.Tell, m) end
 				end
 			end
@@ -191,7 +195,7 @@ local function leap(t, p, now)
 	t.Want = nil
 	t:Aim(at)
 	local dir = V3(at.X - t.Foot.X, 0, at.Z - t.Foot.Z)
-	local S = { By = p, At = at, Dir = dir.Magnitude > 0.1 and dir.Unit or t.Front, N = 1, Queue = {}, Shot = t:Shot(t:Budget(p:Due(t))), Tell = {}, TellAt = 0 }
+	local S = { By = p, At = at, Dir = dir.Magnitude > 0.1 and dir.Unit or t.Front, N = 1, Queue = {}, Shot = t:Shot(t:Budget(p:Due(t))), Tell = {}, TellAt = 0, FlyAt = 0 }
 	t.Surf = S
 	phase(S, "Leap", now, P.Leap)
 	t:Show("Leap", P.Leap, at)

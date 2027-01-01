@@ -137,6 +137,7 @@ all three `MOBS=45 WAVES=20` and for the others `CAM="-62,26,18" LOOK="2,10,-24,
 - Round 2: he grew, but his face and arms didn't, so he had none. -> They grow with him, sunglasses first, and the camera comes closer while he is out.
 - Round 3: on a phone he slid out of the picture 6% of the time, when the next banana lay far from him. -> The lens opens as he nears the edge (1.4% over a minute).
 - Round 4: when he slid past the foot of his own turret he was under the gauge, with 2 of 10 hands for 8% of the time. -> The camera keeps him over it (10 of 10 fine, 2.9% at most).
+- Round 5: everybody he ran into flew aside and lay there, so he held up the whole horde. -> Now and then one goes flying, the others are hit and walk on (see "All 54 at a glance").
 
 **Giant Yo-Yo**
 - Round 1: the camera turned with the ring, so swinging it round and round made you dizzy. -> The picture stands still and only the ring moves (`PilotAim.Glide`).
@@ -165,7 +166,7 @@ all three `MOBS=45 WAVES=20` and for the others `CAM="-62,26,18" LOOK="2,10,-24,
 | Giant Mousetrap | 1.02 | 1.48 / 1.43 / 1.42 | 2.04 / 2.06 / 2.03 | 2.17 / 2.08 / 2.08 |
 | Log Roller | 1.19 | 1.47 / 1.47 / 1.51 | 1.81 / 2.03 / 2.12 | 1.98 / 2.28 / 2.36 |
 | Popcorn Pot | 1.08 | 1.53 / 1.56 / 1.59 | 2.00 / 2.13 / 2.12 | 2.13 / 2.20 / 2.21 |
-| Banana Monkey | 0.97 | 1.50 / 1.54 / 1.54 | 2.06 / 2.09 / 2.09 | 2.13 / 2.19 / 2.19 |
+| Banana Monkey | 0.97 | 1.52 / 1.58 / 1.50 | 2.00 / 2.06 / 2.05 | 2.14 / 2.23 / 2.16 |
 | Giant Yo-Yo | 1.13 | 1.48 / 1.52 / 1.43 | 2.01 / 2.10 / 2.05 | 2.10 / 2.17 / 2.14 |
 | Chicken Coop | 1.13 | 1.49 / 1.51 / 1.51 | 2.11 / 2.05 / 2.01 | 2.16 / 2.13 / 2.08 |
 
@@ -193,7 +194,7 @@ hordes instead of two, see there):
 | Monster Flinger | 1.16 | 1.54 / 1.52 / 1.53 | 1.92 / 1.97 / 1.89 | 2.20 / 2.16 / 2.21 |
 | Junk Cannon | 1.19 | 1.50 / 1.50 / 1.49 | 1.91 / 1.92 / 1.87 | 2.22 / 2.13 / 2.13 |
 | Hot Potato | 1.17 | 1.52 / 1.50 / 1.50 | 1.98 / 2.02 / 2.02 | 2.19 / 2.17 / 2.17 |
-| Disco Ball | 1.25 | 1.49 / 1.50 / 1.50 | 1.96 / 2.00 / 2.00 | 2.13 / 2.13 / 2.13 |
+| Disco Ball | 1.25 | 1.49 / 1.49 / 1.49 | 1.97 / 1.96 / 1.99 | 2.10 / 2.10 / 2.10 |
 | Garden Gnomes | 1.13 | 1.50 / 1.51 / 1.51 | 1.99 / 1.97 / 1.94 | 2.22 / 2.16 / 2.17 |
 | Paint Popper | 1.21 | 1.48 / 1.49 / 1.51 | 1.91 / 1.97 / 1.94 | 2.02 / 2.00 / 1.97 |
 | Human Cannonball | 1.21 | 1.49 / 1.50 / 1.51 | 1.93 / 1.94 / 1.94 | 2.21 / 2.16 / 2.15 |
@@ -973,7 +974,7 @@ All of it is made up outside of Roblox: in Studio the first question is how a re
 |  | Giant Mousetrap | 1.02 | 1.48 / 1.43 / 1.42 | 2.04 / 2.06 / 2.03 | 2.17 / 2.08 / 2.08 |
 | Uncommon | Log Roller | 1.19 | 1.47 / 1.47 / 1.51 | 1.81 / 2.03 / 2.12 | 1.98 / 2.28 / 2.36 |
 |  | Popcorn Pot | 1.08 | 1.53 / 1.56 / 1.59 | 2.00 / **2.13** / 2.12 | 2.13 / 2.20 / 2.21 |
-|  | Banana Monkey | 0.97 | 1.50 / 1.54 / 1.54 | 2.06 / 2.09 / 2.09 | 2.13 / 2.19 / 2.19 |
+|  | Banana Monkey | 0.97 | 1.52 / 1.58 / 1.50 | 2.00 / 2.06 / 2.05 | 2.14 / 2.23 / 2.16 |
 |  | Giant Yo-Yo | 1.13 | 1.48 / 1.52 / 1.43 | 2.01 / 2.10 / 2.05 | 2.10 / 2.17 / 2.14 |
 |  | Chicken Coop | 1.13 | 1.49 / 1.51 / 1.51 | 2.11 / 2.05 / 2.01 | 2.16 / 2.13 / 2.08 |
 | Rare | Snowball Roller | 1.2 | 1.49 / 1.45 / 1.43 | 1.94 / 1.92 / 2.02 | 2.08 / 2.04 / 2.09 |
@@ -987,7 +988,7 @@ All of it is made up outside of Roblox: in Studio the first question is how a re
 |  | The Frog King | 1.2 | 1.55 / 1.56 / 1.55 | 1.98 / 1.97 / 1.99 | 2.23 / 2.23 / 2.23 |
 |  | The Monster Flinger | 1.16 | 1.54 / 1.52 / 1.53 | 1.92 / 1.97 / 1.89 | 2.20 / 2.16 / 2.21 |
 |  | Human Cannonball | 1.21 | 1.49 / 1.50 / 1.51 | 1.93 / 1.94 / 1.94 | 2.21 / 2.16 / 2.15 |
-| Legendary | Disco Ball | 1.25 | 1.49 / 1.50 / 1.50 | 1.96 / 2.00 / 2.00 | 2.13 / 2.13 / 2.13 |
+| Legendary | Disco Ball | 1.25 | 1.49 / 1.49 / 1.49 | 1.97 / 1.96 / 1.99 | 2.10 / 2.10 / 2.10 |
 |  | Giant Cat | 1.15 | 1.50 / 1.48 / 1.49 | 1.87 / 1.94 / 1.92 | 2.15 / 2.10 / 2.16 |
 |  | Baby Volcano | 1.24 | 1.53 / 1.51 / 1.51 | 1.98 / 1.95 / 1.94 | 2.20 / 2.07 / 2.09 |
 |  | Hungry Chest | 1.25 | 1.52 / 1.47 / 1.49 | 2.06 / 1.96 / 1.97 | 2.18 / 2.13 / 2.14 |
@@ -1026,5 +1027,6 @@ All of it is made up outside of Roblox: in Studio the first question is how a re
   Boss on a Leash with average hands (2.19).
 - As a Copycat's copy the bear and the mouse go over the limit with no wall under them (bold in the Copycat's table): by themselves the copies do only 0.83 and 0.91 of their DPS there, on walls 1.00 and 1.03, and
   everything is measured against that. Played perfectly they do about 2.0 and 2.1 times their DPS, no more than on a wall.
-- **Still holding too much:** the Banana Monkey. By itself its bananas hold a horde for 0.4% of its time, average hands 5.5%, perfect ones 8.8% (the bench lets 1.4% pass). All of it is paid from Grit.
-  Found in this last round, not changed. The Disco Ball with perfect hands is just over (6.1% against 4.6% by itself, 6.0% allowed).
+- **Held too much, now fixed:** the Banana Monkey held a horde for 5.5% of its time with average hands and 8.8% with perfect ones, against 0.4% by itself. Everybody he runs into is still hit and pays as much, but he
+  sends only one flying every 0.3 seconds (`FlyEvery`), higher and farther than before, and nobody lies about afterwards: 0.7% and 1.0% now (1.4% allowed). On film the surfing is the same, the crowd just closes behind him.
+- The Disco Ball with perfect hands was just over (6.1%, 6.0% allowed): the party after the drop lasts five beats instead of four, so the next drop comes half a second later: 5.8%.

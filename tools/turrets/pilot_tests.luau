@@ -3936,6 +3936,10 @@ if table.find(WAYS, "BananaMonkey") then
 	ok(on == 4, "he goes through all four on his way (%d; the first had %.0f before)", on, rows)
 	steps(W, 1.2)
 	ok(#all("Slide") >= 3 and W.Pilots:Of(W.Player).Skill > 0.02, "%d stretches, and it counts (%.2f)", #all("Slide"), W.Pilots:Of(W.Player).Skill)
+	-- (they stood on one line, a few studs apart: he is through them in half a second)
+	local flew = 0
+	for i, m in ipairs(row) do if math.abs(m.Ground.X - (-9 + i * 5)) > 1 or math.abs(m.Ground.Z + 16) > 1 then flew += 1 end end
+	ok(flew >= 1 and flew <= 3, "all were hit, only now and then one goes flying (%d of 4)", flew)
 	-- no more bananas: he runs out, sits there, goes home
 	steps(W, P.Out + P.Dizzy + P.Home + 0.4)
 	local home = all("Home")[1]
@@ -4992,11 +4996,12 @@ if table.find(WAYS, "Copycat") then
 				if made % 5 == 0 then W.Spawn({ Health = dps * 20, Speed = 9, Offset = V3((made * 37 % 21) - 10, 0, 0) }) end
 				r.Step(DT)
 				local a = W.Acts:Get(t)
-				if #a:Seen() > 0 then skills, times = skills + PilotMath.Buff(p().Skill), times + 1 end
+				-- (the seconds it is paid for: also those when everybody in its reach lies in the bin or hangs in its hand)
+				if #(a._copy or a)._list > 0 then skills, times = skills + PilotMath.Buff(p().Skill), times + 1 end
 			end)
 			W.Enemy.Damage = hurt
 			local gauge = skills / math.max(times, 1)
-			local share = got / dps / math.max(times * DT, 1)
+			local share = got / dps / (times * DT + W.req("ReplicatedStorage/Shared/Data/TurretActRules").PlacedPurse) -- (and what a turret has just after it is placed)
 			ok(p().As and t.Model:GetAttribute("Copy") == other.Id, "%s: it is played as that (%s)", other.Id, tostring(t.Model:GetAttribute("Copy")))
 			ok(gauge > 1.55, "%s: and played well (gauge %.2fx)", other.Id, gauge)
 			ok(share > 0.75, "%s: it pays (%.2f of its own DPS)", other.Id, share)
