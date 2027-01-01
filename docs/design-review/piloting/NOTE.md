@@ -45,6 +45,9 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Land Whale | `whale-desktop.jpg` | `whale-phone.jpg` (night) | `whale-others.jpg` |
 | Copycat | `copycat-desktop.jpg` | `copycat-phone.jpg` (night) | `copycat-others.jpg` |
 | Flying Saucer | `saucer-desktop.jpg` | `saucer-phone.jpg` (night) | `saucer-others.jpg` |
+| Star Bear | `star-bear-desktop.jpg` | `star-bear-phone.jpg` (night) | `star-bear-others.jpg` |
+| The Cursor | `cursor-desktop.jpg` | `cursor-phone.jpg` (night) | `cursor-others.jpg` |
+| Pocket Black Hole | `black-hole-desktop.jpg` | `black-hole-phone.jpg` (night) | `black-hole-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
@@ -58,7 +61,9 @@ Instant Replay 2.9 3.95 6.1 7.5 8.4 8.8 (others 2.9 3.95 6.1 8.9 9.25 9.7 with `
 Boss on a Leash with HOW=Perfect 3 4.5 5 6.9 7.35 7.5 (others 3.4 4.5 5 5.4 5.55 7.1 with `CAM="38,18,12" LOOK="2,9,-32,64"`),
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
-Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
+Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect),
+Star Bear with HOW=Perfect 3.1 3.4 4.4 4.7 8.5 8.8, The Cursor 2.6 3 3.2 3.5 3.9 9.4 (desktop: HOW=Perfect), Pocket Black Hole with HOW=Perfect 3 3.4 5.5 6.2 15.9 16.1,
+all three `MOBS=45 WAVES=20` and for the others `CAM="-62,26,18" LOOK="2,10,-24,70"`). By night: `NIGHT=1`, for those marked (night) above.
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -453,7 +458,7 @@ Being on one of these should feel like an event. Films as above. All measured on
 | Ghost Train | 1 | 1.50 / 1.51 / 1.50 | 2.08 / 2.02 / 2.04 | 2.14 / 2.12 / 2.16 |
 | Grave Digger | 1.25 | 1.51 / 1.50 / 1.51 | 1.97 / 1.90 / 2.16 | 2.01 / 1.93 / 2.20 |
 | Castle Giant | 1.2 | 1.53 / 1.55 / 1.54 | 1.80 / 2.07 / 2.11 | 2.01 / 2.25 / 2.25 |
-| Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
+| Snow Globe | 1.05 | 1.54 / 1.57 / 1.58 | 2.05 / 2.02 / 2.06 | 2.18 / 2.18 / 2.19 |
 | Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
 | Moon Winch | 0.97 | 1.55 / 1.50 / 1.51 | 2.14 / 2.05 / 2.05 | 2.27 / 2.13 / 2.13 |
 | Chess Master | 1.05 | 1.52 / 1.57 / 1.51 | 1.92 / 2.08 / 2.05 | 2.11 / 2.19 / 2.16 |
@@ -553,6 +558,12 @@ they fly about against the glass, a number counts your shakes, and at five it sa
 - **Round 1:** seen from above, as everything else from the castle, the globe's golden foot covered the crowd, and turning over it went through the camera. -> While
   you hold it the camera goes down in front of the glass and stands still; the globe turns over sideways; when it has landed it shrinks away upwards.
 - **Round 2:** on a phone the ground lay under the gauge while you held it. -> A camera of its own there, farther back and looking lower. The ring is gone while you shake.
+- **It held them too long:** 15% of a horde's time with somebody on it against 5% by itself, because you put it over them three times as often as it turns the lane over. -> Only those in
+  the middle fall up now, three in ten of those under it and three at least (`Pilot.Lift`); the others stand in the storm and get the same hits. Played 6.2%, idle 5.9%, by itself 5.3%. A handful
+  flying about still reads as a snow globe (filmed again, desktop by day, phone by night).
+- **Idle on it was worth 1.4x:** it turns over every 7 seconds however fast it is, and was paid for 7 seconds of its data's pace. -> Each is paid for the time that went by (`_rate`): 1.54 to 1.58x.
+- **Average hands were nearly perfect (2.08 against 2.12x):** 14 under it counted as all anybody could ask for, wherever it came down. -> It counts against the thickest place within reach
+  (`Pilot.Sharp`), and the ring turns gold where it is nearly that.
 - Being up there is paid from their Grit (never more than 30% of the monsters at once, 12 at least); whoever stays on the ground gets the same hits from the snow. Let go early and
   what they didn't stand goes back to their Grit (`EnemyService:Unhold`). A boss comes down again much sooner.
 - Open: how hard a thumb has to rub for a shake (`Pilot.Stroke`, 2.6 studs) is a guess until somebody tries it on a phone.
@@ -804,7 +815,7 @@ Films as above. What each is nearest to, and why it still isn't the same:
 | Copycat as a Pop-Up Book | its 1.25 | 1.53 / 1.49 / 1.51 | 1.89 / 1.99 / 2.02 | 2.02 / 2.06 / 2.10 |
 | Copycat as a Rewind Clock | its 1.2 | 1.50 / 1.49 / 1.48 | 1.94 / 1.88 / 1.89 | 2.10 / 2.01 / 2.02 |
 | Copycat as a Tornado Jar | its 1.2 | 1.49 / 1.53 / 1.52 | 1.94 / 2.01 / 2.03 | 2.08 / 2.15 / 2.11 |
-| Copycat as a Snow Globe | its 1.02 | 1.40 / 1.44 / 1.44 | 2.08 / 2.08 / 2.07 | 2.10 / 2.12 / 2.12 |
+| Copycat as a Snow Globe | its 1.05 | 1.54 / 1.58 / 1.58 | 2.00 / 2.02 / 2.03 | 2.16 / 2.17 / 2.18 |
 | Flying Saucer | 1.2 | 1.47 / 1.51 / 1.53 | 1.77 / 1.92 / 1.94 | 2.12 / 2.10 / 2.20 |
 
 **What they hold:** all of it is paid from Grit. Of a horde's time the whale has them in her mouth for 0.9% with perfect hands (by herself never), the saucer under its
@@ -838,7 +849,7 @@ again. With no other turret of yours near, you pull its strokes over the lane yo
 - **As strong as itself, never as its neighbour:** it plays with its own DPS times the gauge. `pilot_tests` has perfect hands play every one of the 48 it can become: 1.2 to 2.2 times its
   own DPS, at most 10% over what the gauge says (the test fails from 12%, or from what the turret itself is paid for its crowd, `Pilot.Crowd`, where that is more).
 - **A copy of one that holds or moves monsters** did as much as any other, though its card said 0.75 or 0.9 of it: the share was only shown (`TurretActs`). -> The hits do it now too: a copied
-  Snow Globe went from 1.06 to 0.81 of its card, a copied Tornado Jar from 1.05 to 0.93. Played, the Snow Globe holds them 15% of their time and by itself 5%; so does the real one.
+  Snow Globe went from 1.06 to 0.81 of its card, a copied Tornado Jar from 1.05 to 0.93. Two Snow Globes side by side, one of them painted, hold a horde 9.6% of its time, as any two would (one of them 6%).
 - Not to be had: another Copycat, the Instant Replay (a mirror in a mirror), and the Human Cannonball (your own body is the shot, a picture of it can't be).
 - **Round 1 (desktop, day):** the cat was seen from behind and hid the turret in its frame; the name lay under the wave card. -> The cat hovers on the lane side of it and looks at
   you; the name stands at the turret's foot.
@@ -870,8 +881,75 @@ fetch her, or trots after you.
   lane; on a phone the dome touches the wave card there; near the castle the cow can be half behind the gauge. None of the films
   happened to show a STRIKE!.
 
+# The last three: bear, mouse, black hole
+The rarest in the game. What each is nearest to, and why it still isn't the same:
+
+| | The idea was | Nearest to | What is its own |
+|---|---|---|---|
+| Star Bear | join the stars with one line. Changed: the Chicken Coop draws a line, the Banana Monkey goes from dot to dot, the Copycat paints strokes | Nothing really; the Rewind Clock's slider at most (you look for the right place to stop) | You turn the night sky like a globe. Twelve stars hang at different depths: from one side only they are a bear |
+| The Cursor | drag a box round them and drop them in the bin. Kept | Shrink Lamp (a ring you pull open), Flying Saucer (carry and let go) | It is your own mouse: a box from corner to corner with the number in it, a swing to the bin, and after three good ones a blue screen |
+| Pocket Black Hole | hold to pull them in, let go before it is too full. Changed: the Junk Cannon, the Mousetrap, the Toaster and Playtime are all "hold, and let go in time" | Spring Glove (pull back along a line), Yo-Yo and Monster Flinger (something goes round) | A slingshot round a star that eats. You see the curved way it will fly in dots before you let go, and the hole bends it. No timing, no whirling |
+
+| `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Star Bear (six hordes each) | 1 | 1.27 / 1.52 / 1.52 | 1.99 / 1.83 / 1.83 | 2.29 / 2.04 / 2.03 |
+| The Cursor | 1.13 | 1.52 / 1.55 / 1.53 | 2.10 / 1.92 / 1.89 | 2.19 / 2.01 / 2.02 |
+| Pocket Black Hole | 1.25 | 1.50 / 1.52 / 1.52 | 1.78 / 1.91 / 1.93 | 2.04 / 2.11 / 2.07 |
+
+**What they hold:** of a horde's time the mouse 3.5% by itself, 4.3% idle, 3.5% average, 4.1% perfect; the black hole 3.5%, 4.3%, 1.6%, 1.5%; the bear nobody. All of it is paid from Grit. A
+boss is never binned and never sucked in, it gets the same hits where it stands.
+
+## Star Bear: turn the sky till it's a bear
+The night comes up beside the crowd with the old drawing of a bear in it, and twelve stars in a heap. Your hand turns them like a globe. They hang at different depths, so they fall
+into place together only from one side; every one that sits lights up and a falling star goes down on the crowd. All twelve: the lines turn gold. BEAR! It climbs out of the sky and jumps on
+the thickest of them, and the better they sat, the bigger it is. Three good ones in a row, and it is THE GREAT BEAR, as big as the castle. Pressed while it is still a heap, a bear comes all
+the same, a small one: HIS HEAD'S ON WRONG!, WRONG WAY UP!, BACKWARDS?!
+- **Round 1 (desktop, day):** the sky stood behind the crowd and hid whoever came next, the drawing was nothing but lines, and the bear, once it had landed, stood in front of them all. -> The sky
+  hangs to the right of them, the bear itself is painted pale behind its lines, and after the landing you see through it.
+- **Round 2 (desktop and phone):** seen from the side the drawing was no bear at a glance. -> The sky turns to face its pilot, and the bear in it is drawn anew with a face, ears and a muzzle; farther to
+  the right, the camera higher. **Round 3:** reads well, only the camera a few degrees over.
+- **Round 4 (phone, night), and its cockpit test:** the gauge lay on the crowd (the ring of the landing was under it 17 to 35% of the time). -> Farther back on a phone; now hardly ever.
+- **Round 5 (desktop, day):** the same on a desktop: at the wall the Great Bear came down half behind the gauge. -> The camera 9 studs farther back. Its hind feet still touch
+  the gauge when the crowd stands right at the wall.
+- **Seen by others:** the sky, the heap turning and every bear. From right in front of the wall the sky covers a good part of the view for as long as somebody plays.
+- **The bench:** with no wall under it, idle gives 1.27x and not 1.5x. By itself it does 0.77 to 0.97 of its DPS there from one run to the next: a walking bear
+  without a wall in its way finds 11 to 14 under each step, with one 22, and that moves every number of that row. On walls of 8 and 24 it is 1.52x.
+- Open, only Studio shows it: whether turning feels like a globe on a thumb (`Glide`, `Hand`), whether the stars stand out by day in Roblox's own light.
+
+## The Cursor: your own mouse
+Your mouse is as big as a house. Hold, and pull a box from corner to corner: blue, with the number of them in it, gold when it is a good one. Let go and they are
+selected (little white marks), the bin stands there with its lid open, and the mouse throws them in: DELETED! x17. After three good boxes the next one hangs the computer: a whole blue window falls on
+the lane, FATAL ERROR! An empty box: NOTHING SELECTED.
+- **Round 1 (desktop, day):** seen from 64 studs up box and monsters were tiny, and the blue of the box didn't fit its frame. -> Half as high.
+- **Round 2:** the picture turned along with the pointer, so a box was hard to pull straight, and the mouse hid whom it was pointing at. -> The picture stands still while you pull and turns only when you
+  point well off its middle; on your own screen the mouse is smaller.
+- **Round 3 (at the wall):** the crowd lay low in the picture. -> The camera looks less far out there.
+- **Round 4 (phone, night; the others, day):** DRAG stood next to DRAG A BOX. -> PULL A BOX.
+- **Round 5 (phone), from its cockpit test:** the pointer was under the gauge 9% of the time. -> The camera a little higher and nearer to what you point at; under 4% now.
+- **Seen by others:** the giant mouse, the box, the bin, the window.
+- The tests found that it talked (DELETED!) while nobody played, and that the mouse of its own act went on dragging a box when somebody took it.
+- Open: DELETED! of the last box runs out of the picture when the next one is far to the other side (seen once in the films).
+
+## Pocket Black Hole: a slingshot round it
+It hangs over the thickest crowd and looks hungry. Beside it, between two pegs, a star lies in an elastic. Pull it back: dots show the way it will fly, bent round the hole, and how many it
+would fetch (x14), gold when it is good. Let go: it swings round once or twice, close over their heads, and GULP: with the star the hole slurps up the nearest and burps them out again. YUM!, DELICIOUS!,
+MORE!. A sleepy moon stands somewhere else every time and bends it too. Three good ones, and it swells up over the whole lane: BIG BANG! Too straight into it: IT ATE IT!. Too far: BYE BYE!, and a moment
+later the star comes back as a meteor. Neither costs anything.
+- **Round 1 (desktop, day):** the star lay dead in its elastic until somebody pulled. -> It nods where your hand goes.
+- **Round 2:** the moon was a white ball that outshone everything. -> Smaller and duller, with closed eyes and pink cheeks.
+- **Round 3 (at the wall):** the turret stood in front of it all, the hole hung inside the castle, the star flew through roofs. -> The turret is
+  see-through for its own pilot (`Pilot.Ghost`), the hole stays 17 studs from anything built, the star flies over the roofs.
+- **Round 4:** it turned its back on you. -> When nothing flies it looks at you; the camera nearer.
+- **Round 5 (phone, night):** the star in its elastic lay under the gauge. -> It lies beside the hole now, to the right where there is room, and the camera stands so that both are in the picture.
+- **Round 6 (desktop, day, badly aimed on purpose):** IT ATE IT! and BYE BYE! read at once; the moon was still nearly as big as the hole. -> Smaller again.
+- **Seen by others:** the hole, the moon, the star on its way and the Big Bang; not the dots, they are the pilot's own.
+- **The bench** found that idle held them 1.5 times as long as by itself: it ate oftener and as long each time. -> Shorter meals. `Crowd` is at the highest allowed (1.25; the bench would like 1.30),
+  so average hands with no wall get 1.78x.
+- Open: when its crowd stands close, the lower dots go under the gauge on a desktop. Whether the pull of an elastic is felt without a rumble, only a phone tells.
+
 ## A tower behind you
 The camera of every way goes up over a structure that stands in its way (`PilotKit`). Filmed with a tower of 24 studs, 3 studs behind the turret (`BACK="-18,18,24,9,7.5"`), by day, on a desktop and on a
-phone: Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party Cake, Dice Thrower, Land Whale, Copycat, Flying Saucer. Crowd, pointer and what you play with are in the picture in all of them.
+phone: Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party Cake, Dice Thrower, Land Whale, Copycat, Flying Saucer, Star Bear, The Cursor, Pocket Black Hole. Crowd, pointer and what you
+play with are in the picture in all of them.
 - The Copycat's own castle was hidden (its round 5 above). Of the Volcano, the Cake and the Dice the tower covers the foot or half of the turret, not what you aim with.
 - What the films can't show: they start with the player's own camera inside that tower, where Roblox would have pushed it out.

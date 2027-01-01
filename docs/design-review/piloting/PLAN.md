@@ -117,6 +117,9 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 |---|---|---|---|---|---|---|
 | Land Whale | diving under the lane: you see their feet from below | turns her; she never stops | a tap: she leaps out of the ground; another: she drops | her whole body along the row: the lane, then her shadow, turns gold, KA-SPLASH! | JUST A PUDDLE; too long under: AIR! | comes up when she is out of breath |
 | Copycat | being any turret you own | points at one of your turrets | a tap: PAINT | then it is that one: its way, its camera, its keys; E: REPAINT | by hand (no turret near): OOPS | paints on by itself |
+| Star Bear | finding the one side from which the sky makes sense | turns the night sky like a globe | a tap: BEAR! | all twelve stars sit on the drawing: BIG BEAR!; three in a row: THE GREAT BEAR! | a bear out of a heap: HIS HEAD'S ON WRONG! | shooting stars, and its own small bears |
+| The Cursor | being a mouse, and tidying up | moves the giant mouse | hold: pull a box round them; let go: into the bin | most of the crowd in one box: DELETED!; three: FATAL ERROR! | NOTHING SELECTED | drags its own boxes |
+| Pocket Black Hole | a slingshot into orbit | pulls the star back in its elastic; dots show its curved way | hold: pull; let go: it flies | twice round over the crowd, then GULP: DELICIOUS!; three: BIG BANG! | IT ATE IT!; BYE BYE! (it comes back as a meteor) | eats and burps on by itself |
 | Flying Saucer | flying on ice, and bowling with a cow | pulls it along, it slides | hold: the beam takes up the small ones and the cow; let go: they fly on with your speed | the cow along the whole row: STRIKE! | nobody under it: she just grazes | hovers, and makes its own trips |
 
 **A turret that becomes another one** (`PilotService` `p:Become(t, copy)`, the Copycat; later Instant Replay may want it): the way, pointer, buttons and camera of the copy take over, on the
