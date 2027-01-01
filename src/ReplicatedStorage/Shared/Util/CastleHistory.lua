@@ -7,6 +7,7 @@
 --       GameConfig.Castle.Steps
 --       step = { Parts = { { Id, From = part or nil, To = part or nil } }, Ways = { { Key, From = { shut, open }, To = { shut, open } } }
 --                Hung = { { Part = Id, Mount, Now = PlacedId } } }        turrets that lost their place, and where they lie now
+--                Look = true: only what they look like (CastleState.Wear): that can be taken back in a fight too
 --   More(h, step, Id, part)       a design grows on: one part more of a step that was noted
 --   Peek(h, back) -> step, list   the step to take back (back) or to do again; list = what CastleState.Change takes for it
 --   Done(h, back)                 it is taken back (or done again): it goes over to the other pile
@@ -47,6 +48,7 @@ function CastleHistory.Peek(h, back: boolean)
 		if back then to = c.From else to = c.To end
 		to = to and table.clone(to) or nil
 		if to and c.From and c.To and c.From.Room ~= c.To.Room then to.Room = to.Room or false end -- (it became a special room, or a plain one)
+		if to and c.From and c.To and c.From.Trim ~= c.To.Trim then to.Trim = to.Trim or "" end
 		table.insert(list, { Id = c.Id, To = to })
 	end
 	return step, list

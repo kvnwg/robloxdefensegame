@@ -17,6 +17,8 @@
 --                                               side and d in from it
 --         Guns = { [side] = { { a, b, top } } } where a turret hangs on a side that brackets hold something over, and the row its top
 --                                               reaches (only Drawn knows): the brackets keep clear of it
+--         Rises = { [side] = { { a, b } } }     where something of a part of the storey below rises before that side: its pointed
+--                                               roof, or the two ends of its battlements (no banner hangs there)
 --         High = true                           it doesn't stand on the ground
 --   Carry(now, id, more) -> text     what stands on it right now (now = CastleGraph's index of what stands): the boxes over it, in studs
 --       from the middle of its box, "x0,y0,z0,x1,y1,z1;..", for Util.CastleParts.Order; more = further boxes { x0 .. z1 } (its turrets)
@@ -222,6 +224,40 @@ local function jutsOf(ix, part)
 	return any and list or nil
 end
 
+local RIM = B.Rail.Thick + 1
+local function risesOf(ix, ways, part)
+	local here, under = ix.At[part.Level], ix.At[part.Level - 1]
+	if not under then return nil end
+	local w, d = Grid.Size(part.Shape, part.Turn)
+	local out = nil
+	for side = 1, 4 do
+		local along = side == 1 or side == 3
+		local n, from, last = along and w or d, 0, nil
+		for i = 0, n do
+			local x, z = part.X + i, part.Z + i
+			if side == 1 then z = part.Z - 1 elseif side == 3 then z = part.Z + d elseif side == 2 then x = part.X + w else x = part.X - 1 end
+			local key = Grid.Key(x, z)
+			local id = i < n and not here[key] and under[key] or nil
+			if id ~= last then
+				local p = last and ix.Parts[last]
+				if p and (ways.Cuts[last].Pointed or B.Shapes[p.Shape].Top) then
+					out = out or {}
+					local base = (along and part.X or part.Z) * STEP
+					local a, b = base + from * STEP, base + i * STEP
+					for _, r in ipairs(ways.Cuts[last].Pointed and { { a, b } } or { { a, a + RIM }, { b - RIM, b } }) do
+						local s, u, v = toOwn(part, side, r[1], r[2])
+						out[s] = out[s] or {}
+						table.insert(out[s], { u, v })
+					end
+				end
+				from, last = i, id
+			end
+		end
+	end
+	for _, list in pairs(out or {}) do table.sort(list, function(p, q) return p[1] < q[1] end) end
+	return out
+end
+
 function CastleSeams.Of(ix, ways, id, bars)
 	local part, cuts = ix.Parts[id], ways.Cuts[id]
 	local S = B.Shapes[part.Shape]
@@ -246,6 +282,7 @@ function CastleSeams.Of(ix, ways, id, bars)
 	end
 	looks.High = part.Level > 0 or nil
 	looks.Juts = jutsOf(ix, part)
+	looks.Rises = risesOf(ix, ways, part)
 	if S.Hangs and part.Level > 0 then looks.Legs = legsOf(ix, part, looks.Joins) end
 	-- the legs of a bridge over it stand on its walk: no battlements there
 	local over = ix.At[part.Level + 1]
@@ -405,8 +442,8 @@ end
 
 ---------------------------------------------------------------- as a text
 -- "D1.5,2.7;U14.14.3;N0.0;J1.9.15;R2.0.6;F0.0.6.6;C0.0,1.0;E1.0.24;W2.7;T1.0.24.6;P;H": a letter, then its numbers
-local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "K", "Posts" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" }, { "T", "Juts" }, { "G", "Guns" } }
-local SIDED = { Joins = true, Rails = true, Eaves = true, Juts = true, Guns = true }
+local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "K", "Posts" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" }, { "T", "Juts" }, { "G", "Guns" }, { "S", "Rises" } }
+local SIDED = { Joins = true, Rails = true, Eaves = true, Juts = true, Guns = true, Rises = true }
 local function num(v: number): string
 	return ("%g"):format(floor(v * 10 + 0.5) / 10):gsub("%.", "'") -- (a half cube: 7'5)
 end

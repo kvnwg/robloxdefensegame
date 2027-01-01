@@ -1,6 +1,7 @@
 -- CastlePicture: still pictures of castle parts for the build screen's cards (helper, no Start; castle step 2, docs/design-review/castle/
 -- BUILD.md part G). Made of the same boxes as the ghosts (CastleGhost.Boxes). Each is one ViewportFrame, drawn once and never moved.
---   Shape(parent, shape, style?, roof?) -> ViewportFrame       one shape, from the front (roof = "Pointed")
+--   Shape(parent, shape, style?, roof?, trim?, fill?) -> ViewportFrame       one shape, from the front (roof = "Pointed"); fill = how much of its
+--       square card it fills (nil: all shapes at the same scale)
 --   Castle(parent, plan, aspect, pause?) -> ViewportFrame or nil     a saved castle (Util.CastlePlan) with its doorways, from where the monsters
 --       came, as big as a card that is aspect times as wide as high allows. pause is called often: in a coroutine it takes as many
 --       frames as it needs (and is nil when parent is gone by then)
@@ -38,24 +39,37 @@ local function look(vf, cf, fov)
 end
 local function from(yaw, pitch) return CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(-math.rad(pitch), 0, 0) end
 
+local function corners(points, turn, at, h)
+	for n = 0, 7 do
+		table.insert(points, turn:PointToObjectSpace(at * Vector3.new(n % 2 == 0 and h.X or -h.X, n // 2 % 2 == 0 and h.Y or -h.Y, n < 4 and h.Z or -h.Z)))
+	end
+end
 local DOORS = { Room = { { 1, 9 } }, TowerRound = { { 1, 9 } }, TowerSquare = { { 1, 6 } } }
-function CastlePicture.Shape(parent, shape, style, roof)
+local fit
+function CastlePicture.Shape(parent, shape, style, roof, trim, fill)
 	local vf = frame()
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
-	for _, b in ipairs(Ghost.Boxes(shape, { Doors = DOORS[shape], Pointed = roof == "Pointed" or nil }, style)) do
+	local v, more = BUILD.Shelf.View, BUILD.Shelf.Views[shape] or {}
+	local turn, points = from(more.Yaw or v.Yaw, more.Pitch or v.Pitch), {}
+	for _, b in ipairs(Ghost.Boxes(shape, { Doors = DOORS[shape], Pointed = roof == "Pointed" or nil }, style, nil, trim)) do
 		box(b, CFrame.new(), vf)
 		local h = b.Size / 2
 		lo, hi = lo:Min(b.CFrame.Position - h), hi:Max(b.CFrame.Position + h)
+		if fill then corners(points, turn, b.CFrame, h) end
 	end
-	local v, more = BUILD.Shelf.View, BUILD.Shelf.Views[shape] or {}
-	local far = (hi - lo).Magnitude / 2 / math.sin(math.rad(v.Fov / 2)) * (more.Fit or v.Fit)
-	look(vf, CFrame.new((lo + hi) / 2) * from(more.Yaw or v.Yaw, more.Pitch or v.Pitch) * CFrame.new(0, 0, far), v.Fov)
 	vf.Parent = parent
+	if fill then
+		local tall = math.tan(math.rad(v.Fov / 2)) * fill
+		look(vf, turn * fit(points, tall, tall), v.Fov)
+		return vf
+	end
+	local far = (hi - lo).Magnitude / 2 / math.sin(math.rad(v.Fov / 2)) * (more.Fit or v.Fit)
+	look(vf, CFrame.new((lo + hi) / 2) * turn * CFrame.new(0, 0, far), v.Fov)
 	return vf
 end
 
 -- where the camera stands so that all these points (seen from its own directions) just fit
-local function fit(points, wide, tall)
+function fit(points, wide, tall)
 	local x, y, z = 0, 0, 0
 	for _ = 1, 4 do
 		z = -math.huge
@@ -88,13 +102,11 @@ function CastlePicture.Castle(parent, plan, aspect, pause)
 	local vf, points = frame(), {}
 	for i, part in ipairs(parts) do
 		pause()
-		local at = Body.Cells(part)
-		for _, b in ipairs(Ghost.Boxes(part.Shape, ways.Cuts[i], part.Style, 16)) do
+		local at, cuts = Body.Cells(part), table.clone(ways.Cuts[i])
+		cuts.Room = part.Room ~= nil or nil -- (a special room has no flag on its roof)
+		for _, b in ipairs(Ghost.Boxes(part.Shape, cuts, part.Style, 16, part.Trim)) do
 			local p = box(b, at, vf)
-			local h = b.Size / 2
-			for n = 0, 7 do
-				table.insert(points, turn:PointToObjectSpace(p.CFrame * Vector3.new(n % 2 == 0 and h.X or -h.X, n // 2 % 2 == 0 and h.Y or -h.Y, n < 4 and h.Z or -h.Z)))
-			end
+			corners(points, turn, p.CFrame, b.Size / 2)
 		end
 	end
 	pause()

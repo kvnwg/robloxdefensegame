@@ -45,6 +45,8 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local CastleParts = require(Shared:WaitForChild("Util"):WaitForChild("CastleParts"))
 local Seams = require(Shared:WaitForChild("Util"):WaitForChild("CastleSeams"))
+local Trim = require(Shared.Util:WaitForChild("CastleTrim"))
+local RoomModels = require(Shared.Util:WaitForChild("RoomModels"))
 local Folder = script.Parent:WaitForChild("CastleCubes")
 local Pool = require(Folder:WaitForChild("Pool"))
 local Bake = require(Folder:WaitForChild("Bake"))
@@ -500,6 +502,9 @@ local function build(rec, missing, seen, dt)
 		under += 1
 		rec.Begun = true
 		rec.RiseTime = max((builders > RB.Few and RB.Quick or RB.Seconds) - RB.Fly, 0.1)
+		local widest, from = 0, 0
+		for _, own in ipairs(rec.Looks or {}) do widest, from = max(widest, own.End - from), own.End end
+		if widest > 0 then rec.RiseTime = min(rec.RiseTime, RB.Gap / widest) end
 	end
 	if rec.InSteps then rec.Rising = false end
 	local time, k = rec.RiseTime, 0
@@ -950,6 +955,8 @@ local function look(rec): boolean -- false: what lies round it isn't known yet
 		if S and S.Doors then ways = CastleParts.Ways(m:GetAttribute("Open"), m:GetAttribute("Hatch"), m:GetAttribute("HatchBelow"), shape) end
 	end
 	rec.Ways = ways or {}
+	rec.Ways.Trim = Trim.Of(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim"))
+	rec.Ways.Room = RoomModels.Over(m:GetAttribute("Room"), m:GetAttribute("RoomSpots")) -- (no banner behind a special room's things)
 	rec.Want = { shape, m:GetAttribute("Style"), m:GetAttribute("Seed"), roof, rec.Ways }
 	return true
 end
@@ -961,7 +968,7 @@ function place(rec)
 	rec.Floor = hit and hit.Position.Y or rec.CF.Y - rec.Box.Size.Y / 2
 end
 
-local LOOK = { Shape = true, Style = true, Seed = true, Seams = true }
+local LOOK = { Shape = true, Style = true, Look = true, Trim = true, Room = true, RoomSpots = true, Seed = true, Seams = true }
 local ALONE = { Roof = true, Open = true, Hatch = true, HatchBelow = true } -- (what a part without Seams goes by)
 local DECOR = { Theme = true, Tier = true }
 

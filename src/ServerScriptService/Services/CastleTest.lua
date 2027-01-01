@@ -136,6 +136,7 @@ local function castle(rows, origin: CFrame)
 		model:SetAttribute("Style", p.Style)
 		model:SetAttribute("Seed", i)
 		model:SetAttribute("Roof", p.Roof)
+		model:SetAttribute("Trim", p.Trim)
 		if B.Shapes[p.Shape].Floor then
 			model:SetAttribute("Theme", themeOf(i))
 			model:SetAttribute("Tier", T.Tiers[(i - 1) % #T.Tiers + 1])

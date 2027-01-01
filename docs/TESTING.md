@@ -1792,6 +1792,16 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting nine Mythics and Divines (2027-01-01, D27, D40; brief Part 49)
+Look: `docs/design-review/piloting/` `wanted-*`, `genie-*`, `bathtub-*`, `lamp-*`, `train-*`, `grave-*`, `giant-*`, `globe-*`, `doors-*`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each of the nine: you understand it in a few seconds, a press answers at once, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Wanted Poster:** the bandit's black hat can be found in a crowd of 60, day and night. **Genie Lamp:** how hard a thumb has to rub (`Pilot.Stroke`), the wish you took last can't be picked.
+3. **Giant Bathtub:** the camera turning away and back is calm enough. **Shrink Lamp:** the ring and its number can be read.
+4. **Ghost Train:** the rein feels like a rein, not like ice; a closed loop haunts everybody inside. **Grave Digger:** the green graves can be seen, the dead fight.
+5. **Castle Giant:** both mouse buttons, A and D, both triggers and two thumbs; both at once after four blows claps. **Snow Globe:** let go early and they drop; five shakes, then bang.
+6. **Two Doors:** the door in the sky can be seen in the real light; nobody stays gone when you get off in the middle of it.
+7. The older ways again for their view: turret just over the gauge, crowd up to the top, nothing important under the gauge.
+
 ### Piloting the pinball, the cake and the dice (2026-12-31, D27, D40)
 Look: `docs/design-review/piloting/pinball-*.jpg`, `cake-*`, `dice-*`, `chest-ripe.jpg`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. **Pinball Cannon:** left and right click (A and D, L2 and R2, the two round buttons or either half of a phone) move that flipper at once. Five flips in a row give three balls, a lost ball is followed by the next.
