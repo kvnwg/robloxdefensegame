@@ -502,6 +502,9 @@ local function build(rec, missing, seen, dt)
 		under += 1
 		rec.Begun = true
 		rec.RiseTime = max((builders > RB.Few and RB.Quick or RB.Seconds) - RB.Fly, 0.1)
+		local widest, from = 0, 0
+		for _, own in ipairs(rec.Looks or {}) do widest, from = max(widest, own.End - from), own.End end
+		if widest > 0 then rec.RiseTime = min(rec.RiseTime, RB.Gap / widest) end
 	end
 	if rec.InSteps then rec.Rising = false end
 	local time, k = rec.RiseTime, 0

@@ -57,6 +57,7 @@ behind its hatch, its fire or a lion's head (`special-rooms.jpg`); the other ban
 
 **Found by the tests on the way** (castles that wear everything, `cube_tests`): tiles of steep roofs and domes shimmered where two lay on top of each other; a flag's mast stood in the
 corner post of a railing; the end of a dome's pennant hung too far out and dropped first. All three fixed.
+And in the castle that builds itself up after the wave, a wall that lacked only its big front could stand still for a second: now about 0.6 s at most.
 
 ## What it costs
 

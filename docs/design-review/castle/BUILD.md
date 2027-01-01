@@ -552,7 +552,7 @@ The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on
 - What a merge (`UnionAsync`) costs on a real machine only Studio can say: the test counts 5 ms and 0.15 ms a box; ADMIN "Cube test" prints the real number ("merges of .. ms").
 
 **Building itself up again** (user: "and then rebuild when they regen"). A few broken parts: stone by stone from the ground up, 3 s. Many at once, or a phone: what there is room for goes stone by stone, the
-nearest first; the others go **look by look** (a side of a room, a floor, a roof), each whole at once with a few of its cubes flying in, one part beginning after the other. A look that is whole again is one
+nearest first; the others go **look by look** (a side of a room, a floor, a roof), each whole at once with a few of its cubes flying in, one part beginning after the other, and never long between two looks (`Rebuild.Gap`). A look that is whole again is one
 mesh, so nothing is merged for it. Numbers in `Data.CastleParts.Rebuild` (`Few`, `Quick`, `Spread`, `Wait`, `Late`, `AtOnce`), code in `CastleCubesController` (`turn`, `build`) and `Draw.Raise` / `Draw.Fits`.
 The test holds it to that: with twenty broken parts each one shows something new every 0.8 s or sooner (phone 1.2), and something of the castle grows every 0.5 s.
 Until 2026-12-31 a part there was no room for stood still for up to 2.7 s and then popped up whole (it came in with "Few parts").

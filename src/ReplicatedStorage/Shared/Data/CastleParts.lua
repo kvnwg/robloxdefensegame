@@ -173,6 +173,7 @@ return {
 		Few = 3, Quick = 1.6, -- so many build themselves up at once like that; when there are more (the wave is over) each is quicker,
 		Spread = 250, -- the nearest first: studs from the camera a second,
 		Wait = 1.3, -- and one there is no room for (stone by stone) waits so many seconds at most, then it goes look by look,
+		Gap = 0.45, -- seconds between two of its looks at most (a wall that lacks only its big front doesn't wait the whole time for it)
 		Late = 0.4, AtOnce = 3, -- a slow machine (parts get their turn so many seconds late): no more than so many at once then, look by look
 		Fly = 0.45, -- of those, the flight of one cube: out of the ground beside the part, in an arc, into its place
 		From = { 2, 6 }, -- studs outside the part it starts from
