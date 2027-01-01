@@ -23,7 +23,7 @@ local STYLES = nil -- { "Stone" } = only these; nil = all four
 local CHUNK = 60 -- boxes in one merge; the merged pieces are merged again until one is left
 local PAUSE = 0.02 -- seconds between two merges, so Studio stays awake
 local NEEDS = {
-	Data = { "CastleParts", "GameConfig" },
+	Data = { "CastleParts", "CastleTrims", "GameConfig" },
 	Util = { "CastleGrid", "CastleGraph", "CastleWays", "CastleSeams", "CastleLay", "CastleMasonry", "CastleShapes", "CastleParts" },
 }
 

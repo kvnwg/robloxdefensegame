@@ -155,7 +155,7 @@ local strip = C.Find("Looks")
 local shown = 0
 for _, b in ipairs(strip and strip:GetChildren() or {}) do if string.match(b.Name, "^Look%d") and b.Visible then shown += 1 end end
 check("four looks for everybody and the two one has rolled", shown == 6, shown)
-check("two roofs", C.Find("Roof1") and C.Find("Roof2"))
+check("three tabs, and how far it goes", C.Find("LookWalls") and C.Find("LookTop") and C.Find("LookFlag") and C.Find("LookReach") and C.Find("Part") == nil)
 for _, b in ipairs(strip:GetChildren()) do
 	if b:IsA("GuiButton") and b.Visible then check(b.Name .. " is big enough for a thumb", not touch or b.AbsoluteSize.X >= 44, b.AbsoluteSize) end
 end
@@ -168,12 +168,14 @@ check("marble", plan()[plain].Style == "Marble" and text("ShapeName") == "MARBLE
 C.Press("Look5")
 C.Step(0.5)
 check("a rolled one: the rarest first", plan()[plain].Style == "MarbleFortress" and here()[plain].Style == "MarbleFortress" and text("ShapeName") == "MARBLE FORTRESS", plan()[plain].Style)
-C.Press("Roof2")
+C.Press("LookTop")
+C.Step(0.3)
+C.Press("Look5")
 C.Step(0.5)
-check("a pointed roof asked for", plan()[plain].Roof == "Pointed", plan()[plain].Roof)
-C.Press("Look")
+check("a pointed roof asked for", plan()[plain].Roof == "Pointed" and plan()[plain].Trim == "Cone" and text("ShapeName") == "POINTED ROOF", plan()[plain].Roof)
+C.Press("LookBack")
 C.Step(0.2)
-check("LOOK again: the strip is away", C.Find("Looks") == nil)
+check("BACK: the strip is away, its buttons are there", C.Find("Looks") == nil and C.Find("Part") ~= nil)
 Screen.Undo(true)
 C.Step(0.5)
 Screen.Undo(true)

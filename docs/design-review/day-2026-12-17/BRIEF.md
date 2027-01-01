@@ -870,14 +870,14 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## START HERE, Parts 22 to 49: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
-Part 21 is done; nothing after it is in Studio yet. Everything up to Part 49 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
+## START HERE, Parts 22 to 50: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
+Part 21 is done; nothing after it is in Studio yet. Everything up to Part 50 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
 your start message (it says "Parts 22 to 27", and that `NewTurrets` stays false: both are out of date) and before every commit range and every "`NewTurrets` stays false" in a part below. The ranges are only
 there to look up what a part changed.
 1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
    and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
 2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
-3. **Take `src/` as it is at commit `c055a95`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 393 EXTRA (new scripts) and 65 MISMATCH (changed ones);
+3. **Take `src/` as it is at commit `67c5f50`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 397 EXTRA (new scripts) and 65 MISMATCH (changed ones);
    nothing is deleted. Take nothing newer unless a part here names it.
 4. New plain **Folders** (not scripts): `Shared.Furniture`, `Shared.TurretModels`, `Shared.Turrets`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.CastleRoomFx`, `Controllers.TurretFx`, `Controllers.TurretPilots`,
    `Controllers.TurretShows`. The remotes are made by the server.
@@ -886,7 +886,7 @@ there to look up what a part changed.
    for their checks, and off again.
 7. Start the game: it loads with no error and no "infinite yield", a wave runs, new turrets roll and fight, CONTINUE on the old checkpoint works. If not, say so and fix that first.
 8. **Then the checks, in this order** (what the user will notice first comes first): 43 (the new turrets roll, two fresh runs), 29 (one side, the gamble), 22 (turrets on walls), 24, 25, 27, 28, 30, 32, 45 (the turrets), 31, 34, 38, 40, 42, 46,
-   49 (riding them), 36 (frame times). Then bake once, in Edit mode: `tools/castle/bake_looks.luau` until "all baked" (614 looks) and `tools/castle/bake_furniture.luau` as Part 26 says, and save the place. Then 26, 33, 44, 39 with 47, 35, 37 (the
+   49 (riding them), 36 (frame times). Then bake once, in Edit mode: `tools/castle/bake_looks.luau` until "all baked" (625 looks) and `tools/castle/bake_furniture.luau` as Part 26 says, and save the place. Then 26, 33, 44, 39 with 47, 35, 37, 50 (the
    castle), 41, 48 (the combos and the rooms).
 9. Part 23 is now Part 26: skip 23. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done. A broken thing you can't fix in 20 minutes: write it down with the error and go on.
 
@@ -1127,6 +1127,12 @@ RoomModels; `Services/CastleRooms`; `Controllers/` CastleLinks, CastleRoomsContr
 FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** after Part 46, `git diff --name-status 3a66e35 5550b1b -- src`. New scripts: `Controllers/TurretPilots/` WantedPoster, GenieLamp, GiantBathtub, ShrinkLamp, GhostTrain,
 GraveDigger, CastleGiant, SnowGlobe, TwoDoors. The camera of all the older ways changes too.
 **Check:** TESTING "Piloting nine Mythics and Divines", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 50: the castle's LOOK button (added 2027-01-01, after Part 49)
+FIXES lines "but what i also want to give the players is freedom. where they can build their unique looking castles as well", "i want it to feel like a gaem where u can actualyl build a sick looking castle...". **Sync:** after Parts 37, 47 and 48,
+`git diff --name-status 5550b1b 67c5f50 -- src`. New: `Shared/Data/CastleTrims`, `Shared/Util/` CastleTrim, CastleLook; `Controllers/CastleLookUI`. Then `tools/castle/bake_looks.luau` until "all baked" (625 looks) and save the place. What is
+saved keeps `Castle.On = false`.
+**Check:** TESTING "The castle's LOOK button", real screenshots into `docs/design-review/castle/look-button/`, desktop and phone, day and night, at least two critique rounds.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

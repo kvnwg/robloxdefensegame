@@ -31,19 +31,21 @@ for id in pairs(B.Shapes) do table.insert(names, id) end
 table.sort(names)
 for _ = 1, 300 do
 	local list = {}
-	for i = 1, random(0, 60) do list[i] = { Shape = names[random(1, #names)], X = random(-200, 200), Z = random(-200, 200), Level = random(0, B.Levels - 1), Turn = random(0, 3) } end
+	for i = 1, random(0, 60) do list[i] = { Shape = names[random(1, #names)], X = random(-200, 200), Z = random(-200, 200), Level = random(0, B.Levels - 1), Turn = random(0, 3),
+		Style = B.Styles[random(1, 4)], Roof = B.Roofs[random(1, 2)], Trim = ({ nil, "Stakes", "Dome/Red" })[random(1, 3)] } end
 	local text = Hand.Write(list)
 	local back = Hand.Read(text)
 	local same = back ~= nil and #back == #list
 	for i, p in ipairs(list) do for k, v in pairs(p) do same = same and back[i][k] == v end end
-	if not check("there and back", same and #text == #list * 6 and text:find("[^%w%p]") == nil, text) then break end
+	if not check("there and back", same and (#list == 0 and text == "" or text:find("|", 1, true) == #list * 7 + 1) and text:find("[^%w%p]") == nil, text) then break end
 end
 check("nothing is nothing", Hand.Write(nil) == "" and #Hand.Read("") == 0)
 check("what lies too far out is left out", Hand.Write({ { Shape = "Wall", X = 5000, Z = 0, Level = 0, Turn = 0 }, { Shape = "Wall", X = 0, Z = 0, Level = 0, Turn = 0 } }) == Hand.Write({ { Shape = "Wall", X = 0, Z = 0, Level = 0, Turn = 0 } }))
 local many = {}
 for i = 1, 90 do many[i] = { Shape = "Wall", X = i, Z = 0, Level = 0, Turn = 0 } end
-check("never more than a castle", #Hand.Write(many) == 360)
-for _, bad in ipairs({ 5, true, {}, "x", "abc", string.rep("(", 366), "\0\0\0\0\0\0", "~~~~~~", string.char(255, 255, 255, 255, 255, 255) }) do
+check("never more than a castle", #Hand.Write(many) == 60 * 7 + #"|Stone-")
+check("its look goes along, an unknown one is the first", Hand.Read("(((((((|Rubbish+//Nothing")[1].Style == "Stone" and Hand.Read("(((((((|MarbleFortress+Dome")[1].Trim == "Dome")
+for _, bad in ipairs({ 5, true, {}, "x", "abc", string.rep("(", 427), "\0\0\0\0\0\0", "(((((((", "(((((()|Stone-", "~~~~~~", string.char(255, 255, 255, 255, 255, 255) }) do
 	local ok, list = pcall(Hand.Read, bad)
 	check("spoilt: no error, nothing", ok and list == nil, tostring(bad))
 end

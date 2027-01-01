@@ -6,6 +6,7 @@
 --       bottom, front of the look) that looks like one stone. Out = the ways it faces (Ways, added up): there it lies Inset
 --       studs back from its cells' edge. Low = a flat stone; Show = it shows although cubes lie all round it; Hang = cloth: it
 --       hangs from what is beside or over it; Lap = studs it reaches back (+z) into the wall of another look
+--       Role: as in Data.CastleParts Styles; with a dye behind it ("Roof~Violet") in that one's colours
 --     L.At[Key(x, y, z) + F * PerFrame] = the stone in a cell, or Away (a cube of another look is there), or Hold (stays empty)
 --     L.Frame(f) = from now on cells are those of frame f. 0 = straight, as the look lies; the others are grids turned to any
 --       angle (the facets of a round tower, a slanted wall): L.Frames[f] = { X, Z = where its cell corner 0, 0 is in straight
@@ -18,7 +19,9 @@
 --           along x, or along z, Out = the ways its stones face (else the way it looks) }
 --     F.stone(role, u0, u1, y0, y1, o), F.both (the same mirrored too), F.course, F.post, F.fill (what is left becomes wall):
 --     these from u = F.A to F.B
-local Data = require(script.Parent.Parent:WaitForChild("Data"):WaitForChild("CastleParts"))
+local Shared = script.Parent.Parent
+local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
+local Trim = require(Shared.Data:WaitForChild("CastleTrims"))
 
 local CastleLay = {}
 
@@ -50,8 +53,17 @@ function CastleLay.Rng(text: string)
 	return unit
 end
 
--- A role's colours in a style: its own, else those of the role it stands for (Data.RoleOf, step by step), else the wall's
+-- A role's colours in a style: its own, else those of the role it stands for (Data.RoleOf, step by step), else the wall's. A dyed role
+-- ("Roof~Violet", "Cloth~Red": Data.CastleTrims Dyes) has the same colours in every style, and so has the pole of a flag ("Mast")
+local dyed = {}
 function CastleLay.ColorsOf(style, role: string)
+	local list = role and dyed[role]
+	if list == nil and role then
+		local part, dye = role:match("^(%a+)~(%a+)$")
+		list = part and Trim.Dyes[dye][part] or role == "Mast" and Trim.Mast or false
+		dyed[role] = list
+	end
+	if list then return list end
 	while role and not style[role] do role = Data.RoleOf[role] end
 	return style[role or "Wall"]
 end

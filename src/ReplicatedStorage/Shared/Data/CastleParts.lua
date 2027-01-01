@@ -128,7 +128,7 @@ return {
 			InnerBand = { rgb(186, 112, 68), rgb(172, 101, 59) }, Ladder = DARK_LADDER,
 			Fill = { rgb(182, 138, 86), rgb(168, 126, 77) },
 			Roof = { rgb(48, 148, 147), rgb(42, 134, 135), rgb(66, 166, 163) }, RoofEdge = GOLD,
-			Cloth = { rgb(158, 48, 82), rgb(140, 40, 72) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
+			Cloth = { rgb(196, 62, 54), rgb(176, 52, 46) }, ClothTrim = GOLD, Grate = IRON, GratePoint = IRON_POINT,
 			Eave = { rgb(186, 112, 68), rgb(172, 101, 59) }, Finial = GOLD, Window = { rgb(242, 176, 88), rgb(228, 158, 74) },
 		},
 		Marble = {
@@ -137,7 +137,7 @@ return {
 			Trim = GOLD, Post = { rgb(252, 249, 243), rgb(246, 242, 234) }, Foot = GOLD, -- (gold: its foot on the ground, windows and doors, the top)
 			Cornice = { rgb(248, 245, 238), rgb(238, 233, 223) }, Corbel = { rgb(248, 245, 238), rgb(238, 233, 223) },
 			Merlon = { rgb(252, 249, 243), rgb(244, 239, 230) }, Rail = { rgb(252, 249, 243), rgb(244, 239, 230) },
-			Inlay = { rgb(222, 104, 128), rgb(208, 88, 112) },
+			Inlay = { rgb(160, 164, 178), rgb(147, 151, 165) }, -- (grey: it has to go with every colour of roof and cloth)
 			Floor = { rgb(244, 240, 231), rgb(236, 230, 219) }, FloorEdge = GOLD, FloorTile = { rgb(214, 128, 144), rgb(204, 116, 133) },
 			Deck = { rgb(226, 219, 206), rgb(216, 208, 194), rgb(234, 228, 216) },
 			Inner = { rgb(238, 178, 186), rgb(234, 171, 180) },
@@ -173,6 +173,7 @@ return {
 		Few = 3, Quick = 1.6, -- so many build themselves up at once like that; when there are more (the wave is over) each is quicker,
 		Spread = 250, -- the nearest first: studs from the camera a second,
 		Wait = 1.3, -- and one there is no room for (stone by stone) waits so many seconds at most, then it goes look by look,
+		Gap = 0.35, -- seconds between two of its looks at most (a wall that lacks only its big front doesn't wait the whole time for it)
 		Late = 0.4, AtOnce = 3, -- a slow machine (parts get their turn so many seconds late): no more than so many at once then, look by look
 		Fly = 0.45, -- of those, the flight of one cube: out of the ground beside the part, in an arc, into its place
 		From = { 2, 6 }, -- studs outside the part it starts from
@@ -261,7 +262,7 @@ return {
 		Slice = 0.002, Many = 6, ManySlice = 0.005, -- seconds a frame for working out new looks; with so many parts waiting
 		Wait = 6, -- seconds a part keeps its old looks at most while its new ones are being merged
 		-- which looks these are: tools/castle/looks_tests.luau works it out again and says what belongs here when a look has changed
-		Version = 163131,
+		Version = 81220,
 	},
 
 	-- Caps by quality: High = the player's graphics slider at 8 or more, Low = Settings > Performance, Phone = touch only.
