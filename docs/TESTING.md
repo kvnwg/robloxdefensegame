@@ -1802,6 +1802,15 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting the organ, the tornado and the dragon (2027-01-01, D27, D40; brief Part 51)
+Look: `docs/design-review/piloting/` `haunted-organ-*`, `tornado-jar-*`, `dragon-egg-*`, `dragon-ride-*`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Haunted Organ:** sweep over the seven keys: each plays at once and lights its pipe when monsters stand on it; seven lit, one sweep: GLISSANDO! Frame time while it plays (it moves up to 127 parts).
+3. **Tornado Jar:** it swings out past your hand; a campfire, snow, logs or a cow lies on the far side of the crowd; three of them, then INTO THEM!, WHOOOSH! Does it feel heavy, or only slow?
+4. **Dragon Egg:** you stand on the egg and lean against its kicks; 18 warm seconds in a wave make that wave count twice. ADMIN: play on until it hatches, get on again: you ride the dragon, hold goes low and breathes fire.
+5. Your body on the egg and on the dragon's back, on your screen and a friend's. Get off in mid-flight: you stand beside the turret, not in the air.
+6. Listen: `OrganNote`, `OrganReed`, `JarCow`, `JarTake`, `JarGust`, `DragonCrack`, `DragonSpit`, `DragonFire` over a whole breath.
+
 ### Piloting nine Mythics and Divines (2027-01-01, D27, D40; brief Part 49)
 Look: `docs/design-review/piloting/` `wanted-*`, `genie-*`, `bathtub-*`, `lamp-*`, `train-*`, `grave-*`, `giant-*`, `globe-*`, `doors-*`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Each of the nine: you understand it in a few seconds, a press answers at once, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
