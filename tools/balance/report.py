@@ -1070,7 +1070,8 @@ class Report:
         if self.castle:
             self.p("**All eight special rooms are counted**, as `castle_bench.luau` measured them in a team (one room for six turrets "
                    "helps less than for one). A room takes one of the structure slots: 3 on wave 5, 4 on wave 30 and 6 on wave 90 with no "
-                   "rebirth, 5, 6 and 8 with four or five. So all eight at once (1.50x) need wave 76 and four rebirths.")
+                   "rebirth, 5, 6 and 8 with four or five. So all eight at once (1.50x) need wave 76 and four rebirths; the three big "
+                   "castles measured with seven or eight rooms gave 1.34 to 1.38x.")
 
     def gd_order(self, world_id):
         return next(w["Order"] for w in self.gd.worlds if w["Id"] == world_id)
@@ -1429,6 +1430,9 @@ class Report:
                f"{load_json(TARGETS_JSON)['WallHits']:,} hits all game if you go on rolling better ones (section 4). Which shape you build hardly matters.\n"]
         if getattr(self, "combos", None):
             out.append("- **Combos are a bonus:** monsters aren't tougher for them (section 5).\n")
+        out.append("- **Played through on the game's own code** (`first_run_real.luau`, a new player who buys nothing): a ring with the turrets "
+                   "by its gate loses 8% of runs by wave 5 and 67% by the wave-10 boss; the same kind of player without castles in the game "
+                   "30% and 69%. Turrets far from the gate or high on a keep lose more, to the clock (`MODEL.md` section 8).\n")
         out.append("- **Still a guess until it is played:** the model's player stands where the fewest monsters get at them and repairs "
                    "nothing during a wave; how fast people learn to build is a guess (`calibration.json`, Castle.Learn).\n")
         self.md[at:at] = out

@@ -265,6 +265,7 @@ function H.World(o)
 
 	-- the services under test
 	for k, v in pairs(o.GameConfig or {}) do W.req("ReplicatedStorage/Shared/Data/GameConfig")[k] = v end
+	if o.Castle ~= nil then W.req("ReplicatedStorage/Shared/Data/GameConfig").Castle.On = o.Castle end -- (before Data.Worlds reads it)
 	for _, item in ipairs(o.Turrets or {}) do W.Module("ReplicatedStorage/Shared/Turrets", item.Id, item) end
 	W.Catalog = W.req("ReplicatedStorage/Shared/Util/ItemCatalog")
 	local Enemy = W.req("ServerScriptService/Services/EnemyService")
