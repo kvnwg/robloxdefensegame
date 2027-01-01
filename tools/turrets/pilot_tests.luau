@@ -2228,6 +2228,8 @@ if table.find(WAYS, "DragonEgg") then
 	table.clear(got)
 	sit(E.Up * 0.5, 0, true)
 	ok(#all("Sparks") == 0, "lying there it spits nothing")
+	sit(1.1, 0)
+	button(false) -- (of so many clicks a second some are dropped: the last one let go of may be one of them)
 	sit(E.Up, 0)
 	local before = p.Skill
 	table.clear(got)

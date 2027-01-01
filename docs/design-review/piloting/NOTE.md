@@ -627,7 +627,7 @@ way, until it is out of breath (HIC!). BARBECUE! x21.
 
 **Filmed again with the views that fill the picture by themselves:** these three keep cameras of their own (a keyboard as long as the lane, a storm that swings
 past both edges, a dragon that is never where the turret is). On a phone all three reached under the gauge, though: the nearest key, the storm at the foot of the
-wall, the dragon's rider. They look a little lower there now; the storm's view does so only while the crowd is far out, or its top was cut off once they stood at the wall.
+wall, the dragon's rider. They look a little lower there now (the organ's on a desktop, too: its nearest key lay behind the gauge); the storm's view does so only while the crowd is far out, or its top was cut off once they stood at the wall.
 
 Sounds that need a listen (all of them from `Data.Audio`, some at another speed): `OrganNote` and `OrganReed` (keys), `JarCow`, `JarTake`, `JarGust`, `RevealPop`
 (storm), `DragonCrack` fast (a kick) and slow (a fall), `DragonSpit` fast (your button on the egg), `DragonFire` for a whole breath.
