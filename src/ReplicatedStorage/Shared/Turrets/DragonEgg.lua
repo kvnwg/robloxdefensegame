@@ -77,7 +77,7 @@ return {
 			Camera = { Low = -89, High = 89,
 				Egg = { Back = 8, Up = 14, Side = 6, Ahead = 9, Turn = 0.8, Fov = 56 },
 				Ride = { Back = { 12, 10 }, Up = { 9, 19 }, Ahead = { 17, 15 }, Fov = 60, Follow = 5 },
-				Small = { Ride = { Back = { 12, 10 }, Up = { 9, 19 }, Ahead = { 13, 11 }, Fov = 60, Follow = 5 } } }, -- (a phone: it flies above the gauge)
+				Small = { Ride = { Back = { 12, 10 }, Up = { 9, 19 }, Ahead = { 9, 7 }, Fov = 62, Follow = 5 } } }, -- (a phone: it flies above the gauge)
 		},
 	},
 }

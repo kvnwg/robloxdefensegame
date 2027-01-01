@@ -53,7 +53,7 @@ return {
 			Score = { Key = 0.08, Sour = 0.07, Chorus = 0.3 }, -- how much each counts
 			Glide = { 40, 90 },    -- (for a hand on the ground: studs for a radian, across and away from you)
 			Stroke = 8.5,          -- keys your hand goes over for a radian up or down
-			Camera = { Back = 9, Up = 16, Side = 6.4, Ahead = 29, Low = -89, High = 89, Fov = 52, Small = { Ahead = 23, Fov = 59 } },
+			Camera = { Back = 9, Up = 16, Side = 6.4, Ahead = 29, Low = -89, High = 89, Fov = 52, Small = { Ahead = 20, Fov = 60 } },
 		},
 	},
 }

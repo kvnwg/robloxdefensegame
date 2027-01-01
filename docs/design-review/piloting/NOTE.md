@@ -623,6 +623,11 @@ way, until it is out of breath (HIC!). BARBECUE! x21.
   round. -> It comes home the way you are turning already, and your hand is never more than about a quarter turn ahead of it. The chevrons pointed inwards. On a phone the
   dragon hid behind the gauge: there the picture sits higher. The egg's sparks were flat orange patches close by: now red-hot lumps with a glowing heart.
 - Films: `dragon-egg-*` (average hands), `dragon-ride-*` (16 waves old, good hands).
+- A spit that was only half warm said nothing: it says WARM! now.
+
+**Filmed again with the views that fill the picture by themselves:** these three keep cameras of their own (a keyboard as long as the lane, a storm that swings
+past both edges, a dragon that is never where the turret is). On a phone all three reached under the gauge, though: the nearest key, the storm at the foot of the
+wall, the dragon's rider. They look a little lower there now; the storm's view does so only while the crowd is far out, or its top was cut off once they stood at the wall.
 
 Sounds that need a listen (all of them from `Data.Audio`, some at another speed): `OrganNote` and `OrganReed` (keys), `JarCow`, `JarTake`, `JarGust`, `RevealPop`
 (storm), `DragonCrack` fast (a kick) and slow (a fall), `DragonSpit` fast (your button on the egg), `DragonFire` for a whole breath.

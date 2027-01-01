@@ -30,7 +30,7 @@ function Way.On.Sparks(k, points)
 	my.Lean.V += k.P.Egg.Back * (math.random() < 0.5 and -1 or 1)
 	k:Kick(-1.6, (math.random() - 0.5) * 2, 0.5)
 	k:Buzz("PlaceLock")
-	if my.Warm > 0.75 then k:Word(#points >= 9 and "TOASTY!" or "WARM!", HOT) end
+	if my.Warm > 0.4 then k:Word(my.Warm > 0.75 and #points >= 9 and "TOASTY!" or "WARM!", HOT) end
 end
 
 function Way.On.Swoop(k, n, good)
