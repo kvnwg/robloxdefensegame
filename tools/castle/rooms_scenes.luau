@@ -17,6 +17,18 @@ local SCENES = {
 		Turrets = { { "LogRoller", 2, 0, 0 }, { "PopcornPot", 1, -4, -4 } },
 		View = { cam = { 24, 17, -38 }, at = { 1, 6, -5 }, fov = 46 },
 	},
+	-- more of what it serves: a spot at every bounce, a cracked ground, a print of a glove
+	Anvil = {
+		Parts = { { "Room", -4, 0, 0, 0, "Sandstone", nil, "ClayBrickWall" }, { "Wall", 4, 0, 0, 0, "Sandstone" }, { "Wall", -12, 0, 0, 0, "Sandstone" } },
+		Turrets = { { "RockGoat", 2, 0, 0 }, { "GraveDigger", 3, 0, 0 }, { "SpringGlove", 1, 0, -4 } }, Even = true,
+		View = { cam = { 24, 19, -42 }, at = { 0, 4, -9 }, fov = 46 },
+	},
+	-- and the big ones: a ring of fire, a train's way, a dragon that is kept warm
+	Furnace = {
+		Parts = { { "Room", -4, 0, 0, 0, "Stone", nil, "GraniteKeep" }, { "Room", 4, 0, 0, 0, "Stone" }, { "Room", -12, 0, 0, 0, "Stone" } },
+		Turrets = { { "CastleGiant", 2, 0, 0 }, { "GhostTrain", 3, 0, 0 }, { "DragonEgg", 1, 0, -4 } }, Even = true,
+		View = { cam = { 34, 27, -58 }, at = { 0, 4, -12 }, fov = 48 },
+	},
 	Windmill = {
 		Parts = { { "TowerRound", -4, 0, 0, 0, "Timber" }, { "TowerRound", -4, 0, 1, 0, "Timber", "Pointed", "LogHut" }, { "Wall", 4, 3, 0, 0, "Timber" }, { "Wall", 4, 3, 1, 0, "Timber" } },
 		Turrets = { { "PaintPopper", 4, 0, 0 } },

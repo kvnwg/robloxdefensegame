@@ -484,7 +484,7 @@ do
 		t.Lit = {}
 		for i, m in ipairs(t:Seen()) do t.Lit[i] = t:Burn(m, 1, 3) end
 		return 60
-	end })
+	end }, { GameConfig = { Combos = false } }) -- (with them the purse pays for it: combo_tests.luau)
 	local list = crowd(W, 2, 1e12)
 	W.Spawn({ Health = 1e9, Speed = 0.001, At = V3(0, 0, -55) })
 	local obj = W.Turret1("Fire", {})

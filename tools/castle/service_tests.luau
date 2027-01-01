@@ -464,13 +464,22 @@ do
 		},
 		Inventory = { { ItemId = item("Wall", "Uncommon").Id } },
 	}
-	CS:FromOld(cp)
-	PS:Restore(me, cp.Placed, 1)
-	flush()
-	local kinds = {}
-	for _, o in pairs(PS:GetAll()) do kinds[o.Kind or o.Category] = (kinds[o.Kind or o.Category] or 0) + 1 end
-	check("its rooms and walls are gone, the rest stands", count(PS:GetAll()) == 2 and kinds.Spikes == 1)
-	check("their turrets are in the bag", #W.bags[me].Inventory == 2 and W.bags[me].Inventory[1].ItemId == gun.Id and W.bags[me].Inventory[2].ItemId == gun.Id)
+	for _, combos in ipairs({ false, true }) do
+		local was = W.Config.Combos
+		W.Config.Combos = combos
+		CS:FromOld(cp)
+		PS:Restore(me, cp.Placed, 1)
+		flush()
+		W.Config.Combos = was
+		local kinds, bag = {}, {}
+		for _, o in pairs(PS:GetAll()) do kinds[o.Kind or o.Category] = (kinds[o.Kind or o.Category] or 0) + 1 end
+		for _, e in ipairs(W.bags[me].Inventory) do bag[e.ItemId] = (bag[e.ItemId] or 0) + 1 end
+		check("its rooms and walls are gone, the rest stands", count(PS:GetAll()) == 2 and kinds.Spikes == 1)
+		check("their turrets are in the bag", bag[gun.Id] == 2)
+		-- with Combos on a rolled room or wall is one of the castle's special rooms: it is in the bag, to be built
+		check("and so are they, as special rooms, only then", bag[room.Id] == (combos and 1 or nil) and bag[wall.Id] == (combos and 1 or nil) and #W.bags[me].Inventory == (combos and 4 or 2), combos)
+		if not combos then reset() end
+	end
 	check("the best of them is the castle's toughness", from() == room.Id .. "|Golden|")
 	reset()
 end

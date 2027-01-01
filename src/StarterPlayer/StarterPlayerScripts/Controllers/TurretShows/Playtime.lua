@@ -3,7 +3,8 @@
 -- drives through the monsters, a dinosaur jumps on them, an aeroplane takes some of them along, and a tower of blocks grows on top of
 -- them until a finger flicks it over. Then it is so happy that it thumps the table (and draws on your screen). The arm comes from behind
 -- the crowd, so nothing is ever between you and them. On the turret a small hand does the same with small toys.
--- From the act (Services.Acts.Playtime): Peek, Car, Dino, Jump, Plane, Poke, Tower, Fall, Home (listed there).
+-- Somebody plays it (Act.Pilot): it is past bedtime. Beside its face stands the door; footsteps, the door opens, and whoever lets go in time sees it sleep.
+-- From the act (Services.Acts.Playtime): Peek, Car, Dino, Jump, Plane, Poke, Tower, Fall, Home, Room, Toy, Up, Steps, Look, Box (listed there).
 local Crayon = require(script.Parent.Parent.TurretFx.Crayon)
 local ANG, CF, V3, rad, deg, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.deg, math.sin, math.cos
 local UP = Vector3.yAxis
@@ -24,6 +25,7 @@ local FACE = 0.9                -- how big it is drawn
 local HALF = 21                 -- degrees of the horizon it takes up to each side (two children play side by side)
 local HOVER = 34                -- how high the hand waits
 local BLOCK = 10                -- how big a block is
+local DOOR, ASIDE, BEDSIDE = 222, -27, 8 -- studs from the turret to the door; degrees beside the lane it stands, and its face (somebody plays it)
 local GRIP = { Car = 9.4, Dino = 15.5, Plane = 3.4 } -- how high a toy is where it is held
 
 local Show = { On = {}, Props = {} }
@@ -181,6 +183,47 @@ Show.Props.Block3 = block(RED, GREEN, function(k, b, c)
 	k:Box(nil, "Dot", 0, b / 2, 0, b + 1, b * 0.54, b * 0.18, c)
 end)
 
+-- the door to its room, somebody in it, and the light that falls out (0 = the ground; it looks to -Z)
+local LIGHT, WOOD, DARK = hex("ffe9a0"), hex("5b7fd6"), hex("3a2c52")
+function Show.Props.Door(k)
+	k:Box(nil, "Light", 0, 52, 3, 52, 104, 1, LIGHT, { glow = true })
+	k:Mirror(function(s) k:Box(nil, "Frame", s * 30, 55, 1, 8, 114, 9, CREAM) end)
+	k:Box(nil, "Frame", 0, 109, 1, 52, 9, 9, CREAM)
+	-- who looks in: hands on hips, slippers, a bun
+	k:Group("Who", nil, 4, 0, 0)
+	k:Mirror(function(s)
+		k:Box("Who", "Leg", 4 + s * 5, 11, 0, 6, 22, 5, DARK)
+		k:Box("Who", "Slipper", 4 + s * 6, 2.4, -3, 8, 5, 11, hex("ff8fc4"))
+		k:Box("Who", "Arm", 4 + s * 15, 46, 0, 5, 19, 5, DARK, { rz = s * 38 })
+		k:Box("Who", "Arm", 4 + s * 14, 34.5, 0, 5, 15, 5, DARK, { rz = s * -52 })
+	end)
+	k:Box("Who", "Gown", 4, 38, 0, 24, 36, 8, DARK)
+	k:Group("Nod", "Who", 4, 58, 0)
+	k:Ball("Nod", "Head", 4, 68, 0, 24, DARK)
+	k:Ball("Nod", "Bun", 4, 82, 0, 12, DARK)
+	k:Mirror(function(s) k:Ball("Nod", "Glow", 4 + s * 5, 69, -11, 4.6, WHITE, { glow = true }) end)
+	k:Group("Leaf", nil, -26, 0, -2)
+	k:Box("Leaf", "Wood", 0, 52, -2, 52, 104, 3, WOOD)
+	for i = 0, 1 do k:Box("Leaf", "Panel", 0, 28 + i * 46, -3.8, 36, 36, 1.2, hex("7f9fe8")) end
+	k:Ball("Leaf", "Knob", 20, 50, -5.4, 6.4, GOLD)
+end
+function Show.Props.Ray(k) -- (from 0 along -Z)
+	for i = 1, 7 do
+		k:Group("R" .. i, nil, 0, 0, 0)
+		k:Box("R" .. i, "Ray", 0, 0.3 + i * 0.03, -92, 8, 0.16, 184, LIGHT, { glow = true, transp = 0.62 })
+	end
+end
+function Show.Props.Chest(k) -- the toy box; 0 = the middle of its bottom
+	k:Box(nil, "Bottom", 0, 0.7, 0, 24, 1.4, 15, WOOD)
+	k:Mirror(function(s)
+		k:Box(nil, "Side", s * 11.3, 6.5, 0, 1.4, 11, 15, BLUE)
+		k:Box(nil, "Side", 0, 6.5, s * 6.9, 22, 11, 1.4, BLUE)
+		k:Box(nil, "Rim", 0, 12.3, s * 6.9, 25, 1.6, 2.4, GOLD)
+		k:Box(nil, "Rim", s * 11.5, 12.3, 0, 2.4, 1.6, 15, GOLD)
+		k:Box(nil, "Star", 0, 6.5, s * 7.8, 5.6, 5.6, 0.6, GOLD, { rz = 45 })
+	end)
+end
+
 ---------------------------------------------------------------- how the hand is held: degrees from holding something (+ = open)
 local POSE = {
 	Hold = { Index = 0, IndexTip = 0, Fing = 0, Tips = 0, Thumb = 0 },
@@ -211,9 +254,14 @@ function Show.On.Peek(s, dir)
 	kid(s, flat(dir).Unit)
 	s:Sound("PlayPeek", s.Hitbox.Position + dir * 60)
 end
+local function away(s) -- (the toy in its hand goes)
+	local e = s.Game
+	if e and e.Toy then table.insert(s.Old, { A = e.Toy, T0 = s.At }) end
+	s.Game = nil
+end
 function Show.On.Home(s)
 	if s.Kid then s.Kid.Sets = s.At end
-	s.Game = nil
+	away(s)
 end
 
 local function giggle(s, at)
@@ -572,6 +620,297 @@ function PLAY.Tower(s, e, t)
 	return p, tilt, pose, snap
 end
 
+---------------------------------------------------------------- somebody plays it
+-- what it holds: the toy they play with (s.Game while they do: At = where it is, Mode = Down, Up, Hide or Caught)
+local function held(s, kind, at)
+	local e, c = s.Game, s.Kid
+	if e and e.Kind == "Hand" and e.Name == kind then
+		local dir = flat(at - s.Hitbox.Position).Unit
+		if not s.Pilot and dir:Dot(c.Want) < 0.85 then c.Want, c.To = dir, s:Horizon(dir, HALF) end
+		return e
+	end
+	local pos = e and e.Kind == "Hand" and e.Pos
+	e, c = game_(s, "Hand", at)
+	e.Name, e.At, e.Pos, e.Mode, e.ModeAt, e.High = kind, at, pos or at, "Up", s.At, 30
+	e.Toy, e.Look, e.Puff, e.Turn = toy(s, kind), -c.Dir, 0, 0
+	return e
+end
+local function mode(s, e, name)
+	if e.Mode ~= name then e.Mode, e.ModeAt = name, s.At end
+end
+
+function Show.On.Room(s, dir)
+	if not dir then
+		if s.Bed then s.Bed.Gone = s.At end
+		away(s)
+		return
+	end
+	local c = kid(s, flat(dir).Unit)
+	if c.Sets then c.Sets, c.T0 = nil, s.At end
+	s.Bed = { T0 = s.At, No = 1, Dir = c.Dir, Leaf = 0 }
+	local out = s.Hitbox.Position + c.Dir * 40
+	held(s, s.A.Pilot.Toys[1], s:Ground(out.X, out.Z))
+end
+
+local CALLS = { Car = { "PlayCar", 0.7 }, Plane = { "PlayFly", 0.9 } }
+function Show.On.Toy(s, kind, at, n)
+	if not s.Kid then return end
+	local e = held(s, kind, at)
+	e.At = at
+	mode(s, e, "Down")
+	local call = CALLS[kind]
+	if call and s.At >= (e.Call or 0) then
+		e.Call = s.At + call[2]
+		s:Sound(call[1], at)
+		if kind == "Car" and n > 0 then s:Sound("PlayHonk", at) end
+	end
+	if n > 0 then
+		s:Ring(at, s.A.Pilot.Wide[kind] * 0.6, 0.3, n >= 5 and GOLD or CREAM, 1.6)
+		s:Spark(at + UP * 3, math.min(n, 6), GOLD, 3)
+		s:Shake(0.25, 0.12, at)
+	end
+end
+function Show.On.Up(s, at)
+	local e, R = s.Game, s.Bed
+	if not (R and e and e.Kind == "Hand") then return end
+	e.At = at
+	-- (somebody is coming: it lies down and sleeps)
+	mode(s, e, R.Door and "Hide" or "Up")
+	if R.Door then s:Sound("PlayBlock", at, { Speed = 1.3, Volume = 0.5 }) end
+end
+function Show.On.Steps(s, secs)
+	local R, P = s.Bed, s.A.Pilot
+	if not R then return end
+	R.Door, R.Seen = s.At + secs, nil
+	for i = 1, P.Steps do
+		s:Later(secs - (P.Steps + 1 - i) * P.Step, function()
+			if s.Bed ~= R or R.Gone then return end
+			R.Step = i
+			local at = R.At or s.Hitbox.Position
+			s:Sound("PlayStomp", at, { Speed = 0.9 + 0.08 * i, Volume = 0.35 + 0.2 * i })
+			s:Shake(0.1 + 0.1 * i, 0.14, s.Hitbox.Position)
+		end)
+	end
+	s:Later(secs, function()
+		if s.Bed ~= R or R.Gone then return end
+		s:Sound("DoorOpen", s.Hitbox.Position, { Speed = 0.7 })
+		local e = s.Game
+		if e and e.Kind == "Hand" and e.Mode == "Up" then mode(s, e, "Hide") end
+	end)
+end
+function Show.On.Look(s, seen)
+	local e, R = s.Game, s.Bed
+	if not (R and e and e.Kind == "Hand") then return end
+	R.Seen, R.SeenAt = seen, s.At
+	mode(s, e, seen == 1 and "Caught" or "Hide")
+	if seen == 1 then s:Sound("PlayPeek", s.Hitbox.Position, { Speed = 0.8 }) end
+end
+
+-- the other hand tips the whole box out
+function Show.On.Box(s, at, n, row)
+	local P = s.A.Pilot
+	local T = { T0 = s.At, At = at, Toys = {}, Chest = toy(s, "Chest"), Hand = s:Actor("Hand", 1 / s.Scale), Pose = table.clone(POSE.Hold) }
+	if s.Tip then
+		for _, x in ipairs(s.Tip.Toys) do table.insert(s.Old, { A = x.A, T0 = s.At }) end
+		s:Free(s.Tip.Chest) s:Free(s.Tip.Hand)
+	end
+	s.Tip = T
+	local in_ = s.Game and s.Game.Name
+	local names = { "Block1", "Block2", "Block3" }
+	for _, name in ipairs(P.Toys) do if name ~= in_ then table.insert(names, 2, name) end end
+	for i = 1, n do
+		local a = i * 2.4 + at.X
+		local out = i == 1 and 0 or P.BoxRadius * (0.45 + 0.4 * (i % 2))
+		local to = s:Ground(at.X + cos(a) * out, at.Z + sin(a) * out)
+		local name = names[(i - 1) % #names + 1]
+		local lands_ = P.Tip + (i - 1) * P.Rain
+		table.insert(T.Toys, { A = toy(s, name), To = to, T1 = lands_, Spin = V3(a * 3, a * 5, a * 2), Lie = name:sub(1, 5) == "Block" and 0 or ({ 0, 180, 90 })[i % 3 + 1] })
+		s:Later(lands_, function()
+			s:Sound(i % 2 == 0 and "PlayBlock" or "PlayCrash", to, { Speed = 0.8 + i * 0.1 })
+			s:Shake(0.45, 0.2, to)
+			lands(s, to, 9, BITS[(i - 1) % 4 + 1], 3)
+			s:Burst(to + UP * 2, BITS, 4, { Speed = 20, Up = 1.6, Size = 1.2, Life = 0.6, Ground = to.Y, Spread = 4 })
+		end)
+	end
+	s:Sound("PlayWhee", at, { Speed = 0.9 })
+	s:Later(P.Tip + n * P.Rain, function()
+		s:Ring(at, P.BoxRadius * 1.3, 0.5, GOLD, 4)
+		giggle(s, at)
+		if row > 0 and row % P.Days == 0 and s:Screen() then
+			s:Sound("PlayDoodle")
+			Crayon.Draw()
+		end
+	end)
+end
+local function tipping(s, T, now)
+	local P, dir = s.A.Pilot, s.Kid and s.Kid.Dir or T.Dir
+	T.Dir = dir
+	local t = now - T.T0
+	local last = P.Tip + #T.Toys * P.Rain
+	local over = T.At + UP * 37 + dir * 5
+	local u = smooth(t / 0.3)
+	local p = over + (dir * 60 + UP * 50) * (1 - u) + (dir * 50 + UP * 60) * smooth((t - last - 0.1) / 0.5)
+	local turn = 155 * smooth((t - 0.26) / 0.2)
+	local shake = turn > 100 and t < last and 1.6 * sin(t * 42) or 0
+	local face = CFrame.lookAt(p + UP * shake, p + UP * shake - dir)
+	local chest = face * ANG(rad(-turn), 0, 0) * CF(0, -6, 0)
+	if T.Chest then T.Chest.CF, T.Chest.Size = chest, math.min(0.4 + t * 4, 1) end
+	if T.Hand then
+		T.Hand.CF = face * CF(9, 4, 3) * ANG(rad(-turn * 0.25), 0, 0)
+		T.Hand.Groups.Arm.CF = ANG(rad(turn * 0.25 - 20), 0, 0)
+	end
+	for _, x in ipairs(T.Toys) do
+		if x.A then
+			local t0 = x.T1 - 0.34
+			if t < t0 then
+				x.A.CF, x.A.Size = CF(p - UP * 2), 0.01
+			else
+				local k = math.clamp((t - t0) / 0.34, 0, 1)
+				local hop = k == 1 and math.max(0, sin(math.min((t - x.T1) / 0.24, 1) * math.pi)) * 3 or 0
+				local from = p - UP * 3
+				local q = from:Lerp(x.To, k)
+				q = V3(q.X, from.Y + (x.To.Y - from.Y) * k * k + hop, q.Z)
+				local r = x.Spin * (1 - k)
+				x.A.CF = CF(q) * ANG(r.X, x.Spin.Y + r.Y, r.Z)
+				x.A.Size = math.min(0.4 + k, 1)
+			end
+		end
+	end
+	if t > last + 0.55 and not T.Out then
+		T.Out = true
+		for _, x in ipairs(T.Toys) do table.insert(s.Old, { A = x.A, T0 = now }) end
+		T.Toys = {}
+		T.Left = now + 0.4
+	end
+	if T.Out and now > T.Left then
+		s:Free(T.Chest) s:Free(T.Hand)
+		s.Tip = nil
+	end
+end
+
+function PLAY.Hand(s, e)
+	local now, P = s.At, s.A.Pilot
+	local dt = math.clamp(now - (e.Last or now), 0, 0.1)
+	e.Last = now
+	local was = e.Pos
+	if s.Pilot then
+		e.Pos = e.At
+	else
+		local d = e.At - e.Pos
+		e.Pos += d * math.min(1, math.max(P.Speed * 1.2 * dt / math.max(d.Magnitude, 0.01), 1 - math.exp(-7 * dt)))
+		e.Pos = V3(e.Pos.X, s:Ground(e.Pos.X, e.Pos.Z).Y, e.Pos.Z)
+	end
+	local v = dt > 0 and flat(e.Pos - was) / dt or Vector3.zero
+	e.V = (e.V or v):Lerp(v, 1 - math.exp(-14 * dt))
+	if e.V.Magnitude > 5 then
+		local look = e.Look:Lerp(e.V.Unit, 1 - math.exp(-11 * dt))
+		e.Turn += (math.clamp(e.Look:Cross(e.V.Unit).Y * 60, -38, 38) - e.Turn) * (1 - math.exp(-9 * dt))
+		if look.Magnitude > 0.1 then e.Look = look.Unit end
+	else
+		e.Turn *= math.exp(-6 * dt)
+	end
+	local m, since = e.Mode, now - e.ModeAt
+	local want = m == "Down" and (e.Name == "Plane" and 5 or 0) or m == "Hide" and 0 or m == "Caught" and 13 or 8
+	e.High += (want - e.High) * (1 - math.exp(-(m == "Up" and 9 or 22) * dt))
+	local p, wob = e.Pos + UP * e.High, V3(0, 0, 0)
+	if m == "Down" then
+		if e.Name == "Dino" then
+			local k = since / P.Beat
+			p += UP * 7 * math.abs(sin(k * math.pi))
+			if math.floor(k) > (e.Hops or 0) then
+				s:Sound("PlayStomp", e.Pos, { Volume = 0.5 })
+				if math.floor(k) % 4 == 1 then s:Sound("PlayRawr", e.Pos) end
+				lands(s, e.Pos, 7, ORANGE, 3)
+				s.Game.Rawr = now
+			end
+			e.Hops = math.floor(k)
+			wob = V3(10 * sin(k * math.pi * 2), 0, 5 * sin(now * 12))
+		else
+			p += UP * math.abs(sin(now * 17)) * 0.5
+			wob = V3(0, 4 * sin(now * 13), e.Name == "Plane" and -e.Turn or 3 * sin(now * 9))
+			if now > e.Puff then
+				e.Puff = now + 0.08
+				s:Dust(e.Pos - e.Look * 9 + UP * 0.8, 1, DUST, e.Name == "Plane" and 3 or 4)
+			end
+		end
+	else
+		e.Hops = 0
+		if m == "Caught" then wob = V3(0, 0, 3 * sin(now * 38)) end
+	end
+	local a = e.Toy
+	if a then
+		a.CF = CFrame.lookAt(p, p + e.Look) * ANG(rad(wob.X), rad(wob.Y), rad(wob.Z))
+		local size = m == "Hide" and 0.3 or 1
+		e.Size = (e.Size or 0.3) + (size - (e.Size or 0.3)) * (1 - math.exp(-20 * dt))
+		a.Size = e.Size
+		if a.Groups.Jaw then a.Groups.Jaw.CF = ANG(rad(-34) * math.max(0, 1 - (now - (e.Rawr or 0)) / 0.3), 0, 0) end
+		if a.Groups.Prop then a.Groups.Prop.CF = ANG(0, 0, now * (m == "Down" and 31 or 9)) end
+	end
+	if m == "Hide" then
+		-- flat on the floor over it, fast asleep
+		local k = smooth(since / 0.14)
+		return (p + UP * GRIP[e.Name]):Lerp(e.Pos + UP * (-6.2 + 0.5 * sin(now * 2.6)) + s.Kid.Dir * 14, k), 0, "Flat", 34
+	end
+	return p + UP * GRIP[e.Name] + (e.Name == "Plane" and UP or s.Kid.Dir) * 4, m == "Caught" and -12 or wob.X * 0.3, "Hold", nil, e.Name == "Plane" and m == "Down" and -e.Turn * 0.6 or 0
+end
+
+-- the door, and what its light does
+local function room(s, c, dt, now)
+	local R, P = s.Bed, s.A.Pilot
+	local f = 1 / s.Scale
+	R.Actor, R.Ray = R.Actor or s:Actor("Door", f), R.Ray or s:Actor("Ray", f)
+	local up = smooth((now - R.T0) / RISES)
+	if R.Gone then
+		up = 1 - smooth((now - R.Gone) / 0.6)
+		if now - R.Gone > 0.6 then
+			s:Free(R.Actor) s:Free(R.Ray)
+			s.Bed, c.Mood, c.Shut, c.Eye = nil, nil, nil, nil
+			return
+		end
+	end
+	local open, leaf = false, 0
+	if R.Door then
+		local left = R.Door - now
+		if left > 0 then leaf = 6 * math.ceil(math.max(P.Steps * P.Step - left, 0) / P.Step) + 2 * math.abs(sin(now * 21))
+		elseif left > -P.Look then open, leaf = true, 104
+		else
+			-- they have gone: the next toy
+			s:Sound("DoorSlam", s.Hitbox.Position, { Speed = 1.1, Volume = 0.5 })
+			R.Door, R.Seen = nil, nil
+			R.No = R.No % #P.Toys + 1
+			local e = s.Game
+			if e and e.Kind == "Hand" then held(s, P.Toys[R.No], e.At) end
+		end
+	end
+	R.Leaf += (leaf - R.Leaf) * (1 - math.exp(-(open and 16 or 20) * dt))
+	local dir = ANG(0, rad(ASIDE), 0) * c.Dir
+	local y = s:Ground(s.Hitbox.Position.X + c.Dir.X * 30, s.Hitbox.Position.Z + c.Dir.Z * 30).Y -- (the lane, not the wall it may stand on)
+	local at = s.Hitbox.Position + dir * DOOR
+	R.At = V3(at.X, y, at.Z)
+	local D = R.Actor
+	if D then
+		D.CF = CFrame.lookAt(R.At, R.At - dir) + UP * (-122 * (1 - up) - 4)
+		D.Groups.Leaf.CF = ANG(0, rad(R.Leaf), 0)
+		local no = R.Seen == 1 and sin(now * 9) * 16 or 0
+		D.Groups.Who.CF = CF(0, open and 1.2 * math.abs(sin(now * 5)) or 0, 0)
+		D.Groups.Nod.CF = ANG(0, rad(no), rad(R.Seen == 1 and 0 or 7 * sin(now * 2.4)))
+	end
+	if R.Ray then
+		local g0 = s.Hitbox.Position + dir * 200
+		R.Ray.CF = R.Leaf > 1.5 and CFrame.lookAt(V3(g0.X, y, g0.Z), V3(g0.X, y, g0.Z) - dir) or nil
+		for i = 1, 7 do -- (the outer ones come out from under the grass as the door opens: seven on top of one another are a plank, not light)
+			local out = math.abs(i - 4)
+			R.Ray.Groups["R" .. i].CF = R.Leaf > out * 20 and ANG(0, rad((i - 4) * 2.4 * math.min(R.Leaf / 100, 1)), 0) or CF(0, -60, 0)
+		end
+	end
+	-- its face
+	local e = s.Game
+	local hiding = e and e.Kind == "Hand" and e.Mode == "Hide"
+	c.Shut = hiding or nil
+	c.Mood = hiding and "Smile" or R.Door and "Ooh" or s.Tip and "Smile" or "Tongue"
+	c.Eye = R.Door and not hiding and R.At + UP * 60 or nil
+end
+
 ---------------------------------------------------------------- every frame
 local MOOD = { Car = "Ooh", Dino = "Smile", Plane = "Ooh", Poke = "Tongue", Tower = "Tongue" }
 
@@ -581,7 +920,10 @@ local function child(s, c, dt, now)
 	local step = math.clamp(ang, -dt * 1.1, dt * 1.1)
 	if math.abs(ang) > 0.01 then c.Dir = (CFrame.Angles(0, step, 0) * c.Dir).Unit end
 	local shuffle = math.min(math.abs(ang) * 4, 1)
-	local base = s.Hitbox.Position + c.Dir * FAR
+	-- (somebody plays it: a little to the side, there is a door beside it now)
+	c.Aside = (c.Aside or 0) + ((s.Bed and not s.Bed.Gone and BEDSIDE or 0) - (c.Aside or 0)) * (1 - math.exp(-3.5 * dt))
+	local out = ANG(0, rad(c.Aside), 0) * c.Dir
+	local base = s.Hitbox.Position + out * FAR
 	local y0 = s:Floor(0, 0).Y
 	-- up: only the eyes first, and then the whole face
 	local t = now - c.T0
@@ -593,14 +935,14 @@ local function child(s, c, dt, now)
 	local e = s.Game
 	local et = e and now - e.T0 or 0
 	local laugh = e and e.Kind == "Tower" and et > s.A.Lead + 3 * s.A.Block + s.A.Flick
-	local mood = t < RISES * 1.1 and "Ooh" or laugh and "Smile" or e and MOOD[e.Kind] or "Smile"
-	local root = CFrame.lookAt(V3(base.X, y0 + low + math.abs(sin(now * 9)) * 3 * shuffle, base.Z), V3(base.X, y0 + low + math.abs(sin(now * 9)) * 3 * shuffle, base.Z) - c.Dir)
+	local mood = t < RISES * 1.1 and "Ooh" or c.Mood or laugh and "Smile" or e and MOOD[e.Kind] or "Smile"
+	local root = CFrame.lookAt(V3(base.X, y0 + low + math.abs(sin(now * 9)) * 3 * shuffle, base.Z), V3(base.X, y0 + low + math.abs(sin(now * 9)) * 3 * shuffle, base.Z) - out)
 	c.Root = root
 	local F = c.Face
 	if F then
 		F.CF, F.Size = root, FACE
 		local g = F.Groups
-		local to = (root * CF(0, 37, -25)):PointToObjectSpace(c.P)
+		local to = (root * CF(0, 37, -25)):PointToObjectSpace(c.Eye or c.P)
 		local side, up = math.clamp(to.X / 60, -1, 1), math.clamp(to.Y / 60, -1, 1)
 		if t < RISES * 1.1 then side, up = sin(t * 9) * 0.9, 0 end
 		c.Side = (c.Side or 0) + (side - (c.Side or 0)) * math.min(dt * 9, 1)
@@ -608,7 +950,7 @@ local function child(s, c, dt, now)
 		g.Look.CF = CF(c.Side * 5, c.Up * 5, 0)
 		g.Nod.CF = CF(0, laugh and 3 * math.abs(sin(now * 11)) or 0, 0) * ANG(rad(2) * c.Up, rad(-7) * c.Side, rad(3) * sin(now * 1.1) + rad(laugh and 4 * sin(now * 11) or 0))
 		if now > c.Blink + 2.7 then c.Blink = now end
-		local shut = now - c.Blink < 0.13 or laugh
+		local shut = now - c.Blink < 0.13 or laugh or c.Shut
 		g.Lids.CF = CF(0, 0, shut and -10.6 or 0)
 		g.Brows.CF = CF(0, mood == "Ooh" and 5 or mood == "Tongue" and -2.6 or laugh and 4 or 0, 0)
 		for _, n in ipairs({ "Smile", "Ooh", "Tongue" }) do g[n].CF = CF(0, 0, n == mood and 0 or 12) end
@@ -640,7 +982,7 @@ local function reaches(s, c, dt, now)
 	g.Thumb.CF = ANG(0, 0, rad(-c.Pose.Thumb))
 	-- shoulder, elbow, wrist
 	local wrist = H.CF * V3(0, 12, 7)
-	local shoulder = (c.Root * CF(58, 8, 20)).Position
+	local shoulder = (c.Root * CF(s.Bed and -80 or 58, 8, 20)).Position -- (played: the arm between its face and the door)
 	local d = wrist - shoulder
 	local far = math.min(d.Magnitude, UPPER + FORE - 2)
 	local along = (UPPER * UPPER + far * far - FORE * FORE) / (2 * far)
@@ -669,6 +1011,8 @@ function Show.Step(s, dt, now)
 		end
 	end
 	-- toys it has done with
+	if s.Bed and c then room(s, c, dt, now) end
+	if s.Tip then tipping(s, s.Tip, now) end
 	local e = s.Game
 	if e and e.Kind ~= "Tower" and s.Tower then
 		for _, b in ipairs(s.Tower) do table.insert(s.Old, { A = b, T0 = now }) end
@@ -713,7 +1057,12 @@ function Show.Cleanup(s)
 	end
 	for _, b in ipairs(s.Tower or {}) do s:Free(b) end
 	for _, o in ipairs(s.Old) do s:Free(o.A) end
-	s.Kid, s.Game, s.Tower = nil, nil, nil
+	if s.Bed then s:Free(s.Bed.Actor) s:Free(s.Bed.Ray) end
+	if s.Tip then
+		s:Free(s.Tip.Chest) s:Free(s.Tip.Hand)
+		for _, x in ipairs(s.Tip.Toys) do s:Free(x.A) end
+	end
+	s.Kid, s.Game, s.Tower, s.Bed, s.Tip = nil, nil, nil, nil, nil
 	table.clear(s.Old)
 end
 

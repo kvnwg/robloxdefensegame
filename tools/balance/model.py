@@ -23,6 +23,14 @@ from monsters import MonsterRules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_JSON = os.environ.get("BALANCE_DATA") or os.path.join(HERE, "out", "data.json")
+
+
+def out_json(name, gd):
+    """out/<name>.json; for a game with castles (GameConfig.Castle.On in its dump) out/<name>_castle.json: the two games have
+    their own numbers, and the one without castles must not change when the other is fitted."""
+    castle = (gd.gc.get("Castle") or {}).get("On")
+    return os.path.join(HERE, "out", name + ("_castle" if castle else "") + ".json")
+
 CALIBRATION_JSON = os.path.join(HERE, "calibration.json")
 # what each new turret really gets done of its DPS (act_share.luau measures it, act_share.py writes the file)
 ACT_SHARE_JSON = os.path.join(HERE, "measured", "act_share.json")

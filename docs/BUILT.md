@@ -528,6 +528,21 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
 - **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
 - **Not measured:** what cubes on 300 walking monsters cost in Roblox.
 - **On the cards** (ce7101b): `Controllers.ComboSigns`: the same little picture on two bag cards means they work together (filled: brings it, hollow: can use it, bright: you own a partner). A placed turret's card: "260K of it with ..." (model attribute `DealtWith`). Run Stats: BEST PAIR (`Pair`). Nothing of it shows while `Combos` is false.
+- **What comes out of a Forge leaves fire on the ground** (bc315c8, `castle/COMBOS.md` part 15, `combos/embers*.jpg`): in its own shape, about 3 s: a furrow (Log Roller, Ghost Train, the dragon's breath), a cracked spot
+  (boulders, balls, dice, junk), a ring (Castle Giant), a crack (Grave Digger, Chess Master), a fist print where the thrown one lands (Spring Glove). Whoever walks over it later burns, once per place, paid from the combo purse; it
+  holds nobody. `Data.Combos` `SetOff.Forge` (`Hit`, `Lies`, `Step`, `Leaves`), per turret `Break` / `Leaves` / `Hotter`; `Services.Combos` `LEAVE`; `TurretFx.SetOffs` (at most `Embers` 0.4 of the pieces). Forge alone x1.14 to x1.29.
+  The three test castles are 12% apart with three rooms, 5% late in the game.
+- **Both switches off plays as if it weren't there:** compared with a copy that has no combo or room code: fights of all 54 turrets hit for hit, a server run with a checkpoint, the bag, turret card and Run Stats.
+
+### The castle's balance (2027-01-01, in `src/`, read only while `GameConfig.Castle.On` is true)
+- **Numbers:** `Shared.Data.CastleNumbers` (monster strength of every world, prices of Amethyst, Obsidian, Crystal and Platinum), put over `Data.Worlds` and `Data.Dice` by those two; `GameConfig.Castle.Tough` Base 170, Start 260. Written by
+  `python3 tools/balance/apply.py castle`; report `docs/design-review/balance/REPORT-CASTLE.md`, method `MODEL.md`. With the switch off every number of today's game is the same (`tools/balance/apply_tests.py`).
+- **With castles:** rebirths at 1.0 / 3.6 / 7.7 / 14.8 / 29.7 h; monsters 1.8x as tough on wave 1, 3.7x on 25, 2.4x on 50, 1.0x on 99 (a castle buys time); the first part falls 25 to 45 s after the first hit; the shape you build is taste (0.91 to 1.10).
+  Combos are a bonus: x1.04 by chance, x1.28 planned, x1.37 at best; monsters aren't tougher for them.
+- **Played on the real server code** (`tools/balance/first_run_real.luau`, `castle_player.luau`; `first_run_check.py` rates the same turrets in the model): the model is right about damage, too kind about a new player's first 10 waves (monsters destroy
+  turrets on the grass and kill a player who stands still).
+- **Known:** in a low castle of rooms 12 of 16 runs lost a wave to the clock because the last monsters stood at the foot of a wall or inside a room, where no turret sees them (D38). Solve before the castle goes on. Today's game: a player with no
+  turrets who runs round for 90 s without a kill gets the rest of the wave removed (`Run.StuckSeconds`).
 
 ### The castle's eight special rooms (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
 The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, all built. Table of the 55, rules, numbers: `castle/COMBOS.md` parts 11 and 12;
@@ -626,6 +641,9 @@ egg and ride the dragon once it has hatched. A show can take the pilot's body al
 **Rewind Clock, Weather Jar, Pop-Up Book** (0d3bdc8, `NOTE.md`): the clock has no button (right mows and saves time, left walks everybody back to be struck again); the jar is one cloud with three tempers (hold, tap, swipe); the book has
   no button either: letters as tall as houses stand in the crowd like dominoes (`PilotMoves` Swipe, Clock, Letters, Poke, Topple; `TurretFx/PopUpLetters`). `PilotService`: only presses count against the message limit and a press that was
   taken always gets its "up", so the button can't stay held. Weather Jar set to Wind, Snow or Thunder stays a little under the best pay (perfect 1.83 to 1.98x).
+**Moon Winch, Chess Master, Playtime, Instant Replay, Boss on a Leash** (b56ce15, `NOTE.md`; Cosmic, Celestial, and three Infinites): dribble the moon, your move, red light green light, you film, fetch. Shared: `Util/ChessBoard`,
+  `PilotAim.Hand` (a pointer over the ground in a picture of its own), `PilotMoves.High` / `OnTop`, `Act.Pilot.Ghost` (the turret see-through for its pilot), `shot.Of`. `PilotKit._clear`, for every way: the camera climbs over a structure in
+  the way and comes nearer, softly, only when climbing doesn't help. Boss on a Leash on the ground is 1.61x with an idle pilot, a hair over the limit (its own act).
 
 ### Piloting: Pinball Cannon, Party Cake, Dice Thrower (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Two flippers and a ball you keep alive (five flips in a row = three balls); a stack of party hats, one per head, a rocket per hat when you let go; a die as big as a hut you shake, throw and push over with a big glove

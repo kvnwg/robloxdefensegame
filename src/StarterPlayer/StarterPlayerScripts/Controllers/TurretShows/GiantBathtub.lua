@@ -202,7 +202,7 @@ local function wave(s, w, now, dt)
 	if now < w.From then
 		-- the duck comes over the rim with the water
 		if s.Rider then
-			local a, b = s:Point("Shower", 0, 3.6, -1.2), ActPath.At(w.Way, 2) + UP * 3
+			local a, b = s:Point("Head", 0, 4.4, 0.25), ActPath.At(w.Way, 2) + UP * 3
 			local u = math.clamp((now - w.Lip) / math.max(w.From - w.Lip, 0.05), 0, 1)
 			local dir = select(2, ActPath.At(w.Way, 1))
 			local p = a:Lerp(b, u) + UP * 2.5 * sin(u * math.pi)
@@ -297,7 +297,7 @@ function Show.Step(s, dt, now)
 		s.Drip = now + 0.16
 		s.Nth = (s.Nth or 0) + 1
 		local x = (s.Nth * 7 % 5 - 2) * 0.24
-		s:Cube(s:Point("Shower", x, 6.25, (s.Nth * 3 % 5 - 2) * 0.24), 0.2 * f, LIGHT, 0.45, { G = 60 })
+		if g.Shower.Size ~= 0 then s:Cube(s:Point("Shower", x, 6.25, (s.Nth * 3 % 5 - 2) * 0.24), 0.2 * f, LIGHT, 0.45, { G = 60 }) end
 		if s.Nth % 4 == 0 and not tip then
 			local from = s:Point("Tub", (s.Nth % 3 - 1) * 1.1, 3.4, -0.4)
 			s:Throw("Bubble", { from, from + V3(sin(s.Nth) * 2.5, 6 + s.Nth % 3, math.cos(s.Nth * 2) * 2.5) }, { 0, 1.7 }, { 0, 0 },

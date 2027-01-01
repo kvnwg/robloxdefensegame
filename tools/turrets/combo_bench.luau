@@ -25,11 +25,13 @@ local LIST = {
 	{ "Tar", "GiantToaster" }, { "Tar", "HotPotato" },
 	{ "GiantToaster", "TubeMan" }, { "GiantToaster", "PopcornPot" }, { "GiantToaster", "ChickenCoop" }, { "GiantToaster", "HotPotato" }, { "GiantToaster", "SpringGlove" },
 	{ "Water", "WeatherJar:Thunder" }, { "Ice", "MoonWinch" }, { "Tar", "DragonEgg" },
+	-- what the Forge leaves on the ground, one of each kind (and the dragon, who has fire of its own)
+	{ "Forge", "LogRoller" }, { "Forge", "JunkCannon" }, { "Forge", "CastleGiant" }, { "Forge", "ChessMaster" }, { "Forge", "SpringGlove" }, { "Forge", "DragonEgg" },
 	-- rooms and a pair
 	{ "Kitchen+Ice", "RockGoat", 1.6 }, { "Forge+Ice", "LogRoller", 1.6 }, { "Forge+Kitchen+Ice", "RockGoat", 1.6 }, { "Windmill+GiantToaster", "TubeMan", 1.6 },
 	{ "Forge+Windmill+GiantToaster", "PopcornPot", 1.6 }, { "Kitchen+GiantToaster", "ChickenCoop", 1.6 }, { "Windmill+Water", "WeatherJar:Thunder", 1.6 },
 	{ "StormSpire+Water", "JunkCannon", 1.6 }, { "StormSpire+Kitchen", "HungryChest", 1.6 }, { "StormSpire+Forge+Ice", "GhostTrain", 1.6 }, { "StormSpire+Kitchen+Ice", "BossOnALeash", 1.6 },
-	{ "Observatory+Ice", "MoonWinch", 1.6 }, { "Observatory+StormSpire+Ice", "GenieLamp", 1.6 }, { "Observatory+Windmill+Water", "WeatherJar:Thunder", 1.6 }, { "Forge+Tar", "LogRoller", 1.6 },
+	{ "Observatory+Ice", "MoonWinch", 1.6 }, { "Observatory+StormSpire+Ice", "GenieLamp", 1.6 }, { "Observatory+Windmill+Water", "WeatherJar:Thunder", 1.6 }, { "Forge+Tar", "LogRoller", 1.6 }, { "Forge+Kitchen+Tar", "DragonEgg", 1.6 },
 }
 local SPECIAL = { Kitchen = "TimberShack", Forge = "ClayBrickWall", Windmill = "LogHut", StormSpire = "WatchtowerPost", Observatory = "AuroraDeck", -- (which item it is)
 	WaterSpout = "StoneKeep", IceHouse = "IceBlockFort", TarKettle = "IronGateBarricade" }

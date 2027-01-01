@@ -161,6 +161,7 @@ function Way.Step(k, dt)
 	end
 
 	my.Lift += ((J and now < my.Busy - P.Home and 1 or 0) - my.Lift) * (1 - math.exp(-6 * dt))
+	k.Round = not J and P.Sticky or nil -- (right at the castle's foot, too, the ring stays over the gauge)
 	local cf = PilotAim.Look(k, CAM.Lift * my.Lift)
 	local far = PilotAim.Thick(k, cf, k.Spot)
 	local got

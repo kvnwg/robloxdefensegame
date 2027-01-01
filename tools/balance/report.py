@@ -2,6 +2,9 @@
 
     python3 tools/balance/report.py [now.json]     # reads out/tuned.json; writes docs/design-review/balance/REPORT.md + charts
 
+With the game with castles (dump_data.luau new castle combos > x.json, BALANCE_DATA=x.json, out/tuned_castle.json) it writes a
+report of its own, REPORT-CASTLE.md, where now.json is the game without them.
+
 now.json: a dump of the game as players have it, when out/data.json already holds something new next to the tuned numbers
 (2026-12-31: the new turrets). Without it *now* is out/data.json.
 
@@ -17,8 +20,8 @@ import re
 import statistics
 import sys
 
-from model import (HERE, Defence, GameData, Loadout, act_share, load_calibration, load_json, turret_output, wave_load,
-                   wave_needs)
+from model import (HERE, Defence, GameData, Loadout, act_share, load_calibration, load_json, out_json, turret_output,
+                   wave_load, wave_needs)
 from sim import Policy, Profile, Sim, hours, wave_slots
 from svgchart import BLUES, INK2, SERIES, Chart
 import castle
@@ -76,7 +79,6 @@ class CoopSim(Sim):
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT_DIR = os.path.join(ROOT, "docs", "design-review", "balance")
-TUNED_JSON = os.path.join(HERE, "out", "tuned.json")
 TARGETS_JSON = os.path.join(HERE, "targets.json")  # report-only targets (FinalBossHits) are read from here
 SUFFIX = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
 
@@ -162,7 +164,7 @@ class Report:
         self.now_path = sys.argv[1] if len(sys.argv) > 1 else None
         self.gd_now = GameData(self.now_path) if self.now_path else self.gd
         self.cal = load_calibration()
-        tuned = load_json(TUNED_JSON)
+        tuned = load_json(out_json("tuned", self.gd))
         self.targets = tuned["targets"]
         self.final_hits = load_json(TARGETS_JSON).get("FinalBossHits")  # not a tuning target: no re-tune needed
         self.last_hours = max(x for x in self.targets["RebirthHours"] if x is not None)
@@ -177,7 +179,8 @@ class Report:
         self.md = []
         self.rs_fair, self.rs_new = self.rs_proposal()
         self.acts = [i for i in self.gd.items if i.act]  # the new turrets (GameConfig.NewTurrets)
-        self.castle = bool((self.gd.gc.get("Castle") or {}).get("On"))
+        self.castle = bool((self.gd.gc.get("Castle") or {}).get("On"))  # the game with castles: a report of its own
+        self.sections = 0
 
     # --- sims -----------------------------------------------------------------------------------------------------
     def scales(self):
@@ -254,6 +257,9 @@ class Report:
 
     # --- writing --------------------------------------------------------------------------------------------------
     def h(self, level, s):
+        if self.castle and level == 2:  # (the castle report leaves sections out: number what is there)
+            self.sections += 1
+            s = f"{self.sections}. " + re.sub(r"^\d+\. ", "", s)
         self.md.append("#" * level + " " + s + "\n")
 
     def p(self, s=""):
@@ -321,7 +327,7 @@ class Report:
             self.p("A wall with no target is measured, not aimed at. With 0 rebirths you rebirth at wave 50 long "
                    "before you would reach it.")
         self.chart_journey()
-        self.p("![Progress over time](progress.svg)")
+        self.p(f"![Progress over time]({self.svg()})")
         self.p()
         self.first_half_hour()
         self.free_rebirths()
@@ -341,7 +347,12 @@ class Report:
                "random mutations, traits and nights; `first_run.py`), for two players: one buys in the breaks of the run, the "
                "other only after it.")
         rows, self.first = [], {}
-        for when, sim in ((("Before", self.current(Policy())),) if self.now_path else ()) + (("Now", s),):
+        cases = ((("Before", self.current(Policy())),) if self.now_path else ()) + (("Now", s),)
+        label = {}
+        if self.castle:
+            label = {"Before": "Without castles", "Now": "Builds as the model does", "Half": "Half as good a castle", "None": "Never builds"}
+            cases += (("Half", self.with_castle(0.5)(Policy())), ("None", self.with_castle(0)(Policy())))
+        for when, sim in cases:
             fr, res = first_run.play(sim, coins, 1500, players=("shops", "waits"))
             for who, text in (("shops", "buys in the breaks"), ("waits", "buys after the run")):
                 logs = res[who]
@@ -350,7 +361,7 @@ class Report:
                 n = len(logs)
                 self.first[(when, who)] = {"free": free, "ever": ever, "ten": c[10] / n, "median": med, "fr": fr, "logs": logs,
                                            "mean": sum(w * k for w, k in c.items()) / n}
-                rows.append([f"{when}: {text}", f"{free:.1f}", f"{ever:.1f}", f"{first_run.common_share(logs, 0, 5):.0%}",
+                rows.append([f"{label.get(when, when)}: {text}", f"{free:.1f}", f"{ever:.1f}", f"{first_run.common_share(logs, 0, 5):.0%}",
                              f"{first_run.common_share(logs, 6, 20):.0%}", f"{c[10] / n:.0%}", f"wave {med}",
                              f"{self.first[(when, who)]['mean']:.0f}"])
         self.table([f"First run ({len(fr.commons)} Common turrets)", "Commons seen in the 20 free rolls", "in the whole run",
@@ -453,7 +464,10 @@ class Report:
         clear = next((hours(e["t"]) for e in self.s_old.events if e["event"] == "clear W8"), None)
         if clear and clear <= xmax:
             c.text(c.px(clear) + 6, c.py(800) + 14, f"the game now: all 8 worlds in {clear:.1f} h", size=11, avoid=True, bg=True)
-        c.save(os.path.join(OUT_DIR, "progress.svg"))
+        c.save(os.path.join(OUT_DIR, self.svg()))
+
+    def svg(self):
+        return "progress-castle.svg" if self.castle else "progress.svg"
 
     # --- 2. monsters ------------------------------------------------------------------------------------------------
     def section_monsters(self):
@@ -534,13 +548,14 @@ class Report:
                    "world you just unlocked is playable). Every 10 waves a boss; the last boss of a world is the "
                    "toughest. Boss health is set so a boss takes about as much Luck as the waves around it.")
         S_old = {k: {} for k in range(1, 9)}
-        rows = []
+        rows, self.last_boss = [], {}
         for k in range(1, 9):
             w = self.gd.world(k)
             W = self.gd_now.world(k)["Waves"]
             n = S_new[k]
             from model import Threat
             th_old, th_new = Threat(self.gd_now, k, S_old[k]), Threat(self.gd, k, n)
+            self.last_boss[k] = th_new.wave(100)["boss_hp"] / th_old.wave(100)["boss_hp"]
             sb = self.step_back(th_new, Threat(self.gd, k - 1, S_new[k - 1])) if k > 1 else ""
             late = (f", from wave {n['LateFrom'] + 1}: {n['LateGrowth']:.3f}" if n.get("LateFrom") and n.get("LateGrowth")
                     else "")
@@ -727,7 +742,7 @@ class Report:
     @staticmethod
     def step_back(th, th_prev):
         def need(t, w):
-            return wave_needs(t.wave(w), {"Slack": 20, "BossSeconds": 25}, bosses=False)[0]
+            return wave_needs(t.wave(w), {"Slack": 20, "BossSeconds": 25, "Castle": {"Use": 1}}, bosses=False)[0]
         start = need(th, 1)
         for w in range(100, 0, -1):
             if need(th_prev, w) <= start:
@@ -950,10 +965,7 @@ class Report:
                     "Hit tuned", "10 attackers, tuned"], rows,
                    ["---", "---", "--:", "--:", "--:", "--:", "--:"])
         self.p(f"`Combat.StructureDamageMult` = {self.struct_mult:g} puts the middle of that column at about 25 s."
-               + (" With castles on, walls and rooms from the bag aren't placed any more; the number still sets how long rings, "
-                  "bells, fences, arches and barracks last." if self.castle else ""))
-        if self.castle:
-            self.section_castle()
+               )
         if self.gd.gc.get("Combos"):
             self.section_combos()
 
@@ -970,7 +982,9 @@ class Report:
         """What the castle does (GameConfig.Castle), and how much a wall takes (Castle.Tough.Base)."""
         C, cal = self.gd.gc["Castle"], self.cal["Castle"]
         clock = self.gd.gc["Run"]["WaveClock"]
-        self.p("**Your castle.** Monsters go round it and in, or have to break through a part, and it is whole again after every "
+        self.struct_mult = self.gd.gc["Combat"]["StructureDamageMult"]  # (stays: it also counts for rings, fences, barracks)
+        self.h(2, "4. Your castle")
+        self.p("Monsters go round it and in, or have to break through a part, and it is whole again after every "
                "wave. Measured with the game's own wave, monster, power and castle code (`castle_wave.luau`): somebody inside a "
                "castle of their best structure lives until the wave clock runs out. So a castle doesn't add damage, it buys the "
                f"whole clock: about {clock['Seconds'] - cal['Late']} s of your turrets' full fire a wave (the last wave "
@@ -979,6 +993,7 @@ class Report:
                f"(in Grasslands bit by bit: {cal['Learn']['From']:.0%} of it on wave 1, all of it from wave {cal['Learn']['Full']}).")
         rows = []
         for name, make in (("Castle as the model builds it", self.tuned), ("A whole castle from wave 1", self.with_castle(1, True)),
+                           ("Half as good a castle", self.with_castle(0.5)),
                            ("Never builds", self.with_castle(0))):
             s = make(Policy())
             p = s.new_profile(coins=self.targets.get("StartCoins", 300))
@@ -989,7 +1004,7 @@ class Report:
             lost = next((t["wave"] for t in trace if t["load"] > 1), None)
             s2, _, times, _ = self.journey(make, self.last_hours * 2, branch_factor=0)
             rows.append([name] + [f"{load[w]:.0%}" for w in (1, 10, 24)] + [f"wave {lost}" if lost else "after wave 60",
-                        ", ".join(f"{t:.1f}" for t in times[:5]) or "none"])
+                        ", ".join(f"{t:.1f}" for t in times[:5]) + ("" if len(times) > 4 else f", then none until {self.last_hours * 2:g}")])
         self.table(["Grasslands, a new player", "Load wave 1", "Wave 10 (boss)", "Wave 24", "First run ends at", "Rebirths (h)"], rows)
         got = load_json(os.path.join(HERE, "measured", "castle_waves.json"))
         names = {"ring": "Ring of walls and a gate", "keep": "Compact keep, three storeys", "line": "Long walls with one tower",
@@ -1005,10 +1020,12 @@ class Report:
             rows.append([f"{w[0]} {w[1]}"] + [f"{mid / vals[k]:.2f}" if k in vals else "-" for k in names])
         rows.append(["**On average**"] + [f"**{statistics.mean(v):.2f}**" for v in all_.values()])
         self.p("**Shape is taste.** The same waves, parts and toughness, four ways to build; 1 = the middle of the four, 1.10 = holds "
-               "with a tenth less damage (one run each, so one wave says little by itself, about 0.1 is luck):")
+               "with a tenth less damage (one run each, so one wave says little by itself, about 0.1 is luck; waves 1, 5, 10, 15 and 19 with "
+               "the walls a new player has by then, the others with 900 hits):")
         self.table(["Wave"] + list(names.values()), rows)
-        self.p("What does count is something to get into: a room, a gate or a tower. The same long walls without one lose to "
-               "archers and flyers when two sides are open (they need about 40% more damage on wave 49).")
+        self.p("Two things do count, and both can be seen and guessed. Something to get into (a room, a gate or a tower): the same "
+               "long walls without one lose to archers and flyers when two sides are open (they need about 40% more damage on "
+               "wave 49). And a roof: on the flying SWARM wave (15) open walls are worth little, rooms still hold.")
         want = load_json(TARGETS_JSON)["WallHits"]
         waves = castle.frontier(self.tuned(Policy(max_hours=self.last_hours * 1.2, max_rebirths=5)), mult=self.struct_mult)
         hits = sorted(w["Hits"] for w in waves)
@@ -1017,12 +1034,11 @@ class Report:
         base = float(f"{T['Base'] * want / mid:.2g}")
         self.castle_base, self.castle_start = base, float(f"{base * 1.5:.2g}")
         k = base / T["Base"]
-        some = []
+        some = {}
         for w in waves:
-            if not some or (w["Rebirths"], w["World"]) != (some[-1]["Rebirths"], some[-1]["World"]):
-                some.append(w)
+            some.setdefault((w["Rebirths"], w["World"]), w)
         rows = [[f"{hours(w['T']):.1f} h, {reb(w['Rebirths'])}", where((w["World"] - 1) * 100 + w["Wave"]), num(w["Tough"] * k), f"{w['Hits'] * k:,.0f}",
-                 f"{w['Unlucky'] * k / w['Hit']:,.0f}", f"{w['BossHits'] * k:,.0f}" if w["BossHits"] else "-"] for w in some]
+                 f"{w['Unlucky'] * k / w['Hit']:,.0f}", f"{w['BossHits'] * k:,.0f}" if w["BossHits"] else "-"] for w in some.values()]
         self.p(f"**A wall takes about as many hits all game** if you go on rolling better structures: `Castle.Tough.Base` {base:g} puts the "
                f"middle at {want:,} hits of a regular monster (four in five waves {hits[len(hits) // 10] * k:,.0f} to "
                f"{hits[-1 - len(hits) // 10] * k:,.0f}); then the first part falls 25 to 45 s after the first hit. On old structures it "
@@ -1031,17 +1047,31 @@ class Report:
                    ["---", "---", "--:", "--:", "--:", "--:"])
 
     def section_combos(self):
+        if self.castle:
+            self.h(2, "5. Combos and special rooms")
         waves = combos.journey(self.tuned(Policy(max_hours=self.last_hours * 1.2, max_rebirths=5)))
         self.combos = waves
-        self.p("**Combos** (`combos.py`). A turret whose coat is there does up to 1.3x as much, 1.6x with two combos (the purse). "
-               "Played for the waves the reference player only just holds: many players' rolls, their strongest turrets placed "
+        self.p("A turret one thing works for (another turret's coat, a special room) does up to 1.3x as much, 1.6x with two or more: "
+               "the combo purse gives no more than that, whatever one builds (`combos.py`). Played for the waves the reference player only just holds: many players' rolls, their strongest turrets placed "
                "(*by chance*), and the best team they could make of the same bag (*planned*); how much stronger the whole defence is:")
         rows = [[cap, n, f"x{v['Chance'][0]:.2f}", f"x{v['Plan'][0]:.2f}", f"x{v['Plan'][2]:.2f}", f"{v['Works'][0]:.0%}", f"{v['Could'][0]:.0%}"]
                 for cap, n, v in combos.by_turrets(waves)]
         self.table(["Turrets", "Waves", "By chance", "Planned", "Planned, best wave", "Have one working by chance", "Could have one"], rows)
         mean = statistics.mean(w["Chance"] for w in waves)
         self.p(f"By chance it is x{mean:.2f}: too little to fit monsters to, so they aren't, and nobody is punished for not using combos. "
-               "Planning is worth more turret damage on top, and less than a rebirth: no wall moves by more than a few waves.")
+               "Planning is a real reward, and less than a rebirth is worth. Somebody whose every team is planned that well, who never "
+               "rebirths, gets stuck here (100 would mean they can skip it):")
+        plan, best = statistics.mean(w["Plan"] for w in waves), max(w["Plan"] for w in waves)
+        rows = [["No combos"] + [where(b["P"]) for b in self.br_new]]
+        for name, x in (("Planned", plan), ("Planned, always as good as the best wave", best)):
+            br = self.journey(self.stronger(x), self.last_hours * 2)[3]
+            rows.append([f"{name}: x{x:.2f}"] + [where(b["P"]) for b in br])
+        self.table(["Turrets"] + [reb(b["cycle"]) for b in self.br_new], rows, ["---"] * (1 + len(self.br_new)))
+        if self.castle:
+            self.p("**All eight special rooms are counted**, as `castle_bench.luau` measured them in a team (one room for six turrets "
+                   "helps less than for one). A room takes one of the structure slots: 3 on wave 5, 4 on wave 30 and 6 on wave 90 with no "
+                   "rebirth, 5, 6 and 8 with four or five. So all eight at once (1.50x) need wave 76 and four rebirths; the three big "
+                   "castles measured with seven or eight rooms gave 1.34 to 1.38x.")
 
     def gd_order(self, world_id):
         return next(w["Order"] for w in self.gd.worlds if w["Id"] == world_id)
@@ -1200,6 +1230,15 @@ class Report:
                 lo = mid
         return 10 ** hi
 
+    def stronger(self, x):
+        """The tuned game for somebody whose turrets do x times as much."""
+        def make(policy):
+            s = self.tuned(policy)
+            real = s.dmg_mult
+            s.dmg_mult = lambda p: real(p) * x
+            return s
+        return make
+
     def section_coop(self):
         self.h(2, "8. Co-op presets")
         self.p("In co-op your own dice, upgrades, rebirths and passes don't count: everyone plays with the world's "
@@ -1212,7 +1251,7 @@ class Report:
         self.coop_new = {}
         for k in range(1, 9):
             w = self.gd.world(k)
-            pre = (w.get("CoopPreset") or {}).get("Luck")
+            pre = ((self.gd_now if self.castle else self.gd).world(k).get("CoopPreset") or {}).get("Luck")
             n2, n4 = self.coop_needed(k, 2), self.coop_needed(k, 4)
             prop = max(nice_up(n2), pre or 0)  # never below today's preset: co-op doesn't get harder anywhere
             self.coop_new[w["Id"]] = prop
@@ -1322,9 +1361,6 @@ class Report:
             out.append(f"- **The {len(self.acts)} new turrets** ('replace all previous turrets with these ideas', 2026-12-31) are "
                        "what the reference player rolls and places, each counted with what it was measured to do with its DPS "
                        "(end of section 2).\n")
-        if self.castle:
-            out.append("- **Castles are counted** (`Castle.On`): one who builds has the whole wave clock for a wave, so monsters are "
-                       "tougher than without; which shape one builds hardly matters (section 5, *Your castle*).\n")
         if getattr(self, "combos", None):
             out.append("- **Combos are a bonus:** monsters aren't tougher for them (section 5, *Combos*).\n")
         out.append("- **What changes:** dice need rebirths (each rebirth unlocks the next group) and get new "
@@ -1357,8 +1393,58 @@ class Report:
         return out
 
     # --- all ------------------------------------------------------------------------------------------------------------
+    def write_castle(self):
+        """The game with castles (GameConfig.Castle.On): what changes next to the game without them (now.json)."""
+        self.h(1, "Balance report: the game with castles")
+        self.p("Written by `tools/balance/report.py` from `tools/balance/out/tuned_castle.json` (targets: `targets.json`, `Castle`). "
+               "These numbers are in `Data/CastleNumbers.lua` and only count while `GameConfig.Castle.On` is true; with the switch off "
+               "the game has the numbers of `REPORT.md`. *Now* and *before* are the game without castles, *tuned* is the game with them.")
+        at = len(self.md)
+        self.section_journey()
+        self.section_monsters()
+        self.section_dice()
+        self.section_castle()
+        if self.gd.gc.get("Combos"):
+            self.section_combos()
+        self.section_coop()
+        F, T = self.first, self.targets
+        S, S0 = self.scales(), {k: Threat_scale_now(self.gd_now, k) for k in range(1, 9)}
+        strength = lambda s, w: s["HealthMult"] * s["HealthGrowth"] ** (min(w, s["LateFrom"]) - 1) * s["LateGrowth"] ** max(0, w - s["LateFrom"])  # noqa: E731
+        more = [strength(S[1], w) / strength(S0[1], w) for w in (1, 25, 50, 99)]
+        g = lambda when, who: F[(when, who)]  # noqa: E731
+        lose = lambda when: f"{g(when, 'shops')['ten']:.0%} and {g(when, 'waits')['ten']:.0%}"  # noqa: E731
+        mean = lambda when: f"{g(when, 'shops')['mean']:.0f} and {g(when, 'waits')['mean']:.0f}"  # noqa: E731
+        out = ["## In short\n",
+               "- **Rebirths** at " + ", ".join(f"{t:.1f}" for t in self.t_new[:5]) + " h (without castles "
+               + ", ".join(f"{t:.1f}" for t in self.t_old[:5]) + "; targets " + ", ".join("-" if t is None else f"{t:g}" for t in T["RebirthHours"])
+               + "). Skip a rebirth and you hit a wall (" + ", ".join(f"{reb(b['cycle'])}: {where(b['P'])}" for b in self.br_new) + ").\n",
+               "- **A castle buys time, so monsters are tougher early on.** It holds them off until the wave clock runs out, and longer waves "
+               f"bring more rolls. In Grasslands they have {more[0]:.1f}x the health on wave 1, {more[1]:.1f}x on wave 25, {more[2]:.1f}x on wave 50 and "
+               f"{more[3]:.1f}x on wave 99; in the other worlds about the same as without castles, with last bosses about "
+               f"{statistics.median(self.last_boss.values()):.1f}x as big (there is time to fight them; section 2).\n",
+               "- **A new player's first run** (real dice; one who buys in the breaks, and one who buys only after it). Lost at the wave-10 "
+               f"boss: {lose('Now')} who build as the model does, {lose('Half')} whose castle is half as good, {lose('Before')} without "
+               f"castles in the game. The run ends on average at waves {mean('Now')}, {mean('Half')}, and {mean('Before')} without castles. "
+               f"One who never builds loses at that boss in {lose('None')} of runs, at wave {mean('None')} on average.\n",
+               f"- **Walls:** `Castle.Tough.Base` {self.castle_base:g}, `Start` {self.castle_start:g}: a wall of your best structure takes about "
+               f"{load_json(TARGETS_JSON)['WallHits']:,} hits all game if you go on rolling better ones (section 4). Which shape you build hardly matters.\n"]
+        if getattr(self, "combos", None):
+            out.append("- **Combos are a bonus:** monsters aren't tougher for them (section 5).\n")
+        out.append("- **Played through on the game's own code** (`first_run_real.luau`, a new player who buys nothing): a ring with the turrets "
+                   "by its gate loses 8% of runs by wave 5 and 67% by the wave-10 boss; the same kind of player without castles in the game "
+                   "30% and 69%. Turrets far from the gate or high on a keep lose more, to the clock (`MODEL.md` section 8).\n")
+        out.append("- **Still a guess until it is played:** the model's player stands where the fewest monsters get at them and repairs "
+                   "nothing during a wave; how fast people learn to build is a guess (`calibration.json`, Castle.Learn).\n")
+        self.md[at:at] = out
+        with open(os.path.join(OUT_DIR, "REPORT-CASTLE.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(self.md))
+        with open(out_json("report_extra", self.gd), "w", encoding="utf-8") as f:
+            json.dump({"CoopPresetLuck": self.coop_new, "CastleToughBase": self.castle_base, "CastleToughStart": self.castle_start}, f, indent=1)
+
     def write(self):
         os.makedirs(OUT_DIR, exist_ok=True)
+        if self.castle:
+            return self.write_castle()
         self.h(1, "Balance report")
         self.p("Written by `tools/balance/report.py` from the tuned numbers in `tools/balance/out/tuned.json` "
                "(targets: `tools/balance/targets.json`). How the model works: `MODEL.md`. *Now* is the game data "
@@ -1379,12 +1465,11 @@ class Report:
         extra = {"StructureDamageMult": getattr(self, "struct_mult", None), "RollSpeedCosts": getattr(self, "rs_new", None),
                  "FinalBossDamageTakenMult": getattr(self, "final_mult", None), "FinalBossHits": self.final_hits,
                  "CoopPresetLuck": getattr(self, "coop_new", None),
-                 "CastleToughBase": getattr(self, "castle_base", None), "CastleToughStart": getattr(self, "castle_start", None),
                  "Gaps": [(k, a.id, b.id, r) for k, a, b, r in getattr(self, "gaps", [])]}
-        with open(os.path.join(HERE, "out", "report_extra.json"), "w", encoding="utf-8") as f:
+        with open(out_json("report_extra", self.gd), "w", encoding="utf-8") as f:
             json.dump(extra, f, indent=1)
 
 
 if __name__ == "__main__":
     Report().write()
-    print("wrote", os.path.join(OUT_DIR, "REPORT.md"))
+    print("wrote the report in", OUT_DIR)

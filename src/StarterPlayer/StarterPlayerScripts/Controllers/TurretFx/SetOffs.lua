@@ -1,6 +1,7 @@
 -- TurretFx SetOffs: the moment a combo goes off (Services.Combos sends it as "Combo" in the turret's own name; TurretShowController
 -- calls Play). what = "Shards", "Flare", "Gust", "Bolt", "Steam", "Food", "Drift" (a Windmill's gust), "Jump"
--- (a Storm Spire's lightning, on from one to the next), "Rim" (an Observatory's: how = "Core": nobody stood on the rim); from = where the hit came from; points = where it happened.
+-- (a Storm Spire's lightning, on from one to the next), "Rim" (an Observatory's: how = "Core": nobody stood on the rim), "Embers" (what a
+-- hot thing from a Forge leaves on the ground: how = its kind, points = two for each place); from = where the hit came from; points = where it happened.
 -- Ice breaks the way it was hit (Data.Combos Break). The shell always comes off in plates and splinters fly to those round it, and:
 --   Row    a log or a train ploughs through: plates and spikes of ice go up on both sides of its way, one monster after the other
 --   Ring   something huge comes down: a crown of ice jumps out of the ground round it and runs outward
@@ -16,7 +17,7 @@ local Eye = require(script.Parent.Eye)
 local Pools = require(script.Parent.Pools)
 local Kit = require(script.Parent.Parent.MonsterFx.Kit)
 
-local C, DRAW, M = Cfg.Colours, Cfg.Draw, Cfg.Marks
+local C, DRAW, M, HOT = Cfg.Colours, Cfg.Draw, Cfg.Marks, Cfg.Hot.Colours
 local V3, UP = Vector3.new, Vector3.yAxis
 local ANG = CFrame.Angles
 
@@ -409,7 +410,164 @@ local function rim(s, _, _, points, wide: number, how)
 	end
 end
 
-local PLAY = { Shards = shards, Flare = flare, Gust = gust, Food = food, Drift = drift, Bolt = bolt, Steam = steam, Jump = jump, Rim = rim }
+---------------------------------------------------------------- what comes out of a Forge leaves embers behind (Data.Combos SetOff.Forge Leaves)
+-- They lie there for as long as whoever comes over them catches fire: soot in the ground with fire in it, in the shape of what did it, and small
+-- flames all over it. Of the pieces that may be there at once they take Draw.Embers at most, so that there is always something left for
+-- what goes off on them.
+local lying = setmetatable({}, { __mode = "k" }) -- [stage] = { { A, B, R, W, Ends } }
+local laid = {}
+
+-- One flat piece of it, its middle at cf; its top is out of the ground. What glows cools down to scorched earth (yellow to red first), and all of it sinks into the
+-- ground till it goes out. Put what glows first: the earth round it is what there is no room for when much burns at once.
+local function room(s): number -- for so many more pieces of it
+	local now = Kit.Clock()
+	for i = #laid, 1, -1 do
+		if laid[i] <= now then
+			laid[i] = laid[#laid]
+			laid[#laid] = nil
+		end
+	end
+	local n = count()
+	return math.min(math.floor(most * DRAW.Embers) - #laid, most - n, Pools.Room(s.Duty))
+end
+local function lay(s, cf: CFrame, box: Vector3, colour: Color3, seconds: number, glow: boolean?)
+	local now = Kit.Clock()
+	if room(s) <= (glow and 0 or most * DRAW.Embers / 4) then return end
+	local n = #ends
+	piece(s, cf, 1, colour, seconds, { Box = box, Glow = glow, Cool = glow and (colour == HOT[2] and HOT[1] or C.Scorched) or nil, Shrink = false, V = -UP * (glow and 0.2 or 0.12) / seconds })
+	if #ends > n then table.insert(laid, now + seconds) end
+end
+
+-- on the ground from a to b, its middle `up` studs over it, a little askew
+local function along(a: Vector3, b: Vector3, up: number, skew: number?): CFrame
+	local way = (b - a).Magnitude > 0.05 and b - a or V3(0, 0, 1)
+	return CFrame.lookAt((a + b) / 2, (a + b) / 2 + way) * ANG(0, r(-1, 1) * (skew or 0), 0) + UP * up
+end
+
+-- small flames all over what burns: the longer it is the more
+local function flames(s)
+	local list, now, long = lying[s], Kit.Clock(), 0
+	for i = #list, 1, -1 do
+		if now >= list[i].Ends - 0.6 then table.remove(list, i) else long += list[i].Long end
+	end
+	if #list == 0 then
+		lying[s] = nil
+		return
+	end
+	for _ = 1, math.clamp(math.ceil(long / 9), 1, busy() and 2 or 4) do
+		local at, e = math.random() * long, list[#list]
+		for _, x in ipairs(list) do
+			at -= x.Long
+			if at <= 0 then
+				e = x
+				break
+			end
+		end
+		local p = e.R and e.A + round(r(0, 6.28)) * (e.R + r(-0.3, 0.3) * e.W) or e.A:Lerp(e.B, math.random()) + round(r(0, 6.28)) * r(0, 0.5) * e.W
+		local size = r(0.6, 1.1) * (e.R and 1.25 or 1)
+		piece(s, CFrame.new(p + UP * size * 0.5) * ANG(0, r(0, 3), 0), size, pick(C.Flames), r(0.3, 0.5), { V = UP * r(3, 6.5), Glow = true, Box = V3(0.75, 1.6, 0.75), Small = true })
+	end
+	s:Later(0.09, flames)
+end
+
+local EMBER = {}
+
+-- a log, a train: a furrow: glowing clods one after the other, scorched earth on both sides
+function EMBER.Row(s, a, b, _, time, W)
+	local long = (b - a).Magnitude
+	local side, n = unit(flat(b - a), V3(0, 0, 1)):Cross(UP), math.clamp(math.floor(long / 2.6 + 0.5), 1, 4)
+	for k = 1, n do
+		local off = side * (k % 2 * 2 - 1) * r(0.1, 0.45)
+		local wide = W * r(0.38, 0.62)
+		lay(s, along(a:Lerp(b, (k - 1) / n) + off, a:Lerp(b, k / n) + off, 0.14, 0.16), V3(wide, 0.26, long / n + 0.3), HOT[1], time - r(0, 0.5), true)
+		if k % 2 == 0 or n == 1 then lay(s, along(a:Lerp(b, (k - 0.8) / n) + off, a:Lerp(b, (k - 0.3) / n) + off, 0.2, 0.3), V3(wide * 0.4, 0.28, long / n * 0.5), HOT[2], time - r(0.8, 1.2), true) end
+	end
+	for k = 1, math.ceil(n / 2) do
+		local m = math.ceil(n / 2)
+		lay(s, along(a:Lerp(b, (k - 1) / m), a:Lerp(b, k / m), 0.05 + 0.02 * k, 0.22), V3(W * r(0.95, 1.45), 0.18, long / m + 0.6), C.Scorched, time - 0.5)
+	end
+end
+
+-- a boulder, a ball: the ground is cracked where it hit, and glows in the cracks
+function EMBER.Chip(s, a, _, _, time, W)
+	local at = CFrame.new(a) * ANG(0, r(0, 3), 0)
+	lay(s, at * CFrame.new(r(-0.3, 0.3), 0.14, 0) * ANG(0, 0.5, 0), V3(W * 0.42, 0.26, W * 1.45), HOT[1], time - 0.1, true)
+	lay(s, at * CFrame.new(0, 0.16, r(-0.3, 0.3)) * ANG(0, 1.9, 0), V3(W * 0.36, 0.26, W * 1.2), HOT[1], time - 0.4, true)
+	lay(s, at * CFrame.new(0, 0.2, 0) * ANG(0, 1.1, 0), V3(W * 0.5, 0.28, W * 0.5), HOT[2], time - 0.9, true)
+	lay(s, at * CFrame.new(0, 0.05, 0), V3(W * 1.5, 0.18, W * 1.25), C.Scorched, time - 0.5)
+end
+
+-- a fist as big as a house: a ring of fire
+function EMBER.Ring(s, a, _, far, time, W)
+	s:Ring(a, far + 1, 0.3, C.Fire[2], 1.6)
+	local n = math.min(math.clamp(math.floor(far * 1.5), 8, busy() and 10 or 16), room(s)) -- (a whole ring or none)
+	local a0, core = r(0, 1), {}
+	if n < 7 then return end
+	for k = 1, n do
+		local one, two = a + round(a0 + k / n * 6.2832) * (far + r(-0.4, 0.4)), a + round(a0 + (k + 0.9) / n * 6.2832) * (far + r(-0.4, 0.4))
+		one, two = s:Ground(one.X, one.Z), s:Ground(two.X, two.Z)
+		lay(s, along(one, two, 0.15), V3(W * r(0.45, 0.75), 0.28, (two - one).Magnitude), HOT[1], time - r(0, 0.7), true)
+		if k % 3 == 0 then table.insert(core, { one:Lerp(two, 0.3), one:Lerp(two, 0.7) }) end
+	end
+	for _, e in ipairs(core) do lay(s, along(e[1], e[2], 0.21), V3(W * 0.28, 0.28, (e[2] - e[1]).Magnitude * 1.1), HOT[2], time - r(0.8, 1.4), true) end
+end
+
+-- a gravestone, a sword: the ground is split open, in a zigzag that ends in a point
+function EMBER.Split(s, a, b, _, time, W)
+	local way = unit(flat(b - a), V3(0, 0, 1))
+	local side, long = way:Cross(UP), (b - a).Magnitude
+	if room(s) < 4 then return end
+	local was, n, hand = a, 4, math.random() < 0.5 and 1 or -1
+	local ways = {}
+	for k = 1, n do
+		local to = a + way * long * (k + (k == n and 0 or r(-0.15, 0.15))) / n + side * (k == n and 0 or (k % 2 * 2 - 1) * hand * r(0.5, 1))
+		to = s:Ground(to.X, to.Z)
+		ways[k] = { was, to, W * (k == n and 0.45 or k == 1 and 0.7 or 1) }
+		lay(s, along(was, to, 0.14), V3(ways[k][3] * 0.55, 0.26, (to - was).Magnitude + 0.3), HOT[1], time - 0.15 * (k - 1), true)
+		was = to
+	end
+	for k = 1, 2 do lay(s, along(ways[k + 1][1], ways[k + 1][1]:Lerp(ways[k + 1][2], 0.7), 0.2), V3(W * 0.22, 0.28, long / n * 0.6), HOT[2], time - 1, true) end
+	for _, e in ipairs(ways) do lay(s, along(e[1], e[2], 0.06), V3(e[3] * 1.5, 0.18, (e[2] - e[1]).Magnitude + 0.6), C.Scorched, time - 0.5) end
+	s:Spark(a:Lerp(b, 0.4) + UP, 8, HOT[2], 1.4)
+end
+
+-- a glove: the print of a fist, glowing in the ground: four fingers, the back of the hand, a thumb
+function EMBER.Fist(s, a, _, _, time, W)
+	if room(s) < 6 then return end
+	local away = flat(a - s.Hitbox.Position)
+	local at = CFrame.lookAt(a, a + unit(away, V3(0, 0, 1)))
+	lay(s, at * CFrame.new(0, 0.14, W * 0.3), V3(W * 1.15, 0.26, W * 0.7), HOT[1], time - 0.2, true)
+	for k = 0, 3 do lay(s, at * CFrame.new((k - 1.5) * W * 0.31, 0.15, -W * (k % 3 == 0 and 0.33 or 0.42)), V3(W * 0.23, 0.28, W * 0.5), HOT[1], time - 0.3, true) end
+	lay(s, at * CFrame.new(-W * 0.74, 0.14, W * 0.15) * ANG(0, 0.5, 0), V3(W * 0.25, 0.26, W * 0.6), HOT[1], time - 0.3, true)
+	lay(s, at * CFrame.new(0, 0.2, W * 0.3), V3(W * 0.55, 0.28, W * 0.28), HOT[2], time - 1, true)
+	lay(s, at * CFrame.new(-W * 0.1, 0.05, W * 0.18) * ANG(0, 0.12, 0), V3(W * 1.95, 0.18, W * 1.05), C.Scorched, time - 0.5)
+	lay(s, at * CFrame.new(W * 0.05, 0.03, -W * 0.15) * ANG(0, -0.1, 0), V3(W * 1.45, 0.18, W * 1.5), C.Scorched, time - 0.5)
+end
+
+local function embers(s, _, _, points, wide: number, how)
+	local L = Cfg.SetOff.Forge.Leaves[how]
+	if not L then return end
+	local now, heard = Kit.Clock(), false
+	for i = 1, #points - 1, 2 do
+		local a, b = points[i], points[i + 1]
+		if not Kit.Visible((a + b) / 2, 16) then continue end
+		EMBER[how](s, a, b, wide, L.Seconds, L.Wide)
+		local list = lying[s]
+		if not list then
+			list = {}
+			lying[s] = list
+			s:Later(0.05, flames)
+		end
+		local around = how == "Ring" and wide or nil
+		table.insert(list, { A = a, B = b, R = around, W = L.Wide, Long = around and 6.28 * around or (b - a).Magnitude + 2 * L.Wide, Ends = now + L.Seconds })
+		if not heard and how ~= "Row" and how ~= "Chip" then
+			heard = true
+			s:Sound("ComboFlare", a, { Volume = 0.5 })
+		end
+	end
+end
+
+local PLAY = { Embers = embers, Shards = shards, Flare = flare, Gust = gust, Food = food, Drift = drift, Bolt = bolt, Steam = steam, Jump = jump, Rim = rim }
 
 -- s = the turret's stage
 function SetOffs.Play(s, what: string, how, from, points, wide)

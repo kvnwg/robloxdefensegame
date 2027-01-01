@@ -189,6 +189,41 @@ SCENES.SetOffs = {
 	end,
 }
 
+-- what each kind of hot thing from a Forge leaves behind, side by side (HOW=Row, Chip, Ring, Split or Fist: that one); somebody walks into the
+-- furrow: TurretFx.SetOffs Embers
+SCENES.Embers = {
+	At = { 1.06, 1.3, 1.9, 2.8, 3.7, 4.3 },
+	Scene = { cam = { 16, 17, -33 }, at = { 0, 0.5, -1 }, fov = 46, light = { 0, 3, 0, 40 } },
+	Setup = function()
+		local turret = W.Place(process.env.BY or "LogRoller", CF(0, 0, 34))
+		local list = {}
+		for i, at in ipairs({ { -13, -3 }, { -2, 4 }, { 11, 9 }, { 4, -12 }, { 13, -9 }, { -7, 12 } }) do list[i] = { M = W.Monster(V(0, 0, 0)), X = at[1], Z = at[2] } end
+		local sent = 0
+		local function send(how, points, wide) if (process.env.HOW or how) == how then W.Send(turret, "Combo", "Embers", how, nil, points, wide) end end
+		return function(t, dt)
+			for i, e in ipairs(list) do
+				if i == 1 and t > 1.5 then e.X += 5 * dt end
+				if i == 1 and e.X > -10.5 and not e.On then
+					e.On = true
+					e.M:SetAttribute("BurnUntil", W.Now + 3)
+				end
+				W.Go(e.M, V(e.X, 0, e.Z), i == 1 and PI / 2 or 0)
+			end
+			if t > 0.7 and sent < 4 and t > 0.7 + sent * 0.1 then -- (a log comes down the lane)
+				send("Row", { V(-9, 0, 12 - sent * 6), V(-9, 0, 6 - sent * 6) })
+				sent += 1
+			end
+			if t > 1 and not list.Sent then
+				list.Sent = true
+				send("Chip", { V(-2, 0, 3), V(-2, 0, 3), V(0, 0, -6), V(0, 0, -6) })
+				send("Ring", { V(11, 0, 9), V(11, 0, 9) }, 7.5)
+				send("Split", { V(5, 0, -7), V(4, 0, -19) })
+				send("Fist", { V(13, 0, -9), V(13, 0, -9) })
+			end
+		end
+	end,
+}
+
 SCENES.DiscoBall = {
 	At = { 0.1, 1.2, 2.9, 3.15, 3.5, 4.1 },
 	Scene = { wall = { -18, 18, 9, 3, 6 }, cam = { 34, 19, -48 }, at = { 0, 9, -14 }, fov = 44, hero = { -11, 9, 6, 0.3 }, light = { 0, 4, -12, 46 } },

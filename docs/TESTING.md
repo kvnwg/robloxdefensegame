@@ -1656,6 +1656,16 @@ Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test onl
 14. All slots taken, another Kitchen in the bag: it comes into the hand, is red on the grass, green over the old Kitchen. Place it: they swap. Undo.
 15. STRUCTURES > RECALL ALL between waves: the special rooms are in the bag, plain ones stand there, the turrets stay up. SELL UNUSED counts the rooms that stand.
 16. A whole first run as a new player (ADMIN > PROGRESS > set as new player) up to wave 10, then the lobby and a second run.
+17. Fire on the ground (brief Part 61; `castle/combos/embers-fight.jpg`): a Forge with a Log Roller beside it: the log leaves a glowing furrow, whoever walks over it later burns. Rock Goat: spots; Spring Glove: a fist print where the
+    monster lands; Grave Digger: a crack; Castle Giant: a ring. Flyers don't burn, wet ones only dry, tarred ones flare up. In a horde of 300, at night, on sand and snow, on a phone: can you read the ground? With Performance on a ring
+    is whole or not there.
+
+### The castle's balance (2027-01-01, D20, D39; brief Part 62)
+With `Castle.On = true` in the test only (before the game starts: `Data.Worlds` reads it as it loads).
+1. A new profile, a ring of walls and a gate with the turrets by the gate, waves 1 to 10, without buying anything; then the same with a low castle of rooms. Write down the wave each run ended at and why.
+2. **Every wave that ends with monsters nobody can hit:** where they stood (foot of a wall, inside a room), how many, how long. This is the number we need before the castle goes on.
+3. When does the first part fall after the first hit (meant: 25 to 45 s)? Does it feel right, too soft, too hard?
+4. Switch off again: Output and ADMIN show today's numbers (Grasslands wave 1 health, Amethyst's price).
 
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
 With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
@@ -1785,6 +1795,17 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 3. Disco Ball and Gnomes with 100 ms of delay (Studio network settings): on the beat counts as on the beat, letting go at "!" is fair.
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
+
+### Piloting the moon, the chess set, the toys, the camera and the boss (2027-01-01, D27, D40; brief Part 60)
+Look: `docs/design-review/piloting/` `moon-*`, `chess-*`, `playtime-*`, `instant-replay-*`, `leash-*`. In a wave of 30 or more, desktop, phone and gamepad; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Moon Winch:** each bounce answers your press at once; three good ones: FULL MOON!, then OUCH! Is the moment easy to see?
+3. **Chess Master:** a thumb picks the man you mean and drops him on the square you mean.
+4. **Playtime:** you hear the footsteps in time to stop (1.35 s). JUST IN TIME!, BUSTED!; nothing is lost but the run.
+5. **Instant Replay:** whoever stayed in the picture is run over again by himself; after three good takes THE END falls.
+6. **Boss on a Leash:** throw, run, catch three times, the third at true size; miss one: SQUEAK!, nothing lost. Let go for 3 s: it runs home and fights by itself. Two different bosses. Quick, or slippery?
+7. Any way (also the older ones) with a wall or a tower behind you: the camera rises over it without a jump and comes down again.
+8. Giant Bathtub: the shower head is never in front of the crowd. Wanted Poster: the sheriff leaves the crowd free.
 
 ### Piloting the clock, the weather and the book (2027-01-01, D27, D40; brief Part 58)
 Look: `docs/design-review/piloting/` `clock-*`, `weather-*`, `book-*`. In a wave of 30 or more, desktop, phone and gamepad; steps 4 to 8 of "Piloting a turret its own way" hold here too.

@@ -31,6 +31,11 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Castle Giant | `giant-desktop.jpg` | `giant-phone.jpg` | `giant-others.jpg` |
 | Snow Globe | `globe-desktop.jpg` | `globe-phone.jpg` | `globe-others.jpg` |
 | Two Doors | `doors-desktop.jpg` | `doors-phone.jpg` | `doors-others.jpg` |
+| Moon Winch | `moon-desktop.jpg` | `moon-phone.jpg` | `moon-others.jpg` |
+| Chess Master | `chess-desktop.jpg` | `chess-phone.jpg` | `chess-others.jpg` |
+| Playtime | `playtime-desktop.jpg` | `playtime-phone.jpg` | `playtime-others.jpg` |
+| Instant Replay | `instant-replay-desktop.jpg` | `instant-replay-phone.jpg` | `instant-replay-others.jpg` |
+| Boss on a Leash | `leash-desktop.jpg` | `leash-phone.jpg` | `leash-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
@@ -45,12 +50,15 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
 Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
-Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
+Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2 2.4 2.8 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
 Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
-Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`,
+Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`, Moon Winch 2.8 3.3 5.5 6.4 7.6 7.9 with `CAM="58,26,-54" LOOK="0,12,-24,54"`, Chess Master 2.5 3.4 5 7 11.5 13.5, Playtime 3.2 5 6.4 6.95 8.1 8.6 (others 3.2 4.2 4.8 6 6.5 8 with `CAM="32,20,48" LOOK="14,26,-60"`),
+Instant Replay 2.9 3.95 6.1 7.5 8.4 8.8 (others 2.9 3.95 6.1 8.9 9.25 9.7 with `CAM="40,28,20" LOOK="0,17,-32,64"`),
+Boss on a Leash with HOW=Perfect 3 4.5 5 6.9 7.35 7.5 (others 3.4 4.5 5 5.4 5.55 7.1 with `CAM="38,18,12" LOOK="2,9,-32,64"`),
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
-Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
+Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
+Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -433,19 +441,24 @@ sides always make seven, so whoever thinks of that knows where the six is when i
 - Open: a die against your own wall can't be pushed from the lane's side towards the wall.
 
 # The Mythics and Divines
-Being on one of these should feel like an event. Films as above.
+Being on one of these should feel like an event. Films as above. All measured on 2027-01-01 in the game as it is then (only the new turrets, their combos on).
 
 | | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
-| Wanted Poster | 1 | 1.48 / 1.48 / 1.48 | 1.76 / 1.94 / 2.01 | 2.22 / 2.26 / 2.24 |
-| Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.09 / 2.05 / 2.03 | 2.21 / 2.15 / 2.13 |
-| Giant Bathtub | 0.96 | 1.60 / 1.55 / 1.56 | 1.94 / 2.00 / 2.08 | 2.17 / 2.14 / 2.16 |
-| Shrink Lamp | 1.22 | 1.50 / 1.50 / 1.50 | 2.04 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
-| Ghost Train | 1 | 1.49 / 1.52 / 1.50 | 2.04 / 2.04 / 2.07 | 2.11 / 2.11 / 2.17 |
-| Grave Digger | 1.25 | 1.51 / 1.50 / 1.50 | 1.96 / 1.91 / 2.19 | 1.97 / 1.93 / 2.21 |
-| Castle Giant | 1.2 | 1.53 / 1.54 / 1.54 | 1.79 / 2.08 / 2.09 | 2.02 / 2.26 / 2.25 |
+| Wanted Poster | 1 | 1.48 / 1.47 / 1.47 | 1.68 / 2.01 / 2.02 | 2.20 / 2.26 / 2.23 |
+| Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.07 / 2.07 / 2.05 | 2.21 / 2.16 / 2.13 |
+| Giant Bathtub | 0.96 | 1.59 / 1.55 / 1.53 | 2.04 / 2.00 / 2.00 | 2.13 / 2.20 / 2.11 |
+| Shrink Lamp | 1.22 | 1.51 / 1.50 / 1.50 | 2.05 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
+| Ghost Train | 1 | 1.50 / 1.51 / 1.50 | 2.08 / 2.02 / 2.04 | 2.14 / 2.12 / 2.16 |
+| Grave Digger | 1.25 | 1.51 / 1.50 / 1.51 | 1.97 / 1.90 / 2.16 | 2.01 / 1.93 / 2.20 |
+| Castle Giant | 1.2 | 1.53 / 1.55 / 1.54 | 1.80 / 2.07 / 2.11 | 2.01 / 2.25 / 2.25 |
 | Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
 | Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
+| Moon Winch | 0.97 | 1.55 / 1.50 / 1.51 | 2.14 / 2.05 / 2.05 | 2.27 / 2.13 / 2.13 |
+| Chess Master | 1.05 | 1.52 / 1.57 / 1.51 | 1.92 / 2.08 / 2.05 | 2.11 / 2.19 / 2.16 |
+| Playtime | 1.07 | 1.54 / 1.51 / 1.50 | 2.10 / 1.90 / 1.92 | 2.26 / 2.01 / 2.00 |
+| Instant Replay | 1.23 | 1.50 / 1.52 / 1.53 | 1.75 / 2.13 / 2.10 | 1.81 / 2.17 / 2.11 |
+| Boss on a Leash | 1.03 | 1.61 / 1.51 / 1.53 | 2.19 / 1.95 / 1.94 | 2.28 / 2.00 / 1.98 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -457,6 +470,8 @@ reaches for its gun). After 4 seconds it shoots the sheriff's hat off.
   for the pilot, and you can look down further.
 - **Round 3:** the sign over the one with the bounty (the wave's WANTED, ten times the Coins) looked like the thing to find. -> Half as big for the pilot, without
   its red ground. "TOO SLOW!" lay on his bald head: words come up right of him.
+- **Round 4** (after a look by somebody else): he still filled the left third from top to bottom and sat behind the menu tiles. -> The camera is higher and further
+  back: only his hat and his gun hand are left in the lower corner, the whole crowd is free. Where you look down steeply it goes up 6 studs more (`Camera.Rise`).
 - Open: in a dense crowd a big one can stand in front of the bandit. Its hat shows sooner or later, that is the game.
 
 ## Genie Lamp: rub it, then choose
@@ -476,6 +491,7 @@ their heads, up to four times a wave. Where the water stops the duck jumps by it
 - **Round 2:** the camera sat right behind the duck, its back hid the crowd. -> 18 studs behind it and 20 up; it follows softly, so a hop is a hop and not a jolt.
 - **Round 3:** in the bench a third of a wave's strength was lost when the last jump found nobody at the end of the lane. -> The duck looks round then and jumps
   back over the wave onto somebody. (Its bank is 14 seconds instead of 10, and its own wave reckons with the faster rate a pilot brings.)
+- **Round 4** (after a look by somebody else): before the wave the shower head stood right in front of the crowd. -> Its pilot doesn't see the shower, everybody else does.
 - Open: the ride turns the camera away from the turret and back every few seconds. Outside of Roblox it looks calm; only Studio shows whether it feels so.
 
 ## Shrink Lamp: a ring of light round them
@@ -553,6 +569,78 @@ others, with a sofa, a bath tub and a piano after them. The falls are counted: 1
 - Nobody is swallowed for good: every fall is a bite, whoever has health left stands up again.
 - Changed from the first idea (carrying the exit about while they walk in): the act does that by itself already, and with a crowd nobody saw who came from where. Two doors
   over each other everybody understands at once.
+
+## Moon Winch: dribble it
+The moon is a ball. It bounces where you point, slow and heavy, and a click slams it down. Hit it just when it hangs at the top (a ring closes on the place where it lands, both
+turn gold) and the next bounce goes higher. After three of those the whole moon goes up, as big as it is, and comes down with everything the three have put aside.
+- Changed from the first idea (swinging it on its chain like a wrecking ball): that is how the Giant Yo-Yo plays already, whirl it and let go. Bouncing something as big as a house
+  is its own thing, and the moment to press is one you see and feel: it hangs there.
+- **Round 1:** seen from above, the chain ran right down the middle of the picture, over the crowd, and the moon was cut off at the top. From behind the turret the turret stood in front
+  of everything. -> The camera stands beside the castle and goes along with the place where it lands; the higher the bounce, the further away.
+- **Round 2:** it looked at the rabbit, so you saw it from behind. -> It looks at whoever plays it: worried on its way up, mouth open on its way down, crossed eyes in the grass.
+  "NOW THE WHOLE MOON!" was too long. -> FULL MOON!. The big one lay half on the castle. -> No nearer than 1.15 times its own radius.
+- **Round 3:** at the top of the big bounce its eyes were out of the picture. -> It goes up 30 studs, not 44.
+- A missed slam takes nothing away: it still hits whoever is under it, only the bounce begins again low.
+- **Its bench found** that the turret lost a part of its damage whenever it was faster than its data (somebody on it, Swift, augments): the big drop counted the seconds since the last one
+  by the clock and not by its own pace. Idle went from 1.35x to 1.5x. The same line is in the acts of Playtime, Flying Saucer, Star Bear, Land Whale, Haunted Organ and Tornado Jar.
+- Open: whether slowing down at the top makes the right moment easy to feel without looking at the rings. Only Studio shows that.
+
+## Chess Master: your move
+His men stand on a board as big as the lane. Hold over one and he is in your hand; the squares where he may go by the rules of chess light up. Let go over one of them and he comes
+down on everybody who stands there, and the rook and the queen run over whoever is in their way. One monster wears a crown: three checks are mate, and the whole board is kicked up.
+- It is the first idea (`docs/DIRECTION.md`), played with the real rules: knights jump over the others, rooks and queens don't, the four pawns go together. Every man rests 1.6 seconds
+  after his move, so the question is always which one is best now, and who can reach the crown.
+- **Round 1:** on his board everything was small, he sat in front of the first ranks, and the lit squares (white) were lost on the white ones. -> The camera works out how steep it has
+  to look so that the board's near edge lies just over the gauge; he is see-through for whoever plays him (`Act.Pilot.Ghost`); the squares light up blue.
+- **Round 2:** the crown was as wide as two monsters and hid the one next to it. -> Smaller, and it floats half its own size over the head.
+- Who points beside the board for half a second (the crowd comes from another side) has it laid there.
+- **The robot found** that a man let go within 0.03 s of being picked up never got there: the server hadn't heard of the first press. Nobody's hand is that quick; the robot waits 0.1 s.
+- Whoever doesn't know chess sees the blue squares and needs nothing else.
+- Open: whether the men are easy enough to catch with a thumb (they take the nearest one within 9 studs of your hand). Only Studio shows that.
+
+## Playtime: past bedtime
+You are the child, and it is long past bedtime. Hold, and the giant hand plays with the toy where you point: the car drives through them, the dinosaur hops, the aeroplane swoops. After
+3 to 5 seconds there are footsteps and a strip of light falls out of the bedroom door. Let go before it opens, as late as you dare, and whoever looks in sees a child that sleeps. Once
+they have gone the whole toy box is tipped out where you point.
+- **Changed:** "Flick them across the lane like marbles" (`docs/DIRECTION.md`) is Spring Glove's pool, the Monster Flinger and The Cursor over again. Red light, green light is nobody
+  else's, and it makes one button two things: playing, and letting go in time.
+- Caught is the funniest of the three endings (the hand still holds the car, the shadow in the door shakes its head) and costs nothing: what was put aside for the box waits for the next one.
+- **Round 1:** the arm lay across its face, the door stood outside the picture on a phone, and the turret stood in front of the crowd. -> The arm comes in between the face and the door,
+  the camera works out how far back it has to be so that the nearest the toy can come lies just over the gauge, and the turret is see-through for its pilot.
+- **Round 2:** the strip of light hung in the air at the height of the wall the turret stood on, and with the door nearly shut it was a plank. -> It lies on the lane, and the rays come
+  out one after the other as the door opens. "SHHH..." now stands on the button as soon as you have let go.
+- **For every way** (`PilotKit`): when a structure came between the camera and what you play with, the camera dropped down onto the toy for a moment before it climbed over the structure.
+  Now it climbs, and only goes nearer (softly) when climbing doesn't help.
+- Open: whether 1.35 seconds of footsteps are enough warning with sound in a loud fight. `Steps` and `Step` in its data.
+
+## Instant Replay: you are behind the camera
+Hold, and it films: whoever stays in the picture for a third of a second gets a red dot and is on film. Let go: CUT!, and a moment later everybody on film is run over by themselves,
+out of the past, in blue, pink and gold. Three good takes and it is a wrap: THE, then E, N and D fall out of the sky, each letter as tall as the castle.
+- **Changed:** "Wind your castle's last seconds back, pick the best moment" (`docs/DIRECTION.md`): winding time back is what the Rewind Clock does, and with no other turret near there
+  is nothing on the film. Now you make the film. What the castle does meanwhile is on it all the same and lights the take up.
+- **Round 1:** seen from the castle, the turret stood in front of the crowd, and the crowd was small. -> A crane camera that goes along with the picture; your frame on the lane is what
+  you hold, like a cursor.
+- **Round 2:** THE END came down out of the picture, then behind the turret, then as small as a toy. -> For those two seconds the camera goes back and up, and the letters are as
+  big as they were built. Nobody films meanwhile.
+- **Round 3:** sweeping quickly to and fro over the crowd was as good as a calm hand: the time in the picture was added up. -> It has to be in one go. Too fast is BLURRY! now.
+- Hands that do nothing for 3 seconds: the turret films and replays by itself as before.
+
+## Boss on a Leash: fetch!
+The strongest turret there is, and you are a dog with a ball. You are the boss, on your chain: you gallop where your hand points, over everybody in your way. A press throws your ball high
+up to where you point; a ring closes on the place. Be there when it comes down, and you jump, catch it in the air and land on them with all your weight. After every catch you are bigger. The third
+time the sky goes dark, your name comes down on its bone, and you come down as big as you were in your own wave, in three rings.
+- **Near DIRECTION.md, with a game in it:** "You are the boss you beat: walk out there and slam". Walking and slamming alone would have been the Grave Digger (walk, strike) and the Land
+  Whale (pick a place, jump). Nobody else catches what they throw themselves.
+- The choice in it: straight there and wait, or round through the crowd and just make it. A good catch counts everybody since the throw, run over and landed on, against what there
+  is to get in the two thickest places.
+- **Not too strong:** every hit is paid from its one DPS (bench table above). Whoever is thrown aside or knocked over pays from Grit, at most one every 0.16 seconds; nobody is held.
+- **Round 1:** the ball flew out of the top of the picture, the picture spun whenever you ran past the castle, and the third catch happened above the edge of the screen. -> A lower throw;
+  the picture turns the slower the nearer you are to the castle; it goes back and up with the big jump.
+- **Round 2:** from up there the big landing looked small. -> The camera dives down with it: at the moment it lands the boss fills a third of the picture.
+- **Round 3 (phone):** thrown towards the castle, ring and point lay under the gauge. -> The picture looks nearer to the castle then, on a phone still a little more.
+- Whichever boss you beat last is the one you are: filmed with the Great Sand Wyrm, the Slime Monarch and the Magma Crab, too (`STATE="Boss=MagmaCrab"`). They run, jump and catch with the bones the turret's own
+  act uses.
+- Open: the ball is in front of the mouth, not between teeth (bosses have no jaw that opens). Whether 46 studs a second feel quick or slippery with a thumb: `Speed`, `Quick`, `Soft`.
 
 ## Found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball

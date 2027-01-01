@@ -4,9 +4,13 @@
 -- other's way as in chess, and walls stop the rook and the queen. If somewhere else there is far more to hit, the man is put there
 -- through the air. After the last of Act.Order comes checkmate, for everyone on the board, and all go home.
 -- Shows: Lay(where, which way, seconds): the board rolls out; Jump(numbers of the men, the squares they go to, seconds, by the rules?); Slide(number of the man, the corners of its way, seconds); Mate().
+-- Piloted (Act.Pilot): you move them yourself (Util.ChessBoard), and one of the monsters wears a crown: the third move that hits it is checkmate.
+--   Shows: Take(number of the man you lift), Back(number: put down where he was), King(the one with the crown, nil: nobody),
+--   Hit(where, how many, how good 0 to 1, the how manieth check? 3 = mate); Jump, Slide and Mate as above.
 -- Men: 1 to 4 the pawns, 5 the knight, 6 the rook, 7 the queen. State: Board = the middle of the board's near edge, looking along its files (nil: none).
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+local ChessBoard = require(game:GetService("ReplicatedStorage").Shared.Util.ChessBoard)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local KNIGHT, ROOK, QUEEN = 5, 6, 7
@@ -106,8 +110,8 @@ local function jump(t, man, steps, n)
 	return best, true
 end
 
--- lets the men land: everyone round them shares what the move is worth
-local function land(t, list, seconds, radius, worth, legal)
+-- lets the men land: everyone round them shares what the move is worth. done(how many, shot): when somebody plays it
+local function land(t, list, seconds, radius, worth, legal, done)
 	local who, where = {}, {}
 	for i, no in ipairs(list) do
 		who[i], where[i] = no, square(t, t.Men[no].F, t.Men[no].R)
@@ -126,6 +130,7 @@ local function land(t, list, seconds, radius, worth, legal)
 		end
 		t:Share(hit, shot.Total, { Shot = shot, From = where[1] })
 		t:Done(shot)
+		if done then done(#hit, shot, where[1]) end
 	end)
 end
 
@@ -203,10 +208,10 @@ local function slide(t, now, no, legs, n)
 	return true
 end
 
-local function mate(t, now)
+local function mate(t, worth)
 	local A = t.A
 	t:Show("Mate")
-	local shot = t:Shot(t:Budget(A.Share.M))
+	local shot = t:Shot(t:Budget(worth))
 	local _, all = census(t)
 	local each = shot.Total / math.max(all, 8)
 	for r = 1, 8 do
@@ -245,7 +250,7 @@ function ChessMaster.Act(t, now)
 		local kind = A.Order[t.Turn]
 		if not kind then
 			t.Turn = 0
-			mate(t, now)
+			mate(t, A.Share.M)
 			return A.Mate
 		elseif kind == "P" then
 			if pawns(t, n) then return A.Every end
@@ -274,18 +279,173 @@ function ChessMaster.Step(t, now)
 		for _, m in ipairs(t:Along(a + UP * 2, b + UP * 2, A.Square)) do
 			if not s.Hit[m] then
 				s.Hit[m] = true
-				t:Hurt(m, s.Shot.Total / (m.Data.IsBoss and 2 or A.Full * 0.45) * scale(t, m), { Shot = s.Shot, From = a })
+				t:Hurt(m, s.Each or s.Shot.Total / (m.Data.IsBoss and 2 or A.Full * 0.45) * scale(t, m), { Shot = s.Shot, From = a })
 			end
 		end
 		if d >= s.Far then
 			t:Done(s.Shot)
 			table.remove(t.Slides, i)
+			if s.Done then s.Done(s.Shot.N, s.Shot, b) end
 		end
 	end
 	if t.Board and now > t.Idle then
 		t.Board, t.Turn = nil, 0
 		t:Set("Board", nil)
 	end
+end
+
+---------------------------------------------------------------- piloted
+local GROUP = ChessBoard.Group
+local SLACK = 0.25 -- seconds he may be picked up too soon: the line to whoever plays him isn't always as quick
+local Pilot = {}
+ChessMaster.Pilot = Pilot
+
+function Pilot.Start(t)
+	t.Wish, t.Turn, t.Hand, t.TookAt = nil, 0, nil, 0
+	t.Ready, t.Busy, t.OutAt = { 0, 0, 0, 0 }, 0, nil
+	t.Checks, t.Save, t.King, t.KingAt = 0, 0, nil, 0
+end
+
+function Pilot.Rest(t)
+	if t.Hand then t:Show("Back", t.Hand) end
+	if t.King then t:Show("King") end
+	t.Hand, t.King = nil, nil
+end
+
+local function frame(t) return CFrame.lookAt(t.Board.From, t.Board.From + t.Board.Dir) end
+
+-- how many squares a man who runs gets before a wall
+local function walls(t)
+	local S = t.A.Square
+	return function(f, r, df, dr)
+		local one, from = math.sqrt(df * df + dr * dr) * S, square(t, f, r)
+		local hit = t:Bounce(from + UP * 4, square(t, f + df, r + dr) - from, one * 8, 3)
+		return hit and math.floor(flat(hit - from).Magnitude / one) or nil
+	end
+end
+
+local function points(t, board)
+	local list = {}
+	for _, m in ipairs(t:Seen()) do
+		local u, v = ChessBoard.Put(board, t.A.Square, m.Position)
+		if not t.Board.Up or m.Position.Y >= t.Board.From.Y then table.insert(list, { U = u, V = v, R = m.Radius or 2, M = m }) end
+	end
+	return list
+end
+
+Pilot.Frame, Pilot.Walls, Pilot.Points = frame, walls, points -- (tools/turrets/robot.luau looks at the board the same way)
+
+-- who wears the crown: a boss, else the strongest one on the board, as near its middle as can be; another one when that one is gone
+local function crown(t, now)
+	local P, seen = t.A.Pilot, t:Seen()
+	if t.King then
+		if table.find(seen, t.King) and on(t, t.King.Position) then return end
+		t.King, t.KingAt = nil, now + P.Heir
+		t:Show("King")
+	end
+	if now < t.KingAt then return end
+	t.KingAt = now + 0.2
+	local best, bestN = nil, -math.huge
+	for _, m in ipairs(seen) do
+		local f, r = on(t, m.Position)
+		if f then
+			local n = m.Health * (m.Data.IsBoss and 100 or 1) * (1 - 0.05 * (math.abs(f - 4.5) + math.abs(r - 3)))
+			if n > bestN then best, bestN = m, n end
+		end
+	end
+	if best then
+		t.King = best
+		t:Show("King", best.Model)
+	end
+end
+
+function Pilot.Press(t, p, now)
+	local P = t.A.Pilot
+	if not t.Board or t.Hand or now < t.Busy - SLACK or now < t.TookAt + P.Again then return end
+	local u, v = ChessBoard.Put(frame(t), t.A.Square, p:Spot(t))
+	local no = ChessBoard.Pick(t.Men, u, v, t.A.Square, P.Pick, function(no) return now >= t.Ready[GROUP[no]] - SLACK end)
+	if not no then return end
+	t.Hand, t.TookAt = no, now
+	t:Show("Take", no)
+end
+
+function Pilot.Release(t, p, now)
+	local A, P, no = t.A, t.A.Pilot, t.Hand
+	if not no then return end
+	t.Hand = nil
+	local board, wall, men = frame(t), walls(t), t.Men
+	local u, v = ChessBoard.Put(board, A.Square, p:Spot(t))
+	local to = ChessBoard.Drop(men[no], ChessBoard.Moves(men, no, wall), u, v, A.Square, P.Drop)
+	if not to then
+		t:Show("Back", no)
+		return
+	end
+	-- what it is worth, and what there was to have
+	local list = points(t, board)
+	local best = ChessBoard.Best(men, function(i) return GROUP[i] == GROUP[no] or now >= t.Ready[GROUP[i]] end, wall, list, A)
+	local there = ChessBoard.Hits(men, no, to, list, A)
+	local due = p:Due(t)
+	local put = math.min(due * P.Save, math.max(P.Most * t._rate - t.Save, 0))
+	t.Save += put
+	t.Ready[GROUP[no]] = now + P.Rest
+	local function done(n, shot, at)
+		local check = t.King ~= nil and shot.Hit[t.King] == true
+		local well = best > 0 and math.min(n / (best * P.Good), 1) or n > 0 and 1 or 0
+		if check then t.Checks += 1 end
+		if p.Playing then
+			if n > 0 or best > 0 then p:Score(well, n > 0 and P.Score or P.Fell) end
+			if check then p:Score(1, P.ScoreCheck) end
+		end
+		t:Show("Hit", at, n, well, check and t.Checks or nil)
+		if t.Checks >= P.Checks and t.Board then
+			t.Checks, t.King, t.KingAt, t.Hand = 0, nil, os.clock() + A.Mate + P.Heir, nil
+			t.Busy, t.Ready = os.clock() + A.Mate, { 0, 0, 0, 0 }
+			mate(t, t.Save + p:Due(t))
+			t.Save = 0
+			if p.Playing then p:Score(1, P.ScoreMate) end
+		end
+	end
+	local worth = due - put
+	if to.Line then
+		local way = { square(t, men[no].F, men[no].R), square(t, to.F, to.R) }
+		men[no].F, men[no].R = to.F, to.R
+		local far = ActPath.Length(way)
+		local shot = t:Shot(t:Budget(worth))
+		shot.Of = math.max(there, 1)
+		table.insert(t.Slides, { Way = way, Far = far, At = 0, T0 = now, Shot = shot, Hit = {}, Each = shot.Total / shot.Of, Done = done })
+		t:Show("Slide", no, way, far / A.Slide)
+		return
+	end
+	local who = { no }
+	if to.Pawns then
+		for i, at in pairs(to.Pawns) do
+			men[i].F, men[i].R = at.F, at.R
+			if i ~= no then table.insert(who, i) end
+		end
+	else
+		men[no].F, men[no].R = to.F, to.R
+	end
+	land(t, who, P.Fall, to.Pawns and A.PawnRadius or A.KnightRadius, worth, true, done)
+end
+
+function Pilot.Step(t, p, now)
+	local P, to = t.A.Pilot, p:Spot(t)
+	t:Aim(to)
+	t.Idle = now + t.A.Stay
+	-- the board lies where you point; point beside it or behind him for a moment and he lays it there
+	if t.Board then
+		local u = ChessBoard.Put(frame(t), t.A.Square, to)
+		if t.Hand or now < t.Busy or u > -P.Beside and u < 8 * t.A.Square + P.Beside and (to - t.Foot):Dot(t.Board.Dir) > -P.Behind then t.OutAt = nil else t.OutAt = t.OutAt or now end
+	end
+	if not t.Board or t.OutAt and now - t.OutAt > P.Out and now - t.Laid > P.Out + t.A.Lay then
+		if flat(to - t.Foot).Magnitude < 4 then return end
+		if t.King then t:Show("King") end
+		t.King, t.KingAt, t.OutAt = nil, now + t.A.Lay, nil
+		lay(t, now, to)
+		t.Busy, t.Ready = now + t.A.Lay, { 0, 0, 0, 0 }
+		return
+	end
+	if now >= t.Busy then crown(t, now) end
 end
 
 return ChessMaster

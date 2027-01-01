@@ -615,7 +615,7 @@ do
 	check("every boss can be a pet (" .. n .. ")", n > 40 and #bad == 0, table.concat(bad, " "))
 	check("a boss this client hasn't got: none", Pets.New("NoSuchBoss") == nil)
 	-- one after the other on one chain, each in the middle of everything
-	local dog = W.Place("BossOnALeash", CF(0, 0, 0))
+	local dog, leash = W.Place("BossOnALeash", CF(0, 0, 0))
 	run(0.2)
 	check("no boss yet: eyes in the door", Pets.Counts() == 0 and #W.Warns == 0, warned())
 	local at = V(0, 0, -74)
@@ -644,6 +644,36 @@ do
 		end
 	end
 	check("the leash: no warnings", #W.Warns == 0, warned())
+	-- somebody else is it: what the rest of us see
+	local act = leash.Act.Pilot
+	for _, id in ipairs({ "TuskMatriarch", "SlimeMonarch", "GreatSandWyrm", "VerdantColossus", "FrostWatcher", "MagmaCrab" }) do
+		dog:SetAttribute("Act_Boss", id)
+		local here = V(0, 0, -18)
+		dog:SetAttribute("Act_Dog", here)
+		W.Send(dog, "Out", here, act.Leap)
+		run(act.Leap + 0.1)
+		for kind, to in ipairs({ V(10, 0, -44), V(-8, 0, -20), V(4, 0, -50) }) do
+			local secs = act.Fly[1] + act.Fly[2] * (to - here).Magnitude
+			W.Send(dog, "Throw", to, secs)
+			for i = 1, 8 do
+				dog:SetAttribute("Act_Dog", here:Lerp(to, i / 8))
+				run(secs / 8)
+			end
+			W.Send(dog, "Catch", to, kind)
+			run(kind == 3 and act.True.Wait or act.Bound)
+			W.Send(dog, "Thump", to, kind, 12)
+			run(0.3)
+			here = to
+		end
+		W.Send(dog, "Throw", V(20, 0, -30), 0.9)
+		run(0.9)
+		W.Send(dog, "Miss", V(20, 0, -30))
+		run(0.5)
+		dog:SetAttribute("Act_Dog", nil)
+		W.Send(dog, "Out")
+		run(1.2)
+		check(id .. " fetches, and goes home", Pets.Counts() == 1 and #W.Warns == 0, warned())
+	end
 	dog:Destroy()
 	run(3)
 	local actors, ropes = W.Actors.Counts()

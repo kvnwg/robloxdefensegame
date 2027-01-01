@@ -130,6 +130,7 @@ local function flush()
 end
 
 local GameConfig = requireInst(shared.Data.GameConfig)
+GameConfig.Castle.On, GameConfig.Combos = false, false -- (rolled walls and rooms: with castles they are no longer placed, rolled_tests.luau)
 local ItemCatalog = requireInst(shared.Util.ItemCatalog)
 local ItemModels = requireInst(shared.Util.ItemModels)
 local MM = requireInst(shared.Util.MountMath)

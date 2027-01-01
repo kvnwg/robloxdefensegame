@@ -2,6 +2,8 @@
 -- it comes nearer over the lane; it wakes up, sees where this is going, and loses stones and dust. Over the crowd the wheel runs away
 -- with the rabbit and the moon comes down. It lies there seeing stars, then floats home and goes back to sleep.
 -- From the act (Services.Acts.MoonWinch): Pull, Stones, Drop, Land, and the states Down and Night (listed there).
+-- Piloted it is a ball that bounces (s.Ball): smaller, until it has bounced high enough to be the whole moon again.
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
 local UP = Vector3.yAxis
 
@@ -114,7 +116,34 @@ local function drops(s, d, now) -- its middle and how far it leans, from the mom
 	return low + UP * math.abs(sin(t * 9)) * 2.4 * out, rad(16) * (1 - out) + rad(4) * sin(t * 6) * out
 end
 
+-- the ball: B = { At (the ground under it), To (where the others think it goes), Where = fn (its pilot's: where it is), Eye = fn (and where that one looks from), N, T0 (it leaves the ground), Up, Top,
+-- From, Born, For (on its way here), Slam = { T0, For, High, Well }, Hit (when it came down), Big }
+local function bounces(s, B, now, dt)
+	local P = s.A.Pilot
+	if B.Where then B.At = B.Where() elseif B.To then B.At += (B.To - B.At) * (1 - math.exp(-9 * dt)) end
+	local big = B.N == #P.Tops
+	local t = now - B.T0
+	-- (on the ground it is still what it was; in the air it grows, or is small again)
+	local want = B.Big and t < 0 and s.R or big and s.A.Radius * (s.State.Night and s.A.Night or 1) or P.Size
+	s.R += (want - s.R) * (1 - math.exp(-(big and 3.5 or 8) * dt))
+	local low = s:Ground(B.At.X, B.At.Z).Y + s.R * (1 - SINKS * 0.6)
+	if B.Slam then
+		local k = math.clamp((now - B.Slam.T0) / B.Slam.For, 0, 1)
+		B.High = B.Slam.High * (1 - k * k)
+	else
+		B.High = t < 0 and 0 or B.Top * PilotMoves.High(t, B.Up)
+	end
+	local at = V3(B.At.X, low + B.High, B.At.Z)
+	if B.From then
+		local k = (now - B.Born) / B.For
+		if k >= 1 then B.From = nil else at = B.From:Lerp(at, k * k * (3 - 2 * k)) end
+	end
+	B.Pos = at
+	return at, t < 0 and B.Big and rad(14) or 0
+end
+
 local function place(s, now, dt)
+	if s.Ball then return bounces(s, s.Ball, now, dt) end
 	local d = s.Dropped
 	if d then
 		local all = d.Hang + d.Fall + s.A.Lie
@@ -173,7 +202,61 @@ function Show.On.Land(s, at, n)
 	end
 	s.Print = { At = at, R = r, T = s.At }
 	s.K = 0
-	s:Later(s.A.Lie, function() s:Sound("MoonHome", at) end)
+	if not s.Ball then s:Later(s.A.Lie, function() s:Sound("MoonHome", at) end) end
+end
+
+-- piloted
+function Show.Bounce(s, n, wait)
+	local B, P = s.Ball, s.A.Pilot
+	B.N, B.Up, B.Top, B.T0, B.Slam = n, P.Ups[n], P.Tops[n], s.At + wait, nil
+end
+function Show.On.Ball(s, at, seconds)
+	if not at then
+		local B = s.Ball
+		s.Ball = nil
+		if B then -- home, as after it has landed
+			local all = s.A.Pilot.LieBig
+			s.K = 0
+			s.Dropped = { At = B.At, Hang = 0, Fall = 0, T0 = s.At - s.A.Lie, Last = B.Pos or B.At + UP * 20, Lean = 0, Gone = all }
+			s:Sound("MoonHome", B.At)
+		end
+		return
+	end
+	s.Dropped, s.K = nil, 0
+	s.Ball = { At = at, To = at, N = 1, Born = s.At, For = seconds, From = s.Moon and s.Moon.CF and s.Moon.CF.Position or at + UP * 90 }
+	Show.Bounce(s, 1, seconds - s.A.Pilot.Ups[1])
+	s:Sound("MoonPull")
+end
+function Show.On.Drift(s, at)
+	if s.Ball then s.Ball.To = at end
+end
+function Show.On.Slam(s, at, seconds, well)
+	local B = s.Ball
+	if not B then return end
+	B.To, B.Well = at, well
+	B.Slam = { T0 = s.At, For = seconds, High = B.High or B.Top, Well = well }
+	s:Sound("MoonHang", nil, { Speed = B.N == #s.A.Pilot.Tops and 1.1 or 1.9, Volume = 0.6 })
+end
+function Show.On.Thud(s, at, n, next, well, big)
+	local B, P = s.Ball, s.A.Pilot
+	if not B then return end
+	B.At, B.To, B.Big, B.Hit, B.Well = at, at, big, s.At, well
+	if big then
+		Show.On.Land(s, at, n)
+		s.K = 0
+	else
+		local r, good = P.Radius, well == 1
+		s:Sound("MoonLand", at, { Speed = good and 1.35 or 1.8, Volume = good and 0.8 or 0.5 })
+		s:Shake(good and 0.45 or 0.2, 0.25, at)
+		s:Ring(at, r * (good and 1.5 or 1.1), 0.35, good and GOLD or MOON, good and 2.4 or 1.4)
+		for i = 1, good and 8 or 4 do
+			local a = i * math.pi / (good and 4 or 2) + B.N
+			local p = at + V3(cos(a), 0, sin(a)) * P.Size * 0.8
+			s:Burst(p + UP * 0.6, { STONE[1], SOIL }, good and 5 or 3, { Speed = good and 19 or 11, Up = 1.8, Size = 1.1, Life = 0.6, Ground = at.Y })
+			if i % 2 == 0 then s:Dust(p + UP, 2, MOON, good and 4.5 or 3) end
+		end
+	end
+	Show.Bounce(s, next, big and P.LieBig or P.Lie)
 end
 
 ---------------------------------------------------------------- the face
@@ -248,14 +331,15 @@ end
 
 function Show.Step(s, dt, now)
 	local r = s.A.Radius * (s.State.Night and s.A.Night or 1)
-	local d = s.Dropped
-	if not d then s.R += (r - s.R) * math.min(dt * 2, 1) end
+	local d, B = s.Dropped, s.Ball
+	if not d and not B then s.R += (r - s.R) * math.min(dt * 2, 1) end
 	if s.Aim then s.Hangs += (s.Aim - s.Hangs) * math.min(dt * 1.5, 1) end
 	local pulls = s.PullT and now - s.PullT < s.PullFor + 0.25
 	s.K += math.clamp((s.State.Down or 0) - s.K, 0, 1) * math.min(dt * 4, 1)
 
 	local t = d and now - d.T0
-	local falls = d and t > d.Hang * 0.75 and t < d.Hang + d.Fall + 0.3
+	local falls = d and t > d.Hang * 0.75 and t < d.Hang + d.Fall + 0.3 or B and B.Slam ~= nil
+	if B then pulls = not B.Slam and now > B.T0 and now < B.T0 + B.Up end
 	local at, lean = place(s, now, dt)
 	d = s.Dropped
 	if not s.Moon then s.Moon = s:Actor("Moon", 1 / s.Scale) end
@@ -263,30 +347,37 @@ function Show.Step(s, dt, now)
 	if a and not a.Clear then a.Clear = { At = V3(0, 0, 0), R = BUILT + 15 } end -- (for whoever stands in the lane when it lands)
 	local tip = s:Point("Head", 0, 6.1, -2.9)
 	if a then
-		local shines = s.State.Night == true
+		local shines = s.State.Night == true or B ~= nil and B.N == #s.A.Pilot.Tops -- (and before the big one)
 		if a.Lit ~= shines then
 			a.Lit = shines
 			for name, c in pairs(SKIN) do s:Colour(name, c[shines and 2 or 1], a, shines and Enum.Material.Neon or Enum.Material.SmoothPlastic) end
 		end
 		local look = V3(tip.X - at.X, 0, tip.Z - at.Z)
 		if look.Magnitude < 1 then look = V3(0, 0, 1) end
-		local down = d and 0 or rad(-10) * s.K
-		local jerk = pulls and rad(3.5) * sin((now - s.PullT) * 9) * math.exp(-(now - s.PullT) * 4) or 0
+		local eye = B and B.Eye and B.Eye()
+		if eye then look = look.Unit + ((eye - at) * V3(1, 0, 1)).Unit * 1.3 end
+		local down = B and rad(-16) or d and 0 or rad(-10) * s.K
+		local jerk = pulls and not B and rad(3.5) * sin((now - s.PullT) * 9) * math.exp(-(now - s.PullT) * 4) or 0
 		a.Size = s.R / BUILT
 		-- (far off, the moon and its chain take turns: half as many parts to move in a frame, and nobody sees it)
 		s.Odd = not s.Odd
 		local far = look.Magnitude > 80
 		if not far or s.Odd or not a.CF then a.CF = CFrame.lookAt(at, at + look) * ANG(down - lean + jerk, 0, lean * 0.7 + rad(2.5) * sin(now * 0.9)) end
 		local mood = 0
-		if d then
+		if B then
+			local lies = now < B.T0
+			mood = lies and (B.Big or B.Well ~= 1) and 3 or (B.Slam or now > B.T0 + B.Up * 0.75) and 2 or B.Well and B.Well < 1 and 4 or 1
+		elseif d then
 			mood = t < d.Hang + d.Fall and 2 or t < d.Hang + d.Fall + s.A.Lie + 0.3 and 3 or 4
 		elseif s.K > 0.42 then
 			mood = s.K > 0.93 and 2 or 1
 		end
 		face(a, mood, now)
-		if mood == 3 and not s.Stars then s.Stars = s:Actor("Stars", 1 / s.Scale) end
+		local stars = mood == 3 and (not B or B.Big)
+		if stars and not s.Stars then s.Stars = s:Actor("Stars", 1 / s.Scale) end
 		if s.Stars then
-			if mood == 3 then
+			if stars then
+				s.Stars.Size = s.R / BUILT
 				s.Stars.CF = CF(at + UP * (s.R + 3 + 0.8 * sin(now * 7))) * ANG(rad(9), -now * 5, rad(6))
 			else
 				s:Free(s.Stars)
@@ -296,7 +387,9 @@ function Show.Step(s, dt, now)
 		if not far or not s.Odd then chain(s, tip, a.CF * V3(0, -9.6 * a.Size, -14.6 * a.Size)) end
 		s.Big = { At = at, R = s.R + 10 }
 		-- dust comes off it all the time it is near, and its shadow lies on them
-		if not d and s.K > 0.35 then
+		if B then
+			s:Spot("Shade", s:Ground(B.At.X, B.At.Z), s.R * 0.95, SHADE, 0.55 + 0.3 * math.min((B.High or 0) / 40, 1))
+		elseif not d and s.K > 0.35 then
 			if now > (s.NextDust or 0) then
 				s.NextDust = now + (s.Low and 0.3 or 0.12)
 				s.No = (s.No or 0) + 1
