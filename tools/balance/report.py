@@ -604,7 +604,7 @@ class Report:
         from model import Threat
         self.h(3, "Monster variety: acts, powers, twists and bosses")
         self.p("Each world's monsters change through the run: four acts (waves 1-25, 26-50, 51-75, 76-100) with their "
-               "own cast, a different boss every boss wave (two at once on some), a twist on waves 5, 15, ..., 95, and "
+               "own cast, a different boss every boss wave (two at once on some), a twist on waves 15, 25, ..., 95, and "
                "elites from wave 21. From wave 26 a regular monster's health is scaled so a change of cast doesn't make "
                "the difficulty jump (`Waves.MixFrom`, `WaveMath.MixScale`): the world's curve above sets the climb. "
                "*Powers add* is how much more damage the act's waves take to kill than their plain health, from the "
@@ -646,7 +646,7 @@ class Report:
             th = Threat(self.gd, k)
             w = self.gd.world(k)
             cells = []
-            for wave in range(5, 100, 10):
+            for wave in range(15, 100, 10):  # (Data.WaveTwists From)
                 sh = th.shape(wave)
                 if not sh.twist:
                     cells.append(f"{wave}: -")
@@ -1431,8 +1431,8 @@ class Report:
         if getattr(self, "combos", None):
             out.append("- **Combos are a bonus:** monsters aren't tougher for them (section 5).\n")
         out.append("- **Played through on the game's own code** (`first_run_real.luau`, a new player who buys nothing): a ring with the turrets "
-                   "by its gate loses 8% of runs by wave 5 and 67% by the wave-10 boss; the same kind of player without castles in the game "
-                   "30% and 69%. Turrets far from the gate or high on a keep lose more, to the clock (`MODEL.md` section 8).\n")
+                   "by its gate loses none of 24 runs by wave 5 and 83% by the wave-10 boss; a player without castles in the game who runs "
+                   "round their turrets 8% and 55%. A low castle of rooms loses 15 of 16 runs, to the clock (`MODEL.md` section 8).\n")
         out.append("- **Still a guess until it is played:** the model's player stands where the fewest monsters get at them and repairs "
                    "nothing during a wave; how fast people learn to build is a guess (`calibration.json`, Castle.Learn).\n")
         self.md[at:at] = out

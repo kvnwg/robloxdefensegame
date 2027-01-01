@@ -175,7 +175,7 @@ function Combos.Coat(t, m, kind: string, seconds: number?)
 	if m.Health <= 0 then return end
 	local now = os.clock()
 	local was = Combos.CoatOf(m, now)
-	m.CoatBy, m.LitBy = t.Item.Id, nil
+	m.CoatBy, m.LitBy, m.CoatFrom = t.Item.Id, nil, t -- (CoatFrom: which turret itself, for the Tornado Jar)
 	if kind == "Wet" or kind == "Burning" then
 		strip(m)
 		if kind == "Burning" then dry(m) else out(t, m) end

@@ -110,10 +110,11 @@ do
 	stand(0, 3, 60)
 	for _, s in ipairs(list) do s.StructureDamage = 1 end
 	player.Character.Humanoid.Hits = 0
-	W.Run(20)
+	-- (those at work stay on that wall until it is gone; where they happen to stand decides if that takes 19 or 22 seconds)
+	t = W.Run(40, function() return player.Character.Humanoid.Hits > 0 end)
 	parts, n = hurtParts()
-	check(n == 2, "nothing else is broken: " .. n) -- (those at work stay on that wall until it is gone)
-	check(not st.Now.Parts[ids.Back] or player.Character.Humanoid.Hits > 0, "the others come round")
+	check(n == 2, "nothing else is broken: " .. n)
+	check(t, "they come out to the player")
 end
 
 ---------------------------------------------------------------- a player outside: round the castle; one near a wall is not in reach
