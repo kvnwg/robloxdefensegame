@@ -381,7 +381,7 @@ function BUILD.Forge(list, ctx)
 		box(-4, 12.4, -1.3, 4, 13.8, 0.1, C.CoalDark)
 		box(-5.9, 0, -2.6, 5.9, 1.2, 0.1, C.IronLight)
 		local _, fire = group(list, "Coals", at, size)
-		fire(-3.7, 1, -0.5, 3.7, 9, 0.1, C.Ember, GLOW)
+		fire(-3.7, 0.9, -0.5, 3.7, 9, 0.1, C.Ember, GLOW)
 		fire(-3, 1, -0.8, 3, 3.6, -0.4, C.Flame, GLOW)
 		fire(-2.2, 3.6, -0.7, -0.6, 5.6, -0.4, C.Flame, GLOW)
 		fire(0.6, 3.6, -0.7, 1.8, 6.6, -0.4, C.Flame, GLOW)
@@ -404,7 +404,7 @@ function BUILD.Forge(list, ctx)
 		local _, foot = group(list, "Bench", by, k)
 		foot(-1.9, -0.5, -1.8, 1.9, 0, 1.7, C.WoodLight)
 		for _, z in ipairs({ -1.4, 0.7 }) do foot(-1.4, -1.38, z, 1.4, -0.5, z + 0.6, C.WoodDark) end
-		foot(-2.9, -0.9, -0.45, -1.4, 0, 0.45, C.Copper)
+		foot(-2.9, -0.95, -0.45, -1.4, -0.1, 0.45, C.Copper)
 	end
 	local at = ctx.Corner > 0 and top("Forge", ctx.Corner) or spot and face("Forge", spot.Side, spot.U) * CFrame.new(Vector3.new(-2.5, 13.8, -1.4) * CUBE * size)
 	if at then -- a tall square chimney: the fire shows through its slits on every side, embers in its top

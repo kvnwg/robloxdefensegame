@@ -45,6 +45,14 @@ local SCENES = {
 		Turrets = {},
 		View = { cam = { 26, 22, 62 }, at = { 0, 9, 8 }, fov = 46 },
 	},
+	-- under pointed roofs
+	Roofs = {
+		Parts = {
+			{ "Room", -12, 0, 0, 0, "Timber", "Pointed", "TimberShack" }, { "Room", -4, 0, 0, 0, "Stone", "Pointed", "ClayBrickWall" }, { "TowerSquare", 4, 0, 0, 0, "Sandstone", "Pointed", "StoneKeep" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
 	-- all four in one small castle
 	Four = {
 		Parts = {
@@ -105,7 +113,6 @@ return function(R, name)
 				if cuts.Covered and cuts.Covered[R.Grid.Key(cx / STEP, cz / STEP)] then table.insert(free, { cx, cz, cx + STEP, cz + STEP }) end
 			end
 		end
-		if p.Roof == "Pointed" then table.insert(free, { 0, 0, cells[1], cells[3] }) end
 		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room))), cuts.Covered ~= nil and next(cuts.Covered) ~= nil), {}
 		for i, s in ipairs(spots) do out[i] = s.Side .. ":" .. s.U end
 		return table.concat(out, ";"), R.RoomModels.Corner(kind, free, load[p.Id] or {})
