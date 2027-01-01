@@ -102,8 +102,9 @@ function CastlePicture.Castle(parent, plan, aspect, pause)
 	local vf, points = frame(), {}
 	for i, part in ipairs(parts) do
 		pause()
-		local at = Body.Cells(part)
-		for _, b in ipairs(Ghost.Boxes(part.Shape, ways.Cuts[i], part.Style, 16, part.Trim)) do
+		local at, cuts = Body.Cells(part), table.clone(ways.Cuts[i])
+		cuts.Room = part.Room ~= nil or nil -- (a special room has no flag on its roof)
+		for _, b in ipairs(Ghost.Boxes(part.Shape, cuts, part.Style, 16, part.Trim)) do
 			local p = box(b, at, vf)
 			corners(points, turn, p.CFrame, b.Size / 2)
 		end

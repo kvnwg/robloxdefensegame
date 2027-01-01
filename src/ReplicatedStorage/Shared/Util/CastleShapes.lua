@@ -17,7 +17,8 @@
 --       doorways that were walled up, Legs = { { x, 0 or 1 } } = pairs of legs under a bridge, from x on (0) or up to it (1),
 --       Bare = nothing on top at all, Juts = where the part over it sticks out, High = it doesn't stand on the ground,
 --       Trim = what it wears besides its walls (Util.CastleTrim.Of; nil: what its style has). A look with another form, colour or sign than
---       the style's own has a name of its own ("Rim6.0_Stone:Horns", "Cone_Stone~Violet"); banners are the same in every style
+--       the style's own has a name of its own ("Rim6.0_Stone:Horns", "Cone_Stone~Violet"); banners are the same in every style,
+--       Room = a special room: no flag on its roof
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Trims = require(Shared.Data:WaitForChild("CastleTrims"))
@@ -700,8 +701,9 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 		return list
 	end
 	rim(add, styleName, shape, ways)
-	if not trim.Sign or not S.Gate and not (trim.Full and S.Body == "Hollow") then return list end
-	-- flags on the two front corners of a gate, or a big one on a corner of a room, where there are battlements to stand behind
+	if not trim.Sign or not S.Gate and (ways.Room or not (trim.Full and S.Body == "Hollow")) then return list end
+	-- flags on the two front corners of a gate, or a big one on a corner of a room (not of a special
+	-- one, ways.Room: its chimney, sails or tank are up there), where there are battlements to stand behind
 	local corners = {}
 	for _, e in ipairs(list) do if e.Name:match("^RimCorner") then corners[e.Turn] = true end end
 	local under = ways.Covered or {} -- (nor under what stands there)

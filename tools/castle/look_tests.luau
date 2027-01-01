@@ -179,6 +179,18 @@ ok("no request at all", CS:Look(me, c, nil) == false and CS:Look(me, 999, { Styl
 ok("a roof", CS:Look(me, c, { Top = "Cone" }) and plan()[c].Roof == "Pointed", plan()[c].Roof)
 S.flush()
 ok("and it is drawn", CS:Ways().Cuts[c].Pointed == true and model(c):GetAttribute("Seams"):find("P$") ~= nil, model(c):GetAttribute("Seams"))
+-- no flag among a special room's chimneys, sails and tanks
+do
+	local CP = R.Parts or R.CastleParts or require("./draw").Parts
+	local function flags(room)
+		local n = 0
+		local ways = { Trim = Trim.Of("Stone", "//Red/Star"), Room = room }
+		for _, look in ipairs(CP.Plan("Room", "Stone", 1, nil, nil, ways).Looks) do if look.Name:find("^Flag") then n += 1 end end
+		return n
+	end
+	ok("a flag on a room", flags(nil) == 1, flags(nil))
+	ok("none on a special one", flags(true) == 0, flags(true))
+end
 -- a saved castle keeps it
 local packed = R.Plan.Clean(R.Plan.Pack(CS:State()))
 local same = 0

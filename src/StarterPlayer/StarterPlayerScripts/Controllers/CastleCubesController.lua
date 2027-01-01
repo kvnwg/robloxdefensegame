@@ -952,6 +952,7 @@ local function look(rec): boolean -- false: what lies round it isn't known yet
 	end
 	rec.Ways = ways or {}
 	rec.Ways.Trim = Trim.Of(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim"))
+	rec.Ways.Room = m:GetAttribute("Room") ~= nil or nil -- (a special room: no flag on its roof)
 	rec.Want = { shape, m:GetAttribute("Style"), m:GetAttribute("Seed"), roof, rec.Ways }
 	return true
 end
@@ -963,7 +964,7 @@ function place(rec)
 	rec.Floor = hit and hit.Position.Y or rec.CF.Y - rec.Box.Size.Y / 2
 end
 
-local LOOK = { Shape = true, Style = true, Look = true, Trim = true, Seed = true, Seams = true }
+local LOOK = { Shape = true, Style = true, Look = true, Trim = true, Room = true, Seed = true, Seams = true }
 local ALONE = { Roof = true, Open = true, Hatch = true, HatchBelow = true } -- (what a part without Seams goes by)
 local DECOR = { Theme = true, Tier = true }
 

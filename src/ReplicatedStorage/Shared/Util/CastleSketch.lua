@@ -3,8 +3,8 @@
 -- maths, no Instances.
 --   Of(shape, style, cuts?, most?, trim?) -> { { Kind = "Solid" | "Wedge", CFrame, Size, Color } }   in the space of the part's cells
 --       (Util.CastleBody.Cells), what matters most first and at most `most` of them (default 40; 12 are enough for a castle in a
---       small picture). cuts = CastleWays' Cuts of the part (doorways, hatches, battlements, Pointed); trim = what it wears besides
---       its walls, as a part keeps it (Util.CastleTrim)
+--       small picture). cuts = CastleWays' Cuts of the part (doorways, hatches, battlements, Pointed) and Room = a special
+--       room, without a flag; trim = what it wears besides its walls, as a part keeps it (Util.CastleTrim)
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Body = require(script.Parent:WaitForChild("CastleBody"))
@@ -222,7 +222,7 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 			onSide(s, w / 2 - 4, w / 2 + 4, 2, 12, 0.24, T.Cloth, crown)
 			onSide(s, w / 2 - 2, w / 2 + 2, 5, 9, 0.36, T.ClothTrim, crown)
 		end
-	elseif banners and hollow and not pointed and #rails > 0 and not (cuts and cuts.Covered and next(cuts.Covered)) then -- a flag
+	elseif banners and hollow and not pointed and #rails > 0 and not (cuts and (cuts.Room or cuts.Covered and next(cuts.Covered))) then -- a flag
 		box(crown, T.Dark, w - 2, ROWS, d - 2, w - 1.4, ROWS + 15, d - 1.4)
 		box(crown, T.Cloth, w - 12, ROWS + 6, d - 2, w - 2, ROWS + 15, d - 1.5)
 		box(crown, T.ClothTrim, w - 9, ROWS + 8.5, d - 2.2, w - 5, ROWS + 12.5, d - 1.3)

@@ -73,8 +73,12 @@ end
 CastleGhost.Draw, CastleGhost.Body = nil, nil
 
 local function boxesOf(part, cuts, loose)
-	local list = CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style, nil, part.Trim)
 	local kind = Rooms.KindOf(part)
+	if kind then
+		cuts = table.clone(cuts or {})
+		cuts.Room = true
+	end
+	local list = CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style, nil, part.Trim)
 	if not kind then return list end
 	list = table.clone(list) -- (with its cook, its bellows, its sails ...)
 	local more = RoomModels.Boxes(kind, loose or RoomModels.Picture(kind, Rooms.Serves((Rooms.Read(part.Room)))))
