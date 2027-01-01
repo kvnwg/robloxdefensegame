@@ -823,12 +823,12 @@ function T:_dpsNow()
 	local g = Rules.Grow
 	local host = self._host -- (a copy does the DPS on its host's card, however grown or high what it copies is)
 	local factor = not host and (A.Grow or A.Height) and math.clamp((A.Grow and self._grown or 1) * self._height, g.From, g.To) or 1
-	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * factor
+	local share = host and self.Item.Soft or factor -- (the card shows it, the hits do it)
+	self.Dps = (st.Damage or 0) * (st.FireRate or 0) * bonus * faster * (man and man.DamageMult or 1) * share
 	self._boost = man and (man.FireRateMult or 1) * (man.DamageMult or 1) or 1 -- (not for what a combo adds)
 	self._boss = boss
 	self._rate = math.max(0.05, (st.FireRate or 0) * (host and host.A or A).Every * faster)
 	if self._copy then return end -- (the card shows the DPS of what it is at the moment)
-	local share = host and self.Item.Soft or factor
 	local shown = share ~= 1 and math.floor(share * 1000 + 0.5) / 1000 or nil
 	if self.Obj.Model:GetAttribute("DpsFactor") ~= shown then self.Obj.Model:SetAttribute("DpsFactor", shown) end
 end
