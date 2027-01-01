@@ -528,6 +528,11 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
 - **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
 - **Not measured:** what cubes on 300 walking monsters cost in Roblox.
 - **On the cards** (ce7101b): `Controllers.ComboSigns`: the same little picture on two bag cards means they work together (filled: brings it, hollow: can use it, bright: you own a partner). A placed turret's card: "260K of it with ..." (model attribute `DealtWith`). Run Stats: BEST PAIR (`Pair`). Nothing of it shows while `Combos` is false.
+- **What comes out of a Forge leaves fire on the ground** (bc315c8, `castle/COMBOS.md` part 15, `combos/embers*.jpg`): in its own shape, about 3 s: a furrow (Log Roller, Ghost Train, the dragon's breath), a cracked spot
+  (boulders, balls, dice, junk), a ring (Castle Giant), a crack (Grave Digger, Chess Master), a fist print where the thrown one lands (Spring Glove). Whoever walks over it later burns, once per place, paid from the combo purse; it
+  holds nobody. `Data.Combos` `SetOff.Forge` (`Hit`, `Lies`, `Step`, `Leaves`), per turret `Break` / `Leaves` / `Hotter`; `Services.Combos` `LEAVE`; `TurretFx.SetOffs` (at most `Embers` 0.4 of the pieces). Forge alone x1.14 to x1.29.
+  The three test castles are 12% apart with three rooms, 5% late in the game.
+- **Both switches off plays as if it weren't there:** compared with a copy that has no combo or room code: fights of all 54 turrets hit for hit, a server run with a checkpoint, the bag, turret card and Run Stats.
 
 ### The castle's eight special rooms (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
 The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, all built. Table of the 55, rules, numbers: `castle/COMBOS.md` parts 11 and 12;

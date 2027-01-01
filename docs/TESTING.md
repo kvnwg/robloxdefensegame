@@ -1656,6 +1656,9 @@ Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test onl
 14. All slots taken, another Kitchen in the bag: it comes into the hand, is red on the grass, green over the old Kitchen. Place it: they swap. Undo.
 15. STRUCTURES > RECALL ALL between waves: the special rooms are in the bag, plain ones stand there, the turrets stay up. SELL UNUSED counts the rooms that stand.
 16. A whole first run as a new player (ADMIN > PROGRESS > set as new player) up to wave 10, then the lobby and a second run.
+17. Fire on the ground (brief Part 61; `castle/combos/embers-fight.jpg`): a Forge with a Log Roller beside it: the log leaves a glowing furrow, whoever walks over it later burns. Rock Goat: spots; Spring Glove: a fist print where the
+    monster lands; Grave Digger: a crack; Castle Giant: a ring. Flyers don't burn, wet ones only dry, tarred ones flare up. In a horde of 300, at night, on sand and snow, on a phone: can you read the ground? With Performance on a ring
+    is whole or not there.
 
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
 With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.

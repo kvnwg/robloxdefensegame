@@ -870,14 +870,14 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## START HERE, Parts 22 to 60: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
-Part 21 is done; nothing after it is in Studio yet. Everything up to Part 60 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
+## START HERE, Parts 22 to 61: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
+Part 21 is done; nothing after it is in Studio yet. Everything up to Part 61 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
 your start message (it says "Parts 22 to 27", and that `NewTurrets` stays false: both are out of date) and before every commit range and every "`NewTurrets` stays false" in a part below. The ranges are only
 there to look up what a part changed.
 1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
    and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
 2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
-3. **Take `src/` as it is at commit `b56ce15`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 411 EXTRA (new scripts) and 72 MISMATCH (changed ones);
+3. **Take `src/` as it is at commit `bc315c8`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 411 EXTRA (new scripts) and 72 MISMATCH (changed ones);
    nothing is deleted. Take nothing newer unless a part here names it.
 4. New plain **Folders** (not scripts): `Shared.Furniture`, `Shared.TurretModels`, `Shared.Turrets`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.CastleRoomFx`, `Controllers.TurretFx`, `Controllers.TurretPilots`,
    `Controllers.TurretShows`. The remotes are made by the server.
@@ -887,7 +887,7 @@ there to look up what a part changed.
 7. Start the game: it loads with no error and no "infinite yield", a wave runs, new turrets roll and fight, CONTINUE on the old checkpoint works. If not, say so and fix that first.
 8. **Then the checks, in this order** (what the user will notice first comes first): 43 with 52 (the new turrets roll, new players start on the Wooden die, two fresh runs), 29 (one side, the gamble), 22 (turrets on walls), 24, 25, 27, 28, 30, 32, 45 (the turrets), 31, 34, 38, 40, 42, 46,
    49, 51, 58, 60 (riding them), 36 (frame times). Then bake once, in Edit mode: `tools/castle/bake_looks.luau` until "all baked" (625 looks) and `tools/castle/bake_furniture.luau` as Part 26 says, and save the place. Then 26, 33, 44, 39 with 47, 35, 37, 50 (the
-   castle), 41, 48, 53 to 57 (the combos and the rooms), 59 (special walls).
+   castle), 41, 48, 53 to 57, 61 (the combos and the rooms), 59 (special walls).
 9. Part 23 is now Part 26: skip 23. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done. A broken thing you can't fix in 20 minutes: write it down with the error and go on.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
@@ -1180,6 +1180,10 @@ FIXES lines "but what i also want to give the players is freedom...", "i want it
 ## Part 60: piloting the Moon Winch, the Chess Master, Playtime, Instant Replay and the Boss on a Leash (added 2027-01-01, after Part 58)
 FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** `git diff --name-status cceabe8 b56ce15 -- src` (29 scripts). New: five in `Controllers/TurretPilots/` and `Shared/Util/ChessBoard`. `PilotKit` changes the camera of every way.
 **Check:** TESTING "Piloting the moon, the chess set, the toys, the camera and the boss", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 61: what comes out of a Forge leaves fire on the ground (added 2027-01-01, after Part 57)
+FIXES line "the structures don't work togther  and neither do the turrets". **Sync:** `git diff --name-status 264f00d bc315c8 -- src` (4 scripts: `Data.Combos`, `Services.Combos`, `TurretFx.Pools`, `TurretFx.SetOffs`).
+**Check:** with both switches on for the test only: TESTING "The castle's special rooms" step 17, real screenshots into `docs/design-review/castle/combos/`, desktop and phone, day and night, at least two critique rounds.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
