@@ -289,7 +289,7 @@ function Way.Step(k, dt)
 			my.Eye = nil
 		end
 		local from = far - L.Dir * CAM.Behind + side * L.Side * CAM.Side + UP * CAM.Above
-		local to = far:Lerp(V3(at.X, math.max(at.Y, far.Y), at.Z), 0.4) + L.Dir * 4
+		local to = far:Lerp(V3(at.X, math.max(at.Y, far.Y), at.Z), 0.32) + L.Dir * 2
 		local e = my.Eye and 1 - math.exp(-10 * dt) or 1
 		my.Eye = { From = my.Eye and my.Eye.From:Lerp(from, e) or from, To = my.Eye and my.Eye.To:Lerp(to, e) or to }
 	end

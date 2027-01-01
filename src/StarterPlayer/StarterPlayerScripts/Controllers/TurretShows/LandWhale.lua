@@ -439,6 +439,12 @@ local function leaps(s, w, now)
 			bend(a, 14 * (1 - e), -10 * (1 - e), -20 * (1 - e), 46, now)
 			at = F.Mid
 		else
+			if L.Lands then -- (the castle in the way: it drifts over to where it will lie, over its shadow)
+				local lie = WhaleDive.At(P, L.Lands, u) - L.Hole - dir * WhaleDive.Lands(P, u)
+				L.Aside = (L.Aside or V3()):Lerp(V3(lie.X, 0, lie.Z), 1 - math.exp(-5 * math.min(now - (L.AsideAt or now), 0.1)))
+				L.AsideAt = now
+				at += L.Aside
+			end
 			w.Pos = V3(at.X, L.Hole.Y + WhaleDive.High(P, u), at.Z) - dir * 12 * math.max(1 - u / 0.4, 0)
 			L.Pitch = rad(62 * math.max(1 - u / 0.7, 0) ^ 1.2 - 10 * math.sin(math.min(k * 1.3, 1) * math.pi) * k)
 			put(a, w.Pos, dir, L.Pitch, rad(7) * sin(u * 5))

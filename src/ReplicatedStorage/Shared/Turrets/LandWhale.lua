@@ -55,7 +55,7 @@ return {
 			-- under the lane it is so many studs down, and the camera right behind it, looking up so many degrees: the whale below, their feet above it.
 			-- in the air the camera looks from the side, down on its shadow
 			Deep = 33,
-			Camera = { Back = 55, Down = 5, Tip = 14, Fov = 66, Behind = 27, Above = 35, Side = 31, Small = { Back = 50, Behind = 24, Above = 32, Side = 28 } },
+			Camera = { Back = 55, Down = 5, Tip = 14, Fov = 66, Behind = 30, Above = 40, Side = 35, Small = { Back = 50, Behind = 28, Above = 38, Side = 33 } },
 		},
 	},
 }

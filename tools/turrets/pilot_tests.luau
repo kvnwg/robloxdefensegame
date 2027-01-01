@@ -3367,5 +3367,118 @@ for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
 end
 
+if table.find(WAYS, "LandWhale") then
+	print("the whale under the lane")
+	local W = world("LandWhale")
+	local t = W.T
+	local A, P = t.Item.Act, t.Item.Act.Pilot
+	local Way = W.req("ServerScriptService/Services/Acts/LandWhale").Pilot
+	mount(W, t)
+	local list = shown(W)
+	local act, n, press = W.Acts:Get(t), 0, 0
+	local function look(yaw) n += 1 send(W, "ManPilot", W.Player, n, yaw + 0.02 * (n % 2), 0) end
+	local function tap(yaw, since)
+		press += 1
+		send(W, "ManButton", W.Player, true, press, yaw, 0, since)
+		send(W, "ManButton", W.Player, false, press, yaw, 0, 0.05)
+	end
+	look(0)
+	W.Step(DT)
+	look(0)
+	steps(W, 0.5, function() look(0) end)
+	local D = act.Dive
+	ok(D and D.On and count(list, "Steer") == 1, "under the lane it goes")
+	-- it never stops, and goes round where you look
+	local wasX, wasZ, slow, fast = D.X, D.Z, math.huge, 0
+	for i = 1, 30 do
+		look(0.6)
+		W.Step(DT)
+		local v = math.sqrt((D.X - wasX) ^ 2 + (D.Z - wasZ) ^ 2) / DT
+		wasX, wasZ, slow, fast = D.X, D.Z, math.min(slow, v), math.max(fast, v)
+	end
+	ok(slow > P.Speed * 0.9 and fast < P.Speed * 1.1, "always as fast (%.0f to %.0f)", slow, fast)
+	ok(near(D.Yaw, 0.6, 0.15), "round to where you look (%.2f)", D.Yaw)
+	-- a tap: out it comes, with who stood there; a boss stays where it is
+	local function put(yaw) D.X, D.Z, D.Yaw, D.Since = 0, -30, yaw, W.Clock() - 1 end
+	put(0)
+	local hole = V3(0, 0, -30 - P.Run - P.Speed * 0.03)
+	local small = crowd(W, 3, 1e12, hole)
+	for i, m in ipairs(small) do m.Position = hole + V3(i - 2, 0, 0) end
+	local boss = W.Spawn({ Health = 1e15, Speed = 0.001, At = hole + V3(3, 0, 0), Boss = true })
+	ok(boss.Data.IsBoss == true, "(a boss)")
+	local at = boss.Position
+	tap(0)
+	steps(W, P.Under + 0.1, function() look(0) end)
+	ok(D.L ~= nil and count(list, "Leap") == 1, "a tap: out of the ground")
+	ok(count(list, "Gulp") == 1, "with a mouthful")
+	ok((boss.Position - at).Magnitude < 1, "but never a boss")
+	-- and another: down on the crowd, where its shadow is
+	local fallers = crowd(W, 16, 1e12, D.L.Lands[1] + D.L.Lands[3] - D.L.Lands[2])
+	local before = {}
+	for i, m in ipairs(fallers) do before[i] = m.Health end
+	local skill = W.Pilots:Of(W.Player).Skill
+	steps(W, P.Soonest, function() look(0) end)
+	tap(0, W.Clock() - D.L.T0)
+	local flopped, lies
+	steps(W, P.Drop + 0.25, function()
+		if D.L and D.L.Up and not flopped then flopped, lies = true, D.L.Mid end
+	end)
+	local hit = 0
+	for i, m in ipairs(fallers) do if m.Health < before[i] then hit += 1 end end
+	ok(flopped and count(list, "Flop") == 1, "another tap: down it comes")
+	ok(hit >= 12, "on %d of the 16", hit)
+	ok(W.Pilots:Of(W.Player).Skill > skill + 0.3, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	steps(W, P.Lie + 0.1, function() look(0) end)
+	ok(D.L == nil and act.Dive == D, "and under it is again")
+	-- no tap: it needs air after a while, and comes up by itself
+	local leaps = count(list, "Leap")
+	steps(W, P.Breath + P.Under + 0.2, function() look(0) end)
+	ok(count(list, "Leap") == leaps + 1, "out for air by itself after %.1f s", P.Breath)
+	-- off in the middle of a jump: it ends it, and goes on by itself
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, P.Air + P.Lie + 1)
+	ok(act.Dive == nil, "off in mid-air: it lands, and then it does as it likes")
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	steps(W, A.Stay + A.Out + 2)
+	ok(t.Model:GetAttribute("Act_Away") ~= true, "and home to its tub when nobody is there")
+	-- wherever it jumps, it never lies on the castle
+	local on, lost = 0, 0
+	for i = 1, 400 do
+		local x, z, yaw = (i * 37 % 120) - 60, (i * 53 % 110) - 55, i * 0.7
+		if math.abs(x) > 33 or math.abs(z) > 8 then
+			local d = V3(-math.sin(yaw), 0, -math.cos(yaw))
+			for _, mid in ipairs(Way.Lands(act, x, z, yaw)) do
+				for k = -4, 4 do
+					local q = mid + d * (A.Long / 2 - 1) * (k / 4)
+					if math.abs(q.X) < 29.5 and math.abs(q.Z) < 4.5 then on += 1 break end
+				end
+				if math.sqrt((mid.X - x) ^ 2 + (mid.Z - z) ^ 2) > 110 then lost += 1 end
+			end
+		end
+	end
+	ok(on == 0, "never on the castle (%d)", on)
+	ok(lost == 0, "nor far off from where it jumped (%d)", lost)
+	-- the same five swallowed again and again: their Grit runs out, it can't keep them
+	mount(W, t)
+	steps(W, 0.5, function() look(0) end)
+	D = act.Dive
+	local five = crowd(W, 5, 1e12, hole)
+	local away, all = 0, 0
+	for _ = 1, 12 do
+		put(0)
+		D.L = nil
+		tap(0)
+		steps(W, P.Under + 2.2, function()
+			look(0)
+			for i, m in ipairs(five) do
+				all += DT
+				if m.Gone or m.Taken or m.Away then away += DT elseif m.Position.Y < 1 then m.Position = hole + V3(i - 3, 0, 0) end
+			end
+		end)
+	end
+	ok(away > 0 and away / all < 0.35, "the same five, swallowed again and again: away %.0f%% of the time", 100 * away / all)
+	clean(W, "the whale")
+end
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed > 0 and 1 or 0)

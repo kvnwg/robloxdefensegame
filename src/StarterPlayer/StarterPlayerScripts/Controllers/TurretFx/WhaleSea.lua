@@ -78,9 +78,9 @@ function WhaleSea.Props(P)
 	function P.Feet(k)
 		for i = 1, FEET do
 			k:Group("F" .. i, nil, 0, 0, 0)
-			k:Disc("F" .. i, "Foot", 0, 0, 0, 3.4, 0.12, SHADE, { transp = 0.25, shadow = false })
+			k:Disc("F" .. i, "Foot", 0, 0, 0, 4.2, 0.12, SHADE, { transp = 0.12, shadow = false })
 			k:Group("L" .. i, nil, 0, 0, 0)
-			k:Disc("L" .. i, "Lit", 0, 0, 0, 4.6, 0.12, GOLD, { transp = 0.1, glow = true, shadow = false })
+			k:Disc("L" .. i, "Lit", 0, 0, 0, 5.2, 0.12, GOLD, { transp = 0.1, glow = true, shadow = false })
 		end
 	end
 	function P.Arrows(k)
