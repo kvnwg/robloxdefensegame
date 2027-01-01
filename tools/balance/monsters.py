@@ -4,7 +4,7 @@ accordingly"; plan in docs/design-review/monster-variety/PLAN.md).
 What comes at a wave, and how much it takes to kill:
   * acts: a roster entry counts from FirstWave to LastWave (Util.WaveMath ActiveRoster)
   * Swarm packs: a Swarm monster comes in packs, picked Weight / Pack as often, so Weight stays its share of monsters
-  * wave twists (Data.WaveTwists): waves 5, 15, ..., 95 bring only some kinds, with the count set so the wave keeps
+  * wave twists (Data.WaveTwists): waves 15, 25, ..., 95 bring only some kinds, with the count set so the wave keeps
     a normal wave's monster health (TwistFor, TwistCountMult; what the count's clamp cuts off goes into each
     monster's health, TwistHealthMult)
   * elites (Data.Elites): a few regular monsters from wave 21 on, 4x health and 4x Coins (EliteChance)
@@ -218,12 +218,12 @@ class MonsterRules:
 
     def twist_for(self, world, wave):
         """The twist of a wave: waves Offset, Offset + Every, ... take the next twist of the world's list (never a
-        boss wave); one with no monster of its kind in the act passes to the next in the list."""
+        boss wave, none before From); one with no monster of its kind in the act passes to the next in the list."""
         T = self.T
         if not T:
             return None
         off, every = T.get("Offset", 5), T.get("Every", 10)
-        if wave < off or (wave - off) % every != 0 or self.is_boss_wave(world, wave):
+        if wave < max(off, T.get("From") or 0) or (wave - off) % every != 0 or self.is_boss_wave(world, wave):
             return None
         order = world.get("Twists") or T.get("Order") or []
         if not order:
