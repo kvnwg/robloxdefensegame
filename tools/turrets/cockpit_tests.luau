@@ -113,6 +113,7 @@ local LOOK = {
 	DiceThrower = function(k) return k.Lies and k.Lies.At end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HauntedOrgan = function(k) return k.Spot end, -- (the key your hands are on)
+	RewindClock = function(k) return k.S.Dial and k.S.Dial.Position end, -- (the middle of its dial)
 	TornadoJar = function(k) return k.Spot end, -- (where the storm stands)
 	DragonEgg = function(k) return k.S.Rider and k.S.Rider.Position end, -- (you, up there)
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,

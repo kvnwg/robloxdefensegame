@@ -2022,6 +2022,110 @@ if table.find(WAYS, "RockGoat") then
 	clean(W, "goat")
 end
 
+if table.find(WAYS, "RewindClock") then
+	print("time is a slider")
+	local W = world("RewindClock")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local s = { A = 0, V = 0, To = 0, Zero = 0 }
+	M.Clock(s, 170, 1 / 60, P.Hand)
+	ok(math.abs(s.To - P.Hand.Ahead) < 1e-6, "your hand is never farther ahead than %d degrees (%.0f)", P.Hand.Ahead, s.To)
+	local fast = 0
+	for _ = 1, 600 do
+		M.Clock(s, s.A + 100, 1 / 60, P.Hand)
+		fast = math.max(fast, s.V)
+	end
+	ok(fast <= P.Hand.Speed + 1e-6 and math.abs(s.A - s.Zero - 360) < 1, "however quick you are: %.0f degrees a second, and one round saved at most (%.0f)", fast, s.A - s.Zero)
+	local low = 1
+	for _ = 1, 600 do
+		M.Clock(s, s.A - 100, 1 / 60, P.Hand)
+		low = math.min(low, s.A - s.Zero)
+	end
+	ok(low >= 0 and low < 0.01 and s.To >= s.Zero - P.Hand.Strain - 1e-6, "back to where that time began, and no farther (%.3f)", low)
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	mount(W, t)
+	steps(W, 0.2)
+	local act, got = W.Acts:Get(t), {}
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local move, moved = W.Enemy.Move, {}
+	function W.Enemy:Move(m, ...)
+		local studs, secs = move(self, m, ...)
+		if studs > 0 then moved[m] = (moved[m] or 0) + studs end
+		return studs, secs
+	end
+	local n, p = 0, W.Pilots:Of(W.Player)
+	local function hand(seconds, by, each) -- (slides on, or back)
+		for _ = 1, math.floor(seconds / DT + 0.5) do
+			n += 1
+			send(W, "ManPilot", W.Player, n, -math.rad(act.Desk and act.Desk.A + by or by) % (2 * math.pi), 0)
+			W.Step(DT)
+			if each then each() end
+		end
+	end
+	-- a crowd that walks in, a boss among them
+	local mobs = {}
+	for i = 1, 20 do mobs[i] = W.Spawn({ Health = 1e15, Speed = 6, At = V3(i % 5 * 3 - 6, 0, -62 - i // 5 * 3) }) end
+	local boss = W.Spawn({ Health = 1e18, Speed = 4, Size = 4, Boss = true, At = V3(10, 0, -60) })
+	hand(1.2, 20)
+	ok(act.Desk ~= nil and act.Dial ~= nil and act.Desk.Zero <= act.Desk.A, "the dial lies there and the hand is yours")
+	local d = act.Desk
+	local hit = 0
+	for _ = 1, 200 do
+		if d.A - d.Zero > 356 then break end
+		hand(0.1, 70)
+	end
+	for _, m in ipairs(mobs) do if m.Health < 1e15 then hit += 1 end end
+	ok(hit >= 18 and next(moved) == nil and d.Saved > 0, "on: it mows through them (%d of 20), nobody is moved, and it saves something (%.1f s)", hit, d.Saved)
+	local was = {}
+	for _, m in ipairs(mobs) do was[m] = m.Position.Z end
+	local at = boss.Position.Z
+	table.clear(got)
+	hand(0.9, -75)
+	local back, left, out = 0, d.A - d.Zero, {}
+	for _, m in ipairs(mobs) do if moved[m] then back += 1 end end
+	ok(back >= 15 and not moved[boss] and left > 60 and left < 320, "back: those it struck walk back (%d of 20), the boss doesn't, and it is as far back as your hand (%.0f left)", back, left)
+	hand(2, -75, function() for m in pairs(moved) do out[m] = math.max(out[m] or 0, (was[m] or 0) - m.Position.Z) end end)
+	local most, walked = 0, 0
+	for m, studs in pairs(moved) do
+		most = math.max(most, studs)
+		if out[m] > 6 then walked += 1 end
+	end
+	ok(most <= P.Studs + 1 and walked >= 12, "never farther than %d studs a round (%.1f), the way they came (%d are farther out than before)", P.Studs, most, walked)
+	ok(d.A == d.Zero and d.Saved < 0.05 and d.Turn == nil and p.Skill > 0.1, "all of it is used up, and that was a good one (%.2f)", p.Skill)
+	local names = {}
+	for _, e in ipairs(got) do names[e[1]] = (names[e[1]] or 0) + 1 end
+	ok((names.Walk or 0) >= 3 and (names.Wind or 0) >= 10, "everybody sees it (%d steps back, %d times where the hand is)", names.Walk or 0, names.Wind or 0)
+	-- nothing saved: nobody walks
+	table.clear(moved)
+	hand(1.5, -75)
+	ok(next(moved) == nil, "no time saved: nobody walks back")
+	-- nobody it never touched walks back
+	local fresh = W.Spawn({ Health = 1e15, Speed = 0.001, At = act.Dial.At + V3(-20, 0, -2) })
+	hand(0.3, 40)
+	hand(1, -75)
+	ok(not moved[fresh], "nor does somebody it never struck")
+	-- a hand gone wild: never more than its DPS is worth, and nobody is held or moved more than the clock does by itself
+	local function lost() local sum = 0 for _, m in ipairs(mobs) do sum += 1e15 - m.Health end return sum + 1e18 - boss.Health + 1e15 - fresh.Health end
+	local before, from = lost(), W.Clock()
+	table.clear(moved)
+	for _ = 1, 400 do
+		n += 1
+		send(W, "ManPilot", W.Player, n, math.random() * 2 * math.pi, 0)
+		W.Step(DT)
+	end
+	local dps, sum = act.Dps * (P.Crowd or 1), 0
+	for _, studs in pairs(moved) do sum = math.max(sum, studs) end
+	ok(lost() - before <= dps * (W.Clock() - from + act.A.Bank + 1), "a hand gone wild gets what its DPS is worth, no more (%.2f)", (lost() - before) / (dps * (W.Clock() - from)))
+	ok(sum <= 36 + 2 * (W.Clock() - from) + 1, "and what their grit allows (%.0f studs in %.0f s)", sum, W.Clock() - from)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Desk == nil, "off it: it goes by itself again")
+	W.Enemy.Move = move
+	clean(W, "clock")
+end
+
 if table.find(WAYS, "HauntedOrgan") then
 	print("the lane is a keyboard")
 	local W = world("HauntedOrgan")

@@ -416,4 +416,20 @@ function PilotMoves.Dive(s, low: boolean, size: number, dt: number, W): number
 	return far + (near - far) * s.Low
 end
 
+-- The long hand of a clock as big as a field: s = { A = where it is, V, To = where your hand wants it, Zero } in degrees, clockwise, round after round. It is
+-- heavy, and never farther behind your hand than W.Ahead: W.Speed degrees a second at most, back W.Back. What lies between Zero and it is time that can be
+-- turned back, one round at most; at Zero it stands still (your hand pulls in vain, W.Strain degrees).
+function PilotMoves.Clock(s, to: number, dt: number, W)
+	s.To = math.clamp(s.A + (to - s.A + 180) % 360 - 180, math.max(s.A - W.Ahead, s.Zero - W.Strain), s.A + W.Ahead)
+	while dt > 1e-6 do
+		local d = math.min(dt, 1 / 60)
+		dt -= d
+		local want = math.clamp((math.max(s.To, s.Zero) - s.A) * W.Sharp, -W.Back, W.Speed)
+		s.V += (want - s.V) * (1 - math.exp(-W.Soft * d))
+		s.A += s.V * d
+		if s.A < s.Zero then s.A, s.V = s.Zero, 0 end
+	end
+	s.Zero = math.max(s.Zero, s.A - 360)
+end
+
 return PilotMoves

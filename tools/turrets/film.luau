@@ -395,7 +395,7 @@ local function shot()
 					table.insert(parts, { k = d.ClassName == "Part" and d.Shape.Name or d.ClassName, cf = comps(d.CFrame), s = { 1, 1, 1 }, c = d.Color:ToHex(), m = d.Material.Name, t = 0, r = d.Reflectance })
 					numbers[d] = #parts - 1
 				end
-				table.insert(list, { numbers[d], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t })
+				table.insert(list, { numbers[d], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t, d.Material.Name })
 			end
 		end
 	end

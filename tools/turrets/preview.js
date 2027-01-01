@@ -187,10 +187,10 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals();
       fx.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     }
-    for (const [n, cf, s, c, t] of fr.parts) { // part number, place, size, colour, transparency
+    for (const [n, cf, s, c, t, mm] of fr.parts) { // part number, place, size, colour, transparency, material
       const m = meshes[n], p = f.parts[n]; m.visible = t < .99;
       m.matrix.copy(M4(cf)).multiply(I.makeScale(s[0], s[1], s[2]));
-      if (c !== p.c || Math.abs(t - p.t) > .01) m.material = material({ ...p, c, t: Math.round(t * 20) / 20 });
+      m.material = material({ ...p, c, m: mm, t: Math.round(t * 20) / 20 });
     }
   };
   if (!f.frames[0].cam) look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));

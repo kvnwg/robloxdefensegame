@@ -576,8 +576,9 @@ Films as above. Before they were built, each was compared with the ways that are
 | Haunted Organ | 0.97 | 1.42 / 1.43 / 1.43 | 2.06 / 2.00 / 2.06 | 2.18 / 2.14 / 2.12 |
 | Tornado Jar | 1.2 | 1.52 / 1.50 / 1.51 | 1.91 / 1.99 / 2.03 | 2.06 / 2.12 / 2.06 |
 | Dragon Egg, the egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
-| Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.52 | 2.01 / 1.90 / 1.94 | 2.13 / 2.05 / 2.04 |
-| Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.51 / 1.51 | 1.83 / 1.96 / 1.97 | 2.00 / 2.10 / 2.08 |
+| Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.50 | 1.99 / 1.93 / 1.94 | 2.13 / 2.03 / 2.06 |
+| Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
+| Rewind Clock | 1.2 | 1.50 / 1.46 / 1.46 | 1.79 / 1.82 / 1.89 | 2.05 / 2.03 / 2.04 |
 
 ## Haunted Organ: the lane is its keyboard
 Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
@@ -632,3 +633,21 @@ or its top was cut off once they stood at the wall. Over ten games its foot is u
 
 Sounds that need a listen (all of them from `Data.Audio`, some at another speed): `OrganNote` and `OrganReed` (keys), `JarCow`, `JarTake`, `JarGust`, `RevealPop`
 (storm), `DragonCrack` fast (a kick) and slow (a fall), `DragonSpit` fast (your button on the egg), `DragonFire` for a whole breath.
+
+## Rewind Clock: time is a slider
+The dial lies over the crowd, and its long hand is yours. Slide right and it mows round, heavy, with a click for every numeral; each numeral it passes
+hops up and shines: time saved. Slide left and time runs back for as long as you slide: the floor turns green, the numerals lie down one after the other, everybody
+the hand struck walks backwards the way they came, and it strikes them again with what was saved up. ONCE MORE! x12. All twelve lit: the cuckoo, TURN IT BACK!.
+Wait too long and the front ones have stepped off the dial at the castle: TOO LATE!, and the hands turn back over nobody. No button.
+- **Not like the others:** it is no crank (that is the Jack-in-the-Box, whose handle only ever goes round one way, quickly): here the way back is the point, and it is
+  worth as much as you wound up before. It is no sweep from side to side either (Tube Man): wiggling to and fro saves nothing and takes nobody back.
+- They walk back in steps of 0.4 s with your hand, a whole round at most 18 studs, paid from Grit: 2,200 to 4,700 studs in a horde, by itself (1.5x as quick, a
+  player just sitting there) 4,500. Bosses never, and nobody the hand didn't strike.
+- What counts: how quickly half a round on goes, and how many of those it struck are still on the dial when you turn back.
+- **Round 1:** the camera stood over the clock, so that the clock hid the numeral VI and the crowd under it, and the dial was a coin in a wide meadow. Numerals that count
+  leaned outwards and showed their brown backs; on the way back they were mint on mint. -> The camera stands beside the clock and comes along with the dial, which fills
+  the picture; numerals lean towards you and stay gold both ways.
+- **Round 2:** the words lay over the clock, rings that run inwards were bigger than a dial that was just opening. -> Words on the right, where the meadow is empty.
+- **Found on the way:** the films never showed a colour that went back to what it was at first (`preview.js`), nor a part that became neon later. Both right now: in older films
+  something may look lit that wasn't.
+- Films with good hands; the others' view with `CAM="40,26,-66" LOOK="-2,3,-28,52"`.

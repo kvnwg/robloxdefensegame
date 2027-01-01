@@ -1148,6 +1148,43 @@ function Brains.HauntedOrgan(W, obj, how, rng)
 	end
 end
 
+-- turns time on, and back: the perfect hand when the round is full, or the first of those it hit are about to step off the dial; the average one whenever it
+-- thinks of it, and not always all the way
+function Brains.RewindClock(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local back, goal, stop, idle = false, 200, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local L, D, P = t.Desk, t.Dial, t.A.Pilot
+		if not L then return { X = -math.rad((t.N or 0) * t.A.Turn + 20), Y = 0 } end
+		local saved = L.A - L.Zero
+		if back then
+			if saved <= (perfect and 0.5 or stop) then
+				back = false
+				goal = perfect and 352 or 130 + 260 * rng:NextNumber()
+				idle = now + (perfect and 0 or 0.35 * rng:NextNumber())
+			end
+		elseif saved >= math.min(goal, 358) then
+			back = true
+		elseif perfect and D and saved > 190 then
+			local on, going = 0, 0
+			for _, m in ipairs(t:Seen()) do
+				if L.Struck[m] then
+					local d = W.V3(m.Position.X - D.At.X, 0, m.Position.Z - D.At.Z)
+					if d.Magnitude > t.A.Dial - 2 then going += 1 else on += 1 end
+				end
+			end
+			back = going > 1 and going > on * 0.3
+		elseif goal > 360 and saved > 355 and not perfect then
+			goal -= 1.5 -- (and there it goes on turning for a while)
+		end
+		if back and stop == 0 and not perfect then stop = 1 + 70 * rng:NextNumber() ^ 2 elseif not back then stop = 0 end
+		if now < idle then return { X = -math.rad(L.A), Y = 0 } end
+		return { X = -math.rad(L.A + (back and -1 or 1) * (perfect and P.Hand.Ahead - 5 or 24)), Y = 0 }
+	end
+end
+
 -- looks where they are thickest, hands over the eyes, and looks again as soon as somebody there turns round (or a little too early, or too late)
 function Brains.GardenGnomes(W, obj, how, rng)
 	local perfect = how == "Perfect"
