@@ -21,6 +21,7 @@ return {
 		},
 		SlowFps = 40, SlowEvery = 2, -- under so many frames a second (most phones) nothing is posed less than every second one; Slow = what it costs then
 		OwnMost = 2,          -- your own turrets never go further than this
+		Acts = 1500,          -- a castle's special room in the middle of its one action counts so much more, an idle one so much less
 		PerStud = 10, PerTier = 60, -- who is more important, of two players' turrets in view: nearer by so many points a stud, rarer by so many a tier
 		Every = 0.25,         -- seconds between two looks at who pays
 		Wait = 3, Calm = 2.5, -- seconds a show keeps what it began with at most; seconds it must fit before anybody gets more again
