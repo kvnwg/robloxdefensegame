@@ -13,7 +13,8 @@
 -- turrets: best = after every wave the best of the bag stand (as EQUIP BEST); first = the best after the free rolls, never replaced.
 -- buys: 1 = spends the 300 Coins on Roll Speed and Coins first (as the model's player). die: starts with that one equipped.
 -- hp, hit: every monster has so many times its health, hits so many times as hard. try: other numbers than the data's, as in
---   try=MonsterPowers.Charge.HitMult:1,WaveTwists.Offset:15
+--   try=MonsterPowers.Charge.HitMult:1,WaveTwists.From:5,GameConfig.Placement.Sight.Alert:true
+-- grass=1: the turrets stand on the grass although there is a castle (in the yard of a ring, where walls are all they see).
 -- log=1: 100 seconds into a wave, who is still there, where, at what, and which turrets have them in reach and in sight.
 -- Always day. One JSON line a wave: Turrets = { id, mutation, trait }, Seconds, Held, Why it was lost, Left = monsters alive then, Hurt =
 --   the player's health lost, Done = damage of the turrets, Lost = turrets destroyed in it, Tough, Broke = parts that broke.
@@ -70,6 +71,7 @@ local function run(seed)
 			local keys = string.split(path, ".")
 			local at = W.req("ReplicatedStorage/Shared/Data/" .. keys[1])
 			for i = 2, #keys - 1 do at = at[keys[i]] end
+			if v == "true" or v == "false" then v = v == "true" end
 			at[keys[#keys]] = tonumber(v) or v
 		end
 	end
@@ -127,7 +129,7 @@ local function run(seed)
 			local t = all[i]
 			if t.Entry then
 				local done = false
-				if #parts > 0 then
+				if #parts > 0 and A.grass ~= 1 then
 					for _, r in ipairs(roofs()) do
 						if W.Castle:Rec(r.Id).Obj then done = W.Put(1, t.Entry.Uid, { HostId = W.Castle:Rec(r.Id).Obj.Id, Mount = { Face = "Top", U = 0, V = 0 } }) end
 						if done then break end

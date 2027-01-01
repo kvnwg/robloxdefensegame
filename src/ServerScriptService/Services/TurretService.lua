@@ -24,6 +24,7 @@ local AugmentService = require(script.Parent.AugmentService)
 local LuckService = require(script.Parent.LuckService) -- upgrade tree Damage branch (solo)
 
 local Remotes = RS:WaitForChild("Remotes")
+local RunState = RS:WaitForChild("RunState")
 local TurretRoles = require(Data:WaitForChild("TurretRoles"))
 local TurretSight = require(RS.Shared:WaitForChild("Util"):WaitForChild("TurretSight"))
 local SPILL = TurretRoles.Balance.Spill or {}
@@ -49,6 +50,11 @@ local manned = {}
 local tally = nil -- the hits and kills of the manned shot being dealt (the gunner's hitmarker)
 local shotWatch = nil -- DEBUG: fn(obj, damagePerShot, isManned, now) after every shot (ManningService log)
 
+-- Do turrets see through every wall right now? Only in a castle, while the wave clock's red alert is on (Sight.Alert).
+local function sightOpen(): boolean
+	return SIGHT.Alert == true and GameConfig.Castle.On == true and RunState:GetAttribute("WaveClockAlert") == true
+end
+
 -- A turret's view (Util.TurretSight.View: the sight boxes around it in angle buckets), built again when a structure
 -- changes (PlacementService:SightVersion) or its range grows past what the view covers. nil: it sees everything (a
 -- lobbing turret). lob: does it fire over walls (nil: as its item; a Copycat as what it copies).
@@ -60,6 +66,10 @@ local function viewOf(obj, t, range, lob)
 	end
 	if lob == nil then lob = obj.Item.Lob end
 	if lob or SIGHT.Enabled == false then return nil end
+	if sightOpen() then
+		t.View = nil
+		return nil
+	end
 	local v = t.View
 	if not v or t.ViewVer ~= ver or range > v.Reach then
 		local reach = range * (SIGHT.Margin or 1.25) + 8
@@ -549,6 +559,7 @@ end
 TurretService.Kit = {
 	Of = function(obj) return turrets[obj] end,          -- its record { Pos (the eye), Range, ... }
 	Manned = function(obj) return manned[obj] end,       -- the gunner's state, or nil
+	Open = sightOpen,                                    -- () -> does every turret see through walls right now?
 	Range = rangeNow, View = viewOf, Visible = visible, InRange = inRange,
 	Bonus = bonusOf,
 	Pick = function(list, how, pos, radius) return pick(list, how, pos, { Splash = radius }) end, -- First, Closest, Strongest, Pack

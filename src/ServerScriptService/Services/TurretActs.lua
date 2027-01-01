@@ -126,7 +126,7 @@ end
 -- The corners of a path `length` studs over the ground (Util.ActPath), bouncing off walls at most `bounces` times, then
 -- ending at the next one. Send them in a show message: the client's ActPath.At gives the same spots.
 function T:Path(from: Vector3, dir: Vector3, length: number, radius: number?, bounces: number?)
-	return ActPath.Make(self._boxes, from, dir, length, {
+	return ActPath.Make(Kit.Open() and {} or self._boxes, from, dir, length, { -- (Open: GameConfig.Placement.Sight.Alert)
 		R = radius or 1, Bounces = bounces or 0, GroundY = function(x, z) return EnemyService:GroundY(x, z) end,
 	})
 end
@@ -479,7 +479,8 @@ end
 -- Where a straight shot from its eye to a point ends (D38): at the first structure in the way, else at the point.
 function T:Stop(point: Vector3): Vector3
 	if self.Item.Lob then return point end
-	local k = TurretSight.FirstHit(self:_view(), point.X, point.Y, point.Z)
+	local view = self:_view()
+	local k = view and TurretSight.FirstHit(view, point.X, point.Y, point.Z)
 	return k and self.Pos:Lerp(point, k) or point
 end
 

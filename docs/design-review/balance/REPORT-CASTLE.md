@@ -4,17 +4,17 @@ Written by `tools/balance/report.py` from `tools/balance/out/tuned_castle.json` 
 
 ## In short
 
-- **Rebirths** at 1.0, 3.6, 7.7, 14.8, 29.7 h (without castles 0.4, 3.1, 7.2, 14.1, 28.4; targets -, -, 7, 14, 28). Skip a rebirth and you hit a wall (0 rebirths: Grasslands 88, 1 rebirth: Desert 89, 2 rebirths: Snow 89, 3 rebirths: Ocean 94).
+- **Rebirths** at 1.0, 3.6, 7.7, 14.8, 29.7 h (without castles 0.4, 3.1, 7.2, 14.1, 28.5; targets -, -, 7, 14, 28). Skip a rebirth and you hit a wall (0 rebirths: Grasslands 88, 1 rebirth: Desert 89, 2 rebirths: Snow 89, 3 rebirths: Ocean 94).
 
 - **A castle buys time, so monsters are tougher early on.** It holds them off until the wave clock runs out, and longer waves bring more rolls. In Grasslands they have 1.8x the health on wave 1, 3.7x on wave 25, 2.4x on wave 50 and 1.0x on wave 99; in the other worlds about the same as without castles, with last bosses about 2.5x as big (there is time to fight them; section 2).
 
-- **A new player's first run** (real dice; one who buys in the breaks, and one who buys only after it). Lost at the wave-10 boss: 0% and 17% who build as the model does, 11% and 51% whose castle is half as good, 7% and 30% without castles in the game. The run ends on average at waves 30 and 18, 22 and 14, and 31 and 16 without castles. One who never builds loses at that boss in 64% and 73% of runs, at wave 13 and 10 on average.
+- **A new player's first run** (real dice; one who buys in the breaks, and one who buys only after it). Lost at the wave-10 boss: 1% and 17% who build as the model does, 12% and 52% whose castle is half as good, 8% and 31% without castles in the game. The run ends on average at waves 30 and 18, 22 and 14, and 31 and 16 without castles. One who never builds loses at that boss in 65% and 74% of runs, at wave 12 and 10 on average.
 
 - **Walls:** `Castle.Tough.Base` 170, `Start` 260: a wall of your best structure takes about 1,200 hits all game if you go on rolling better ones (section 4). Which shape you build hardly matters.
 
 - **Combos are a bonus:** monsters aren't tougher for them (section 5).
 
-- **Played through on the game's own code** (`first_run_real.luau`, a new player who buys nothing): a ring with the turrets by its gate loses 8% of runs by wave 5 and 67% by the wave-10 boss; the same kind of player without castles in the game 30% and 69%. Turrets far from the gate or high on a keep lose more, to the clock (`MODEL.md` section 8).
+- **Played through on the game's own code** (`first_run_real.luau`, a new player who buys nothing): a ring with the turrets by its gate loses none of 24 runs by wave 5 and 83% by the wave-10 boss; a player without castles in the game who runs round their turrets 8% and 55%. A low castle of rooms loses 15 of 16 runs, to the clock (`MODEL.md` section 8).
 
 - **Still a guess until it is played:** the model's player stands where the fewest monsters get at them and repairs nothing during a wave; how fast people learn to build is a guess (`calibration.json`, Castle.Learn).
 
@@ -28,8 +28,8 @@ The reference player plays solo with Auto Roll and AUTO WAVE on, buys the best v
 | Rebirth 2 | clear Grasslands | 3.1 h | - | 3.6 h |
 | Rebirth 3 | clear Desert | 7.2 h | 7 h | 7.7 h |
 | Rebirth 4 | clear Swamp | 14.1 h | 14 h | 14.8 h |
-| Rebirth 5 | clear Sky Realm | 28.4 h | 28 h | 29.7 h |
-| Whole game | clear all 8 worlds | 28.4 h |  | 29.7 h |
+| Rebirth 5 | clear Sky Realm | 28.5 h | 28 h | 29.7 h |
+| Whole game | clear all 8 worlds | 28.5 h |  | 29.7 h |
 
 The first two rebirths have no target (-): they come when the reference player reaches wave 50 and clears Grasslands, whose first 25 waves are set by how hard they are for a new player and whose climb from wave 26 puts the wall of a player with no rebirth at wave 90 (section 2).
 
@@ -39,7 +39,7 @@ The first two rebirths have no target (-): they come when the reference player r
 
 | Player | Played on for | Target wall | Stuck at | Best die by then | Luck |
 | --- | --: | --- | --- | --- | --: |
-| 0 rebirths | 5.3 h | Grasslands 90 | Grasslands 88 | Ruby | 1.87K |
+| 0 rebirths | 5.4 h | Grasslands 90 | Grasslands 88 | Ruby | 1.87K |
 | 1 rebirth | 8.7 h | Desert 90 | Desert 89 | Platinum | 480K |
 | 2 rebirths | 14.4 h | Snow 90 | Snow 89 | Sunfire | 840M |
 | 3 rebirths | 30.8 h | Ocean 90 | Ocean 94 | Quasar | 6.56T |
@@ -54,18 +54,18 @@ A new profile has the Wooden die (x1 Luck) and 300 Coins. The model's player spe
 
 | First run (5 Common turrets) | Commons seen in the 20 free rolls | in the whole run | Commons among the turrets rolled, waves 1-5 | waves 6-20 | Lost at the wave-10 boss | Half are out by | Lost at, on average |
 | --- | --: | --: | --: | --: | --: | --: | --: |
-| Without castles: buys in the breaks | 3.0 | 4.5 | 61% | 8% | 7% | wave 30 | 31 |
-| Without castles: buys after the run | 3.0 | 4.9 | 63% | 62% | 30% | wave 18 | 16 |
-| Builds as the model does: buys in the breaks | 3.0 | 4.8 | 58% | 7% | 0% | wave 30 | 30 |
-| Builds as the model does: buys after the run | 3.1 | 5.0 | 63% | 62% | 17% | wave 18 | 18 |
-| Half as good a castle: buys in the breaks | 3.1 | 4.5 | 58% | 8% | 11% | wave 20 | 22 |
-| Half as good a castle: buys after the run | 3.0 | 5.0 | 62% | 62% | 51% | wave 10 | 14 |
-| Never builds: buys in the breaks | 3.0 | 4.4 | 60% | 17% | 64% | wave 10 | 13 |
-| Never builds: buys after the run | 3.0 | 4.8 | 62% | 63% | 73% | wave 10 | 10 |
+| Without castles: buys in the breaks | 3.0 | 4.6 | 62% | 10% | 8% | wave 30 | 31 |
+| Without castles: buys after the run | 3.0 | 4.9 | 62% | 63% | 31% | wave 18 | 16 |
+| Builds as the model does: buys in the breaks | 3.0 | 4.8 | 58% | 8% | 1% | wave 30 | 30 |
+| Builds as the model does: buys after the run | 3.0 | 5.0 | 63% | 62% | 17% | wave 18 | 18 |
+| Half as good a castle: buys in the breaks | 3.0 | 4.6 | 58% | 9% | 12% | wave 20 | 22 |
+| Half as good a castle: buys after the run | 3.0 | 5.0 | 62% | 62% | 52% | wave 10 | 14 |
+| Never builds: buys in the breaks | 2.9 | 4.4 | 60% | 20% | 65% | wave 10 | 12 |
+| Never builds: buys after the run | 3.0 | 4.8 | 63% | 63% | 74% | wave 10 | 10 |
 
-In the 20 free rolls a player sees Giant Mousetrap (1 in 9) 74%, Giant Toaster (1 in 6) 82%, Spring Glove (1 in 4) 51%, Rock Goat (1 in 3) 47%, Wobbly Tube Man (1 in 2) 45% of the time.
+In the 20 free rolls a player sees Giant Mousetrap (1 in 9) 74%, Giant Toaster (1 in 6) 80%, Spring Glove (1 in 4) 51%, Rock Goat (1 in 3) 50%, Wobbly Tube Man (1 in 2) 48% of the time.
 
-The player who buys in the breaks gets Luck I after wave 3 (2 min, 100% of players get that far), the Stone die after wave 5 (3 min, 100%), the Iron die after wave 10 (6 min, 99%), the Gold die after wave 20 (12 min, 65%), the Emerald die after wave 32 (23 min, 37%).
+The player who buys in the breaks gets Luck I after wave 3 (2 min, 100% of players get that far), the Stone die after wave 5 (3 min, 100%), the Iron die after wave 10 (6 min, 99%), the Gold die after wave 20 (12 min, 65%), the Emerald die after wave 32 (23 min, 36%).
 
 The model's average player, run by run (dice and Luck upgrades only):
 
@@ -78,7 +78,7 @@ The model's average player, run by run (dice and Luck upgrades only):
 | Plays | Free rebirths on the way | Sky Realm cleared after (hours played) |
 | --- | --: | --: |
 | 1 h a day | 3 | 23.1 h |
-| 2 h a day | 1 | 25.2 h |
+| 2 h a day | 1 | 25.1 h |
 | 4 h a day | 1 | 28.9 h |
 
 ## 2. Monster strength per world
@@ -126,11 +126,11 @@ A new turret's DPS is all the damage it does a second, over everything it hits (
 
 ### Monster variety: acts, powers, twists and bosses
 
-Each world's monsters change through the run: four acts (waves 1-25, 26-50, 51-75, 76-100) with their own cast, a different boss every boss wave (two at once on some), a twist on waves 5, 15, ..., 95, and elites from wave 21. From wave 26 a regular monster's health is scaled so a change of cast doesn't make the difficulty jump (`Waves.MixFrom`, `WaveMath.MixScale`): the world's curve above sets the climb. *Powers add* is how much more damage the act's waves take to kill than their plain health, from the monster powers the model counts (`monsters.py`, MODEL.md section 3): copies of splitters, heals, shields, burrowing and elites. *Front shields* is the share of the health behind a front shield (single shots do 45% less to it). *Hits harder* lists the powers that hit structures and players harder, which the model doesn't count yet.
+Each world's monsters change through the run: four acts (waves 1-25, 26-50, 51-75, 76-100) with their own cast, a different boss every boss wave (two at once on some), a twist on waves 15, 25, ..., 95, and elites from wave 21. From wave 26 a regular monster's health is scaled so a change of cast doesn't make the difficulty jump (`Waves.MixFrom`, `WaveMath.MixScale`): the world's curve above sets the climb. *Powers add* is how much more damage the act's waves take to kill than their plain health, from the monster powers the model counts (`monsters.py`, MODEL.md section 3): copies of splitters, heals, shields, burrowing and elites. *Front shields* is the share of the health behind a front shield (single shots do 45% less to it). *Hits harder* lists the powers that hit structures and players harder, which the model doesn't count yet.
 
 | World | Waves | Monsters | Powers add | Front shields | Hits harder (share of monsters) |
 | --- | --- | --- | --: | --: | --- |
-| Grasslands | 1-25 | 5: Goblin Raider, Wild Boar, Bat Swarm, Spitter Slime, Shield Beetle | +1% | 7% | Charge 20%, Ranged 8% |
+| Grasslands | 1-25 | 5: Goblin Raider, Wild Boar, Bat Swarm, Spitter Slime, Shield Beetle | +1% | 7% | Charge 21%, Ranged 8% |
 |  | 26-50 | 9: Goblin Raider, Wild Boar, Bat Swarm, Spitter Slime, Shield Beetle, Grizzly Brute, Goblin Shaman, Goblin Sapper, Giant Rat | +10% | 14% | Charge 15%, Ranged 10%, Explode 6% |
 |  | 51-75 | 10: Goblin Raider, Wild Boar, Shield Beetle, Grizzly Brute, Goblin Shaman, Goblin Sapper, Giant Rat, Timber Wolf, Hornet Swarm, Puffcap | +21% | 15% | Leap 17%, Explode 8%, Charge 6% |
 |  | 76-100 | 8: Grizzly Brute, Giant Rat, Timber Wolf, Hornet Swarm, Puffcap, Rusted Knight, Barrow Archer, Ruin Gargoyle | +22% | 16% | Leap 22%, Ranged 15% |
@@ -138,15 +138,15 @@ Each world's monsters change through the run: four acts (waves 1-25, 26-50, 51-7
 |  | 26-50 | 9: Dune Scuttler, Sand Jackal, Scarab Wasps, Tomb Archer, Tomb Guard, Tomb Behemoth, Sand Wyrm, Sun Priest, Bone Jackal | +12% | 14% | Ranged 11%, Charge 2% |
 |  | 51-75 | 12: Dune Scuttler, Sand Jackal, Scarab Wasps, Tomb Archer, Tomb Guard, Tomb Behemoth, Sand Wyrm, Sun Priest, Bone Jackal, Tomb Mimic, Dust Devil, Quicksand Slime | +32% | 14% | Charge 16%, Ranged 13%, Leap 13% |
 |  | 76-100 | 9: Tomb Archer, Tomb Behemoth, Sand Wyrm, Sun Priest, Bone Jackal, Tomb Mimic, Dust Devil, Quicksand Slime, Jackal Sentinel | +48% | 16% | Charge 21%, Leap 17%, Ranged 3% |
-| Snow | 1-25 | 5: Frost Crawler, Icicle Dasher, Flurry Sprites, Sleet Slinger, Glacier Shell | +1% | 7% | Leap 54%, Ranged 8% |
+| Snow | 1-25 | 5: Frost Crawler, Icicle Dasher, Flurry Sprites, Sleet Slinger, Glacier Shell | +1% | 7% | Leap 55%, Ranged 8% |
 |  | 26-50 | 9: Frost Crawler, Icicle Dasher, Flurry Sprites, Sleet Slinger, Glacier Shell, Rime Ogre, Ice Slime, Snow Yeti, Frost Imp | +14% | 12% | Leap 25%, Ranged 10%, Charge 6%, Explode 3% |
 |  | 51-75 | 12: Frost Crawler, Icicle Dasher, Flurry Sprites, Sleet Slinger, Glacier Shell, Rime Ogre, Ice Slime, Snow Yeti, Frost Imp, Rime Wraith, Frost Eye, Frozen Draugr | +36% | 15% | Ranged 13%, Charge 10%, Explode 10%, Leap 5% |
 |  | 76-100 | 8: Rime Ogre, Ice Slime, Snow Yeti, Frost Imp, Rime Wraith, Frost Eye, Frozen Draugr, Snow Spirit | +61% | 31% | Ranged 22%, Explode 15%, Charge 10% |
-| Swamp | 1-25 | 5: Bog Lurker, Mire Leech, Marsh Midges, Spore Sprayer, Bog Beetle | +4% | 7% | Ranged 9% |
+| Swamp | 1-25 | 5: Bog Lurker, Mire Leech, Marsh Midges, Spore Sprayer, Bog Beetle | +4% | 7% | Ranged 8% |
 |  | 26-50 | 9: Bog Lurker, Mire Leech, Marsh Midges, Spore Sprayer, Bog Beetle, Mud Hulk, Bog Rat, Bloater, Bog Hag | +32% | 12% | Ranged 10%, Explode 6% |
 |  | 51-75 | 12: Bog Lurker, Mire Leech, Marsh Midges, Spore Sprayer, Bog Beetle, Mud Hulk, Bog Rat, Bloater, Bog Hag, Fen Spider, Marsh Wraith, Toxic Slime | +57% | 12% | Leap 16%, Explode 8%, Ranged 4% |
 |  | 76-100 | 9: Mud Hulk, Bog Rat, Bloater, Bog Hag, Fen Spider, Marsh Wraith, Toxic Slime, Mud Crab, Bog Fishman | +70% | 14% | Leap 24%, Ranged 16%, Explode 12% |
-| Volcano | 1-25 | 5: Cinder Imp, Magma Hound, Ember Wisps, Ember Hurler, Fire Ant Soldier | +10% | 6% | Charge 20%, Ranged 8% |
+| Volcano | 1-25 | 5: Cinder Imp, Magma Hound, Ember Wisps, Ember Hurler, Fire Ant Soldier | +10% | 6% | Charge 21%, Ranged 8% |
 |  | 26-50 | 9: Cinder Imp, Magma Hound, Ember Wisps, Ember Hurler, Fire Ant Soldier, Basalt Juggernaut, Lava Wyrm, Ash Acolyte, Cinder Bomb | +21% | 13% | Charge 16%, Ranged 10%, Explode 5% |
 |  | 51-75 | 12: Cinder Imp, Magma Hound, Ember Wisps, Ember Hurler, Fire Ant Soldier, Basalt Juggernaut, Lava Wyrm, Ash Acolyte, Cinder Bomb, Ember Jelly, Obsidian Gargoyle, Ash Cloud | +40% | 15% | Leap 14%, Ranged 11%, Explode 10%, Charge 6% |
 |  | 76-100 | 9: Fire Ant Soldier, Basalt Juggernaut, Lava Wyrm, Ash Acolyte, Cinder Bomb, Ember Jelly, Obsidian Gargoyle, Ash Cloud, Hellfire Knight | +37% | 27% | Leap 23%, Explode 14%, Ranged 14% |
@@ -155,11 +155,11 @@ Each world's monsters change through the run: four acts (waves 1-25, 26-50, 51-7
 
 | World | Twist waves: count, kill effort vs a normal wave |
 | --- | --- |
-| Grasslands | 5 Stampede x1.4: 1.00 · 15 Swarm x2.8: 1.00 · 25 Siege x0.7: 1.00 · 35 Brutes x0.4: 0.96 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x1.6: 0.96 · 65 Swarm x3.0: 0.95 · 75 Siege x1.0: 1.00 · 85 Brutes x0.5: 1.00 · 95 Elite Wave x0.7: 1.05 |
-| Desert | 5 Stampede x1.4: 1.00 · 15 Swarm x1.8: 1.00 · 25 Siege x0.7: 1.00 · 35 Brutes x0.4: 0.93 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x1.6: 0.94 · 65 Siege x0.8: 0.78 · 75 Siege x0.9: 0.81 · 85 Brutes x0.5: 0.78 · 95 Elite Wave x0.7: 1.05 |
-| Snow | 5 Stampede x1.0: 1.00 · 15 Swarm x1.8: 1.00 · 25 Siege x0.7: 1.00 · 35 Brutes x0.4: 1.00 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x1.6: 0.91 · 65 Swarm x3.0: 0.85 · 75 Siege x1.1: 0.85 · 85 Brutes x0.5: 0.74 · 95 Elite Wave x0.7: 1.05 |
-| Swamp | 5 Stampede x1.4: 1.18 · 15 Swarm x2.9: 0.96 · 25 Siege x0.7: 0.98 · 35 Brutes x0.3: 0.99 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x2.0: 1.01 · 65 Swarm x3.0: 0.84 · 75 Siege x0.9: 0.84 · 85 Brutes x0.4: 0.80 · 95 Elite Wave x0.7: 1.05 |
-| Volcano | 5 Stampede x1.4: 1.00 · 15 Swarm x3.0: 1.00 · 25 Siege x0.5: 1.00 · 35 Brutes x0.4: 0.93 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x2.2: 0.85 · 65 Swarm x3.0: 0.81 · 75 Siege x1.0: 0.77 · 85 Brutes x0.6: 0.79 · 95 Elite Wave x0.7: 1.05 |
+| Grasslands | 15 Swarm x2.8: 1.00 · 25 Siege x0.7: 1.00 · 35 Brutes x0.4: 0.96 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x1.6: 0.96 · 65 Swarm x3.0: 0.95 · 75 Siege x1.0: 1.00 · 85 Brutes x0.5: 1.00 · 95 Elite Wave x0.7: 1.05 |
+| Desert | 15 Swarm x1.8: 1.00 · 25 Siege x0.7: 1.00 · 35 Brutes x0.4: 0.93 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x1.6: 0.94 · 65 Siege x0.8: 0.78 · 75 Siege x0.9: 0.81 · 85 Brutes x0.5: 0.78 · 95 Elite Wave x0.7: 1.05 |
+| Snow | 15 Swarm x1.8: 1.00 · 25 Siege x0.7: 1.00 · 35 Brutes x0.4: 1.00 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x1.6: 0.91 · 65 Swarm x3.0: 0.85 · 75 Siege x1.1: 0.85 · 85 Brutes x0.5: 0.74 · 95 Elite Wave x0.7: 1.05 |
+| Swamp | 15 Swarm x2.9: 0.96 · 25 Siege x0.7: 0.98 · 35 Brutes x0.3: 0.99 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x2.0: 1.01 · 65 Swarm x3.0: 0.84 · 75 Siege x0.9: 0.84 · 85 Brutes x0.4: 0.80 · 95 Elite Wave x0.7: 1.05 |
+| Volcano | 15 Swarm x3.0: 1.00 · 25 Siege x0.5: 1.00 · 35 Brutes x0.4: 0.93 · 45 Elite Wave x0.7: 1.06 · 55 Stampede x2.2: 0.85 · 65 Swarm x3.0: 0.81 · 75 Siege x1.0: 0.77 · 85 Brutes x0.6: 0.79 · 95 Elite Wave x0.7: 1.05 |
 
 **Bosses**, one per boss wave (two at 60% health each where a pair is listed):
 
@@ -213,7 +213,7 @@ Monsters go round it and in, or have to break through a part, and it is whole ag
 | --- | --: | --: | --: | --: | --: |
 | Castle as the model builds it | 20% | 45% | 39% | wave 50 | 1.0, 3.6, 7.7, 14.8, 29.7 |
 | A whole castle from wave 1 | 13% | 43% | 40% | wave 50 | 1.0, 3.6, 7.7, 14.7, 29.7 |
-| Half as good a castle | 27% | 51% | 45% | wave 50 | 1.2, 4.3, 8.5, 15.8, then none until 56 |
+| Half as good a castle | 27% | 51% | 43% | wave 50 | 1.2, 4.3, 8.5, 15.8, then none until 56 |
 | Never builds | 44% | 61% | 51% | wave 30 | 1.5, 4.8, 9.7, 19.2, then none until 56 |
 
 **Shape is taste.** The same waves, parts and toughness, four ways to build; 1 = the middle of the four, 1.10 = holds with a tenth less damage (one run each, so one wave says little by itself, about 0.1 is luck; waves 1, 5, 10, 15 and 19 with the walls a new player has by then, the others with 900 hits):
@@ -246,12 +246,12 @@ Two things do count, and both can be seen and guessed. Something to get into (a 
 | 0.0 h, 0 rebirths | Grasslands 21 | 10.3K | 1,068 | 665 | - |
 | 1.0 h, 1 rebirth | Grasslands 21 | 11K | 1,143 | 760 | - |
 | 4.6 h, 2 rebirths | Grasslands 90 | 4.3M | 2,475 | 875 | 52 |
-| 4.9 h, 2 rebirths | Desert 57 | 6.76M | 1,320 | 933 | - |
+| 4.8 h, 2 rebirths | Desert 57 | 6.76M | 1,320 | 933 | - |
 | 7.7 h, 3 rebirths | Grasslands 25 | 12.8K | 654 | 468 | - |
 | 8.1 h, 3 rebirths | Desert 37 | 3.04M | 1,598 | 742 | - |
-| 8.8 h, 3 rebirths | Snow 1 | 1.74M | 178 | 10 | - |
+| 8.7 h, 3 rebirths | Snow 1 | 1.74M | 178 | 10 | - |
 | 14.4 h, 3 rebirths | Swamp cleared | 13.8B | 3,245 | 1,708 | 36 |
-| 14.8 h, 4 rebirths | Grasslands 29 | 16.7K | 1,224 | 837 | - |
+| 14.8 h, 4 rebirths | Grasslands 29 | 16.7K | 1,224 | 812 | - |
 | 15.5 h, 4 rebirths | Snow 25 | 15.4M | 262 | 161 | - |
 | 16.3 h, 4 rebirths | Swamp 37 | 261M | 1,382 | 876 | - |
 | 16.3 h, 4 rebirths | Volcano 21 | 228M | 827 | 526 | - |
@@ -266,11 +266,11 @@ A turret one thing works for (another turret's coat, a special room) does up to 
 | Turrets | Waves | By chance | Planned | Planned, best wave | Have one working by chance | Could have one |
 | --- | --: | --: | --: | --: | --: | --: |
 | 4 | 2 | x1.11 | x1.36 | x1.37 | 92% | 100% |
-| 5 | 1 | x1.01 | x1.34 | x1.34 | 57% | 100% |
-| 6 | 10 | x1.03 | x1.27 | x1.37 | 67% | 100% |
+| 5 | 1 | x1.01 | x1.34 | x1.34 | 58% | 100% |
+| 6 | 10 | x1.03 | x1.27 | x1.37 | 68% | 100% |
 | 7 | 17 | x1.02 | x1.26 | x1.34 | 63% | 100% |
 | 8 | 19 | x1.03 | x1.27 | x1.33 | 58% | 100% |
-| 9 | 27 | x1.05 | x1.28 | x1.36 | 76% | 100% |
+| 9 | 27 | x1.05 | x1.28 | x1.37 | 76% | 100% |
 | 10 | 24 | x1.05 | x1.29 | x1.36 | 76% | 100% |
 
 By chance it is x1.04: too little to fit monsters to, so they aren't, and nobody is punished for not using combos. Planning is a real reward, and less than a rebirth is worth. Somebody whose every team is planned that well, who never rebirths, gets stuck here (100 would mean they can skip it):
@@ -296,6 +296,6 @@ In co-op your own dice, upgrades, rebirths and passes don't count: everyone play
 | Volcano | 400T | 169T | 142T | 400T | 163M | 7.09T |
 | Ocean Islands | 6Qa | 2.14Qa | 1.76Qa | 6Qa | 110T | 110T |
 | Haunted Forest | 3Qi | 398Qa | 308Qa | 3Qi | 110T | 38.1Qa |
-| Sky Realm | 75Qi | 46.4Qi | 39.1Qi | 75Qi | 38.1Qa | 788Qa |
+| Sky Realm | 75Qi | 46.4Qi | 39.2Qi | 75Qi | 38.1Qa | 788Qa |
 
 **Decided 2026-12-16:** the rebirth steps (wave 50, clear Grasslands, Desert, Swamp, Sky Realm) count your solo records only (profile `Stats.HighestSoloWave` and `HighestSoloClearedWorld`), so a party with these presets can't carry a new player through all 8 worlds and 5 rebirths in a row, skipping every wall. A co-op clear still unlocks the next world for every member.

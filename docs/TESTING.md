@@ -1282,8 +1282,7 @@ Heal and Ward bring 4 monsters of the act with them). To count the monsters on t
    (RunState `Twist`) and is gone when the wave ends; only chargers, leapers and fast runners of the act come, more of
    them. The same for Swarm (only packs, up to 3x as many), Siege (bombers and ranged monsters, a few tanks), Brutes
    (tanks and shielded ones, bigger, fewer) and Elites ("ELITE WAVE": the usual mix, about 15% elites). Without the tool,
-   waves 5, 15, ... 95 bring them in turn (Grasslands 5 Stampede, 15 Swarm, 25 Siege, 35 Brutes, 45 Elites, then again
-   from 55). The play log row of a twist wave names it (column `twist`).
+   waves 15, 25, ... 95 bring them in turn (Grasslands 15 Swarm, 25 Siege, 35 Brutes, 45 Elites, 55 Stampede, then again from 65); wave 5 has none. The play log row of a twist wave names it (column `twist`).
 6. **Elites** ("Elite: Swift" ... "Elite: Explosive"): 1.3x as big, 4x the health, a ring of light under it in its
    colour (Swift yellow, Armored blue, Regenerating green, Explosive orange), a soft glow, and a badge with its icon on
    its health bar, which always shows (gold edge). Swift runs 1.5x as fast; Armored carries a shield bubble (60% of its
@@ -1663,7 +1662,7 @@ Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test onl
 ### The castle's balance (2027-01-01, D20, D39; brief Part 62)
 With `Castle.On = true` in the test only (before the game starts: `Data.Worlds` reads it as it loads).
 1. A new profile, a ring of walls and a gate with the turrets by the gate, waves 1 to 10, without buying anything; then the same with a low castle of rooms. Write down the wave each run ended at and why.
-2. **Every wave that ends with monsters nobody can hit:** where they stood (foot of a wall, inside a room), how many, how long. This is the number we need before the castle goes on.
+2. **Every wave lost to the clock:** how many monsters were left, whether a turret saw them, how many turrets still stood. Waves 9 and 10 are the ones that look too hard with a castle.
 3. When does the first part fall after the first hit (meant: 25 to 45 s)? Does it feel right, too soft, too hard?
 4. Switch off again: Output and ADMIN show today's numbers (Grasslands wave 1 health, Amethyst's price).
 

@@ -250,13 +250,13 @@ function WaveMath.TwistFits(world, wave: number, twist): boolean
 	return (mix(world, wave, twist)) ~= nil
 end
 
--- The twist of a wave (a Data.WaveTwists entry), or nil. Waves Offset, Offset + Every, ... (5, 15, ..., 95), never a
--- boss wave, take the next twist of the world's Twists list (else WaveTwists.Order) in turn; one that can't come at
+-- The twist of a wave (a Data.WaveTwists entry), or nil. Waves Offset, Offset + Every, ... (5, 15, ..., 95), none before
+-- From (15) and never a boss wave, take the next twist of the world's Twists list (else WaveTwists.Order) in turn; one that can't come at
 -- that wave (TwistFits) passes to the next in the list.
 function WaveMath.TwistFor(world, wave: number)
 	local T = WaveTwists
 	local off, every = T.Offset or 5, T.Every or 10
-	if wave < off or (wave - off) % every ~= 0 or WaveMath.IsBossWave(world, wave) then return nil end
+	if wave < (T.From or off) or wave < off or (wave - off) % every ~= 0 or WaveMath.IsBossWave(world, wave) then return nil end
 	local order = world.Twists or T.Order
 	if type(order) ~= "table" or #order == 0 then return nil end
 	local k = (wave - off) // every

@@ -484,6 +484,11 @@ return {
 			-- top under its eye), like the gunner's see-through (Data.Manning SeeThrough). Off: only the structure it stands on
 			-- and what holds that one up, as the user asked.
 			Joined = false, JoinStuds = 1,
+			-- true: in a castle (Castle.On, never without) turrets see and hit through every wall while the wave clock's red
+			-- alert is on (the last 30 seconds: what glows red through the walls for the player, D36), with what they roll along
+			-- the ground too. The range ring doesn't change. Off: it saves hardly any run (docs/design-review/balance/MODEL.md
+			-- section 8: the monsters left at the end stand in plain sight, the turrets are too weak for them).
+			Alert = false,
 			EyeUp = 1,         -- the eye: this far above the turret's hitbox centre (where its range has always been measured from)
 			Head = 0.8,        -- a monster's head: this share of its root height above its centre...
 			FlyerHead = 0.8,   -- ...flyers: this share of their radius above their centre

@@ -17,7 +17,7 @@ Asks (`docs/FIXES.md`, 2026-12-18):
    - Each act brings 2 or 3 new monsters. By wave 80 none of the first act's monsters are left.
 2. **Every monster fights in its own way.** Thirteen powers do what they say, and each one shows on screen (see Powers). The old labels are replaced.
 3. **A different boss every boss wave.** Ten boss waves per world bring eight bosses, one wave with two bosses at once, and the world's final boss. Each boss has two or three moves.
-4. **Wave twists.** Waves 5, 15, 25 and so on to 95 get a twist from a rotating list: a stampede, a swarm, brutes, a siege or an elite wave. The twist is shown in the WAVE banner and on the wave card. A twist changes what comes, not how much: a twist wave carries about the same total health as a normal wave.
+4. **Wave twists.** Waves 15, 25 and so on to 95 (wave 5 too until 2027-01-01) get a twist from a rotating list: a stampede, a swarm, brutes, a siege or an elite wave. The twist is shown in the WAVE banner and on the wave card. A twist changes what comes, not how much: a twist wave carries about the same total health as a normal wave.
 5. **Elites.** From wave 21 on, a few monsters (1% rising to 3% at wave 100, 15% in an elite wave) are elites:
    - bigger and tougher, and they pay more;
    - each has one power you can see (Swift, Armored, Regenerating or Explosive) in its own colour.
@@ -78,7 +78,8 @@ Retired names: `Thorns` (removed), `SummonMinions` (now `Summon`).
 
 ## Wave twists (`Data.WaveTwists`)
 
-- **When:** waves 5, 15, 25 and so on to 95, never on a boss wave. The world's `Twists` order rotates through them (default: Stampede, Swarm, Siege, Brutes, Elites).
+- **When:** waves 15, 25 and so on to 95, never on a boss wave. The world's `Twists` order rotates through them (default: Stampede, Swarm, Siege, Brutes, Elites, as if wave 5 had the first one, so each later wave keeps its twist).
+- **Not wave 5** (`From = 15`, 2027-01-01): in a new player's first run its STAMPEDE broke the Common turrets before they could stop it (`docs/design-review/balance/MODEL.md`, section 8).
 - **No twist fits:** if no monster of the twist's kind is in the current act, the next twist in the list is taken.
 - **Not harder:** a twist wave carries `HpMult` (1.0) of a normal wave's monster health. Its count is the normal count x the normal mix's average health / the twist mix's (`WaveMath.TwistCountMult`, kept within 0.3 to 3x); what that limit cuts off goes into each monster's health (`TwistHealthMult`). Its monsters spawn that many times as fast, so the wave spawns in the same time.
 
