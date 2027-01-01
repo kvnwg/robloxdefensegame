@@ -201,7 +201,7 @@ return function(W, id, o)
 			if (names and names[k] or string.sub(k, 1, 4) == "Act_" or string.sub(k, 1, 4) == "Copy") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
 		end
 	end
-	local ROOM = { Serves = true, Cook = true, Spit = true, Wets = true, Beat = true, Blow = true, Strike = true, Look = true, LookAt = true }
+	local ROOM = { Serves = true, Cook = true, Spit = true, Wets = true, Beat = true, Blow = true, Strike = true, Gaze = true, GazeAt = true }
 	local TURRET = { Rooms = C ~= nil or nil, Charged = C ~= nil or nil, ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, ManSeat = true }
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
 		TinyUntil = true, TinyTo = true, Coat = o.Combos or C ~= nil, Health = o.Combos or C ~= nil }
