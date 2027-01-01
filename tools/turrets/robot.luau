@@ -1283,6 +1283,403 @@ function Brains.LandWhale(W, obj, how, rng)
 	end
 end
 
+-- the bandit in the crowd: a perfect one sees it at once, an average one looks for a while; meanwhile both shoot into the thick of it
+function Brains.WantedPoster(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local look, x, z, mask, seeAt, nextAt, upAt = 0, nil, nil, nil, 0, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local b = t.Mask
+		if b and b ~= mask then
+			mask = b
+			seeAt = now + (perfect and 0.5 or 1.2 + 2.2 * rng:NextNumber())
+		end
+		if b and now >= seeAt then
+			local p = b.M.Position
+			if not x or math.abs(x - p.X) + math.abs(z - p.Z) > 2 then
+				x, z = p.X, p.Z -- (the hand is there, the finger a moment later)
+				nextAt = math.max(nextAt, now + (perfect and 0.05 or 0.15))
+			else
+				x, z = p.X, p.Z
+			end
+		elseif now >= look then
+			look = now + (perfect and 0.2 or 0.5)
+			local bx, bz = thick(t:Seen(), 8)
+			if bx then x, z = bx + (perfect and 0 or 4 * (rng:NextNumber() - 0.5)), bz + (perfect and 0 or 4 * (rng:NextNumber() - 0.5)) end
+		end
+		if not x then return nil end
+		if now >= nextAt and #t:Seen() > 0 then
+			nextAt, upAt = now + (perfect and 0.22 or 0.35 + 0.3 * rng:NextNumber()), now + 0.08
+		end
+		return { X = x - t.Foot.X, Y = z - t.Foot.Z, Down = now < upAt }
+	end
+end
+
+-- rubs the lamp and takes the wish that gets the most; an average hand is slower and picks what comes to mind now and then
+function Brains.GenieLamp(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local side, turnAt, choice, tapAt, upAt = 1, 0, nil, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if not t.OutAt then
+			choice = nil
+			if now >= turnAt then side, turnAt = -side, now + (perfect and 0.13 or 0.17 + 0.14 * rng:NextNumber()) end
+			return { X = side * 0.7, Y = 0, Down = false }
+		end
+		if not choice then
+			local best = -1
+			for i, w in ipairs(P.Wishes) do
+				if i ~= t.Slept then
+					local points = {}
+					for _, m in ipairs(t:Seen(w.Reach)) do table.insert(points, m.Position) end
+					local _, n = M.Spots(points, w.Radius, w.Count)
+					if not perfect and rng:NextNumber() < 0.35 then n = rng:NextNumber() * 6 end
+					if n > best then best, choice = n, i end
+				end
+			end
+			tapAt = now + (perfect and 0.2 or 0.45 + 0.6 * rng:NextNumber())
+		end
+		if now >= tapAt then upAt, tapAt = now + 0.08, now + 0.6 end
+		return { X = (choice - 2) * 0.8, Y = 0, Down = now < upAt }
+	end
+end
+
+-- floods the thick of them, slides to where the next hop gets the most and hops as soon as it can; an average hand is slower and wide of it
+-- Ghost Train: drives round the thickest of them until the track closes, then on to the next. (It has the train, as the pilot's client does.)
+function Brains.GraveDigger(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, press, downTill, to, last, many = 0, 0, 0, nil, 0, 1
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, W0 = t.A.Pilot, t.Walk
+		if not W0 then return { X = t.Front.X * (22 + now * 2 % 2), Y = t.Front.Z * 22, Down = false } end
+		local at, down = W0.At, now < downTill
+		local function near(p, r)
+			local n = 0
+			for _, m in ipairs(t:Seen()) do if (m.Position.X - p.X) ^ 2 + (m.Position.Z - p.Z) ^ 2 <= (r + m.Radius) ^ 2 then n += 1 end end
+			return n
+		end
+		local function off(p) return math.sqrt((p.X - at.X) ^ 2 + (p.Z - at.Z) ^ 2) end
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.7)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			local best, worth = nil, -1
+			for _, s in ipairs((V.Spots(points, P.Radius, perfect and 3 or 1))) do
+				local w = s.N / (1.2 + off(s) / P.Speed)
+				if w > worth then best, worth = s, w end
+			end
+			for _, s in ipairs(t.Stones) do
+				if now > s.Ripe - 0.5 then
+					local w = (near(s.At, P.Radius) + P.Worth * (perfect and 1 or 0.7)) / (1.2 + off(s.At) / P.Speed)
+					if w > worth then best, worth = { X = s.At.X, Z = s.At.Z, N = near(s.At, P.Radius) + P.Worth }, w end
+				end
+			end
+			if best then
+				to, many = W.V3(best.X, 0, best.Z), best.N
+				if not perfect then to += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 13 end
+			end
+		end
+		if to and not down and now >= press then
+			local n, grave = near(at, P.Radius), false
+			for _, s in ipairs(t.Stones) do grave = grave or now >= s.Ripe and off(s.At) <= P.DigIn - 1 end
+			-- (perfect hands wait for the good blow; others hit whoever is there)
+			local good = n + (grave and P.Worth or 0) >= many * (perfect and 0.9 or 0.6)
+			if good or n > 0 and now - last > (perfect and 2 or 0.9) then
+				downTill, last = now + 0.08, now
+				press = now + (perfect and P.Next or P.Next + 0.2 + 0.5 * rng:NextNumber())
+				down = true
+			end
+		end
+		return { X = (to and to.X or at.X) - t.Foot.X, Y = (to and to.Z or at.Z) - t.Foot.Z, Down = down }
+	end
+end
+
+function Brains.TwoDoors(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, at, there, hand, laps, to, down = 0, nil, 0, nil, 0, nil, false
+	local function out(t, v) return { X = v.X - t.Foot.X, Y = v.Z - t.Foot.Z, Down = down } end
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, P, G = t.A, t.A.Pilot, t.Trap
+		down = false
+		if G then
+			if G.Lap < laps or G.Lap == 0 then return out(t, G.At) end
+			if not to then -- away with them: over the others
+				local points = {}
+				for _, m in ipairs(t:Seen()) do
+					local far = (m.Position - G.At).Magnitude
+					if far > P.Over + 3 and far < P.Pull then table.insert(points, m.Position) end
+				end
+				local best = V.Spots(points, A.Splash, 1)[1]
+				to = best and W.V3(best.X, 0, best.Z) or G.At
+				if not perfect then to += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 12 end
+				hand = to
+			end
+			return out(t, to)
+		end
+		to = nil
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.6)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do if now >= (m.NextTake or 0) then table.insert(points, m.Position) end end
+			local best = V.Spots(points, P.Wide, 1)[1]
+			at = best and W.V3(best.X, 0, best.Z) or nil
+			if at and not perfect then at += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 6 end
+			if at then
+				there = now + (at - (hand or t.Foot + t.Front * 30)).Magnitude / (perfect and 110 or 70)
+				hand = at
+			end
+		end
+		if not at then return nil end
+		if now >= there and now >= (t.Ready or 0) - 0.02 then
+			down = true
+			laps = perfect and P.Good or 1 + math.floor(rng:NextNumber() * P.Good)
+		end
+		return out(t, at)
+	end
+end
+
+function Brains.SnowGlobe(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, at, from, till, way, there, hand = 0, nil, nil, 0, nil, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local A, P = t.A, t.A.Pilot
+		if from then
+			-- to and fro
+			local s = now - from
+			if now >= till then from, look = nil, now + (perfect and 0.05 or 0.2 + 0.4 * rng:NextNumber()) end
+			local x = (perfect and 5 or 4.4) * math.sin(math.max(s - 0.05, 0) * (perfect and 21 or 12))
+			return { X = at.X - t.Foot.X + way.X * x, Y = at.Z - t.Foot.Z + way.Z * x, Down = from ~= nil }
+		end
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.6)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			local best = V.Spots(points, A.Radius, 1)[1]
+			at = best and W.V3(best.X, 0, best.Z) or nil
+			if at and not perfect then at += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 14 end
+			if at then -- (the hand has to get there first)
+				there = now + (at - (hand or t.Foot + t.Front * 30)).Magnitude / (perfect and 220 or 110)
+				hand = at
+			end
+		end
+		if not at then return nil end
+		if now >= there and now >= (t.Ready or 0) - 0.02 and not t.Hand then
+			local a = rng:NextNumber() * 2 * math.pi
+			way = W.V3(math.cos(a), 0, math.sin(a))
+			from, till = now, now + (perfect and 1.1 or 0.8 + 0.8 * rng:NextNumber())
+			return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = true }
+		end
+		return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = false }
+	end
+end
+
+function Brains.CastleGiant(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, best, most, press, side, up, since = 0, nil, 0, 0, 1, { 0, 0 }, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, G = t.A.Pilot, t.Arms
+		if not G then return { X = t.Front.X * (26 + now * 2 % 2), Y = t.Front.Z * 26, Left = false, Right = false } end
+		local glow = G.Row >= P.Charge
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.7)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			local worth = -1
+			best, most = nil, 0
+			for _, s in ipairs((V.Spots(points, glow and t.A.ClapRadius or P.Radius, perfect and 3 or 1))) do
+				local w = s.N / (1 + math.sqrt((s.X - G.X) ^ 2 + (s.Z - G.Z) ^ 2) / P.Speed)
+				if w > worth then best, most, worth = s, s.N, w end
+			end
+			if best and not perfect then best = { X = best.X + (rng:NextNumber() - 0.5) * 10, Z = best.Z + (rng:NextNumber() - 0.5) * 10 } end
+		end
+		-- the middle of them; a good one sways, so that the fist whose turn it is comes down there
+		local to = best and W.V3(best.X, 0, best.Z)
+		if to and perfect and not glow then to = V.Beside(t.Foot, { X = best.X, Z = best.Z }, side == 1 and P.Out * 0.7 or -P.Out * 0.7) end
+		local function near(p, r)
+			local n = 0
+			for _, m in ipairs(t:Seen()) do if (m.Position.X - p.X) ^ 2 + (m.Position.Z - p.Z) ^ 2 <= r * r then n += 1 end end
+			return n
+		end
+		if to and now >= press then
+			if since == 0 then since = now end
+			local late = now - since > (perfect and 0.35 or 0.2)
+			if glow then
+				if now >= math.max(G.Ready[1], G.Ready[2]) and near(G, t.A.ClapRadius) >= (late and 1 or 0.85 * most) then
+					up[1], up[2], since = now + 0.08, now + 0.08, 0
+					press = now + P.ClapNext
+				end
+			else
+				local here = near(V.Beside(t.Foot, G, side == 1 and -P.Out or P.Out), P.Radius)
+				if here >= (late and 1 or 0.8 * most) then
+					if not perfect and rng:NextNumber() < 0.2 then side = 3 - side end -- (the wrong hand now and then)
+					up[side], since = now + 0.08, 0
+					side = 3 - side
+					press = now + (perfect and P.Next / 2 + 0.02 or 0.3 + 0.3 * rng:NextNumber())
+				end
+			end
+		end
+		return { X = (to and to.X or G.X) - t.Foot.X, Y = (to and to.Z or G.Z) - t.Foot.Z, Left = now < up[1], Right = now < up[2] }
+	end
+end
+
+function Brains.GhostTrain(W, obj, how, rng)
+	local V, M = W.req("ReplicatedStorage/Shared/Util/PilotMoves"), W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local S, last, mid, r, side, swept, before, lookAt, off = nil, nil, nil, 9, 1, 0, nil, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if not t.Snake then
+			S = nil
+			return { X = 1 + (now * 3) % 2, Y = 1 } -- (a hand on the mouse)
+		end
+		if not S then S, last, mid = V.Rails(t.Snake.At, t.Snake.Yaw, P), now, nil end
+		local real = W.Nose -- (cockpit.luau: a real client drives it)
+		if real then
+			S.At, S.Yaw = W.V3(real.At.X, real.At.Y, real.At.Z), real.Yaw
+			S.Closed = S.Real ~= nil and real.Mark > S.Real
+			S.Real = real.Mark
+		end
+		local dt = math.clamp(now - last, 0, 0.1)
+		last = now
+		if not mid and now >= lookAt then
+			lookAt = now + 0.1
+			local points = {}
+			for _, m in ipairs(t:Seen(t.Range - 14)) do if now >= (t.Snake.Dizzy[m] or 0) - 1 then table.insert(points, m.Position) end end
+			local best = V.Spots(points, 9, 1)[1]
+			if best then
+				-- they walk on until the track is closed
+				local on = W.V3(t.Foot.X - best.X, 0, t.Foot.Z - best.Z)
+				mid = W.V3(best.X, 0, best.Z) + (on.Magnitude > 6 and on.Unit * (perfect and 4 or 2) or on * 0)
+				if not perfect then mid += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 9 end
+				r, swept, before = perfect and 9 or 8 + 4 * rng:NextNumber(), 0, nil
+				local to = mid - S.At
+				local dir = M.Dir(S.Yaw)
+				side = -dir.Z * to.X + dir.X * to.Z > 0 and 1 or -1 -- (the middle on its right: clockwise)
+			end
+		end
+		local want, fast = S.Yaw, false
+		if mid then
+			local rel = W.V3(S.At.X - mid.X, 0, S.At.Z - mid.Z)
+			local far = math.max(rel.Magnitude, 0.1)
+			local out = rel / far
+			local round = W.V3(-out.Z, 0, out.X) * side
+			if far > r * 1.5 then
+				fast = perfect
+				want = M.Yaw(-out + round * math.min(r / far, 0.9) * 1.1)
+			else
+				local a = math.atan2(out.Z, out.X)
+				if before then swept += M.Wrap(a - before) * side end
+				before = a
+				want = M.Yaw(round + out * math.clamp((r - far) / 5, -0.8, 0.8) + out * (swept > 5.4 and 0.9 or 0))
+				if swept > 7.6 or S.Closed then mid = nil end
+			end
+			if not perfect and now >= off then off = now + 0.3 end
+			if not perfect then want += 0.35 * math.sin(now * 5.3) end
+		end
+		if real then return { X = 1, Y = 1, Go = want, Down = fast } end
+		local x, z = V.Drive(S, want, fast and P.Fast or P.Speed, dt, P, t.Foot.X, t.Foot.Z, t.Range - 1)
+		S.Closed = false
+		if V.Lay(S, W.V3(x, S.At.Y, z), P) then
+			local first = V.Loop(S, P.Close, P)
+			if first and select(3, V.Land(S, first)) >= P.Small then S.Mark, S.Closed = #S.Trail, true end
+		end
+		return { X = S.At.X - t.Foot.X, Y = S.At.Z - t.Foot.Z, Down = fast }
+	end
+end
+-- Shrink Lamp: presses in the middle of the best ring there is and pulls it open.
+function Brains.ShrinkLamp(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local at, r, side, from, till, wait, down = nil, 0, nil, 0, 0, 0, false
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		if down then
+			local k = math.clamp((now - from) / (till - from), 0, 1)
+			local p = at + side * r * k
+			if now >= till + 0.06 then down, wait = false, now + (perfect and 0.12 or 0.25 + 0.5 * rng:NextNumber()) end
+			return { X = p.X - t.Foot.X, Y = p.Z - t.Foot.Z, Down = down }
+		end
+		if now < wait then return at and { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = false } or nil end
+		local points = {}
+		for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+		local best, x, z, wide = V.BestHoop(points, P)
+		if best <= 0 then return nil end
+		at = W.V3(x, 0, z)
+		if not perfect then
+			at += W.V3(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 5
+			wide *= 0.8 + 0.6 * rng:NextNumber()
+		end
+		r = math.clamp(wide, P.Least, P.Wide)
+		local a = rng:NextNumber() * 2 * math.pi
+		side = W.V3(math.cos(a), 0, math.sin(a))
+		-- (outwards is where it may be out of reach)
+		if (at + side * r - W.V3(t.Foot.X, 0, t.Foot.Z)).Magnitude > (at - W.V3(t.Foot.X, 0, t.Foot.Z)).Magnitude then side = -side end
+		down, from, till = true, now + 0.05, now + 0.05 + (perfect and 0.35 or 0.5)
+		return { X = at.X - t.Foot.X, Y = at.Z - t.Foot.Z, Down = true }
+	end
+end
+function Brains.GiantBathtub(W, obj, how, rng)
+	local M, V = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local ActPath = W.req("ReplicatedStorage/Shared/Util/ActPath")
+	local perfect = how == "Perfect"
+	local yaw, look, upAt, tapAt, x, wave = nil, 0, 0, 0, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, w = t.A.Pilot, t.Flood
+		if not w then
+			if now >= look then
+				look = now + (perfect and 0.1 or 0.4)
+				local bx, bz = thick(t:Seen(), 10)
+				if bx then yaw = M.Yaw(W.V3(bx - t.Foot.X, 0, bz - t.Foot.Z)) + (perfect and 0 or 0.25 * (rng:NextNumber() - 0.5)) end
+			end
+			if not yaw then return nil end
+			if wave then wave, tapAt = nil, (t.Ready or now) + (perfect and 0.02 or 0.1 + 0.6 * rng:NextNumber()) end
+			if now >= tapAt then upAt, tapAt = now + 0.08, now + 0.4 end
+			return { X = yaw, Y = 0, Down = now < upAt }
+		end
+		if wave ~= w then wave, x, look, tapAt = w, 0, 0, w.From + (perfect and 0.02 or 0.2 + 0.3 * rng:NextNumber()) end
+		if now >= look then
+			look = now + (perfect and 0.08 or 0.35)
+			local k = math.clamp(((w.Hop or now + P.Air) - w.From) / w.Time, 0, 1)
+			local s, wide = V.Wave(t.A, w.Far, k)
+			local at = ActPath.At(w.Way, s) + w.Dir * P.Ahead
+			local side, best = W.V3(-w.Dir.Z, 0, w.Dir.X), -1
+			for i = -4, 4 do
+				local n = #t:Near(at + side * V.Crest(i / 4, wide) + W.V3(0, 1, 0), P.Radius) - math.abs(i / 4 - w.X) * 0.3
+				if n > best then best, x = n, i / 4 end
+			end
+			if not perfect then x = math.clamp(x + 0.9 * (rng:NextNumber() - 0.5), -1, 1) end
+		end
+		if not w.Hop and now >= tapAt and now >= (w.Dry or 0) then
+			upAt, tapAt = now + 0.07, now + P.Air + (perfect and 0.05 or 0.12 + 0.35 * rng:NextNumber())
+		end
+		local a = math.asin(x * math.sin(math.rad(P.Steer)))
+		local side = W.V3(-w.Dir.Z, 0, w.Dir.X)
+		return { X = M.Yaw(w.Dir * math.cos(a) + side * math.sin(a)), Y = 0, Down = now < upAt }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

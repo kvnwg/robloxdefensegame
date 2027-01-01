@@ -143,6 +143,32 @@ POSES.Upside = {
 	Joint = function(_, j, _, t) return 0.95 * sin(t * 13 + j.Ph * 1.3) end,
 }
 
+-- the same in a globe that somebody holds and shakes: they fly about in it as it goes (Held.Domes: the shows put theirs there, { At, R = a round of the
+-- ground, Mob = where it has thrown them (a Vector3), Turned = how far they have tumbled })
+Held.Domes = {}
+POSES.Globe = {
+	Whole = true, After = "Land",
+	Body = function(h, t, _, now)
+		local G = CFG.Globe
+		local up, down = clamp(t / G.Rise, 0, 1), clamp((h.Until - now) / G.Fall, 0, 1)
+		local high = math.min(up * up, 1 - (1 - down) ^ 2)
+		local root, dome = h.Model.PrimaryPart, nil
+		for d in pairs(Held.Domes) do
+			local p = root and root.Position - d.At
+			if p and p.X * p.X + p.Z * p.Z <= d.R * d.R then dome = d break end
+		end
+		local own = 0.7 + 0.15 * h.Style -- (each of them a bit differently)
+		local side = h.Turn > 0 and 1 or -1
+		local turned, at = 0, CFrame.identity
+		if dome then
+			turned = dome.Turned * own * side
+			at = CF(h.Hang:VectorToObjectSpace(root.CFrame:VectorToObjectSpace(dome.Mob * high * own)))
+		end
+		return at * CF(0, (G.High - 1.7 * h.Style) * high, 0) * about(h, ANG(PI * up * side + turned, turned * 0.4, rad(18) * sin(t * 5 + h.Style) * high))
+	end,
+	Joint = function(_, j, _, t) return 1.05 * sin(t * 17 + j.Ph * 1.3) end,
+}
+
 -- it comes back: thrown up and over, and lands on its feet
 POSES.Back = {
 	Body = function(h, t, s)

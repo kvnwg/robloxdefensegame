@@ -1,7 +1,9 @@
 -- The Two Doors: the red one on your castle, the blue one in the lane. One flies open, its carpet shoots out over the grass under
 -- the monsters' feet and rolls up again with them on it; SLAM, both doors chew with bulging cheeks, and the other one throws up: monsters and
 -- whatever else was in there (a sofa, a bath tub, a grand piano). In between they look about, peek out, lick their lips and gossip.
--- From the act (Services.Acts.TwoDoors): Lick, Spit; state Door (where the blue one stands), listed there.
+-- With a pilot the blue one flies up over the lane and looks down, a red one opens in the grass under it, and whoever falls in falls out of the
+-- sky, in again, out again (s.Fell), until the blue one is somewhere else: s.Mine = the point under it as its own pilot has it.
+-- From the act (Services.Acts.TwoDoors): Lick, Spit; Hatch, Fell, Lap, Out, Shut; states Door (where the blue one stands), Sky (what it hangs over), listed there.
 local RS = game:GetService("ReplicatedStorage")
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
@@ -13,6 +15,8 @@ local HOLD, ROLL = 0.06, 0.4 -- seconds the carpet lies there; it rolls up again
 local FLY = 0.62       -- seconds through the air
 local MATS = { "Mat1", "Mat2", "Mat3" }
 local HEAP = { "Sofa", "Tub", "Piano" }
+local BIG = 1.5        -- up in the sky it is so much bigger
+local TRAP = 2.4       -- how big the trapdoor is
 
 local Show = { On = {}, Props = {}, OnSet = {}, Wide = 75 }
 
@@ -20,6 +24,23 @@ function Show.Props.Door(k) require(RS.Shared.TurretModels.TwoDoors)(k, true) en
 function Show.Props.Roll(k)
 	k:Disc(nil, "Roll", 0, 0, 0, 1, 2.1, hex("b81f3b"), { axis = "X" })
 	k:Disc(nil, "Roll", 0, 0, 0, 0.6, 2.4, GOLD, { axis = "X" })
+end
+-- the trapdoor: a red door frame lying in the grass, 4 studs wide inside, its hinges at the back (+Z)
+function Show.Props.Trap(k)
+	for _, s in ipairs({ -1, 1 }) do
+		k:Box(nil, "Side", s * 2.35, 0.28, 0, 0.7, 0.56, 5.4, CREAM)
+		k:Box(nil, "End", 0, 0.28, s * 2.35, 4.2, 0.56, 0.7, CREAM)
+		k:Box(nil, "Corner", s * 2.35, 0.34, -2.35, 0.9, 0.6, 0.9, GOLD)
+		k:Box(nil, "Corner", s * 2.35, 0.34, 2.35, 0.9, 0.6, 0.9, GOLD)
+		for i = -1, 1 do k:Box(nil, "Tooth", i * 1.2, 0.5, s * 1.9, 0.6, 0.4, 0.6, WHITE, { ry = 45 }) end
+	end
+	k:Box(nil, "Throat", 0, 0.12, 0, 4.2, 0.2, 4.2, hex("3a1238"))
+	k:Box(nil, "Deep", 0, 0.2, 0.3, 2.6, 0.12, 2.4, hex("1d0820"))
+	k:Group("Leaf", nil, 0, 0.5, 2.1)
+	k:Box("Leaf", "Leaf", 0, 0.66, 0, 4.1, 0.3, 4.2, RED)
+	k:Box("Leaf", "Panel", 0, 0.84, 0.95, 2.9, 0.12, 1.5, hex("ff8570"))
+	k:Box("Leaf", "Panel", 0, 0.84, -0.95, 2.9, 0.12, 1.5, hex("ff8570"))
+	k:Ball("Leaf", "Knob", 0, 1, -1.8, 0.5, GOLD)
 end
 function Show.Props.Sofa(k)
 	k:Box(nil, "Seat", 0, -0.35, 0, 2.6, 0.6, 1.2, TEAL)
@@ -49,11 +70,13 @@ function Show.Setup(s)
 	s.Blue = { Open = 0, Want = 0, Seed = 1.7 }
 	s.Turn = 0
 	s.Next = 1
+	s.High = 0
 end
 
 -- where a door's mouth is, a little over its sill
 local function mouth(s, blue)
 	local sc = s.Scale
+	if blue and s.High > 0.5 and s.Blue.CF then return (s.Blue.CF * CF(0, 3 * sc * BIG, -1 * sc)).Position end
 	if blue then return (s.Blue.CF or CF(s.State.Door or V3())) * V3(0, 2.4 * sc, -1.2 * sc) end
 	return s:Point("Head", 0, 3, -1.2)
 end
@@ -142,6 +165,22 @@ local function carpet(s, now)
 	end
 end
 
+-- a sofa, a bath tub or a grand piano, from `at` to the ground at `to`
+local function heave(s, heap, at, to, seconds, arc)
+	s:Throw(heap, { at, to + UP }, { 0, seconds }, { 0, arc }, {
+		Radius = 1.3, Studs = 1.3 * s.Scale * 1.5,
+		OnEnd = function(p)
+			s:Sound("DoorHeap", p)
+			if heap == "Piano" then s:Sound("DoorPiano", p) end
+			s:Shake(0.55, 0.3, p)
+			s:Ring(p, s.A.Splash, 0.35, CREAM, 1.8)
+			s:Dust(p + UP, 6, DUST, 3)
+			local wood = heap == "Sofa" and { TEAL, GOLD, WOOD } or heap == "Tub" and { WHITE, hex("8fdcff"), GOLD } or { INK, WHITE, DARKWOOD }
+			s:Burst(p + UP, wood, 18, { Speed = 24, Up = 2.4, Size = 0.9, Life = 0.9, Ground = p.Y, Spread = 2 })
+		end,
+	})
+end
+
 function Show.On.Spit(s, blue, list, lands, stay, to)
 	local d, other = blue and s.Blue or s.Red, blue and s.Red or s.Blue
 	local from = mouth(s, blue)
@@ -171,18 +210,7 @@ function Show.On.Spit(s, blue, list, lands, stay, to)
 		s:Sound("DoorSpit", at)
 		s:Burst(at, { hex("ff7d9c"), CREAM, GOLD }, 14, { Speed = 18, Size = 0.6, Up = 1 })
 		s:Shake(0.45, 0.25, at)
-		s:Throw(heap, { at, to + UP }, { 0, FLY }, { 0, 7 + 0.16 * (to - at).Magnitude }, {
-			Radius = 1.3, Studs = 1.3 * s.Scale * 1.5,
-			OnEnd = function(p)
-				s:Sound("DoorHeap", p)
-				if heap == "Piano" then s:Sound("DoorPiano", p) end
-				s:Shake(0.55, 0.3, p)
-				s:Ring(p, s.A.Splash, 0.35, CREAM, 1.8)
-				s:Dust(p + UP, 6, DUST, 3)
-				local wood = heap == "Sofa" and { TEAL, GOLD, WOOD } or heap == "Tub" and { WHITE, hex("8fdcff"), GOLD } or { INK, WHITE, DARKWOOD }
-				s:Burst(p + UP, wood, 18, { Speed = 24, Up = 2.4, Size = 0.9, Life = 0.9, Ground = p.Y, Spread = 2 })
-			end,
-		})
+		heave(s, heap, at, to, FLY, 7 + 0.16 * (to - at).Magnitude)
 	end)
 	s:Later(stay + 0.25, function() other.Want, other.Quick = 0, 14 end)
 	-- those who are in it
@@ -206,6 +234,126 @@ function Show.On.Spit(s, blue, list, lands, stay, to)
 			local p = at:Lerp(last, f) + UP * (6 + 0.15 * (last - at).Magnitude) * 4 * f * (1 - f) + V3(sin(turn), 0, math.cos(turn)) * 2 * sin(f * math.pi)
 			return CF(p) * ANG(0, turn, 0) * ANG(rad(400) * f * (i % 2 == 0 and 1 or -1), 0, rad(90) * f)
 		end)
+	end
+end
+
+---------------------------------------------------------------- with a pilot
+-- s.Trap = { At, T0, Till = when it shuts }; s.Fell = the fall they are in: { From, To, T0, S, Last }
+function Show.On.Hatch(s, at)
+	s.Trap = { At = at, T0 = s.At, Till = math.huge }
+	s.Fell = nil
+	s.Red.Want, s.Red.Quick = 1, 40
+	look(s, s.Red, at)
+	s:Sound("DoorOpen", at)
+	s:Ring(at, s.A.Pilot.Wide * 1.2, 0.25, RED, 1.2)
+	s:Burst(at + UP * 0.6, { hex("7cb342"), hex("5d8f31"), WOOD }, 8, { Speed = 14, Up = 2.4, Size = 0.7, Life = 0.6, Ground = at.Y })
+end
+
+function Show.On.Fell(s, list, seconds)
+	local T = s.Trap
+	s.Red.Want, s.Red.Quick, s.Red.Chew = 0, 40, s.At + seconds
+	for i, m in ipairs(list) do
+		local root, turn = m.PrimaryPart, i * 2.4
+		local start = root and root.Position or T and T.At or V3()
+		local r = i == 1 and 0 or 2.6
+		s:Carry(m, seconds, function(_, t, h)
+			local F = s.Fell
+			if not F then return nil end
+			-- (one after the other)
+			local f = (s.At - F.T0) / F.S - 0.045 * (i - 1)
+			if F.N == 1 and t < 0.12 then -- in they go
+				local k = math.clamp(t / 0.12, 0, 1)
+				local into = T and T.At or start
+				return CF(start:Lerp(V3(into.X, into.Y - 1, into.Z), k)) * ANG(0, turn, 0)
+			end
+			if f < 0 or f > 1 and not F.Last then return nil end
+			local own = F.Last and F.Lands and F.Lands[i] -- (where the server puts it down)
+			local p = F.From:Lerp((own or F.To) + UP * (F.Last and h.Mid or -1), math.min(f, 1) ^ 1.5)
+			local out = own and 0 or math.min(f * 4, 1) * (F.Last and i > 1 and 3.5 or r)
+			return CF(p + V3(math.cos(turn), 0, sin(turn)) * out) * ANG(0, turn, 0) * ANG(rad(300) * f * (i % 2 == 0 and 1 or -1) + F.N * 2, 0, rad(80) * f)
+		end)
+	end
+end
+
+-- out of the blue door, and down
+local function down(s, to, seconds, n, last)
+	local at = mouth(s, true)
+	s.Fell = { From = at, To = to, T0 = s.At, S = seconds, N = n, Last = last }
+	local d = s.Blue
+	d.Want, d.Quick, d.Kick = 1, 60, s.At
+	s:Sound("DoorSpit", at, { Speed = 0.9 + 0.14 * n, Volume = last and 1 or 0.6 })
+	s:Burst(at, { hex("ff7d9c"), CREAM, GOLD }, last and 10 or 5, { Speed = 12, Size = 0.6, Up = -1 })
+	s.Streak = { From = at, To = to, T0 = s.At, S = seconds, W = 2.5 + 0.9 * n }
+end
+
+function Show.On.Lap(s, n, at, seconds)
+	down(s, V3(at.X, at.Y, at.Z), seconds, n, false)
+	local T = s.Trap
+	if n > 1 and T then
+		s:Sound("DoorBite", T.At, { Speed = 0.9 + 0.12 * n })
+		s:Ring(T.At, s.A.Pilot.Wide * (0.8 + 0.15 * n), 0.2, GOLD, 1)
+		s:Dust(T.At + UP, 2, DUST, 2)
+		T.Hit = s.At
+	end
+end
+
+function Show.On.Out(s, to, seconds, n, lands)
+	down(s, to, seconds, n + 1, true)
+	s.Fell.Lands = lands
+	if s.Trap then s.Trap.Till = s.At + 0.12 end
+	if n >= 2 then
+		for i = 1, math.min(n - 1, 3) do
+			local a = i * 2.1 + s.At
+			heave(s, HEAP[s.Next], mouth(s, true), to + V3(math.cos(a), 0, sin(a)) * (i == 1 and 0 or 5), seconds + 0.06 * i, 0)
+			s.Next = s.Next % #HEAP + 1
+		end
+	end
+	s:Later(seconds, function()
+		if s.Gone then return end
+		s.Fell = nil
+		s.Blue.Want, s.Blue.Quick = 0, 14
+		s:Sound("DoorSlam", to)
+		s:Shake(0.5 + 0.12 * n, 0.3, to)
+		s:Ring(to, s.A.Splash * 1.1, 0.3, WHITE, 2)
+		s:Dust(to + UP, 8, DUST, 3.4)
+	end)
+end
+
+function Show.On.Shut(s, at, stuck)
+	if not s.Trap then return end
+	s.Trap.Till, s.Trap.Stuck = s.At + (stuck and 0.45 or 0.2), stuck
+	s.Red.Want = 0
+	s:Sound("DoorBite", at)
+	if stuck then s:Burst(at + UP * 1.5, { RED, GOLD, CREAM }, 8, { Speed = 14, Up = 2, Size = 0.6, Ground = at.Y }) end
+end
+
+-- the trapdoor in the grass; the streak they leave
+local function trap(s, now)
+	local T = s.Trap
+	if T and now < T.Till + 0.3 then
+		s.TrapA = s.TrapA or s:Actor("Trap", TRAP)
+		if s.TrapA then
+			local come = math.clamp((now - T.T0) / 0.12, 0, 1)
+			local go = math.clamp((now - T.Till - 0.12) / 0.18, 0, 1)
+			local open = math.clamp((now - T.T0 - 0.03) / 0.12, 0, 1) * (1 - math.clamp((now - T.Till) / 0.12, 0, 1))
+			local hit = T.Hit and math.max(1 - (now - T.Hit) / 0.15, 0) or 0
+			if T.Stuck then open *= 0.5 + 0.3 * sin(now * 50) end
+			local away = V3(T.At.X - s.Hitbox.Position.X, 0, T.At.Z - s.Hitbox.Position.Z)
+			s.TrapA.Size = TRAP * math.max(come * (1 + 0.25 * sin(come * math.pi)) * (1 - go), 0.02) * (1 + 0.06 * hit)
+			s.TrapA.CF = CF(T.At) * ANG(0, math.atan2(-away.X, -away.Z) + math.pi, 0)
+			s.TrapA.Groups.Leaf.CF = ANG(rad(-118) * open, 0, 0)
+		end
+	else
+		s.Trap = nil
+		if s.TrapA then s:Free(s.TrapA) s.TrapA = nil end
+	end
+	local L = s.Streak
+	local f = L and (now - L.T0) / (L.S + 0.12) or 1
+	if f < 1 then
+		s:Beam("Fall", L.From, L.To, L.W * 0.5, L.W, CREAM, 0.55 + 0.45 * f)
+	elseif L then
+		s.Streak = nil
+		s:Beam("Fall")
 	end
 end
 
@@ -256,6 +404,8 @@ function Show.Step(s, dt, now)
 	s.Red.Frame = g.Head.World
 	g.Head.CF = pose(s, s.Red, g, s.Scale, now, dt)
 
+	trap(s, now)
+
 	local at = s.State.Door
 	if not at then return end
 	local d = s.Blue
@@ -277,9 +427,22 @@ function Show.Step(s, dt, now)
 	local off = (s.Face - s.Turn + math.pi) % (2 * math.pi) - math.pi
 	s.Turn += off * math.min(dt * 16, 1)
 	local hop = math.min(math.abs(off), 1) * 1.4
-	s.BlueA.Size = s.Scale
-	local lean = pose(s, d, s.BlueA.Groups, s.Scale, now, dt)
+	-- up in the sky over the lane, face down
+	local over = s.Mine or s.State.Sky
+	s.High += ((over and 1 or 0) - s.High) * (1 - math.exp(-7 * dt))
+	if s.High < 0.01 then s.High, s.Air = 0, nil end
+	local size = s.Scale * (1 + (BIG - 1) * s.High)
+	s.BlueA.Size = size
+	local lean = pose(s, d, s.BlueA.Groups, size, now, dt)
 	d.CF = CF(at + UP * (16 * (1 - fall * fall) + hop)) * ANG(0, s.Turn, 0)
+	if s.High > 0 then
+		if over then s.Air = (s.Mine or not s.Air) and over or s.Air:Lerp(over, 1 - math.exp(-9 * dt)) end
+		local air = s.Air or at
+		local away = V3(air.X - s.Hitbox.Position.X, 0, air.Z - s.Hitbox.Position.Z)
+		local p = air + UP * (s.A.Pilot.High + 0.7 * sin(now * 2.6))
+		local up = CF(p) * ANG(0, math.atan2(away.X, away.Z), 0) * ANG(rad(-58), 0, rad(4) * sin(now * 1.9)) * CF(0, -3 * size, 0)
+		d.CF = d.CF:Lerp(up, s.High)
+	end
 	d.Frame = d.CF
 	s.BlueA.CF = d.CF
 	s.BlueA.Groups.Head.CF = lean
@@ -288,7 +451,9 @@ end
 function Show.Cleanup(s)
 	if s.BlueA then s:Free(s.BlueA) end
 	if s.RollA then s:Free(s.RollA) end
-	s.BlueA, s.RollA, s.Mat = nil, nil, nil
+	if s.TrapA then s:Free(s.TrapA) end
+	s.BlueA, s.RollA, s.Mat, s.TrapA, s.Trap, s.Fell = nil, nil, nil, nil, nil, nil
+	s:Beam("Fall")
 end
 
 return Show

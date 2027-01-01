@@ -4,6 +4,7 @@
 --   * A monster wears one coat at a time (Coats). Who brings a coat gets nothing for it; who sets it off gets an extra hit.
 --   * Every extra hit is paid from the turret's combo purse (Purse), so all combos together have a hard top.
 --   * No combo holds, slows or moves a monster: that is Grit's (Data.Grit).
+--   * The special rooms of a castle (Data.CastleRooms) are combos too: SetOff Kitchen, Forge, Windmill.
 local Combos = {}
 
 ---------------------------------------------------------------- the coats
@@ -49,7 +50,21 @@ Combos.SetOff = {
 	Food = { Part = 0.5, Reach = 6, Spend = 0.5, Hands = 1, Rattle = 0.05, Fuse = 0.15 },
 	-- a thrown monster takes its coat along: whoever is near where it lands gets it too (a fire: Seconds of the thrower's DPS each)
 	Carry = { Radius = 5, To = 4, Seconds = 0.35, Over = 3, Spend = 0.5 },
+
+	-- The special rooms of a castle (Data.CastleRooms; plan part 11). They need no coat: whoever they serve gets it.
+	-- Kitchen: a snack is worth the seconds in its combo purse (at most Most), and its next go is followed by another one after Again
+	-- of the usual wait (seconds: Soon at least). With less than Hungry in the combo purse it isn't hungry yet. Worth = so much of what it takes
+	-- goes into the hits (they are the turret's own, bigger ones: they find a crowd better than other extra hits)
+	Kitchen = { Most = 3, Worth = 0.65, Again = 0.5, Soon = 0.35, Hungry = 0.6 },
+	-- Forge: what it hits with is red hot: this much of the hit once more, burning Over seconds. Warm = snow and water from there: that much at once
+	Forge = { Part = 0.32, Warm = 0.2, Over = 3, Spend = 0.4 },
+	-- Windmill: what came down light since the last gust is blown on and comes down once more, Out studs farther from the turret: this much
+	-- of what it did, over everybody within Radius. A gust at most every Every seconds; Gather = seconds its sails speed up before, Fly =
+	-- seconds in the air, Turns = so far to the side it looks for a better place (degrees)
+	Windmill = { Part = 0.2, Out = 10, Radius = 6, Every = 1.6, Gather = 0.4, Fly = 0.6, Spend = 0.7, Turns = { 0, 25, -25, 50, -50 } },
 }
+-- What comes out of the Forge: its colours go so far towards these, and it leaves a spark behind every so many seconds
+Combos.Hot = { Colours = { Color3.fromRGB(255, 84, 20), Color3.fromRGB(255, 176, 56) }, Mix = 0.78, Every = 0.09 }
 Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it can catch fire
 
 ---------------------------------------------------------------- the turrets
@@ -72,7 +87,7 @@ Combos.Turrets = {
 	GiantYoYo = { Goes = { S }, Hits = "Heavy", Break = "Chip" },
 	ChickenCoop = { Goes = { E }, Food = true },
 	-- Rare
-	SnowballRoller = { Goes = {} },
+	SnowballRoller = { Goes = { S } }, -- (at the Forge: it melts, see its act)
 	TheFisherman = { Goes = { E }, Hits = "Heavy", Break = "Ring", Throws = true },
 	JackInTheBox = { Goes = { M } },
 	PaintPopper = { Goes = { L } },
@@ -125,11 +140,39 @@ Combos.Turrets = {
 	BossOnALeash = { Goes = { E, M }, Hits = "Heavy", Break = "Ring" },
 }
 
+-- What a turret brings, and what sets a coat off: for the lines one sees before something is placed (Util.RoomRules Pairs). A taker
+-- brings that coat itself, or its Hits, Food or Throws say so; Lightning: those here
+Combos.Brings = {
+	GiantToaster = "Burning", HotPotato = "Burning", DiscoBall = "Burning", BabyVolcano = "Burning", PartyCake = "Burning", DragonEgg = "Burning",
+	GiantBathtub = "Wet", LandWhale = "Wet", SnowballRoller = "Frosted", SnowGlobe = "Frosted",
+}
+Combos.Lightning = { WeatherJar = true }
+Combos.SetBy = { Burning = { "Wind", "Food", "Throws" }, Wet = { "Lightning", "Frosted" }, Frosted = { "Heavy" }, Tarred = { "Burning" } }
+Combos.CoatColours = { Burning = Color3.fromRGB(255, 128, 36), Wet = Color3.fromRGB(70, 170, 255), Frosted = Color3.fromRGB(190, 240, 255), Tarred = Color3.fromRGB(120, 92, 74) }
+
 ---------------------------------------------------------------- how it looks (Controllers.TurretFx.Coats, SetOffs)
 local function rgb(r: number, g: number, b: number) return Color3.fromRGB(r, g, b) end
 local SNOW, ICE, DEEP = rgb(246, 251, 255), rgb(178, 224, 255), rgb(92, 176, 246)
 local TAR, GOO, GLEAM = rgb(26, 21, 28), rgb(44, 34, 46), rgb(116, 102, 128)
 local WATER = rgb(92, 172, 250)
+
+-- What one sees over the heads of a crowd when it goes off: food flies up out of it, as big as a head (SetOffs). Cubes: { x, y, z, size x, y, z
+-- (studs), colour }; Up, Pull = studs a second and a second², Seconds. A gust: the flame leans over in an arc, High studs over the heads
+Combos.Marks = {
+	Wind = rgb(236, 250, 255),
+	Up = 15.5, Pull = 27, Seconds = 1.15, High = 3.4,
+	Food = {
+		PopcornPot = { { 0, 0, 0, 1.5, 1.4, 1.5, rgb(255, 246, 220) }, { 0.85, 0.35, 0.1, 1.1, 1.1, 1.1, rgb(255, 255, 255) }, { -0.8, 0.45, -0.2, 1.2, 1, 1.1, rgb(255, 239, 194) }, { 0.05, 0.95, 0.2, 1.1, 0.9, 1, rgb(255, 255, 255) }, { 0, -0.75, -0.1, 0.8, 0.6, 0.8, rgb(255, 181, 46) } },
+		ChickenCoop = { { 0, 0, 0, 2.5, 0.45, 2, rgb(255, 255, 255) }, { 0.9, 0, 0.7, 1.2, 0.4, 1.3, rgb(251, 246, 234) }, { -0.1, 0.45, 0, 1.1, 0.6, 1.1, rgb(255, 184, 31) } },
+		HotPotato = { { 0, -0.2, 0, 2.2, 1.1, 1.5, rgb(185, 120, 63) }, { 0, 0.5, 0, 1.7, 0.5, 1, rgb(255, 227, 138) }, { 0.2, 0.95, 0, 0.7, 0.4, 0.6, rgb(255, 247, 207) } },
+	},
+	-- what a Windmill's gust takes along of each of the light ones
+	Light = {
+		PaintPopper = { rgb(236, 58, 60), rgb(64, 140, 255), rgb(255, 208, 60) }, PopcornPot = { rgb(255, 246, 220), rgb(255, 181, 46) }, TubeMan = { rgb(255, 92, 70), rgb(255, 214, 80) },
+		SnowGlobe = { rgb(246, 251, 255), rgb(190, 228, 255) }, HauntedOrgan = { rgb(178, 120, 255), rgb(120, 240, 214) }, TornadoJar = { rgb(196, 214, 224), rgb(150, 176, 196) },
+		WeatherJar = { rgb(240, 246, 255), rgb(150, 190, 240) }, PopUpBook = { rgb(255, 250, 236), rgb(238, 96, 88), rgb(90, 160, 230) },
+	},
+}
 
 Combos.Draw = {
 	Near = { Desktop = 26, Phone = 14, Low = 8 }, -- so many of the nearest wear cubes, the others only the colour

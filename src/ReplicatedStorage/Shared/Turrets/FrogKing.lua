@@ -52,7 +52,8 @@ return {
 			Good = 14,            -- so many under him: as good as it gets
 			First = 0.6,          -- a landing counts so much, and fully the second time he bounced on
 			Score = { Snap = 0.09, Miss = 0.04, Flop = 0.16, Bounce = 0.16 }, -- how much each counts
-			Camera = { Back = 11, Up = 11.5, Side = -5.6, Low = -60, High = -6, Fov = 58, Lift = 8 },
+			Camera = { Back = 11, Up = 11.5, Side = -5.6, Low = -60, High = -6, Fov = 58, Lift = 8,
+				Small = { Back = 13, Up = 14.5 } },
 		},
 	},
 }

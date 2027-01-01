@@ -261,7 +261,7 @@ return {
 		Slice = 0.002, Many = 6, ManySlice = 0.005, -- seconds a frame for working out new looks; with so many parts waiting
 		Wait = 6, -- seconds a part keeps its old looks at most while its new ones are being merged
 		-- which looks these are: tools/castle/looks_tests.luau works it out again and says what belongs here when a look has changed
-		Version = 0,
+		Version = 163131,
 	},
 
 	-- Caps by quality: High = the player's graphics slider at 8 or more, Low = Settings > Performance, Phone = touch only.

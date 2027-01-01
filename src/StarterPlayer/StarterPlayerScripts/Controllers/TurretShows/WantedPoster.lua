@@ -3,6 +3,7 @@
 -- runs, and its face is on the poster; when it is down it rains gold and he lifts his hat.
 -- From the act (Services.Acts.WantedPoster): Shot(gun, monsters or points in turn); Noon(monsters, seconds until the first shot);
 --   Wanted(monster, where, is it new); Paid(where, did it pay).
+-- Piloted: Mask(the bandit, seconds until it draws, or false); Gotcha(monsters the bullets go to, seconds it took); Drew(the bandit).
 local ANG, rad, sin = CFrame.Angles, math.rad, math.sin
 local UP, V3 = Vector3.yAxis, Vector3.new
 
@@ -37,6 +38,22 @@ end
 function Show.Props.Coin(k)
 	k:Disc(nil, "Coin", 0, 0, 0, 1.5, 0.35, GOLD, { axis = "Z" })
 	k:Disc(nil, "Coin", 0, 0, 0, 1, 0.45, Color3.fromHex("f0b030"), { axis = "Z" })
+end
+
+function Show.Props.Bandit(k) -- a black hat and a mask for a head 1.6 wide; 0 = the top of the head
+	local INK, INK2 = Color3.fromHex("23202b"), Color3.fromHex("3a3546")
+	k:Box(nil, "Brim", 0, 0.1, 0, 3.7, 0.24, 3.1, INK)
+	k:Box(nil, "Brim", 1.75, 0.3, 0, 0.36, 0.5, 2.5, INK)
+	k:Box(nil, "Brim", -1.75, 0.3, 0, 0.36, 0.5, 2.5, INK)
+	k:Box(nil, "Crown", 0, 0.85, 0.05, 1.9, 1.4, 1.7, INK2)
+	k:Box(nil, "Band", 0, 0.42, 0.05, 1.98, 0.34, 1.78, RED)
+	k:Box(nil, "Mask", 0, -0.92, -0.06, 1.8, 0.62, 1.66, RED)
+	k:Box(nil, "Mask", 0, -1.28, -0.72, 0.95, 0.95, 0.3, RED, { rz = 45 })
+end
+function Show.Props.Pistol(k) -- its muzzle to -Z
+	k:Box(nil, "Barrel", 0, 0.2, -0.9, 0.34, 0.4, 1.9, Color3.fromHex("8b93a6"))
+	k:Box(nil, "Drum", 0, 0.16, 0.05, 0.6, 0.56, 0.7, Color3.fromHex("59616f"))
+	k:Box(nil, "Grip", 0, -0.4, 0.4, 0.36, 0.95, 0.46, Color3.fromHex("6d3f22"), { rx = -18 })
 end
 
 local function spot(v) -- the middle of a monster, or the point itself; nil: gone
@@ -86,6 +103,25 @@ end
 
 function Show.Setup(s) s.Fired, s.Pitch = {}, 0 end
 
+-- the bullet's other monsters: for its pilot, who has seen it reach the first one already
+function Show.Bounce(s, list)
+	local a = spot(list[1])
+	for i = 2, #list do
+		local b = spot(list[i])
+		if a and b then
+			local p, q = a, b
+			s:Later((i - 2) * LEG, function()
+				trace(s, p, q, 0.9)
+				s:Spark(q, 3, FLASH, 1.4)
+				s:Cube(CFrame.new(q) * ANG(i, s.At * 7, 0), 1.5, FLASH, 0.09, { Glow = true, Shrink = false })
+				s:Burst(q, { GOLD, SHOT }, 3, { Speed = 9, Up = 2, Size = 0.4, Life = 0.4 })
+				if i == 2 then s:Sound("WantedPing", q) end
+			end)
+		end
+		a = b or a
+	end
+end
+
 local function lookAt(s, v)
 	local p = spot(v)
 	if not p then return end
@@ -112,10 +148,122 @@ function Show.On.Noon(s, list, warn)
 			s:Sound("WantedBang")
 			fire(s, i % 2 + 1, { v }, true)
 			s:Shake(0.45, 0.12)
-			if i % 3 == 1 then s:Dust(muzzle(s, i % 2 + 1), 2, Color3.fromHex("efe6d6"), 1.6) end
+			if i % 3 == 1 and not s.Pilot then s:Dust(muzzle(s, i % 2 + 1), 2, Color3.fromHex("efe6d6"), 1.6) end
 		end)
 	end
 	s:Later(warn + #list * s.A.NoonApart + 0.05, function() s:Play("Twirl", 0.55, function() end) end)
+end
+
+---------------------------------------------------------------- the bandit
+local function onHead(m) -- where a hat sits, and how much bigger than on a head 1.6 wide
+	local head = m.Parent and m:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then return head.CFrame * CFrame.new(0, head.Size.Y / 2, 0), math.max(head.Size.X, head.Size.Z) / 1.6 end
+	local root = m.Parent and m.PrimaryPart
+	if not root then return nil end
+	local r = tonumber(m:GetAttribute("Radius")) or 1.5
+	return root.CFrame * CFrame.new(0, r * 0.9, 0), r / 1.3
+end
+
+local function unmask(s, thrown)
+	local b = s.Bandit
+	if not b then return end
+	s.Bandit = nil
+	s:Spot("Bandit")
+	s:Free(b.Gun)
+	if not (thrown and b.Hat) then s:Free(b.Hat) return end
+	-- the hat flies off, turning
+	local from, size, side = b.Hat.CF, b.Hat.Size, s.At % 2 < 1 and 1 or -1
+	s:Play("HatOff", 0.8, function(k)
+		b.Hat.CF = from * CFrame.new(5 * side * k, 9 * k - 11 * k * k, 0) * ANG(k * 7, 0, k * 11 * side)
+		b.Hat.Size = size * (k > 0.8 and math.max((1 - k) / 0.2, 0.05) or 1)
+	end, function(st) st:Free(b.Hat) end)
+end
+
+function Show.On.Mask(s, m, seconds)
+	unmask(s, false)
+	if not (m and m.Parent) then return end
+	s.Bandit = { M = m, At = s.At, For = seconds, Hat = s:Actor("Bandit", 1), Hops = 0 }
+	-- a new face goes up on the poster
+	s:Sound("WantedNew", nil, { Volume = 0.5 })
+	s:Play("NewFace", 0.4, function(k, st)
+		st.Groups.Mug.CF = ANG(0, 0, rad(16) * sin(k * 16) * (1 - k))
+	end)
+end
+
+-- shot in time (its pilot sees this at once): the hat flies, a star stamps down on it
+function Show.Caught(s, m)
+	local at = spot(m)
+	unmask(s, true)
+	if not at then return end
+	s:Sound("WantedBang")
+	s:Spark(at + UP, 14, GOLD, 2.4)
+	s:Ring(s:Ground(at.X, at.Z), 7, 0.35, GOLD, 2)
+	s:Cube(CFrame.new(at) * ANG(0.6, s.At * 7, 0.4), 4.4, FLASH, 0.12, { Glow = true, Shrink = false })
+end
+
+function Show.On.Gotcha(s, list)
+	if s.Bandit then Show.Caught(s, list[1]) end
+	for i, v in ipairs(list) do
+		s:Later((i - 1) * s.A.Pilot.Apart, function()
+			lookAt(s, v)
+			s:Sound("WantedBang")
+			fire(s, i % 2 + 1, { v }, true)
+			s:Shake(0.45, 0.12)
+			if i % 3 == 1 and not s.Pilot then s:Dust(muzzle(s, i % 2 + 1), 2, Color3.fromHex("efe6d6"), 1.6) end
+		end)
+	end
+	s:Later(#list * s.A.Pilot.Apart + 0.05, function() s:Play("Twirl", 0.55, function() end) end)
+end
+
+-- too late: it shoots, the sheriff's hat jumps off his head, turns over and comes down on it again
+function Show.On.Drew(s, m)
+	local b = s.Bandit
+	local from = b and b.Gun and b.Gun.CF and b.Gun.CF.Position or spot(m)
+	unmask(s, false)
+	if from then
+		s:Sound("WantedShot", from, { Speed = 1.5 })
+		s:Cube(from, 1.6, FLASH, 0.1, { Glow = true, Shrink = false })
+		s:Dust(from, 3, Color3.fromHex("efe6d6"), 1.4)
+		trace(s, from, s:Point("Hat", TIP.MidX, 5.6, 0), 0.9)
+	end
+	s:Sound("WantedPing")
+	s:Play("Hat", 1.1, function(k, st)
+		local up = sin(k * math.pi)
+		st.Groups.Hat.CF = CFrame.new(0.8 * sin(k * 6) * (1 - k) * st.Scale, 3.6 * up * st.Scale, 0) * ANG(k * math.pi * 4, k * 5, 0)
+	end)
+end
+
+local function bandit(s, b, now)
+	local m = b.M
+	local at, size = onHead(m)
+	if not at or m:GetAttribute("Dead") then unmask(s, false) return end
+	local P, t = s.A.Pilot, now - b.At
+	-- it keeps still, more or less; then its hat jumps; then it reaches for its gun and a red ring blinks round it
+	local hop = 0
+	if t > P.Hint[1] then
+		local u = (t - P.Hint[1]) % 0.8 / 0.4
+		if u < 1 then hop = sin(u * math.pi) end
+	end
+	local pop = math.min(t / 0.18, 1)
+	if b.Hat then
+		b.Hat.Size = size * (0.4 + 0.6 * pop + 0.35 * sin(pop * math.pi))
+		b.Hat.CF = at * CFrame.new(0, 1.1 * hop * size, 0) * ANG(rad(-14) * hop, rad(8) * sin(now * 3.1), rad(5) * sin(now * 4.7))
+	end
+	if t > P.Hint[2] then
+		local u = math.min((t - P.Hint[2]) / 0.25, 1)
+		b.Gun = b.Gun or s:Actor("Pistol", 1)
+		local floor = s:Ground(at.X, at.Z)
+		s:Spot("Bandit", floor, 2.6 * size + 0.4, RED, 0.25 + 0.35 * (0.5 + 0.5 * sin(now * 18)), 2.6 * size - 0.3)
+		if b.Gun then
+			local hand = at.Position + UP * -1.4 * size
+			local to = s:Point("Hat", TIP.MidX, 5, 0)
+			local way = V3(to.X - hand.X, 0, to.Z - hand.Z)
+			local dir = way.Magnitude > 0.1 and way.Unit or V3(0, 0, 1)
+			hand += dir * 1.6 * size + V3(-dir.Z, 0, dir.X) * 1.1 * size
+			b.Gun.Size = 1.15 * size * u
+			b.Gun.CF = CFrame.lookAt(hand, to) * ANG(rad(-70) * (1 - u), 0, rad(6) * sin(now * 31))
+		end
+	end
 end
 
 local function unmark(s)
@@ -199,6 +347,7 @@ function Show.Step(s, dt, now)
 	g.Look.CF = CFrame.new(0.13 * s.Scale * ((turn * 7 % 3) - 1), 0, 0)
 	if not s.Plays.NewFace and not s.Plays.Hat then g.Mug.CF = ANG(0, 0, rad(2) * sin(now * 2.3)) end
 
+	if s.Bandit then bandit(s, s.Bandit, now) end
 	local m = s.Marked
 	if not m then return end
 	local root = m.Parent and m.PrimaryPart
@@ -208,16 +357,19 @@ function Show.Step(s, dt, now)
 	local pop = math.min((now - s.Pop) / 0.2, 1)
 	if s.Star then
 		s.Star.CF = CFrame.new(at + UP * (size * 1.5 + 1.9 + 0.45 * math.abs(sin(now * 5)))) * ANG(0, now * 2.4, 0)
-		s.Star.Size = (0.5 + 0.5 * pop) * 0.9 * s.Scale * (1 + 0.5 * sin(pop * math.pi))
+		s.Star.Size = (0.5 + 0.5 * pop) * (s.Pilot and 0.5 or 0.9) * s.Scale * (1 + 0.5 * sin(pop * math.pi))
 	end
 	local floor = s:Ground(at.X, at.Z)
-	s:Spot("Wanted", floor, size + 1.1 + 0.25 * sin(now * 8), RED, 0.45)
+	if s.Pilot then s:Spot("Wanted") else s:Spot("Wanted", floor, size + 1.1 + 0.25 * sin(now * 8), RED, 0.45) end -- (its pilot looks for the bandit)
 	if now > (s.Puff or 0) and s.Was and (at - s.Was).Magnitude > 0.25 then
 		s:Dust(floor + UP * 0.4, 2, DUST, 1.1)
 		s.Puff, s.Was = now + 0.14, at
 	elseif not s.Was then s.Was = at end
 end
 
-function Show.Cleanup(s) unmark(s) end
+function Show.Cleanup(s)
+	unmark(s)
+	unmask(s, false)
+end
 
 return Show

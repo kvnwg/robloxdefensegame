@@ -178,6 +178,8 @@ local function run(id, o)
 				R.Skill += x * DT
 				R.MaxBuff, R.MinBuff = math.max(R.MaxBuff or x, x), math.min(R.MinBuff or x, x)
 			end
+			local nose = obj.Model:GetAttribute("Act_Nose") -- (Ghost Train: it drives, that is something to see)
+			if nose ~= R.Nose then R.Nose, lastSeen = nose, W.Clock() end
 			if not lastSeen or MOVING[id] and MOVING[id](t) then lastSeen = W.Clock() end
 			R.Idle = math.max(R.Idle, W.Clock() - lastSeen)
 		else

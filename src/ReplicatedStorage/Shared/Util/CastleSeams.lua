@@ -15,6 +15,8 @@
 --         Juts = { [side] = { { a, b, out } } } where the part over it sticks out over that side with nothing under it, `out` cubes
 --                                               far: brackets hold it. A round one: also { .., u, d } = its middle, u cells along the
 --                                               side and d in from it
+--         Guns = { [side] = { { a, b, top } } } where a turret hangs on a side that brackets hold something over, and the row its top
+--                                               reaches (only Drawn knows): the brackets keep clear of it
 --         High = true                           it doesn't stand on the ground
 --   Carry(now, id, more) -> text     what stands on it right now (now = CastleGraph's index of what stands): the boxes over it, in studs
 --       from the middle of its box, "x0,y0,z0,x1,y1,z1;..", for Util.CastleParts.Order; more = further boxes { x0 .. z1 } (its turrets)
@@ -338,8 +340,29 @@ function CastleSeams.Carry(now, id, more): string
 	return table.concat(out, ";")
 end
 
+-- the turrets (boxes as in Carry) that hang on a side with something over it
+local function gunsOf(part, juts, boxes)
+	local cells, out, any = B.Shapes[part.Shape].Cells, {}, false
+	for _, b in ipairs(boxes) do
+		local x, z = (b[1] + b[4]) / 2, (b[3] + b[6]) / 2
+		local w, d = cells[1] * Data.Cube / 2, cells[3] * Data.Cube / 2
+		local s = z < -d and 1 or x > w and 2 or z > d and 3 or x < -w and 4 or nil
+		if s and #juts[s] > 0 then
+			local across = s == 1 or s == 3
+			local from, to, half = across and b[1] or b[3], across and b[4] or b[6], across and w or d
+			out[s] = out[s] or {}
+			table.insert(out[s], { floor((from + half) / Data.Cube), math.ceil((to + half) / Data.Cube), math.ceil(b[5] / Data.Cube + cells[2] / 2) })
+			any = true
+		end
+	end
+	for _, list in pairs(out) do table.sort(list, function(p, q) return p[1] < q[1] end) end
+	return any and out or nil
+end
+
 function CastleSeams.Drawn(ix, ways, id, bars, now, more)
 	local shown, lids = {}, {}
+	local looks = CastleSeams.Of(ix, ways, id, bars)
+	if looks.Juts and more then looks.Guns = gunsOf(ix.Parts[id], looks.Juts, more) end
 	for _, b in ipairs(bars or {}) do
 		if b.Down then
 			for _, h in ipairs(ways.Cuts[id].Down) do
@@ -350,7 +373,7 @@ function CastleSeams.Drawn(ix, ways, id, bars, now, more)
 		end
 	end
 	return {
-		Seams = CastleSeams.Text(CastleSeams.Of(ix, ways, id, bars)), Lids = table.concat(lids, ";"), Bars = table.concat(shown, ";"),
+		Seams = CastleSeams.Text(looks), Lids = table.concat(lids, ";"), Bars = table.concat(shown, ";"),
 		Carry = now.Parts[id] and CastleSeams.Carry(now, id, more) or nil,
 	}
 end
@@ -382,8 +405,8 @@ end
 
 ---------------------------------------------------------------- as a text
 -- "D1.5,2.7;U14.14.3;N0.0;J1.9.15;R2.0.6;F0.0.6.6;C0.0,1.0;E1.0.24;W2.7;T1.0.24.6;P;H": a letter, then its numbers
-local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "K", "Posts" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" }, { "T", "Juts" } }
-local SIDED = { Joins = true, Rails = true, Eaves = true, Juts = true }
+local ORDER = { { "D", "Doors" }, { "W", "Walled" }, { "U", "Up" }, { "N", "Down" }, { "F", "Free" }, { "L", "Legs" }, { "K", "Posts" }, { "J", "Joins" }, { "R", "Rails" }, { "E", "Eaves" }, { "T", "Juts" }, { "G", "Guns" } }
+local SIDED = { Joins = true, Rails = true, Eaves = true, Juts = true, Guns = true }
 local function num(v: number): string
 	return ("%g"):format(floor(v * 10 + 0.5) / 10):gsub("%.", "'") -- (a half cube: 7'5)
 end

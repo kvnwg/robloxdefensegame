@@ -5,6 +5,7 @@
 -- Shows: Rain(seconds in the air, where each lands, heat 0 to 1, did it burn); Toss(handful number, seconds in the air, where each lands); Pop(handful number, which, monsters it hit); a handful
 --   still lying there after its time pops all at once.
 -- Beside a monster that somebody else set on fire (t:FireAt, only with GameConfig.Combos) the whole handful goes off like mad, and harder.
+-- At a castle's Forge (t:Served) the kernels are red hot already: all of them pop as they land.
 local RS = game:GetService("ReplicatedStorage")
 local ActAim = require(RS.Shared.Util.ActAim)
 local PilotMath = require(RS.Shared.Util.PilotMath)
@@ -37,7 +38,7 @@ function PopcornPot.Act(t, now)
 		kernels[i] = { No = i, At = at }
 	end
 	t.Made += 1
-	table.insert(t.Hands, { No = t.Made, Kernels = kernels, Shot = t:Shot(t:Budget(A.Every)), Down = now + A.Fly, Next = now + A.Fly + 0.1 })
+	table.insert(t.Hands, { No = t.Made, Kernels = kernels, Shot = t:Shot(t:Budget(A.Every)), Down = now + A.Fly, Next = now + A.Fly + (t:Served("Forge") and 0 or 0.1) })
 	t:Show("Toss", t.Made, A.Fly, points)
 	return A.Every
 end
@@ -77,7 +78,7 @@ function PopcornPot.Step(t, now)
 				local n = t:Blast(best.At, A.Pop, hand.Shot.Total / A.Kernels, { Shot = hand.Shot })
 				t:Show("Pop", hand.No, best.No, n)
 			end
-			hand.Next = now + (hand.Hot and HOT.Rattle or late and 0.08 or A.Slow + (A.Fast - A.Slow) * math.min(round / A.Crowd, 1))
+			hand.Next = now + (t:Served("Forge") and 0 or hand.Hot and HOT.Rattle or late and 0.08 or A.Slow + (A.Fast - A.Slow) * math.min(round / A.Crowd, 1))
 			if #hand.Kernels == 0 then
 				t:Done(hand.Shot)
 				table.remove(t.Hands, i)

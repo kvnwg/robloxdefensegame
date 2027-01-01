@@ -24,6 +24,7 @@
 --                chameleon. With an actor (s:Actor): that one's parts, they keep it until painted again. material: optional
 --   s:Point(group, x, y, z)     a point of the model at rest (as in its TurretModels module), where it is in the world now
 --   s:Ground(x, z)              the ground there; s:Floor(right, front) the ground beside / in front of the turret
+--   s:Served(room)              does that special room of the castle serve it ("Forge": what it throws glows by itself, unless o.Hot = false)
 --   s:Throw(prop, points, times, arcs, o)   a thing of show.Props thrown or rolled (TurretFx.Pools.Throw) -> throw, or nil when
 --                there are too many. What rolls gets o.Way = the corners the act sent. s:Grow(throw, studs), s:Hop(throw, high, seconds), s:End(throw),
 --                s:Stick(throw, prop, off, size) = one more prop on it, s:Redirect(throw, points, times, arcs, o) = on to somewhere else from where it is
@@ -236,6 +237,11 @@ local function propOf(self, name: string)
 	return list[build]
 end
 
+function Stage:Served(room: string): boolean
+	local rooms = self.Model:GetAttribute("Rooms")
+	return rooms ~= nil and string.find(rooms, room, 1, true) ~= nil
+end
+
 function Stage:Throw(prop: string, points, times, arcs, o)
 	if self.Gone then return nil end -- (sold with a banana in the air: it splats, but leaves no peel)
 	o = o or {}
@@ -244,6 +250,7 @@ function Stage:Throw(prop: string, points, times, arcs, o)
 	o.Radius = o.Radius or 0.5
 	o.Studs = o.Studs or o.Radius * self.Scale
 	o.Duty = self.Duty
+	o.Hot = o.Hot ~= false and self:Served("Forge")
 	return Pools.Throw(propOf(self, prop), self.Item, points, times, arcs, o)
 end
 

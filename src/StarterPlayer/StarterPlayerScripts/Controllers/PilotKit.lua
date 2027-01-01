@@ -26,6 +26,10 @@
 --   k:Over(CAM)        the usual view: from behind and over the turret (Camera Back, Up, Side), looking where Yaw and Pitch say -> its CFrame,
 --                      and the place on the ground in the middle of it, never past the turret's range (also k.Spot)
 --   k:Lane(CAM, back)  another one, for what goes straight out: along Yaw, looking down at the lane CAM.Ahead studs out, however high it stands
+--   k.Far              these views (and PilotAim's) are tilted and zoomed to fill the picture from the turret, just over the gauge, to the crowd round this
+--                      point (Data.Piloting.Camera.Fill; fov = the widest); a way that has a camera of its own sets it, or nil after one of them: as it says
+--   k.Round            (a way sets it) so many studs round k.Spot have to be in the picture (a big ring you play with), over the gauge
+--   k.Also             (a way sets it) a second place that mustn't slip under the gauge or out of these views, however near its wall it lies
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -259,7 +263,7 @@ function Kit:Punch(degrees: number)
 end
 
 function Kit:Cut(seconds: number)
-	self.LookAt, self.RaiseNow = 0, true
+	self.LookAt, self.RaiseNow, self.FillNow = 0, true, true
 	self.From, self.FromFov, self.FromAt, self.FromFor = self.Last, self.LastFov, os.clock(), seconds
 end
 
@@ -327,6 +331,7 @@ function Kit:Over(view): (CFrame, Vector3)
 	local far = math.sqrt(x * x + z * z)
 	if far > self.Range then x, z = x * self.Range / far, z * self.Range / far end
 	self.Spot = self.S:Ground(foot.X + x, foot.Z + z)
+	self.Far = self.Spot
 	return cf, self.Spot
 end
 
@@ -335,6 +340,7 @@ function Kit:Lane(view, back: number?): CFrame
 	local side = Vector3.new(-dir.Z, 0, dir.X) * ((view.Side or 0) * k)
 	local far = foot + dir * view.Ahead + side * 0.3
 	local eye = foot - dir * ((view.Back + (back or 0)) * k) + side + Vector3.new(0, view.Up * k, 0)
+	self.Far = self.S:Ground(far.X, far.Z)
 	return CFrame.lookAt(eye, self.S:Ground(far.X, far.Z)) * CFrame.Angles((self.Pitch - math.rad(-24)) * 0.5, 0, 0)
 end
 
@@ -397,6 +403,42 @@ function Kit:_clear(cf: CFrame, focus: Vector3, now: number, dt: number): CFrame
 	return CFrame.lookAt(focus + way, at:Lerp(focus, 0.7 * self.Raise / CAM.RaiseSteps))
 end
 
+-- One of the usual views (they say where they look in k.Far): tilted and zoomed so that the turret stands just over the gauge and the crowd reaches up
+-- to the top of the picture. An angle up from the middle of the picture goes down by as much as the camera is tilted up, so there is one tilt and one
+-- zoom that put both where they belong.
+function Kit:_fill(cf: CFrame, fov: number, far: Vector3, size: Vector2, dt: number): (number, number)
+	local F, foot = CAM.Fill, self.Foot
+	local out = Vector3.new(far.X - foot.X, 0, far.Z - foot.Z)
+	local dir = out.Magnitude > 1 and out.Unit or PilotMath.Dir(self.Yaw)
+	local function up(p: Vector3): number
+		local at = cf:PointToObjectSpace(p)
+		return math.atan2(at.Y, math.max(-at.Z, 0.1))
+	end
+	local low = up(foot - dir * F.Front * self.Scale)
+	local near = self.Also and math.min(up(self.Also - dir * F.Front), up((self.Spot or far) - dir * F.Front)) -- (at the foot of its wall: lower than itself)
+	local round = self.Round and self.Spot and up(self.Spot - dir * self.Round)
+	if round then near = math.min(near or round, round) end
+	if near then low = math.min(low, near) end
+	local high = math.max(up(far + dir * F.Beyond + Vector3.new(0, F.Head, 0)), up(foot + Vector3.new(0, self.Hitbox.Size.Y * 1.25, 0)))
+	local small = size.Y < CAM.SmallScreen
+	local a = 2 * ((PilotHud.Top() or size.Y * 0.7) - (small and F.GapSmall or F.Gap)) / size.Y - 1
+	local b = 1 - 2 * (small and F.TopSmall or F.Top)
+	local least, most = math.tan(math.rad(F.FovMin) / 2), math.tan(math.rad(fov + (small and F.WiderSmall or F.Wider)) / 2)
+	for _ = 1, 12 do
+		local t = (least + most) / 2
+		if high - low > math.atan(a * t) + math.atan(b * t) then least = t else most = t end
+	end
+	local t = most
+	local tilt = (low + math.atan(a * t) + high - math.atan(b * t)) / 2
+	if near then -- (no room for all of it: the far end goes; if there still isn't, k.Also stays and not the pointer)
+		tilt = math.min(tilt, near + math.atan(a * t))
+		if self.Also then tilt = math.max(tilt, up(self.Also + dir * F.Front) - math.atan(b * t)) end
+	end
+	local k = (self.FillNow or not self.Tilted) and 1 or 1 - math.exp(-F.Follow * dt)
+	self.Tilted, self.Zoomed = (self.Tilted or 0) + (tilt - (self.Tilted or 0)) * k, (self.Zoomed or 0) + (t - (self.Zoomed or 0)) * k
+	return self.Tilted, math.deg(math.atan(self.Zoomed)) * 2
+end
+
 local function ease(k: number): number return k * k * (3 - 2 * k) end
 
 -- after the game's own camera (which goes on underneath: it takes over again from where you look when you get off)
@@ -411,6 +453,7 @@ local function step(dt: number)
 	k.Range = tonumber(player:GetAttribute("ManningRange")) or k.A.Range
 	if k.SentX and apart(k.P.Pointer, k.X, k.Y, k.SentX, k.SentY) >= SEND.Moved[k.P.Pointer] then k.MovedAt = now end
 	k.Playing = now - k.MovedAt < Cfg.Idle
+	k.Far = nil
 	local cf, fov, focus = safe(k, "Step", k.Way.Step, k, dt)
 	k:_send(now)
 	local fall = math.exp(-CAM.KickBack * dt)
@@ -428,7 +471,13 @@ local function step(dt: number)
 	if not cf or cam.CameraType ~= Enum.CameraType.Custom or cutsceneUp() then return end
 	if focus then cf = k:_clear(cf, focus, now, dt) end
 	fov = fov or CAM.Fov
-	cf *= CFrame.Angles(math.rad(-(cam.ViewportSize.Y < CAM.SmallScreen and CAM.TiltSmall or CAM.Tilt)), 0, 0) -- (up, out from under the gauge)
+	local cut, share = k.FillNow, k.Far and 1 or 0 -- (from one of these views to a camera of its own and back: it goes over softly)
+	k.Filled = cut and share or k.Filled + (share - k.Filled) * (1 - math.exp(-CAM.Fill.Over * dt))
+	if k.Far then k.TiltTo, k.FovTo = k:_fill(cf, fov, k.Far, cam.ViewportSize, dt) end
+	k.FillNow = false
+	local plain = math.rad(-(cam.ViewportSize.Y < CAM.SmallScreen and CAM.TiltSmall or CAM.Tilt)) -- (up, out from under the gauge)
+	cf *= CFrame.Angles(plain + ((k.TiltTo or plain) - plain) * k.Filled, 0, 0)
+	fov += ((k.FovTo or fov) - fov) * k.Filled
 	if k.From then
 		local a = (now - k.FromAt) / k.FromFor
 		if a >= 1 then k.From = nil else
@@ -470,7 +519,7 @@ function PilotKit.On(c, item, way, o)
 		Yaw = PilotMath.Wrap(PilotMath.Yaw(look) + (c.Yaw or 0)), Pitch = math.rad(-24), Lever = 0, X = 0, Y = 0, Held = false, HeldAt = 0,
 		Two = item.Act.Pilot.Keys.Left ~= nil, Sides = { false, false }, DownAt = { 0, 0 },
 		N = 0, MovedAt = -math.huge, SentAt = 0, Again = 0, Playing = false, Skill = 0, Shown = 0, Told = -1,
-		KickP = 0, KickR = 0, KickZ = 0, Wide = 0, Raise = 0, RaiseTo = 0, LookAt = 0, List = {}, ListAt = 0, Now = workspace:GetServerTimeNow(),
+		KickP = 0, KickR = 0, KickZ = 0, Wide = 0, FillNow = true, Filled = 0, Raise = 0, RaiseTo = 0, LookAt = 0, List = {}, ListAt = 0, Now = workspace:GetServerTimeNow(),
 		Last = cam.CFrame, LastFov = cam.FieldOfView, Fov = cam.FieldOfView, Icon = UIS.MouseIconEnabled,
 	}, Kit)
 	if k.P.Pointer ~= "Point" then

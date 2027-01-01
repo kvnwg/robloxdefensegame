@@ -1671,8 +1671,18 @@ Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.N
 4. 300 monsters, half of them coated: frame time and part count, desktop, phone and Performance, with the switch on and off. This is the number we need first.
 5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
 
+### The castle's special rooms (2027-01-01, D39; brief Part 48)
+Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test only: `Castle.On = true` and `GameConfig.Combos = true`, both back afterwards. Solo run.
+1. ADMIN > ITEMS: Timber Shack (Kitchen), Clay Brick Wall (Forge), Log Hut (Windmill), Stone Keep (Water Spout), Rock Goat, Log Roller, Popcorn Pot, Paint Popper. Each structure's card names its room.
+2. Place a turret on a wall, hold the Kitchen beside it: a line of cubes runs to the turret and both glow. Place it.
+3. In a wave: the cook throws the goat a snack and the goat goes twice; at the Forge logs glow and monsters burn; the sails speed up, then blow paint on; the lions spit and monsters turn wet.
+4. Let a room be destroyed: its loose things fall off and its effect stops; when the wave ends it stands again.
+5. Take a room down: it is in the bag (also with a full bag). Undo: it stands again. Sell it, then undo: no second one appears.
+6. Save at a checkpoint and CONTINUE: the rooms are there. Both switches off and CONTINUE: they are old structures in the bag.
+7. On a phone, and with all four rooms and four turrets at work: can you follow the fight; frame time in the script profiler.
+
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
-With `Castle.On = true` and `Castle.Plain = false` in the test only. First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
+With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
 1. Walk through a round tower, a square tower (three storeys, ladder up through each) and a gate, desktop and phone: every one is furnished, no two alike, you never get stuck, the camera doesn't press
    against a wall. No barrel, crate, lamp or lantern anywhere.
 2. Break about 20 parts of a 60-part castle in a wave (HEALTH and DAMAGE sliders), then let the wave end: every part comes back in front of you within about 3 s, none stands still and then pops up whole,
@@ -1681,7 +1691,7 @@ With `Castle.On = true` and `Castle.Plain = false` in the test only. First `tool
 4. ADMIN "Cube test" prints what one merge really takes (the simulator guessed 28 ms): into `STUDIO.md`.
 
 ### Castle step 3: all shapes in cubes (2026-12-31, D39)
-Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, `Castle.Plain = false`; both back afterwards.
+Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, back afterwards. The Output must not say that the baked looks are out of date. Hang a turret on a side with something sticking out over it: no bracket goes through it.
 1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
 2. Walk through the summit from the gate to the top: every doorway, hatch and ladder; nothing to get stuck on, the camera doesn't fight the walls.
 3. Let monsters break a wall, a room and the lower storey of a tower: cubes fall where they hit, one last row still holds them, the storey above drops. When the wave ends the cubes fly back.
@@ -1781,6 +1791,16 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 3. Disco Ball and Gnomes with 100 ms of delay (Studio network settings): on the beat counts as on the beat, letting go at "!" is fair.
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
+
+### Piloting nine Mythics and Divines (2027-01-01, D27, D40; brief Part 49)
+Look: `docs/design-review/piloting/` `wanted-*`, `genie-*`, `bathtub-*`, `lamp-*`, `train-*`, `grave-*`, `giant-*`, `globe-*`, `doors-*`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each of the nine: you understand it in a few seconds, a press answers at once, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Wanted Poster:** the bandit's black hat can be found in a crowd of 60, day and night. **Genie Lamp:** how hard a thumb has to rub (`Pilot.Stroke`), the wish you took last can't be picked.
+3. **Giant Bathtub:** the camera turning away and back is calm enough. **Shrink Lamp:** the ring and its number can be read.
+4. **Ghost Train:** the rein feels like a rein, not like ice; a closed loop haunts everybody inside. **Grave Digger:** the green graves can be seen, the dead fight.
+5. **Castle Giant:** both mouse buttons, A and D, both triggers and two thumbs; both at once after four blows claps. **Snow Globe:** let go early and they drop; five shakes, then bang.
+6. **Two Doors:** the door in the sky can be seen in the real light; nobody stays gone when you get off in the middle of it.
+7. The older ways again for their view: turret just over the gauge, crowd up to the top, nothing important under the gauge.
 
 ### Piloting the pinball, the cake and the dice (2026-12-31, D27, D40)
 Look: `docs/design-review/piloting/pinball-*.jpg`, `cake-*`, `dice-*`, `chest-ripe.jpg`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.

@@ -5,6 +5,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Piloting = require(RS.Shared.Data.Piloting)
 local PinTable = require(RS.Shared.Util.PinTable)
+local PilotAim = require(script.Parent.Parent.PilotAim)
 local PilotMath = require(RS.Shared.Util.PilotMath)
 local PinLane = require(script.Parent.Parent.TurretFx.PinLane)
 local UIKit = require(script.Parent.Parent.UIKit)
@@ -113,7 +114,7 @@ local function line(k, L)
 end
 
 function Way.Step(k, dt)
-	local my, P, CAM, s, now = k.My, k.P, k.P.Camera, k.S, k.Now
+	local my, P, CAM, s, now = k.My, k.P, PilotAim.Cam(k), k.S, k.Now
 	local L = s.Lane
 	if not L or L.Down then
 		noLine(s)

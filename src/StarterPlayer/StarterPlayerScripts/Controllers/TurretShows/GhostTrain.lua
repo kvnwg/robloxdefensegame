@@ -2,8 +2,12 @@
 -- of light lays itself out of the tunnel's mouth, down the wall and along the whole lane, piece by piece. Then the train: it
 -- squeezes out of the mouth, grows as it comes, and thunders down the track with a long tail of steam; at the end it runs into
 -- nothing, wagon by wagon. Meanwhile passengers who couldn't wait fly out and say BOO.
--- From the act (Services.Acts.GhostTrain): Ghosts, Boo, Horn, Hit (listed there).
-local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+-- From the act (Services.Acts.GhostTrain): Ghosts, Boo, Horn, Hit, Depart, Loop, states Nose and Cars (listed there).
+-- Piloted: s.Snake = the train somebody drives (Util.PilotMoves.Rails; Own: this client drives it, or it follows state Nose), on a track of short pieces
+-- that lie behind it; the track of a loop turns to gold and sinks, and ghosts rise out of the middle.
+local RS = game:GetService("ReplicatedStorage")
+local ActPath = require(RS.Shared.Util.ActPath)
+local PilotMoves = require(RS.Shared.Util.PilotMoves)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local UP = Vector3.yAxis
 
@@ -17,12 +21,18 @@ local GAP = { 6, 10.2 }      -- studs from the nose of the train to the middle o
 local AXLE = 3.4             -- studs from the middle of a wagon to its wheels, in front and behind (it bends over a crest)
 local GROW = 13              -- studs out of the tunnel in which a wagon grows to its size
 local SMALL = 0.5            -- how big it comes out of the mouth
+local SHORT = 6              -- studs of track in one piece of a track that is driven
+local GOLD = Color3.fromHex("ffcf33")
 
 local Show = { On = {}, Props = {} }
 
 function Show.Props.Track(k) -- (in studs)
 	k:Mirror(function(s) k:Box(nil, "Rail", s * 2.3, 0.42, 0, 0.42, 0.42, PIECE + 0.3, GLOW, { glow = true }) end)
 	for i = 0, 2 do k:Box(nil, "Sleeper", 0, 0.16, (i - 1) * 3, 6.6, 0.3, 1.1, NIGHT) end
+end
+function Show.Props.Short(k)
+	k:Mirror(function(s) k:Box(nil, "Rail", s * 2, 0.36, 0, 0.42, 0.36, SHORT + 0.7, GLOW, { glow = true }) end)
+	for i = 0, 1 do k:Box(nil, "Sleeper", 0, 0.14, (i - 0.5) * 3, 5.6, 0.26, 1.1, NIGHT) end
 end
 function Show.Props.Engine(k)
 	k:Disc(nil, "Boiler", 0, 2.25, -0.7, 2.5, 3.7, PALE, { axis = "Z" })
@@ -113,7 +123,7 @@ local function clear(s)
 end
 
 function Show.Setup(s)
-	s.Track, s.Cars, s.Ghosts = {}, {}, {}
+	s.Track, s.Cars, s.Ghosts, s.Rising = {}, {}, {}, {}
 	s.Last = s.At
 end
 
@@ -250,6 +260,212 @@ local function train(s, r, now)
 	if tail > r.Far + 10 then clear(s) end
 end
 
+---------------------------------------------------------------- the one somebody drives
+-- off it goes: down from the tunnel to `to` and on
+function Show.Depart(s, to, yaw, own)
+	Show.Off(s, true)
+	local a = mouth(s)
+	local dir = V3(-sin(yaw), 0, -math.cos(yaw))
+	local S = PilotMoves.Rails(a, yaw, s.A.Pilot)
+	local h = V3(to.X - a.X, 0, to.Z - a.Z).Magnitude * 0.55 + 1
+	local long = (to - a).Magnitude
+	for i = 1, math.max(math.ceil(long / 1.5), 2) do
+		local u = math.min(i / math.max(math.ceil(long / 1.5), 2), 1)
+		local v = 1 - u
+		local p = a * v ^ 3 + (a + dir * h) * (3 * v * v * u) + (to - dir * h) * (3 * v * u * u) + to * u ^ 3
+		PilotMoves.Lay(S, p, s.A.Pilot)
+	end
+	S.Mark = #S.Trail
+	S.Own, S.Born, S.Cars, S.Bits, S.Next = own, s.At, {}, {}, 0
+	s.Snake = S
+	s:Sound("TrainHorn")
+	s:Sound("TrainOut")
+	s:Colour("SignalLamp", GREEN)
+	s:Shake(0.8, 0.4)
+	s:Dust(a, 8, WHITE, 3.4)
+	s:Play("Kick", 0.9, function() end)
+end
+function Show.On.Depart(s, to, yaw) Show.Depart(s, to, yaw, false) end
+
+-- it is gone, wagon by wagon
+function Show.Off(s, now)
+	local S = s.Snake
+	if not S or S.Ends and not now then return end
+	S.Ends = s.At
+	if not now then return end
+	for _, a in pairs(S.Cars) do s:Free(a) end
+	for _, b in ipairs(S.Bits) do s:Free(b.A) end
+	s:Beam("Light")
+	s:Spot("Light")
+	s:Colour("SignalLamp", RED)
+	s.Snake = nil
+end
+
+function Show.On.Loop(s, at, wide, n, good)
+	local S = s.Snake
+	s:Sound("TrainHorn", nil, { Speed = n > 0 and 2.1 or 1.3, Volume = 0.4 })
+	if S then
+		for _, b in ipairs(S.Bits) do
+			if not b.Gone and V3(b.At.X - at.X, 0, b.At.Z - at.Z).Magnitude < wide + 3 then
+				b.Gone = s.At + 0.55
+				if n > 0 then s:Colour("Rail", GOLD, b.A) end
+			end
+		end
+	end
+	s:Spot("Haunt", at, 0.1, n > 0 and GLOW or MIST, 0.3)
+	s.Haunt = { At = at, R = wide, T0 = s.At, N = n }
+	if n == 0 then return end
+	s:Sound("GhostBoo", at)
+	s:Ring(at, wide, 0.35, GOLD, 1.6)
+	s:Burst(at + UP * 2, { WHITE, TEAL, GOLD }, 8 + math.min(n, 12), { Speed = 18, Up = 2.8, Size = 0.7, Life = 0.7, Spread = wide * 0.6 })
+	s:Dust(at + UP * 2, 6, PALE, 3)
+	s:Shake(0.4 + 0.5 * good, 0.3, at)
+	for i = 1, math.min(1 + n // 4, 4) do
+		local a = s:Actor("Ghost", 0.9)
+		local w = i * 1.7
+		if a then table.insert(s.Rising, { A = a, At = at + V3(math.cos(w), 0, sin(w)) * wide * 0.45, T0 = s.At + (i - 1) * 0.08, No = i }) end
+	end
+end
+
+-- d studs behind its nose (S.Gone = how far it came)
+local function behind(S, d)
+	local T = S.Trail
+	local i, to = #T, S.At
+	while i >= 1 do
+		local p = T[i]
+		local l = (to - p).Magnitude
+		if l >= d then return to:Lerp(p, l > 0 and d / l or 0) end
+		d -= l
+		to = p
+		i -= 1
+	end
+	return to
+end
+
+local function drive(s, S, dt, now)
+	local P, f = s.A.Pilot, s.Scale
+	local off = S.Ends and now - S.Ends or 0
+	if not S.Own and not S.Ends then -- (somebody else's: after its nose, as fast as it gets away)
+		local nose = s.State.Nose
+		if nose then
+			local d = nose - S.At
+			local far = d.Magnitude
+			if far > 0.05 then PilotMoves.Lay(S, S.At + d / far * math.min(far, math.max(P.Speed, far * 6) * dt), P) end
+		elseif now - S.Born > 1 then Show.Off(s) end
+	end
+	-- the track: a piece every SHORT studs, it goes when the last wagon is well past
+	local small, short = P.Size, SHORT * P.Size
+	while S.Gone >= S.Next do
+		local a, b = behind(S, S.Gone - S.Next), behind(S, math.max(S.Gone - S.Next - 1, 0))
+		local actor = (b - a).Magnitude > 0.1 and s:Actor("Short", 1 / f)
+		if actor then
+			table.insert(S.Bits, { A = actor, At = a, CF = CFrame.lookAt(a, b), T0 = now, D = S.Next })
+			if #S.Bits % 2 == 0 then s:Sound("TrainTrack", a, { Volume = 0.6 }) end
+		elseif (b - a).Magnitude <= 0.1 then break end
+		S.Next += short
+	end
+	for i = #S.Bits, 1, -1 do
+		local b = S.Bits[i]
+		local k = math.clamp((now - b.T0) / 0.18, 0, 1)
+		local gone = b.Gone and math.clamp((now - b.Gone) / 0.35, 0, 1) or math.max(math.clamp((S.Gone - b.D - P.Track) / 8, 0, 1), math.clamp(off / 0.6, 0, 1))
+		if gone >= 1 then
+			s:Free(b.A)
+			table.remove(S.Bits, i)
+		else
+			b.A.Size = small * (0.4 + 0.6 * k) * (1 - gone)
+			b.A.CF = b.CF * CF(0, 2.5 * (1 - k) ^ 2 - 0.5 * gone, 0)
+		end
+	end
+	-- engine and wagons
+	local cars = 1 + (s.State.Cars or P.Wagons[1])
+	for i = 1, cars do
+		local d = (GAP[1] - 3 + (i - 1) * GAP[2]) * small
+		local from = S.Gone - d -- studs from the mouth
+		local a = S.Cars[i]
+		local over = math.clamp((off - (i - 1) * 0.07) / 0.25, 0, 1)
+		if a == nil and from > 0 and over == 0 then
+			a = s:Actor(i == 1 and "Engine" or "Wagon") or false
+			S.Cars[i] = a
+			if a and from > GROW then -- (a new one)
+				S.NewAt, S.NewCar = now, i
+				s:Burst(behind(S, d) + UP * 2, { WHITE, GOLD }, 6, { Speed = 10, Up = 2, Size = 0.5, Life = 0.4 })
+				s:Sound("TrainTrack", nil, { Speed = 2.4, Volume = 1 })
+			end
+		end
+		if a then
+			if over >= 1 or from < 0 then
+				if a.CF and over >= 1 then
+					s:Dust(a.CF.Position + UP * 2, 4, PALE, 3.4)
+					s:Burst(a.CF.Position + UP * 2, { WHITE, TEAL }, 5, { Speed = 12, Up = 2, Size = 0.6, Life = 0.5 })
+				end
+				a.CF = nil
+			else
+				local out = math.clamp(from / GROW, 0, 1)
+				local pop = S.NewCar == i and math.clamp((now - S.NewAt) / 0.25, 0, 1) or 1
+				local size = small * (SMALL + (1 - SMALL) * out * (2 - out)) * (1 - over) * (0.3 + 0.7 * pop)
+				a.Size = f * size
+				local p, q = behind(S, math.max(d + AXLE * size, 0)), behind(S, math.max(d - AXLE * size, 0))
+				local sway = sin(now * 13 + i * 2)
+				if (q - p).Magnitude > 0.05 then
+					a.CF = CFrame.lookAt((p + q) / 2, q) * CF(0, 0.4 + 0.12 * math.abs(sway), 0) * ANG(rad(1.2) * sin(now * 21 + i), rad(1.5) * sway, rad(3) * sway)
+				end
+				local g = a.Groups
+				if i == 1 then
+					local turn = S.Gone * 0.75
+					local rod = CF(0, 0.4 * a.Size * sin(turn), 0.4 * a.Size * math.cos(turn))
+					g.RodL.CF, g.RodR.CF = rod, rod
+				else
+					g.ArmL.CF, g.ArmR.CF = ANG(0, 0, rad(30) * sin(now * 14 + i)), ANG(0, 0, rad(30) * sin(now * 12 + i * 2))
+				end
+			end
+		end
+	end
+	local e = S.Cars[1]
+	if e and e.CF and not S.Ends then
+		local cf, size = e.CF, e.Size
+		local nose = cf * V3(0, 2.4 * size, -3 * size)
+		s:Beam("Light", nose, nose + cf.LookVector * 15 - UP * 2, 1.4 * size, 5 * size, GLOW, 0.55)
+		if now > (S.Puff or 0) then
+			S.Puff = now + (S.V > P.Speed + 4 and 0.035 or 0.07)
+			s:Dust(cf * V3(0, 5.2 * size, -1.75 * size), 1, S.V > P.Speed + 4 and WHITE or PALE, 2.6)
+		end
+		if now > (S.Chuff or 0) and S.V > 2 then
+			S.Chuff = now + 5 / math.max(S.V, 8)
+			s:Sound("TrainChuff", cf.Position, { Speed = 0.45 + S.V / 200 })
+		end
+	else
+		s:Beam("Light")
+	end
+	if S.Ends and off > 1.2 then Show.Off(s, true) end
+end
+
+local function haunt(s, now)
+	local h = s.Haunt
+	if h then
+		local k = (now - h.T0) / 0.5
+		if k >= 1 then
+			s.Haunt = nil
+			s:Spot("Haunt")
+		else
+			s:Spot("Haunt", h.At + UP * 0.2, h.R * math.min(k * 3, 1), h.N > 0 and GLOW or MIST, 0.35 + 0.65 * k)
+		end
+	end
+	for i = #s.Rising, 1, -1 do
+		local e = s.Rising[i]
+		local k = (now - e.T0) / 0.9
+		if k >= 1 then
+			s:Free(e.A)
+			table.remove(s.Rising, i)
+		elseif k > 0 then
+			e.A.Size = s.Scale * 0.9 * math.min(k * 5, 1) * (1 - math.max(k - 0.75, 0) * 4)
+			e.A.CF = CF(e.At + UP * (1 + 13 * k * (2 - k)) + V3(sin(now * 6 + e.No), 0, 0)) * ANG(rad(-14), now * 5 + e.No * 1.6, 0)
+			local g = e.A.Groups
+			g.Tail.CF = ANG(rad(-18) + rad(16) * sin(now * 15 + e.No), 0, 0)
+			g.ArmR.CF, g.ArmL.CF = ANG(0, 0, rad(70)), ANG(0, 0, rad(-70))
+		end
+	end
+end
+
 ---------------------------------------------------------------- the passengers
 function Show.On.Ghosts(s, list, times)
 	s:Sound("GhostOut")
@@ -309,6 +525,11 @@ function Show.Step(s, dt, now)
 	local g, f = s.Groups, s.Scale
 	if s.Run then train(s, s.Run, now) end
 	ghosts(s, now)
+	-- (somebody who only comes near now hasn't seen it leave)
+	s.Missed = not s.Snake and s.State.Nose and (s.Missed or now) or nil
+	if s.Missed and now - s.Missed > 1 then Show.Depart(s, s.State.Nose, 0, false) end
+	if s.Snake then drive(s, s.Snake, dt, now) end
+	if s.Haunt or #s.Rising > 0 then haunt(s, now) end
 
 	-- the clock: once round from train to train
 	local lap = math.min((now - s.Last) / s.A.TrainEvery, 1)
@@ -318,7 +539,7 @@ function Show.Step(s, dt, now)
 	local twelve = s.Plays.Twelve and (now - s.Plays.Twelve.T0) / s.Plays.Twelve.D
 	g.Clock.CF = twelve and ANG(0, 0, rad(16) * sin(now * 26) * (1 - twelve)) * CF(0, 0.25 * f * math.abs(sin(now * 13)) * (1 - twelve), 0) or CFrame.identity
 	-- the signal drops
-	s.Arm = (s.Arm or 0) + ((s.Run and 1 or 0) - (s.Arm or 0)) * math.min(dt * 9, 1)
+	s.Arm = (s.Arm or 0) + (((s.Run or s.Snake) and 1 or 0) - (s.Arm or 0)) * math.min(dt * 9, 1)
 	g.Signal.CF = ANG(0, 0, rad(48) * s.Arm)
 	-- the station: draws breath while the horn sounds, is thrown back when the train leaves it; brows, and the thing down its throat
 	local kick = s.Plays.Kick and (now - s.Plays.Kick.T0) / s.Plays.Kick.D
@@ -339,6 +560,9 @@ end
 
 function Show.Cleanup(s)
 	clear(s)
+	Show.Off(s, true)
+	for _, e in ipairs(s.Rising) do s:Free(e.A) end
+	table.clear(s.Rising)
 	for _, e in ipairs(s.Ghosts) do s:Free(e.A) end
 	table.clear(s.Ghosts)
 end
