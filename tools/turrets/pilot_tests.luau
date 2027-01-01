@@ -3362,6 +3362,117 @@ if table.find(WAYS, "ChickenCoop") then
 	clean(W, "the chickens")
 end
 
+if table.find(WAYS, "MoonWinch") then
+	print("the moon")
+	local W = world("MoonWinch")
+	local t, P, A = W.T, W.T.Item.Act.Pilot, W.T.Item.Act
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	ok(near(M.High(0, 0.7), 0) and near(M.High(0.7, 0.7), 1) and near(M.High(1.4, 0.7), 0), "up, and down again")
+	ok(M.OnTop(0.7, 0.7, P) == 1 and M.OnTop(0.7 + P.Gold, 0.7, P) > 0.999 and M.OnTop(0.7 - P.Off, 0.7, P) < 1e-6, "at the top it is right, far from it quite wrong")
+	ok(M.OnTop(0.5, 0.7, P) > M.OnTop(0.4, 0.7, P), "nearly is better than not at all")
+	ok(#P.Tops == #P.Ups and P.Tops[#P.Tops] > P.Tops[1], "a top and a time for every bounce")
+
+	local list = crowd(W, 16, 1e13, V3(0, 0, -30))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local l = {} for _, e in ipairs(got) do if e[1] == name then table.insert(l, e) end end return l end
+	local no = 0
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	local function key(down, since) local p = W.Pilots:Of(W.Player) no += 1 send(W, "ManButton", W.Player, down, no, p.X, p.Y, since) end
+	local function skill() return W.Pilots:Of(W.Player).Skill end
+	local function lost() local s = 0 for _, m in ipairs(list) do s += m.MaxHealth - m.Health end return s end
+	-- (waits until it is so long after the top, then slams it and lets it land)
+	local way = 0
+	local function slam(off, since)
+		for _ = 1, 200 do
+			if act.Ball and not act.Ball.Slam and W.Clock() >= act.Ball.T0 + act.Ball.Up + off - 0.02 and W.Clock() < act.Ball.T0 + act.Ball.Up + off + 0.1 then break end
+			way += 1
+			if way % 15 == 0 then at(way % 2 == 0 and 0.4 or 0, -30) end
+			W.Step(DT)
+		end
+		local was = #all("Thud")
+		key(true, since and since(act.Ball) or nil)
+		W.Step(DT)
+		key(false)
+		for _ = 1, 30 do if #all("Thud") > was then break end W.Step(DT) end
+		return all("Thud")[#all("Thud")]
+	end
+	steps(W, 0.5)
+	ok(#all("Ball") == 0 and act.Ball == nil, "it waits for your hand")
+	at(0, -30)
+	steps(W, 0.1)
+	ok(#all("Ball") == 1 and act.Ball and act.Ball.N == 1, "here it comes")
+	-- three at the top: higher each time, then the whole moon
+	local before = lost()
+	local e = slam(0)
+	ok(e and e[5] == 1 and e[4] == 2 and e[3] > 0 and lost() > before, "slammed at the top: right, and the next one goes higher (%s hit, next %s)", tostring(e and e[3]), tostring(e and e[4]))
+	ok(act.Ball.Save > 0, "something is put aside (%.2f s)", act.Ball.Save / act._rate)
+	local one = skill()
+	ok(one > 0, "it counts (%.2f)", one)
+	e = slam(0.03)
+	ok(e[4] == 3, "and higher (%d)", e[4])
+	e = slam(-0.03)
+	ok(e[4] == #P.Tops and not e[6], "and now the whole moon (%d)", e[4])
+	local save = act.Ball.Save / act._rate
+	before = lost()
+	e = slam(0)
+	ok(e[6] == true and e[4] == 1, "it lands, and begins again with a small one")
+	ok(act.Ball.Save == 0 and lost() - before > 0.9 * save * act._rate, "all that was put aside came down with it (%.1f s)", save)
+	ok(save <= P.Most + 1e-6, "never more than so much of it")
+	ok(act.Ball.T0 - W.Clock() > P.LieBig - 0.2, "it lies there for a moment")
+	-- too soon, too late, not at all
+	local good = skill()
+	e = slam(-P.Off - 0.05)
+	ok(e[5] == 0 and e[4] == 1 and e[3] > 0, "much too soon: a pat, it begins again (%s, %s hit)", tostring(e[5]), tostring(e[3]))
+	slam(0)
+	e = slam(0.13)
+	ok(e[5] > 0.5 and e[5] < 1 and e[4] == 2, "a little late: no higher, no lower (%.2f)", e[5])
+	local n = #all("Thud")
+	before = lost()
+	for i = 1, 60 do if i % 10 == 0 then at(i % 20 == 0 and 0.3 or 0, -30) end W.Step(DT) end
+	ok(#all("Thud") > n and all("Thud")[n + 1][5] == nil and lost() > before, "nobody slams it: it bounces by itself, and still hits")
+	ok(#all("Slam") == 7, "one message for each slam (%d)", #all("Slam"))
+	-- what it gets is what it is owed
+	ok(W.Pilots:Of(W.Player).Skill <= 1, "never better than that")
+	-- a client that says it pressed at the top when it didn't
+	act.Ball.N, act.Ball.Up = 1, P.Ups[1]
+	e = slam(-P.Off - 0.05, function(B) return B.Up end)
+	ok(e[5] < 1, "\"I pressed at the top\", half a second before it: no (%.2f)", e[5])
+	e = slam(-0.15, function(B) return B.Up end)
+	ok(e[5] == 1, "a slow line: it counts when it was pressed")
+	-- hammering it
+	table.clear(got)
+	local from = W.Clock()
+	for i = 1, 60 do
+		if i % 10 == 0 then at(i % 20 == 0 and 0.3 or 0, -30) end
+		key(i % 2 == 1)
+		W.Step(DT)
+	end
+	ok(#all("Slam") <= (W.Clock() - from) / (P.Slam + P.Lie) + 1, "hammering: once a bounce (%d)", #all("Slam"))
+	-- never on the castle
+	for _ = 1, 40 do at(0, -1 - 0.1 * (_ % 2)) W.Step(DT) end
+	ok(flat3(act.Ball.At - act.Foot) >= P.Near - 1.5, "pointed at its own wall it stays before it (%.1f)", flat3(act.Ball.At - act.Foot))
+	act.Ball.N, act.Ball.Up = #P.Tops, P.Ups[#P.Tops]
+	for _ = 1, 20 do if act.Ball.Slam then break end at(0, -1 - 0.1 * (_ % 2)) W.Step(DT) end
+	ok(flat3(act.Ball.At - act.Foot) >= A.Radius * P.NearBig - 3, "the whole moon a good deal further (%.1f)", flat3(act.Ball.At - act.Foot))
+	-- nobody plays any more, and off
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 1)
+	ok(act.Ball == nil and all("Ball")[1] and all("Ball")[1][2] == nil, "left alone it goes home")
+	table.clear(got)
+	steps(W, 6)
+	ok(#all("Pull") >= 3 and #all("Thud") == 0, "and is pulled down as ever (%d)", #all("Pull"))
+	at(0, -30)
+	steps(W, 2)
+	ok(act.Ball ~= nil, "and you can have it again")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 1)
+	ok(act.Ball == nil, "got off: it goes home")
+	steps(W, 14)
+	clean(W, "the moon")
+end
+
 -- each way has a brain for the robot and a file for the client
 for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)

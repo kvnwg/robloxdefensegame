@@ -277,6 +277,15 @@ function PilotMoves.Inside(S, first: number, x: number, z: number): boolean
 	return inside
 end
 
+-- A ball that is dribbled, t seconds after it left the ground, when it is at its top after `up`: how high it is (0 to 1, slow up there); and how well
+-- somebody who hits it then has timed it, 1 within P.Gold seconds of the top, 0 from P.Off on.
+function PilotMoves.High(t: number, up: number): number
+	return math.max(1 - (1 - t / up) ^ 2, 0)
+end
+function PilotMoves.OnTop(t: number, up: number, P): number
+	return math.clamp(1 - (math.abs(t - up) - P.Gold) / (P.Off - P.Gold), 0, 1)
+end
+
 -- where each note of a tune { pitch, length } begins, and where the last one ends
 function PilotMoves.Beats(tune): { number }
 	local at, list = 0, {}

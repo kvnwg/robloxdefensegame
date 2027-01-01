@@ -98,6 +98,7 @@ local LOOK = {
 	end,
 	CastleGiant = function(k) local M = k.S.Arms return M and M.Own and M.At + Vector3.new(0, 3, 0) end,
 	GraveDigger = function(k) local M = k.S.Man return M and M.Own and not M.Leap and M.At + Vector3.new(0, 5, 0) end,
+	MoonWinch = function(k) local B = k.S.Ball return B and B.Own and not B.From and B.At + Vector3.new(0, 2, 0) end, -- (where it lands)
 	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	SnowGlobe = function(k) return k.My.At and k.My.At + Vector3.new(0, 14, 0) or nil end, -- (while you hold it)
 	TwoDoors = function(k) -- (the one in the grass; then where they come down)

@@ -31,6 +31,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Castle Giant | `giant-desktop.jpg` | `giant-phone.jpg` | `giant-others.jpg` |
 | Snow Globe | `globe-desktop.jpg` | `globe-phone.jpg` | `globe-others.jpg` |
 | Two Doors | `doors-desktop.jpg` | `doors-phone.jpg` | `doors-others.jpg` |
+| Moon Winch | `moon-desktop.jpg` | `moon-phone.jpg` | `moon-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
@@ -45,7 +46,7 @@ Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wan
 Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2 2.4 2.8 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
 Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
-Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`,
+Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`, Moon Winch 2.8 3.3 5.5 6.4 7.6 7.9 with `CAM="58,26,-54" LOOK="0,12,-24,54"`,
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
 Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
@@ -444,6 +445,7 @@ Being on one of these should feel like an event. Films as above. All measured on
 | Castle Giant | 1.2 | 1.53 / 1.55 / 1.54 | 1.80 / 2.07 / 2.11 | 2.01 / 2.25 / 2.25 |
 | Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
 | Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
+| Moon Winch | 0.97 | 1.55 / 1.50 / 1.51 | 2.14 / 2.05 / 2.05 | 2.27 / 2.13 / 2.13 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -554,6 +556,21 @@ others, with a sofa, a bath tub and a piano after them. The falls are counted: 1
 - Nobody is swallowed for good: every fall is a bite, whoever has health left stands up again.
 - Changed from the first idea (carrying the exit about while they walk in): the act does that by itself already, and with a crowd nobody saw who came from where. Two doors
   over each other everybody understands at once.
+
+## Moon Winch: dribble it
+The moon is a ball. It bounces where you point, slow and heavy, and a click slams it down. Hit it just when it hangs at the top (a ring closes on the place where it lands, both
+turn gold) and the next bounce goes higher. After three of those the whole moon goes up, as big as it is, and comes down with everything the three have put aside.
+- Changed from the first idea (swinging it on its chain like a wrecking ball): that is how the Giant Yo-Yo plays already, whirl it and let go. Bouncing something as big as a house
+  is its own thing, and the moment to press is one you see and feel: it hangs there.
+- **Round 1:** seen from above, the chain ran right down the middle of the picture, over the crowd, and the moon was cut off at the top. From behind the turret the turret stood in front
+  of everything. -> The camera stands beside the castle and goes along with the place where it lands; the higher the bounce, the further away.
+- **Round 2:** it looked at the rabbit, so you saw it from behind. -> It looks at whoever plays it: worried on its way up, mouth open on its way down, crossed eyes in the grass.
+  "NOW THE WHOLE MOON!" was too long. -> FULL MOON!. The big one lay half on the castle. -> No nearer than 1.15 times its own radius.
+- **Round 3:** at the top of the big bounce its eyes were out of the picture. -> It goes up 30 studs, not 44.
+- A missed slam takes nothing away: it still hits whoever is under it, only the bounce begins again low.
+- **Its bench found** that the turret lost a part of its damage whenever it was faster than its data (somebody on it, Swift, augments): the big drop counted the seconds since the last one
+  by the clock and not by its own pace. Idle went from 1.35x to 1.5x. The same line is in the acts of Playtime, Flying Saucer, Star Bear, Land Whale, Haunted Organ and Tornado Jar.
+- Open: whether slowing down at the top makes the right moment easy to feel without looking at the rings. Only Studio shows that.
 
 ## Found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball

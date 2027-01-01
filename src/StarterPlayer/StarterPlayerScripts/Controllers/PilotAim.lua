@@ -92,6 +92,29 @@ function PilotAim.Glide(k, dt: number): CFrame
 	return CFrame.lookAt(eye, see + dir * G.Far * ((CAM.See or 1) - 1))
 end
 
+-- For a way with a picture of its own: your hand moves a point over the ground in it, like a cursor, seen along `look` (yaw). k.Glide = { X, Z, Look } (studs
+-- from the foot), never nearer to it than `near`. Sets k.Spot and the pointer. Studs for a radian of your hand: Act.Pilot.Glide, as above.
+function PilotAim.Hand(k, look: number, near: number?): Vector3
+	local G = k.Glide
+	if not G then
+		G = { X = k.X, Z = k.Y }
+		k.Glide, k.Pitch = G, 0
+	end
+	local dir = PilotMath.Dir(look)
+	local right, up = -PilotMath.Wrap(k.Yaw - (G.Look or k.Yaw)) * k.P.Glide[1], k.Pitch * k.P.Glide[2]
+	k.Yaw, G.Look, k.Pitch, k.Far = look, look, 0, nil
+	G.X += -dir.Z * right + dir.X * up
+	G.Z += dir.X * right + dir.Z * up
+	local far = math.sqrt(G.X * G.X + G.Z * G.Z)
+	if far > k.Range then G.X, G.Z = G.X * k.Range / far, G.Z * k.Range / far elseif near and far < near then
+		if far < 0.1 then G.X, G.Z, far = dir.X, dir.Z, 1 end
+		G.X, G.Z = G.X * near / far, G.Z * near / far
+	end
+	k.Spot = k.S:Ground(k.Foot.X + G.X, k.Foot.Z + G.Z)
+	k:Point(G.X, G.Z)
+	return k.Spot
+end
+
 -- so far off, a ring is drawn so much thicker
 function PilotAim.Thick(k, cf: CFrame, at: Vector3): number
 	return 1 + (at - cf.Position).Magnitude / 40

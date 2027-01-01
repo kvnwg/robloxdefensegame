@@ -1447,6 +1447,40 @@ function Brains.CastleGiant(W, obj, how, rng)
 	end
 end
 
+-- dribbles the moon over the thickest of them and slams it at the top; the average one is a little off, and quite off now and then
+function Brains.MoonWinch(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, to, mark, at, down = 0, nil, nil, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, B = t.A.Pilot, t.Ball
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.5)
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Ground) end
+			local big = B and B.N == #P.Tops
+			local spot = V.Spots(points, big and t.A.Radius or P.Radius, 1)[1]
+			if spot then
+				local off = perfect and 0 or 9
+				to = W.V3(spot.X + off * (rng:NextNumber() - 0.5), 0, spot.Z + off * (rng:NextNumber() - 0.5))
+			end
+		end
+		if not to then return not B and { X = t.Front.X * (30 + now * 2 % 2), Y = t.Front.Z * 30, Down = false } or nil end
+		if B and B.T0 ~= mark then
+			mark = B.T0
+			at = B.T0 + B.Up + (perfect and 0 or (rng:NextNumber() - 0.5) * (rng:NextNumber() < 0.25 and 0.7 or 0.24))
+		end
+		local since
+		if B and not B.Slam and now >= at and at > 0 then
+			down, since = now + 0.08, math.max(now - B.T0, 0)
+			at = math.huge
+		end
+		return { X = to.X - t.Foot.X, Y = to.Z - t.Foot.Z, Down = now < down, Since = since }
+	end
+end
+
 function Brains.GhostTrain(W, obj, how, rng)
 	local V, M = W.req("ReplicatedStorage/Shared/Util/PilotMoves"), W.req("ReplicatedStorage/Shared/Util/PilotMath")
 	local perfect = how == "Perfect"
