@@ -45,7 +45,7 @@ function CastleTrim.Clean(text: any): string? return write(CastleTrim.Read(text)
 
 -- what a look has by itself
 local function base(style: string?)
-	local own = Data.Own[Style.Drawn(style)]
+	local own = Data.Own[Style.Near(style)]
 	return own, style and Data.Outfits[style] or nil
 end
 

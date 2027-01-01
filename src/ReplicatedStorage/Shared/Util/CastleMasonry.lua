@@ -48,6 +48,11 @@ CastleMasonry.Rows = P
 local function new(styleName: string, name: string)
 	return Lay.New(styleName, name .. styleName)
 end
+-- The material a stonework is nearest to (Data.CastleParts like): itself for the four. perStyle = a table by style; one that isn't in
+-- it has what its material has
+local function near(styleName: string): string return Data.Styles[styleName].Like or styleName end
+CastleMasonry.Near = near
+local function perStyle(list) return setmetatable(list, { __index = function(_, name) return rawget(list, near(name)) end }) end
 
 -- stones a wall is filled with: { wide, high, how often }
 local ASHLAR = { { 3, 2, 5 }, { 2, 2, 4 }, { 4, 2, 2 }, { 3, 1, 3 }, { 2, 1, 2 }, { 1, 2, 1 }, { 1, 1, 0.5 } }
@@ -187,16 +192,17 @@ end
 
 ---------------------------------------------------------------- the four styles, outside
 -- Body[style](f, what, a, orn): rows 0 to 12. what = "Door", "Window" or "Slim" (from u = a on), "Plain", or "Wall" (a whole wall)
-local Body = {}
+local Body = perStyle({})
 
 -- What a wall's face has in its bays, from the left: Data.Faces of them, and the wall's back has one three further on. A letter a bay:
 -- O = the style's own (an arrow slit, an inlay), B = a banner (a look of its own that hangs before it: BannerAt), P = plain; Timber: S = a brace, X = a cross of two;
 -- Sandstone: D = tiles, N = a niche. Quiet stretches between the others, and no two of the same next to each other in a long wall
 local TWO = { "OO", "PB", "OP", "BO", "PO", "BP" }
-local FACES = {
+local FACES = perStyle({
 	Stone = TWO, Marble = TWO, Timber = { "SXS", "PBP", "SPS", "XPX", "PXP", "BPB" },
 	Sandstone = { "DDDD", "PNNP", "DPPD", "PBBP", "DNND", "PDDP" },
-}
+	DragonboneBarricade = TWO, MagmaRampart = TWO, StarwheelHall = TWO,
+})
 local function facesOf(styleName: string, variant: number, back: boolean): string
 	return FACES[styleName][(variant + (back and 3 or 0)) % Data.Faces + 1]
 end
@@ -206,9 +212,9 @@ function CastleMasonry.BannerAt(styleName: string, variant: number, back: boolea
 	local letters = facesOf(styleName, variant, back)
 	local first = letters:find("B")
 	if not first and not every then return nil end
-	if styleName == "Timber" then return 11 + variant % 2 end
+	if near(styleName) == "Timber" then return 11 + variant % 2 end
 	first = first or 1 + (variant + (back and 1 or 0)) % 2
-	if styleName == "Sandstone" then return ({ 8, 8, 15, 15 })[first] end
+	if #letters == 4 then return ({ 8, 8, 15, 15 })[first] end
 	return first == 1 and 7 or 16
 end
 
@@ -406,8 +412,112 @@ function Body.Marble(f, what, at, orn)
 	f.fill("Wall", P.Low, P.High, SLABS, { 0.3, 0.33, 0.36 })
 end
 
+-- Rolled structures with stonework of their own. A picture on a wall is drawn in letters, a row after the other from the top (P.High), its
+-- middle at u: what each letter is laid with = { role, inset }, a space or dot = the wall
+local function picture(f, u: number, rows: { string }, with)
+	local half = #rows[1] // 2
+	for k, row in ipairs(rows) do
+		local y = P.High + 1 - k
+		local from = 1
+		while from <= #row do
+			local c, to = row:sub(from, from), from
+			if with[c] then
+				if with[c][3] then while to < #row and row:sub(to + 1, to + 1) == c do to += 1 end end -- (one stone as wide as it goes)
+				local a, b = u - half + from - 1, u - half + to - 1
+				if a >= f.A and b <= f.B then f.stone(with[c][1], a, b, y, y, { Inset = with[c][2] }) end
+			end
+			from = to + 1
+		end
+	end
+end
+-- the places for them: the middles of a wall's two bays (with its buttresses between them), of a bay beside them, of a facet
+local function bays(f, what, orn, fn)
+	if what == "Wall" then
+		local half = f.N // 2 - 1
+		for k, u in ipairs({ (3 + half) // 2, f.N - 1 - (3 + half) // 2 }) do fn(u, orn:sub(k, k)) end
+	elseif what == "Plain" and f.N >= 5 then
+		fn((f.N - 1) // 2, orn == "A" and "O" or "P")
+	end
+end
+local function buttresses(f, what, fn)
+	if what ~= "Wall" then return end
+	local half = f.N // 2 - 1
+	for _, u in ipairs({ 2, half, f.N - 4 }) do
+		if not (u < f.A + 2 and f.A > 0 or u > f.B - 3 and f.B < f.N - 1) then fn(u) end
+	end
+end
+local function framed(f, what, at, inset) -- a doorway or a window
+	if what == "Plain" or what == "Wall" then return end
+	local a, b, y0, y1, ta, tb = opening(f, what, at)
+	arch(f, a, b, what == "Door" and 0 or y0, y1, ta, tb, inset)
+	if what == "Door" then
+		outerArch(f, "Quoin", a, b, y1, 0.02)
+	else
+		hood(f, a - 1, b + 1, y0 - 1)
+		panes(f, a, b, y0, y1, ta, tb)
+	end
+end
+
+local SKULL = { "#.....#", "##...##", ".#####.", "#######", "#oo#oo#", "#oo#oo#", ".##o##.", ".#####.", ".#.#.#." }
+local RIBS = { "...#...", ".#####.", "#..#..#", ".#####.", "#..#..#", ".#####.", "#..#..#", ".#####.", "...#..." }
+function Body.DragonboneBarricade(f, what, at, orn)
+	framed(f, what, at, 0.05)
+	buttresses(f, what, function(u) -- a long bone, thick at both ends
+		for _, y in ipairs({ P.Low, P.High }) do f.stone("Trim", u, u, y, y, { Inset = 0 }) f.stone("Trim", u + 1, u + 1, y, y, { Inset = 0 }) end
+		f.stone("Trim", u, u + 1, P.Low + 1, P.High - 1, { Inset = 0.16, Shade = 1 })
+	end)
+	bays(f, what, orn, function(u, kind)
+		if kind == "B" then return end
+		picture(f, u, kind == "O" and SKULL or RIBS, { ["#"] = { "Trim", kind == "O" and 0.04 or 0.1, true }, o = { "Slit", 0.6 } })
+	end)
+	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
+	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+	for u = f.A, f.B do f.stone("Trim", u, u, P.String, P.String, { Inset = u % 2 == 0 and 0.02 or 0.24 }) end -- a spine all round the castle
+	f.fill("Wall", P.Low, P.High, SLABS, { 0.42, 0.46, 0.5 })
+end
+
+local CRACKS = {
+	O = { "...#...", "...##..", "....#..", "..###..", "..#.##.", ".##..#.", ".#...##", "##.#..#", "#.###.#" },
+	P = { ".......", ".......", ".......", "....#..", "...##..", "...#...", "..##...", "..#.#..", ".##.##." },
+}
+function Body.MagmaRampart(f, what, at, orn)
+	framed(f, what, at, 0.05)
+	buttresses(f, what, function(u) -- two columns of basalt, one higher than the other
+		f.stone("Quoin", u, u, P.Low, P.High, { Inset = 0.02 })
+		f.stone("Quoin", u + 1, u + 1, P.Low, P.High - 3, { Inset = 0.1 })
+	end)
+	bays(f, what, orn, function(u, kind)
+		if CRACKS[kind] then picture(f, u, CRACKS[kind], { ["#"] = { "Window", 0.5 } }) end
+	end)
+	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
+	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+	f.course("String", P.String, 1, 2, 4, { Inset = 0.12 })
+	f.fill("Wall", P.Low, P.High, SLABS, { 0.2, 0.28, 0.34, 0.24 })
+end
+
+local WHEEL = { ".......", "..#.#..", ".#####.", "###.###", ".#.o.#.", "###.###", ".#####.", "..#.#..", "......." }
+local SMALL = { ".......", ".......", ".......", "...#...", "..###..", "...#...", ".......", ".......", "......." }
+function Body.StarwheelHall(f, what, at, orn)
+	framed(f, what, at, 0.05)
+	buttresses(f, what, function(u) -- a pipe with a ring at each end
+		f.stone("Quoin", u, u + 1, P.Low, P.Low, { Inset = 0 })
+		f.stone("Quoin", u, u + 1, P.High, P.High, { Inset = 0 })
+		f.stone("Quoin", u, u + 1, P.Low + 1, P.High - 1, { Inset = 0.16, Shade = 2 })
+	end)
+	bays(f, what, orn, function(u, kind)
+		if kind == "B" then return end
+		local wheel = kind == "O"
+		if wheel then for y = P.Mid - 1, P.Mid + 1 do f.stone("Slit", u - 1, u - 1, y, y, { Inset = 0.5 }) end end
+		picture(f, u, wheel and WHEEL or SMALL, { ["#"] = { "Trim", wheel and 0.04 or 0.12, true }, o = { "Window", 0.2 } })
+	end)
+	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
+	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+	f.course("String", P.String, 1, 3, 5, { Inset = 0.1 })
+	f.fill("Wall", P.Low, P.High, PANEL, { 0.32, 0.36 })
+end
+
 -- Crown[style](f): rows 13 to 15, from f.A to f.B
-local Crown = {}
+local Crown = perStyle({})
 -- what carries the band, every 3 cubes (on a facet of a round tower one on each side of its middle)
 local function brackets(f, role, wide, inset, first)
 	if f.N == 5 then
@@ -445,6 +555,7 @@ end
 -- the inner cubes of a wall, rows 1 to 12: wainscot, a rail, plaster
 local RAIL = P.Low + 2
 local function inside(f, styleName, what, at)
+	styleName = near(styleName)
 	local rand, lo, hi = f.L.Rand, f.A, f.B
 	if what ~= "Plain" then -- a wooden (or gold) frame round the opening
 		local a, b, y0, y1, ta, tb = openingOf(f, what, at)
@@ -487,6 +598,7 @@ local function inside(f, styleName, what, at)
 end
 -- the two rows under the ceiling
 local function cornice(f, styleName)
+	styleName = near(styleName)
 	if styleName == "Sandstone" then
 		for u = f.A, f.B, 4 do f.stone((u - f.A) % 8 == 0 and "InnerLow" or "InnerTile", u, min(u + 3, f.B), P.Carry, P.Carry, { Inset = 0.1 }) end
 		f.course("InnerBand", P.Band, 1, 4, 6, { Inset = 0.03 })
@@ -497,7 +609,7 @@ local function cornice(f, styleName)
 end
 
 ---------------------------------------------------------------- straight walls, two cubes thick
-CastleMasonry.WindowBay = { Stone = 8, Timber = 10, Sandstone = 8, Marble = 8 }
+CastleMasonry.WindowBay = perStyle({ Stone = 8, Timber = 10, Sandstone = 8, Marble = 8 })
 
 function CastleMasonry.Bay(styleName: string, kind: string, wide: number, left: number?, right: number?, orn: string?, door: number?)
 	local walled = kind == "Walled"
@@ -526,7 +638,7 @@ end
 
 -- blocks that reach round the corner in turn, a thick post, or a column: block(role, y0, y1, "X" | "Z" | "Both", inset,
 -- shade?) = its long way; plain(role, y0, y1, "X" | "Z", inset) = the cube beside a short one
-local Quoins = {
+local Quoins = perStyle({
 	Stone = function(block, plain)
 		local y, k = P.Low, 0
 		while y <= P.High do
@@ -551,20 +663,20 @@ local Quoins = {
 		block("Post", P.Low + 1, P.High - 1, "Both", 0.06, 1)
 		block("Base", P.High, P.High, "Both", 0)
 	end,
-}
+})
 -- foot and string course round a corner
-local CORNER_ROWS = {
+local CORNER_ROWS = perStyle({
 	Stone = { { 0, 1, "Base", 0 }, { 2, 2, "Base", 0.13 }, { P.String, P.String, "String", 0.12 } },
 	Timber = { { 0, 1, "Base", 0 }, { 2, 2, "Trim", 0.04 }, { P.String, P.String, "Trim", 0.08 } },
 	Sandstone = { { 0, 1, "Base", 0 }, { 2, 2, "Base", 0.14 }, { P.String, P.String, "Trim", 0.12 } },
 	Marble = { { 0, 1, "Base", 0 }, { 2, 2, "Foot", 0.12 }, { P.String, P.String, "Post", 0.1 } },
-}
+})
 -- The dressed corner of a part: 2 x 2 cubes from (x, z) on, going on along sx and sz (1 or -1), as high as the walk.
 -- only = "X" or "Z": just the cubes in the row along that way (the others are laid with another look; the colours are the same)
-local TOPS = {
+local TOPS = perStyle({
 	Stone = { { "Corbel", 0.02 }, { "Cornice", 0 }, { "Wall", 0.06 } }, Timber = { { "Trim", 0.02 }, { "Trim", 0.06 }, { "Trim", 0.02 } },
 	Sandstone = { { "Cream", 0.04 }, { "Cornice", 0 }, { "Wall", 0.05 } }, Marble = { { "Post", 0.06 }, { "Cornice", 0 }, { "Post", 0.1 } },
-}
+})
 local function quoined(L, styleName: string, x: number, z: number, sx: number, sz: number, top: boolean?, only: string?)
 	local side, front = sx == 1 and LEFT or RIGHT, sz == 1 and FRONT or BACK
 	local function lay(role, x0, z0, x1, z1, y0, y1, o)
@@ -986,7 +1098,7 @@ local function teeth(styleName, form, long, place, put, cut)
 	end
 end
 
-local function formOf(styleName: string, form: string?): string return form or Trims.Own[styleName].Teeth end
+local function formOf(styleName: string, form: string?): string return form or Trims.Own[near(styleName)].Teeth end
 function CastleMasonry.Rim(styleName: string, long: number, phase: number, form: string?)
 	local L = new(styleName, "Rim" .. long .. "." .. phase)
 	L.away(-1, ROWS, 0, -1, ROWS + 2, 0) -- (a tooth goes on into the next run without a gap)
@@ -1360,7 +1472,8 @@ local function filled(L, x0, x1, y0, y1, z0, z1)
 end
 -- the walk on top: boards or flags across it
 local function walk(L, x0, x1, z0, z1, y, back)
-	local wide = (L.StyleName == "Sandstone" or L.StyleName == "Marble") and 3 or 1
+	local style = near(L.StyleName)
+	local wide = (style == "Sandstone" or style == "Marble") and 3 or 1
 	local colors, last, n = L.colors("Deck"), 0, 0
 	for x = x0, x1, wide do
 		local s = 1 + floor(L.Rand() * colors)
@@ -1478,7 +1591,7 @@ function CastleMasonry.Haunch(styleName: string)
 	local L = new(styleName, "Haunch")
 	local nz = BRIDGE[3]
 	L.away(0, P.Carry, 0, 7, P.Carry, nz - 1)
-	if styleName == "Timber" then
+	if near(styleName) == "Timber" then
 		for _, z in ipairs({ 0, nz - 1 }) do
 			for i = 0, 5 do L.stone("Trim", max(0, i - 1), P.String - 5 + i, z, i, P.String - 5 + i, z, { Inset = 0.1, Out = SIDEWAYS + DOWN }) end
 		end
@@ -1505,7 +1618,7 @@ function CastleMasonry.Leg(styleName: string)
 	local L = new(styleName, "Leg")
 	L.away(0, P.Carry, 0, 1, P.Carry, 1)
 	quoined(L, styleName, 0, 0, 1, 1)
-	local role = ({ Stone = "Quoin", Timber = "Trim", Sandstone = "Wall", Marble = "Post" })[styleName]
+	local role = ({ Stone = "Quoin", Timber = "Trim", Sandstone = "Wall", Marble = "Post" })[near(styleName)]
 	for y = 0, P.String, 2 do L.stone(role, 1, y, 1, 1, min(y + 1, P.String), 1, { Inset = 0.06, Out = RIGHT + BACK, Shade = 1 }) end
 	L.Plan = { X = {}, Z = {}, Rows = 16 }
 	return L
@@ -1567,8 +1680,8 @@ function CastleMasonry.Jetty(styleName: string, far: { number }, posts: { number
 	L.away(0, 0, deep, wall - 1, P.Walk, deep)
 	if wall < n then L.away(wall, P.Walk, deep, n - 1, P.Walk, deep) end
 	if joined then L.away(-1, P.Walk, 0, -1, P.Walk, deep - 1) end
-	local wood = styleName == "Timber"
-	local role = ({ Stone = "Quoin", Timber = "Trim", Sandstone = "Cream", Marble = "Post" })[styleName]
+	local wood = near(styleName) == "Timber"
+	local role = ({ Stone = "Quoin", Timber = "Trim", Sandstone = "Cream", Marble = "Post" })[near(styleName)]
 	for _, u in ipairs(posts) do
 		local w, y = min(far[u + 1], far[u + 2]), P.Band
 		local first = w
