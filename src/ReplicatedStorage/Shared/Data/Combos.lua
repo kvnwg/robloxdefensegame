@@ -40,8 +40,8 @@ Combos.SetOff = {
 	Shards = { Part = 0.5, Radius = 6, IcedRadius = 11, Spend = 0.3 },
 	-- fire on tar: it flares up, over everybody round it; whoever is tarred as well flares up too, Chain of them at most. Tar comes seldom, so
 	-- it takes nearly all there is in the purse; Now = this share at once, the rest burns Over seconds
-	-- (Poured = tar comes down on a fire: as if the fire had hit it with so many seconds)
-	Flare = { Part = 1, Radius = 6, Now = 0.5, Over = 3, Spend = 0.85, Chain = 10, Poured = 0.6 },
+	-- (Poured = tar comes down on a fire: as if the fire had hit it with so many seconds; Least = a spark is enough: never less than that)
+	Flare = { Part = 1, Radius = 6, Now = 0.5, Over = 3, Spend = 0.85, Chain = 10, Poured = 0.6, Least = 0.3 },
 	-- wind on fire: it blows on to the next To behind it
 	Gust = { Part = 0.6, To = 2, Radius = 11, Over = 3, Spend = 0.4 },
 	-- lightning on wet: the hit once more on top

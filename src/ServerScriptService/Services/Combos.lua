@@ -200,7 +200,7 @@ local function fire(t, m, base: number, now: number): boolean
 		return true
 	elseif kind == "Tarred" then
 		strip(m)
-		table.insert(purse(t).Wait, { Kind = "Flare", M = m, At = m.Position, Real = base, Who = m.CoatBy })
+		table.insert(purse(t).Wait, { Kind = "Flare", M = m, At = m.Position, Real = math.max(base, SET.Flare.Least), Who = m.CoatBy })
 	end
 	return false
 end
