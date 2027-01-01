@@ -338,6 +338,50 @@ do
 		end
 		clean(W, id .. " cheats")
 	end
+	-- the button ends where the finger is: 40 clicks a second (more than the server takes) that end with the button up, or down; then a rest with
+	-- the finger still on it
+	for _, id in ipairs(WAYS) do
+		local W = world(id)
+		local t = W.T
+		local keys = t.Item.Act.Pilot.Keys
+		if keys.Button or keys.Left then
+			crowd(W, 12)
+			mount(W, t)
+			local S = W.req("ReplicatedStorage/Shared/Data/Piloting").Send
+			local p, n = W.Pilots:Of(W.Player), 0
+			local presses, lets, take = 0, 0, p._take
+			rawset(p, "_take", function(self, e)
+				if e.Down then presses += 1 else lets += 1 end
+				return take(self, e)
+			end)
+			local function press(down) n += 1 send(W, "ManButton", W.Player, down, n, 0.5, -20, 0.01, 1) end
+			local function down() if keys.Left then return p.Sides[1] end return p.Held end
+			for clicks, last in ipairs({ false, true }) do
+				local due, is = 0, false
+				presses, lets = 0, 0
+				steps(W, 3, function(dt)
+					due += dt * 80
+					while due >= 1 do due -= 1 is = not is press(is) end
+				end)
+				if is ~= last then press(last) end
+				if last then steps(W, 1.1) else steps(W, DT) end -- (up: at once; down: as soon as there is room again)
+				ok(down() == last, "%s: 40 clicks a second that end %s: the button is %s", id, last and "down" or "up", down() and "down" or "up")
+				ok(presses <= 4 * S.Buttons / 2 + 1 and presses >= S.Buttons and presses - lets == (last and 1 or 0), "%s: of 120 clicks in 3 s it takes %d, and lets go %d times", id, presses, lets)
+				if clicks == 1 then steps(W, 1.1) end
+			end
+			-- still down, but nothing else: it rests; the next move finds the finger where it is
+			for _ = 1, 9 do if p.Playing then steps(W, 1.5) end end -- (3 seconds; in some ways waiting for what you did is playing, too)
+			ok(not p.Playing and not down(), "%s: only holding it and nothing else: it fights by itself", id)
+			n += 1
+			send(W, "ManPilot", W.Player, n, -0.5, -24)
+			steps(W, 0.1)
+			ok(p.Playing and down(), "%s: and on the next move the button is down, as the finger is", id)
+			press(false)
+			steps(W, DT)
+			ok(not down(), "%s: up again", id)
+			clean(W, id .. " clicks")
+		end
+	end
 	-- a thousand messages a second, for ten seconds: never quicker or stronger than a hand could be
 	for _, id in ipairs(WAYS) do
 		local W = world(id)
@@ -362,8 +406,8 @@ do
 			worst = math.max(worst, buff(W, t))
 		end)
 		local S = W.req("ReplicatedStorage/Shared/Data/Piloting").Send
-		local most = S.Hz * 3 + S.Buttons * (t.Item.Act.Pilot.Keys.Left and 2 or 1)
-		ok(most <= 110 and took <= 11 * most, "%s: of 20000 messages in 10 s it takes %d", id, took)
+		local most = S.Hz * 3
+		ok(took <= 11 * most, "%s: of 20000 messages in 10 s it takes %d", id, took)
 		ok(worst <= 2.25 + 1e-6, "%s: a flood is at most x%.2f", id, worst)
 		local st = t.Stats
 		local cards = dealt / (st.Damage * st.FireRate) / 10
