@@ -7,12 +7,13 @@
 --   Press(t, p, now, since), Release(t, p, now, held)   the button; held = seconds; since = what the client's way says a press is measured
 --                            from (its Since), in seconds, or nil: its own word, so hold it against your own clock
 --   Rest(t, p)               has stopped: 3 seconds of nothing (the turret fights by itself, still 1.5x), or got off
+--   (a way with two buttons, Act.Pilot.Keys.Left and Right: one more, side = 1 (left) or 2 (right); p.Sides[side] = is it down)
 -- (all optional). p.X, p.Y = the pointer (Act.Pilot.Pointer says what it is), p.Held, p.HeldAt (when it went down), p.Skill;
 -- p:Spot(t) = the ground at the pointer (Pointer = "Point"); p:Score(well, weight) = something went so well (0 to 1) and counts so much; p:Due(t) = the seconds of the turret's act there are to pay
 -- for since the last time it was asked.
 -- Everything the client says is checked: whose turret, NaN and infinity, order, how often, how far; the rest the acts decide. The buff is
 -- Rate x (1 to 1.5 by Skill), so at best 2.25x whatever is sent.
--- Remotes: ManPilot (unreliable: number, x, y), ManButton (reliable: down, number, x, y, held). Model attributes for clients: PilotSkill
+-- Remotes: ManPilot (unreliable: number, x, y), ManButton (reliable: down, number, x, y, held, side). Model attributes for clients: PilotSkill
 -- (0 to 1), Piloting (true while the pilot plays).
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("Shared")
@@ -96,7 +97,7 @@ function P:_play(t, on: boolean)
 	self.Playing = on
 	self.PaidAt = os.clock()
 	t._most = on and self.Data.Crowd or nil -- (what the buff shows is what it does: a pilot hits more at once than it does by itself)
-	if not on then self.Held = false end
+	if not on then self.Held, self.Sides = false, { false, false } end
 	local model = self.Man.Obj.Model
 	if model then model:SetAttribute("Piloting", on or nil) end
 	local way = t._act.Pilot
@@ -112,16 +113,22 @@ function P:Step(t, now: number, dt: number): boolean
 	self:_play(t, on)
 	local fine = true
 	for _, e in ipairs(self.Buttons) do
-		if e.Down ~= self.Held and on then
-			self.Held = e.Down
+		local side = e.Side
+		local was = self.Held
+		if side then was = self.Sides[side] end
+		if e.Down ~= was and on then
+			if side then
+				self.Sides[side] = e.Down
+				self.Held = self.Sides[1] or self.Sides[2]
+			else self.Held = e.Down end
 			if e.Down then
-				self.HeldAt = e.At
-				fine = safe(t, "Pilot.Press", way.Press, t, self, now, e.Held) and fine
+				self.HeldAt, self.DownAt[side or 1] = e.At, e.At
+				fine = safe(t, "Pilot.Press", way.Press, t, self, now, e.Held, side) and fine
 			else
 				-- (its own word for how long, when that can be: the message takes different times down and up)
-				local held = e.At - self.HeldAt
+				local held = e.At - (self.DownAt[side or 1] or e.At)
 				if e.Held and math.abs(e.Held - held) <= SEND.HeldSlack then held = e.Held end
-				fine = safe(t, "Pilot.Release", way.Release, t, self, now, math.max(held, 0)) and fine
+				fine = safe(t, "Pilot.Release", way.Release, t, self, now, math.max(held, 0), side) and fine
 			end
 		end
 	end
@@ -153,16 +160,19 @@ local function onPilot(player, n, x, y)
 	if p:_point(x, y) then p.MovedAt = os.clock() end
 end
 
-local function onButton(player, down, n, x, y, held)
+local function onButton(player, down, n, x, y, held, side)
 	local p = byPlayer[player]
-	if not p or not p.Data.Keys.Button or type(down) ~= "boolean" or not fresh(p, n, x, y, SEND.Buttons, "Button") then return end
+	if not p or type(down) ~= "boolean" then return end
+	local two = p.Data.Keys.Left ~= nil
+	if two and side ~= 1 and side ~= 2 or not two and not p.Data.Keys.Button then return end
+	if not fresh(p, n, x, y, SEND.Buttons * (two and 2 or 1), "Button") then return end
 	if n > p.Number then
 		p.Number = n
 		p:_point(x, y)
 	end
 	local now = os.clock()
 	p.MovedAt = now
-	table.insert(p.Buttons, { Down = down, At = now, Held = number(held) and held >= 0 and held or nil })
+	table.insert(p.Buttons, { Down = down, At = now, Held = number(held) and held >= 0 and held or nil, Side = two and side or nil })
 end
 
 ---------------------------------------------------------------- on and off (ManningService)
@@ -171,7 +181,7 @@ function PilotService:Begin(m)
 	local act = m.Obj.Item.Act
 	if not act or not act.Pilot then return end
 	local now = os.clock()
-	local p = setmetatable({ Man = m, Player = m.Player, Data = act.Pilot, X = 0, Y = 0, Held = false, HeldAt = now, Skill = 0, Playing = false,
+	local p = setmetatable({ Man = m, Player = m.Player, Data = act.Pilot, X = 0, Y = 0, Held = false, HeldAt = now, Sides = { false, false }, DownAt = {}, Skill = 0, Playing = false,
 		Number = -1, MovedAt = -math.huge, ScoreAt = now, PaidAt = now, Buttons = {}, Windows = { Move = { At = now, N = 0 }, Button = { At = now, N = 0 } } }, P)
 	m.Pilot, m.FireRateMult = p, Cfg.Buff.Rate
 	byPlayer[m.Player] = p

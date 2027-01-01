@@ -82,6 +82,8 @@ local function world(id, o)
 		return t
 	end
 	W.T = W.Turret2(id, 0)
+	local P = W.T.Item.Act.Pilot
+	two = P ~= nil and P.Keys.Left ~= nil
 	local workspace = W.T.Model.Parent
 	rawset(workspace, "ChildAdded", rbx.Signal())
 	rawset(workspace, "GetPartBoundsInBox", function() return {} end)
@@ -106,7 +108,12 @@ local function mount(W, t, who, char)
 	(char or W.Char):PivotTo(CFrame.new(t.CFrame.X + 4, 12 + 3, t.CFrame.Z))
 	return W.Man:Mount(who or W.Player, t.Id, false)
 end
-local function send(W, name, ...) W.Remotes:WaitForChild(name).OnServerEvent:Fire(...) end
+local two = false -- (a way with two buttons: they say which)
+local function send(W, name, ...)
+	local a = table.pack(...)
+	if two and name == "ManButton" then a[7], a.n = a[7] or 1, 7 end
+	W.Remotes:WaitForChild(name).OnServerEvent:Fire(table.unpack(a, 1, a.n))
+end
 local function crowd(W, n, health, at)
 	local out = {}
 	for i = 1, n do

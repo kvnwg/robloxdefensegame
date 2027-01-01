@@ -1071,7 +1071,7 @@ Coop; also the gauge now tells the truth about damage. **Sync:** with Parts 33 t
 ## Part 39: castle step 3, all shapes in cubes (added 2026-12-31, after Part 38)
 FIXES lines "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "and then rebuild when they regen", "i want it to feel like a gaem where u can actualyl build a sick looking castle...".
 **Sync:** with Parts 33 to 38 (see Part 37). The 20 or so files of this part belong together (`CastleService` needs `CastleSeams`). Then run `tools/castle/bake_looks.luau` until it says "all baked" and save the place.
-What is saved keeps `Castle.On = false` and `Castle.Plain = true`.
+What is saved keeps `Castle.On = false`; `Castle.Plain` is false with Part 47.
 (Part 44's castle files first.) **Check:** TESTING "Castle step 3: all shapes in cubes", real screenshots into `castle/looks/`, desktop and phone, day and night, at least two critique rounds; numbers into `STUDIO.md`.
 
 ## Part 40: piloting the Giant Cat, the Baby Volcano and the Hungry Chest (added 2026-12-31, after Part 39)
@@ -1099,12 +1099,27 @@ hotbar with only new turrets into `castle/turrets/`, at least two critique round
 ## Part 44: furnished towers and gates, and a better rebuild (added 2026-12-31, after Part 43)
 FIXES lines "and also add furniture and decorations and stuff inside, voxel", "and then rebuild when they regen". **Sync these castle files before you check Part 39** (it fixes two faults in how a broken
 castle comes back): `git diff --name-status 5617466 5dd800b -- src` with the game stopped, then `verify_export.py`. Then `tools/castle/bake_looks.luau` until "all baked" and `tools/castle/bake_furniture.luau`,
-and save the place. What is saved keeps `Castle.On = false` and `Castle.Plain = true`.
+and save the place (if you do Part 47 in the same go, bake once, after it). What is saved keeps `Castle.On = false`.
 **Check:** TESTING "Castle: furnished towers and gates, and the rebuild", desktop and phone, day and night, real screenshots into `castle/furniture/`, at least two critique rounds; the merge time into `STUDIO.md`.
 
 ## Part 45: seven new turrets lose their blind spots (added 2026-12-31, after Part 44)
 FIXES line "make them all unique and fun and crazy". **Sync:** with Part 43 or right after it, `git diff --name-status 5dd800b 6aa32cf -- src` (ActAim, seven acts, two data files). No new scripts.
 **Check:** TESTING "The switch from the old turrets to the new ones" step 7. The Spring Glove first: it is one of the first turrets a new player gets.
+
+## Part 46: piloting the Pinball Cannon, the Party Cake and the Dice Thrower (added 2026-12-31, after Part 45)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** after Parts 42 and 43, `git diff --name-status b74544e 8e7e432 -- src`. New scripts: `Shared/Util/` PinTable, HatLine, DieRoll;
+`Controllers/TurretFx/` PinLane, PartyHats, BigDie; `Controllers/TurretPilots/` PinballCannon, PartyCake, DiceThrower. The Hungry Chest changes too.
+**Check:** TESTING "Piloting the pinball, the cake and the dice", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 47: the cube looks are finished (added 2026-12-31, after Part 46)
+FIXES lines "i want theem to be made of voxels and actualyl crumble as they are being destroyed", "i want it to feel like a gaem where u can actualyl build a sick looking castle...". **Sync:** with Part 44, right after it:
+`git diff --name-status b8b4e73 1a86441 -- src` (six files). Then `tools/castle/bake_looks.luau` until it says "all baked" (614 looks) and save the place. What is saved keeps `Castle.On = false`.
+**Check:** TESTING "Castle step 3: all shapes in cubes" together with Part 39.
+
+## Part 48: the castle's first four special rooms (added 2027-01-01, after Part 47)
+FIXES line "the structures don't work togther  and neither do the turrets...". **Sync:** after Parts 41, 43, 44 and 47, `git diff --name-status 1a86441 c9bbb43 -- src`. New: `Shared/Data/CastleRooms`, `Shared/Util/` CastleStyle, RoomRules,
+RoomModels; `Services/CastleRooms`; `Controllers/` CastleLinks, CastleRoomsController and the folder `CastleRoomFx`. What is saved keeps `Castle.On = false` and `GameConfig.Combos = false`.
+**Check:** TESTING "The castle's special rooms", desktop and phone, day and night, real screenshots into `castle/combos/`, at least two critique rounds; frame times into `STUDIO.md`.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

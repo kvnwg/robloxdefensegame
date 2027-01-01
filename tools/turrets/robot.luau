@@ -3,6 +3,7 @@
 -- pilot_tests and the films. A brain looks at the real server's monsters and says where it wants the pointer and whether it holds the button.
 --   local Robot = require("./robot")
 --   local think = Robot.Brain(W, obj, "Idle" | "Average" | "Perfect", seed) ; think(now, dt) -> { X, Y, Down, Since } or nil (hands in the lap)
+--     (two buttons: { X, Y, Left, Right, Since } instead of Down)
 --   local r = Robot.On(W, obj, how, { Lag = 0.06, Seed }) -> gets on (without ManningService); r.Step(dt), r.Off(), r.Pilot
 -- Average = a player who is all right at it: reacts late, aims a bit off, times it so-so.
 local Robot = {}
@@ -154,8 +155,10 @@ end
 
 -- lays its coins from the thickest of them to the mouth, one after another, waits until they are in and bites
 function Brains.HungryChest(W, obj, how, rng)
+	local Tricks = W.req("ReplicatedStorage/Shared/Util/PilotTricks")
 	local perfect = how == "Perfect"
 	local down, nextAt, x, z, most, mostAt, aimed = false, 0, 0, -30, 0, 0, nil
+	local full, late = 0.6, 1.5 -- (the average hand shuts it when about so many of the teeth shine, and not at the best moment)
 	return function(now)
 		local t = W.Acts:Get(obj)
 		local P = t and t.Item.Act.Pilot
@@ -174,8 +177,11 @@ function Brains.HungryChest(W, obj, how, rng)
 		if now < M.Open or now < nextAt then return { X = x, Y = z, Down = false } end
 		local n = #t:Near(M.At, t.A.Bite)
 		if n > most or #M.Coins == 0 then most, mostAt = n, now end
+		local first = nil -- (who has been in there longest)
+		for _, since in pairs(M.In) do first = math.min(first or since, since) end
 		local laid = #M.Coins
-		local c = laid >= P.Coins and (n >= P.Good or n > 0 and (now - mostAt > (perfect and 0.4 or 0.2) or n < most - 2) or now > M.Coins[laid].Down + 3)
+		local c = laid >= P.Coins and (perfect and first and now - first > P.Ripe or not perfect and (n >= Tricks.Mouthful(#t:Near(M.At, P.Lure.Of), P) * full and first and now - first > late or n > 0 and n < most - 2) or now > M.Coins[laid].Down + 3)
+		if laid >= P.Coins then aimed = nil end -- (that was the last one: another press would shut it)
 		if aimed then -- (the ring is there: now)
 			if now < aimed then return { X = x, Y = z, Down = false } end
 			aimed, down = nil, true
@@ -205,11 +211,63 @@ function Brains.HungryChest(W, obj, how, rng)
 			z = M.At.Z + dz / d * far - t.Foot.Z + off * (rng:NextNumber() - 0.5)
 			aimed = now + (perfect and 0.17 or 0.25)
 		elseif c then
-			most = 0
+			most, full, late = 0, 0.4 + 0.45 * rng:NextNumber(), 0.6 + 2.6 * rng:NextNumber()
 			nextAt = now + 0.2
 			down = true
 		end
 		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- watches the ball roll along the flipper and flips when it points at the most of them; the average one is early or late, or asleep
+function Brains.PinballCannon(W, obj, how, rng)
+	local Table = W.req("ReplicatedStorage/Shared/Util/PinTable")
+	local perfect = how == "Perfect"
+	local plan, down, yaw, since = {}, { 0, 0 }, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local C, P, list = t.Pin, t.A.Pilot, t:Seen()
+		if not C then
+			if #list == 0 then return nil end
+			local x, z = thick(list, 14)
+			yaw = math.atan2(-(x - t.Foot.X), -(z - t.Foot.Z)) + 0.02 * rng:NextNumber()
+			return { X = yaw, Y = 0, Left = now % 0.5 < 0.1, Right = false } -- (a flip, and the table comes)
+		end
+		-- (hardly anybody on this side: the table over there)
+		local x, z = thick(list, 14)
+		if x then
+			local want = math.atan2(-(x - t.Foot.X), -(z - t.Foot.Z))
+			if math.cos(want - C.T.Yaw) >= math.cos(math.rad(P.Turn + 12)) then since, yaw = now, C.T.Yaw elseif now - since > 1.5 and #C.Balls == 0 then yaw = want end
+		end
+		for _, b in ipairs(C.Balls) do
+			local F = b.Fall
+			local s = now - b.Drop
+			if F.On and s >= F.On and s <= F.Off then
+				local mine = plan[F]
+				-- (the perfect one looks at the line all the way)
+				if not mine or perfect then
+					local _, _, _, now_ = Table.At(C.T, F, s)
+					local from = mine and now_ or F.U
+					local best, at = -1, 0.5
+					for i = 0, 10 do
+						local u = from + (1 - from) * i / 11.5
+						local bx, bv = Table.On(C.T, F.Side, u)
+						local n = Table.Meets(C.T, Table.Way(C.T, bx, bv, Table.Aim(F.Side, u)), list, P.Near)
+						if n > best then best, at = n, u end
+					end
+					if not perfect then
+						at = math.clamp(at + 0.5 * (rng:NextNumber() - 0.5), F.U + 0.05, 0.97)
+						if rng:NextNumber() < 0.14 then at = 9 end
+					end
+					mine = at
+					plan[F] = at
+				end
+				local _, _, _, u = Table.At(C.T, F, s)
+				if u and u >= mine then down[F.Side] = now + 0.09 end
+			end
+		end
+		return { X = yaw or C.T.Yaw, Y = 0, Left = now < down[1], Right = now < down[2], Since = now - C.T0 }
 	end
 end
 
@@ -525,6 +583,124 @@ function Brains.JackInTheBox(W, obj, how, rng)
 end
 
 -- sweeps from one bunch of monsters that aren't stung yet to the next
+-- Dice Thrower: shakes a moment, throws into the thickest crowd; then pushes the best side it can see up (the perfect one knows that two opposite sides
+-- make seven, and finds the shortest way to a six; the average one looks at what faces it, and pushes once or twice)
+function Brains.DiceThrower(W, obj, how, rng)
+	local DieRoll = W.req("ReplicatedStorage/Shared/Util/DieRoll")
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local perfect = how == "Perfect"
+	local x, z, upAt, downAt, L0, look, side, off = nil, nil, nil, 0, nil, 0, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local C, list = t.Toss, t:Seen()
+		local P = t.Item.Act.Pilot
+		local L = C and C.L
+		if L and now <= DieRoll.Over(L, P) then
+			local rest = DieRoll.Rest(L)
+			if L ~= L0 then L0, look, side = L, rest + (perfect and -0.12 or 0.18 + 0.25 * rng:NextNumber()), nil end
+			local cx, cz = DieRoll.At(L, now)
+			local d = M.Dir(L.Yaw)
+			local function hand(n) -- where the hand is for that side
+				local a, b = n == 1 and 1 or n == 3 and -1 or 0, n == 2 and 1 or n == 4 and -1 or 0
+				return cx + (d.X * a - d.Z * b) * 5, cz + (d.Z * a + d.X * b) * 5
+			end
+			if now < look then
+				local hx, hz = hand(3)
+				return { X = hx, Y = hz, Down = false, Since = now - L.T0 }
+			end
+			local b = L.Tips[#L.Tips]
+			local sides = DieRoll.Sides(b.Top, b.North)
+			if not side then
+				local best = perfect and -1 or b.Top
+				for n = 1, 4 do
+					local worth = DieRoll.Can(L, P, n) and sides[n] or -9
+					if perfect and worth > 0 and worth < 6 and #L.Tips - P.Rolls < P.Tips - 1 then -- (one more push from there)
+						local tt, nn = DieRoll.After(b.Top, b.North, n)
+						for _, w in ipairs(DieRoll.Sides(tt, nn)) do worth = math.max(worth, w - 0.5) end
+					end
+					if not perfect and (n == 1 or n == (P.Skew > 0 and 2 or 4)) then worth = 0 end -- (it doesn't see those)
+					if worth > best then best, side = worth, n end
+				end
+				downAt = now + (perfect and 0.05 or 0.16)
+				if not perfect and (b.Top >= 5 or rng:NextNumber() < 0.12) then side = nil look = now + 9 return { X = x, Y = z, Down = false, Since = now - L.T0 } end
+			end
+			if not side then return { X = x, Y = z, Down = false, Since = now - L.T0 } end
+			local hx, hz = hand(side)
+			local down = now >= downAt
+			if down then look, side = math.max(now, rest) + P.Tip + (perfect and -0.08 or 0.22 + 0.2 * rng:NextNumber()), nil end
+			return { X = hx, Y = hz, Down = down, Since = now - L.T0 }
+		end
+		if #list == 0 then return nil end
+		if not upAt then
+			x, z = thick(list, 11)
+			local wide = perfect and 0 or 7
+			x, z = x - t.Foot.X + wide * (rng:NextNumber() - 0.5), z - t.Foot.Z + wide * (rng:NextNumber() - 0.5)
+			upAt = now + (perfect and 0.3 or 0.45 + 0.3 * rng:NextNumber())
+		end
+		if now >= upAt then
+			upAt = nil
+			return { X = x, Y = z, Down = false, Since = L and now - L.T0 or nil }
+		end
+		return { X = x, Y = z, Down = now > upAt - (perfect and 0.2 or 0.3), Since = L and now - L.T0 or nil }
+	end
+end
+
+-- Party Cake: over the nearest ones that have no hat yet, while it holds; lets go when the stack is empty (the average one: when it thinks so)
+function Brains.PartyCake(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, gx, gz, look, down, wait, quit = nil, nil, 0, 0, 0, false, 0, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local C, list = t.Party, t:Seen()
+		if #list == 0 and not down then return nil end
+		if not C then
+			local hx, hz = thick(list, 9)
+			x, z = hx - t.Foot.X, hz - t.Foot.Z
+			return { X = x, Y = z, Down = false }
+		end
+		local P, L = t.Item.Act.Pilot, C.L
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.22 + 0.2 * rng:NextNumber())
+			local best, bx, bz = -math.huge, nil, nil
+			for i = 1, #list, math.max(1, #list // 50) do
+				local a = list[i]
+				if (L.On[a] or 0) < (a.Data.IsBoss and P.Wears.Boss or a.Elite and P.Wears.Elite or 1) then
+					local n = 0
+					for _, b in ipairs(list) do
+						if not L.On[b] and (b.Position.X - a.Position.X) ^ 2 + (b.Position.Z - a.Position.Z) ^ 2 < 36 then n += 1 end
+					end
+					local s = math.min(n, 5) / (5 + math.sqrt((a.Position.X - t.Foot.X - (x or 0)) ^ 2 + (a.Position.Z - t.Foot.Z - (z or 0)) ^ 2))
+					if s > best then best, bx, bz = s, a.Position.X - t.Foot.X, a.Position.Z - t.Foot.Z end
+				end
+			end
+			if bx then
+				local off = perfect and 0 or 6
+				gx, gz = bx + off * (rng:NextNumber() - 0.5), bz + off * (rng:NextNumber() - 0.5)
+				if not x then x, z = gx, gz end
+			end
+			C.None = not bx
+		end
+		if not x then return nil end
+		local far = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local go = math.min((perfect and 80 or 34) * dt, far)
+		if far > 1e-3 then x, z = x + (gx - x) / far * go, z + (gz - z) / far * go end
+		if down then
+			quit = quit or (perfect and 1 or 0.6 + 0.4 * rng:NextNumber()) * L.N
+			local full = #L.Given >= quit
+			if full or C.None and #L.Given > 0 or L.First and now > L.First + P.Burn - (perfect and 0.2 or 0.9 * rng:NextNumber()) then
+				down, quit = false, nil
+				wait = now + (perfect and 0.12 or 0.35)
+			end
+		elseif now >= wait and #list > 0 then
+			down = true
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 function Brains.HornetHive(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, gx, gz, look = nil, nil, 0, 0, 0
@@ -1208,11 +1384,21 @@ end
 function Robot.Hands(W, player, think, lag)
 	local remotes = W.Remotes
 	local n, last, wire, was, downAt = 0, nil, {}, false, 0
+	local two = { false, false, At = {} }
 	local nextSend = 0
 	return function(now, dt)
 		local h = think(now, dt)
 		if h then
-			if h.Down ~= was then
+			for side, name in ipairs({ "Left", "Right" }) do
+				local on = h[name]
+				if on ~= nil and on ~= two[side] then
+					two[side] = on
+					n += 1
+					if on then two.At[side] = now end
+					table.insert(wire, { At = now + lag, Name = "ManButton", on, n, h.X, h.Y, on and h.Since or not on and now - two.At[side] or nil, side })
+				end
+			end
+			if h.Down ~= nil and h.Down ~= was then
 				was = h.Down
 				n += 1
 				if was then downAt = now end
@@ -1226,7 +1412,7 @@ function Robot.Hands(W, player, think, lag)
 		end
 		while wire[1] and wire[1].At <= now do
 			local e = table.remove(wire, 1)
-			remotes[e.Name].OnServerEvent:Fire(player, table.unpack(e, 1, 5))
+			remotes[e.Name].OnServerEvent:Fire(player, table.unpack(e, 1, 6))
 		end
 	end
 end

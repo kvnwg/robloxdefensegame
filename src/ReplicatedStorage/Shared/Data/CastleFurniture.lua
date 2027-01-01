@@ -105,6 +105,8 @@ return {
 		TowerSquare = { "Lookout", "Library", "Pigeons", "Armoury", "Alchemy", "Workshop" },
 		Gate = { "Guard" },
 	},
+	-- What only a special room of the castle asks for (Data.CastleRooms Theme: the windmill's workshop, the water spout's bath)
+	AlsoOf = { TowerRound = { "Workshop" }, TowerSquare = { "Bath" } },
 	-- What a room can be. An entry = "Piece" or { "Piece", from tier, to tier } (1 = Common, 10 = Infinite). Hero: the one big thing you
 	-- know the room by; Key: what belongs to it; Fill: what may stand there too; Rug and Ceiling: one of them. Sets: what stands next to
 	-- each other when it is there ("Hero" = the room's big thing). Special = only for the room of that name

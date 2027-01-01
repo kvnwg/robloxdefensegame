@@ -193,3 +193,29 @@ last castle in the hand (green now, white later); turning / going up; what is in
 - Your own ghost stands out in both, the names can be read on a phone, nothing of a friend's can be pressed or pointed at.
 - What stays: rolled things (rings, bells) in a friend's hand don't show, and a friend's row over another friend's looks mixed. Both are rare.
 - Found while testing it: a saved castle's card stayed gold after the screen had been closed with it in the hand. Mended.
+
+# Fourth part: special rooms and LOOK
+
+## Plan
+A Kitchen is seen, not read: one with a goat beside it must be clear without a word (rooms and numbers: `../COMBOS.md` part 11).
+- **On the shelf** a rolled room is a card on the ROLLED side with its little model. In the hand its line says KITCHEN • FEEDS HUNGRY TURRETS.
+- **Lines of cubes** run from the giver to the taker, in the room's colour, with a glow round both ends; out of touch there is none. The same with a
+  turret in the hand, from the bag or the hotbar, on a castle and off it. The Water Spout shows the ground it wets.
+- **No spot left for another part:** point at a plain part of the same shape, it becomes the room.
+- **LOOK** on a chosen part: a strip over the buttons with the looks you have (the four free ones, then the rarest you rolled, seven a page) and the two roofs. It
+  changes at once; the next new part wears it too. It is there as soon as the castle is drawn in cubes (`Castle.Plain = false`).
+
+## Pictures (special rooms and LOOK)
+`../combos/rooms-build.jpg` (`tools/castle/room_shots.luau` + `screen.js`).
+
+## Critique, round 1 (special rooms and LOOK)
+- The lines were strings of crumbs, lost before battlements. **Now** cubes nearly twice as big, a higher bow.
+- A turret held over a room with a pointed roof was inside the roof, out of sight. **Now** the roof is off while you hold it there, as it will be once
+  the turret stands on it.
+- The last page of LOOK had a hole between the cards and the arrow. **Now** dents, as on the shelf.
+- A chosen room said "Kitchen", one in the hand "KITCHEN • FEEDS HUNGRY TURRETS". **Now** both the same.
+
+## Critique, round 2 (special rooms and LOOK)
+- On a phone the lines, the glow and both names can be read, and the strip stays off the castle's middle. With five looks a page there it takes three pages for eleven.
+- What stays: until the looks are drawn, several cards in LOOK show the same picture with another colour behind it. The name over the strip says which it is.
+

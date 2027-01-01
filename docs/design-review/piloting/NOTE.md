@@ -24,7 +24,10 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | The Frog King | `frog-desktop.jpg` | `frog-phone.jpg` | `frog-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
-| Hungry Chest | `chest-desktop.jpg` | `chest-phone.jpg` | `chest-others.jpg` (night) |
+| Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
+| Pinball Cannon | `pinball-desktop.jpg` (night) | `pinball-phone.jpg` | `pinball-others.jpg` |
+| Party Cake | `cake-desktop.jpg` (night, 20 candles) | `cake-phone.jpg` | `cake-others.jpg` |
+| Dice Thrower | `dice-desktop.jpg` | `dice-phone.jpg` (night) | `dice-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
@@ -299,14 +302,20 @@ where the pointer is and when the button went down. The turret stays yours the w
 | The line is slow | your own screen shoots at once; the server's word moves it, softly. No word at all within 0.6 s: you are still in the barrel |
 | Another script puts the body somewhere else | it stays there, free, off the turret |
 
-# The Epics: cat, volcano, chest
+# The Epics: cat, volcano, chest, pinball, cake, dice
 Films as above. The rules both sides share (the cat's run and pounce, the pats, the trail of coins) are in `Util.PilotTricks`.
 
 | `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
 | Giant Cat | 1.15 | 1.50 / 1.48 / 1.49 | 1.87 / 1.94 / 1.92 | 2.15 / 2.10 / 2.16 |
 | Baby Volcano | 1.24 | 1.53 / 1.51 / 1.51 | 1.98 / 1.95 / 1.94 | 2.20 / 2.07 / 2.09 |
-| Hungry Chest | 1.2 | 1.53 / 1.48 / 1.48 | 2.10 / 2.02 / 2.03 | 2.15 / 2.04 / 2.04 |
+| Hungry Chest | 1.25 | 1.52 / 1.47 / 1.49 | 2.06 / 1.96 / 1.97 | 2.18 / 2.13 / 2.14 |
+| Pinball Cannon | 1.18 | 1.57 / 1.51 / 1.46 | 1.86 / 2.07 / 2.04 | 2.04 / 2.22 / 2.20 |
+| Party Cake | 1.18 | 1.51 / 1.51 / 1.51 | 2.11 / 2.09 / 2.09 | 2.23 / 2.17 / 2.16 |
+| Dice Thrower | 1.15 | 1.47 / 1.47 / 1.49 | 1.88 / 1.93 / 1.92 | 2.21 / 2.16 / 2.14 |
+
+(The Pinball Cannon: the mean of four runs. One ball that lands well or badly makes a run 0.1 better or worse, so a single run often has one value just
+outside the bench's limits.)
 
 ## Giant Cat: you hold the laser pointer
 A thin red line and a dot: she runs after it, as big as a house. Keep it moving and she gets worked up (she can't catch it, the crouch gets
@@ -348,7 +357,54 @@ past it for a moment and it dives and comes up there. Unlike the mousetrap nothi
 - **Round 4** (the bite, picture by picture): the lid swung right through your eyes, a few frames of plain gold. -> It is gone for that moment and only the teeth
   before your eyes come down. A line that showed how far the jaws go lay behind the teeth where nobody saw it: out. Instead the upper teeth
   hang lower the more are in, and tremble with a mouthful.
+- **Round 5:** a perfect bite was worth hardly more than an average one, so there was nothing to wait for. -> Its appetite: from the first lick on its mouth
+  waters, and after two seconds lid, tongue and gums tremble: NOW. A bite at once is worth a seventh of that. Wait longer and the first ones find
+  there is nothing to eat and climb out over the teeth again, and stay away for two seconds. A mouthful is half of everybody near, 24 at most.
+  (`chest-ripe.jpg`: 1 and 2 waiting, 3 the bite, 4 the lid.)
 - Open: whether looking out of a mouth feels good for longer than a minute can only be judged by playing it.
+
+## Pinball Cannon: the lane is the table
+Rails, rubbers and two big flippers come up at the foot of the wall, you look down on them as you do at a real table. The ball bounces from head to head, comes down
+and rolls along a flipper to its tip, and a line shows where it goes if you flip now: gold when most of them are on it. Left hand, right hand. Five
+flips in a row (five lamps) and there are three balls. Past both: TILT!, OOPS!, PLOP!, and the plunger brings the next.
+- **Two keys, not one:** the only way with a button for each hand, and nothing to aim, so it is still one thing for each thumb. On phones the left and the right
+  half of the screen, with a round button each.
+- **Round 1:** the table was so long that monsters and flippers were small. -> A quarter shorter, wider, longer flippers, the camera closer. From a wall of
+  11 studs on it moves out in front of the wall, or you would look at the wall's top.
+- **Round 2:** the line hung in the air at the ball's height, thick and over the crowd. -> Down on the lane, thin while it is white, and those it meets have
+  rings. The flippers lie above the gauge.
+- **Played by the robot:** a flip just after the ball rolled off the tip was lost. -> 0.09 s of grace. Nothing to do between two balls. -> The next one comes
+  almost at once. Two balls on one flipper counted as two flips, the worse one last. -> The better one counts.
+- **Measured** (with nobody on it too): a ball that got behind a wall bounced there for nothing. -> Home it goes and out again.
+  With somebody on it who does nothing it did 1.44x instead of 1.5x: faster runs met fewer monsters each. -> A run is a second of bounces, however fast it is.
+- Open: with three balls you watch one and lose two. That is multiball; it may be too much for a phone.
+
+## Party Cake: hand out the hats
+You carry a tall wobbling stack of paper hats over the lane. Hold, and whoever you sweep over gets one, each with the next note of the birthday tune.
+Let go: every hat gets its candle and the tune comes back as rockets. The stack is the count, there is no number. All given away: MAKE A WISH! After a few
+seconds the candles go by themselves.
+- **Round 1:** the crowd was small and the cake far off. -> A longer lens, closer, further to the side.
+- **Round 2:** the stack hung so low that it was lost in the crowd, and it shrank without anybody seeing it. -> It hangs over their heads, its hats are a third bigger
+  and lie further apart, and with many candles they sit closer, so it is never taller than 9 studs.
+- **Measured:** handing out most of the hats was as good as all of them. -> It counts more now to get rid of the last ones.
+- **Round 3** (20 candles at night, phone, from outside): good.
+- Open: right under the wall the cake hides the last ones on phones.
+
+## Dice Thrower: a big hand tips it
+Hold: it shakes. Let go: a die as big as a hut lands where you point, hits whoever it lands on and rolls over once. A big white
+glove stands beside it, on the side you point from: a tap pushes, the die goes over and the side the hand was on is on top. A card over the die shows
+which number that is. A ring runs in like a fuse. Three pushes at most; a six goes up at once. Then as many bangs as it has dots. Two opposite
+sides always make seven, so whoever thinks of that knows where the six is when it is hidden: that is the whole skill.
+- **No gambling:** nothing is staked, nothing can be won or lost, no odds and no Coins are shown. You turn a cube until you like it.
+- DIRECTION.md had one nudge just as it lands. That would be a matter of a tenth of a second and otherwise luck, and luck with a die is what feels like
+  betting. Reading the die and turning it is play.
+- **Round 1:** a dark die whose dots you couldn't read, and a hand as thin as a stick. -> The pilot's own die is painted lighter, a chunky glove.
+- **Round 2:** the key line said HOLD CLICK for a single tap, and the camera left before the bangs. -> CLICK PUSH (`k:Label(text, tap)`), and it stays for them.
+- **Round 3:** the die flew out of the picture, and near the wall a push did nothing. -> A lower arc. Where the wall is in the way there is no card.
+- **Round 4** (night, phone): still too dark, and the card was cut off at the top. -> Lighter again, the camera looks over the die, the card is lower.
+- **From the phone check:** the ring was off the screen for a sixth of the time when somebody pointed far away while the die lay there. -> The camera comes back then.
+- Films from the picture tool can show an orange dot on a new die: it keeps the paint of a part it used before. Not in the game's code.
+- Open: a die against your own wall can't be pushed from the lane's side towards the wall.
 
 # The big ones: organ, tornado, dragon
 Films as above. Before they were built, each was compared with the ways that are done, so that no two feel the same:

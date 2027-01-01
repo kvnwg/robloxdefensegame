@@ -566,6 +566,13 @@ Audio.Sfx = {
 	ComboBolt     = { Id = id(9114277757), Volume = 0.55, Speed = 0.95, Pitch = 0.1, Gap = 0.1 },                    -- Electric Zaps 12 (PSE): wet and struck
 	ComboSteam    = { Id = id(9125640290), Volume = 0.35, Speed = 1.9, Pitch = 0.12, Gap = 0.12 },                   -- Magic Poofs (PSE), fast: pssst
 
+	-- a castle's special rooms (Controllers.CastleRoomFx.Moves): one of a kind at a time is enough
+	RoomCook      = { Id = id(137081214744553), Volume = 0.26, Speed = 1.25, Pitch = 0.1, Gap = 0.25 },              -- whoosh, higher: a snack flies out of the hatch
+	RoomEat       = { Id = id(15675055424), Volume = 0.32, Speed = 0.8, Pitch = 0.12, Gap = 0.2 },                   -- Roblox_UI_Cute_Pop, low: gulp
+	RoomBellows   = { Id = id(137418155440140), Volume = 0.22, Speed = 2.3, Pitch = 0.1, Gap = 0.35 },               -- WX_Wind_Gust_Strong_02, fast: a puff of the bellows
+	RoomWind      = { Id = id(137418155440140), Volume = 0.4, Speed = 1.15, Pitch = 0.06, Gap = 0.6 },               -- WX_Wind_Gust_Strong_02: the sails take a run
+	RoomSpout     = { Id = id(137418155440140), Volume = 0.45, Speed = 1.55, Pitch = 0.06, Gap = 0.4, Layer = "TubSplash" }, -- the same, faster: the lions spit
+
 	-- old names kept for callers from Phase 17
 	TurretShot   = { Id = id(120147902163457), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },     -- Retro Pew
 	Laser        = { Id = id(1624609598), Volume = 0.3, Pitch = 0.06, Gap = 0.07 },          -- Laser Shot
