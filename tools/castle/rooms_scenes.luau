@@ -67,6 +67,22 @@ local SCENES = {
 		Turrets = {},
 		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
 	},
+	Tight2 = {
+		Parts = {
+			{ "TowerSquare", -18, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "TowerSquare", -18, 0, 1, 0, "Stone" }, { "TowerSquare", -12, 0, 0, 0, "Stone", nil, "AuroraDeck" }, { "TowerSquare", -12, 0, 1, 0, "Stone" },
+			{ "TowerRound", -6, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "TowerRound", -6, 0, 1, 0, "Stone" }, { "Gate", 2, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "Room", 2, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	Roofs2 = {
+		Parts = {
+			{ "TowerSquare", -18, 0, 0, 0, "Sandstone", "Pointed", "StormglassKeep" }, { "TowerSquare", -12, 0, 0, 0, "Marble", "Pointed", "AuroraDeck" }, { "TowerRound", -6, 0, 0, 0, "Timber", "Pointed", "IceBlockFort" },
+			{ "Gate", 2, 0, 0, 0, "Stone", "Pointed", "DragonboneBarricade" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
 	-- two mills with the castle against their backs: one under a roof, one with battlements
 	Mills = {
 		Parts = {
