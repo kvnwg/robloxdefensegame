@@ -186,6 +186,7 @@ function Show.On.Star(s, at)
 end
 
 ---------------------------------------------------------------- piloted
+-- (below it is sl, not g: tools/turrets/model_tests.luau takes g for the groups of the model)
 -- s.Sling = { At, From, Moon, Up, Px, Pz = how far back the star is pulled, Kit = { its two Pegs, Star, Moon }, Mine = the pilot's own screen; then Dots, Gold, Way } ;
 -- s.Comet = { Way, How, T0, A } the star on its way, Out = when it was over
 local function unhook(s)
@@ -230,8 +231,8 @@ function Show.On.Sling(s, hole, from, moon, no, wait, meals)
 end
 
 function Show.On.Pull(s, px, pz)
-	local g = s.Sling
-	if g then g.Px, g.Pz = px, pz end
+	local sl = s.Sling
+	if sl then sl.Px, sl.Pz = px, pz end
 end
 
 -- how high it flies at each point of its way: over the roofs, and up to them in good time
@@ -250,18 +251,18 @@ local function heights(way, y)
 end
 
 function Show.On.Fling(s, px, pz)
-	local g, K = s.Sling, s.Kit
-	if not g or not K then return end
+	local sl, K = s.Sling, s.Kit
+	if not sl or not K then return end
 	comet(s)
-	local way, how = StarOrbit.Way({ Hole = g.At, From = g.From, Moon = g.Moon }, px, pz, s.A.Pilot)
-	s.Comet = { Way = way, Up = heights(way, g.From.Y), How = how, T0 = s.At, A = K.Star, Hole = g.At, From = g.From + V3(px, LIES, pz) }
+	local way, how = StarOrbit.Way({ Hole = sl.At, From = sl.From, Moon = sl.Moon }, px, pz, s.A.Pilot)
+	s.Comet = { Way = way, Up = heights(way, sl.From.Y), How = how, T0 = s.At, A = K.Star, Hole = sl.At, From = sl.From + V3(px, LIES, pz) }
 	K.Star = nil
-	s.MoonAt = g.Moon
-	g.Shot, g.Px, g.Pz = s.At, 0, 0
-	s:Sound("RodSnap", g.From, { Speed = 0.8 })
-	s:Sound("HoleStar", g.From, { Speed = 1.25 })
-	s:Ring(g.From, 7, 0.25, GOLD2, 1.4)
-	s:Spark(g.From + UP * LIES, 6, GOLD2, 2.4)
+	s.MoonAt = sl.Moon
+	sl.Shot, sl.Px, sl.Pz = s.At, 0, 0
+	s:Sound("RodSnap", sl.From, { Speed = 0.8 })
+	s:Sound("HoleStar", sl.From, { Speed = 1.25 })
+	s:Ring(sl.From, 7, 0.25, GOLD2, 1.4)
+	s:Spark(sl.From + UP * LIES, 6, GOLD2, 2.4)
 end
 
 function Show.On.Pass(s, n)
@@ -507,37 +508,37 @@ end
 
 -- the elastic, the star in it, and the moon
 local function sling(s, dt, now)
-	local g, K, P = s.Sling, s.Kit, s.A.Pilot
-	if not g or not K then return end
-	local k = math.clamp((now - g.T0) / math.max(g.Up - g.T0, 0.01), 0, 1)
+	local sl, K, P = s.Sling, s.Kit, s.A.Pilot
+	if not sl or not K then return end
+	local k = math.clamp((now - sl.T0) / math.max(sl.Up - sl.T0, 0.01), 0, 1)
 	-- (somebody else's comes in steps)
-	local f = g.Mine and 1 or 1 - math.exp(-16 * dt)
-	g.Sx, g.Sz = g.Sx + (g.Px - g.Sx) * f, g.Sz + (g.Pz - g.Sz) * f
-	local out = g.From - g.At
+	local f = sl.Mine and 1 or 1 - math.exp(-16 * dt)
+	sl.Sx, sl.Sz = sl.Sx + (sl.Px - sl.Sx) * f, sl.Sz + (sl.Pz - sl.Sz) * f
+	local out = sl.From - sl.At
 	out = V3(out.X, 0, out.Z).Unit
 	local side = V3(-out.Z, 0, out.X)
-	local pulled = math.sqrt(g.Sx * g.Sx + g.Sz * g.Sz) / P.Pull
-	local top, far = g.From + UP * LIES, V3(g.Sx, 0, g.Sz)
+	local pulled = math.sqrt(sl.Sx * sl.Sx + sl.Sz * sl.Sz) / P.Pull
+	local top, far = sl.From + UP * LIES, V3(sl.Sx, 0, sl.Sz)
 	-- the pegs come up out of the ground, and lean over to where it is pulled
 	local ends = {}
 	for i, a in ipairs({ K.Left or false, K.Right or false }) do
 		local q = i == 1 and -1 or 1
 		local lean = far * 0.05 * pulled
-		local cf = CF(g.From + side * PEG * q + UP * ((g.Stays and 1 or pop(k)) - 1) * 4.5) * ANG(rad(lean.Z * 14), 0, rad(-lean.X * 14))
+		local cf = CF(sl.From + side * PEG * q + UP * ((sl.Stays and 1 or pop(k)) - 1) * 4.5) * ANG(rad(lean.Z * 14), 0, rad(-lean.X * 14))
 		if a then a.CF, a.Size = cf, 1 end
 		ends[i] = cf * V3(0, 4, 0)
 	end
 	local at = top + far
-	local twang = g.Shot and now - g.Shot or 9
-	if g.Shot then at = top + out * 3 * sin(twang * 46) * math.exp(-6 * twang) end
-	s:Rope("Band", (k > 0.7 or g.Stays) and { ends[1], at - side * 1.3, at + side * 1.3, ends[2] } or nil, 0.95 - 0.35 * pulled, nil, GOLD, true)
+	local twang = sl.Shot and now - sl.Shot or 9
+	if sl.Shot then at = top + out * 3 * sin(twang * 46) * math.exp(-6 * twang) end
+	s:Rope("Band", (k > 0.7 or sl.Stays) and { ends[1], at - side * 1.3, at + side * 1.3, ends[2] } or nil, 0.95 - 0.35 * pulled, nil, GOLD, true)
 	local star = K.Star
 	if star then
 		star.Size = 1.15 * pop(k) * (1 + 0.06 * sin(now * 7)) * (1 + 0.2 * pulled)
 		star.CF = CF(at + UP * 14 * (1 - k) ^ 2) * ANG(0, now * 1.4, 0) * ANG(rad(-50), 0, now * (1 + 5 * pulled))
 	end
 	if K.Moon then
-		local p = g.MoonWas:Lerp(g.Moon, k * k * (3 - 2 * k))
+		local p = sl.MoonWas:Lerp(sl.Moon, k * k * (3 - 2 * k))
 		K.Moon.CF = CF(p + UP * (6.5 + 0.5 * sin(now * 1.7))) * CFrame.lookAt(V3(), out).Rotation * ANG(rad(24), 0, rad(8) * sin(now))
 		K.Moon.Size = 0.72 * s.Scale
 		K.Moon.Groups.Hoop.CF = ANG(rad(20), now * 1.3, 0)
@@ -545,30 +546,30 @@ local function sling(s, dt, now)
 	local o = s.Trip
 	if o then o.Watch = at end
 	-- the way it would go: only for whoever aims it
-	if g.Way and g.Mine then
+	if sl.Way and sl.Mine then
 		s.Dots = s.Dots or s:Actor("Dots")
 		local a = s.Dots
 		if a then
-			a.CF, a.Size = CF(g.At), 1
-			local n = #g.Way
+			a.CF, a.Size = CF(sl.At), 1
+			local n = #sl.Way
 			for i = 1, DOTS do
 				local d = a.Groups["D" .. i]
 				local q = (i - 1 + (now * 3) % 1) / DOTS -- (they run along it)
 				if q < 1 then
-					local x, z = along(g.Way, 1 + q * (n - 1))
-					d.CF = CF(x - g.At.X, LIES + g.From.Y - g.At.Y, z - g.At.Z) * ANG(0, now * 2 + i, 0)
-					d.Size = (g.Gold and 1.5 or 1.15) * (1 - 0.6 * q)
+					local x, z = along(sl.Way, 1 + q * (n - 1))
+					d.CF = CF(x - sl.At.X, LIES + sl.From.Y - sl.At.Y, z - sl.At.Z) * ANG(0, now * 2 + i, 0)
+					d.Size = (sl.Gold and 1.5 or 1.15) * (1 - 0.6 * q)
 				else d.Size = 0 end
 			end
-			if g.WasGold ~= g.Gold then
-				g.WasGold = g.Gold
-				s:Colour("Dot", g.Gold and GOLD or WHITE, a)
+			if sl.WasGold ~= sl.Gold then
+				sl.WasGold = sl.Gold
+				s:Colour("Dot", sl.Gold and GOLD or WHITE, a)
 			end
 		end
 	elseif s.Dots then
 		s:Free(s.Dots)
 		s.Dots = nil
-		g.WasGold = nil
+		sl.WasGold = nil
 	end
 end
 

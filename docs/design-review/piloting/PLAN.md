@@ -146,6 +146,7 @@ meant for the one before). `Keys.Back` is what GET OFF is called meanwhile. `k.H
 - A field of the way with a name that is taken: on `t` the engine's own functions (`t.Line`, `t.Shot`, `t.Hold`), on the show's `s` what
   `TurretShowController` reads (`s.Big` is a moon or whale far away: a number there stopped all shows), on `k` the kit's own (`k.Icon`,
   `k.Spot`, `k.Last`).
+- In a show `g` is the groups of the turret's model and nothing else: `model_tests.luau <Id>` looks up every `g.Name` in the model (run it after every change to a show too).
 - `show_tests.luau <Id>` after every change to a show, also when only its pilot's part changed: the cockpit tests look at the turret, the
   show tests also away from it.
 - An act whose shot takes longer than its pause pays less at 1.5x: what it spends is reckoned with `t._rate` then (`Acts/GiantYoYo`).
