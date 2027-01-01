@@ -872,7 +872,8 @@ frames) and a NOTE.md with the old and new numbers in `docs/design-review/monste
 
 ## START HERE, Parts 22 to 49: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
 Part 21 is done; nothing after it is in Studio yet. Everything up to Part 49 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
-your start message (it says "Parts 22 to 27") and before every commit range named in a part below: those are only there to look up what a part changed.
+your start message (it says "Parts 22 to 27", and that `NewTurrets` stays false: both are out of date) and before every commit range and every "`NewTurrets` stays false" in a part below. The ranges are only
+there to look up what a part changed.
 1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
    and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
 2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
