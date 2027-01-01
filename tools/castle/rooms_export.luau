@@ -30,7 +30,7 @@ for n = 2, #process.args do
 		Draw.Part(out, { Shape = p.Shape, Style = R.Style.Drawn(worn), Seed = p.Seed, Ways = looks, Roof = p.Roof, At = { x, p.Level * ROWS * CUBE, z }, Turn = p.Turn }, "mesh")
 		if kind then
 			local n = R.RoomRules.Serves((R.RoomRules.Read(p.Room)))
-			for _, b in ipairs(R.RoomModels.Boxes(kind, { Spots = spots, Corner = corner, Serves = n, Snacks = { "Bun", "Pie", "Fish" } })) do
+			for _, b in ipairs(R.RoomModels.Boxes(kind, { Dye = R.RoomModels.Dye(worn, trim ~= "" and trim or nil), Spots = spots, Corner = corner, Serves = n, Snacks = { "Bun", "Pie", "Fish" } })) do
 				local c, s = b.CFrame.Position, b.Size
 				local rx, yaw, rz = b.CFrame:ToOrientation()
 				table.insert(out, { x + c.X, (p.Level + 0.5) * ROWS * CUBE + c.Y, z + c.Z, s.X, s.Y, s.Z, Draw.Hex(b.Color), b.Glow == true, yaw, rx, rz })

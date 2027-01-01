@@ -36,6 +36,15 @@ local SCENES = {
 		Turrets = {},
 		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
 	},
+	-- two mills with the castle against their backs: one under a roof, one with battlements
+	Mills = {
+		Parts = {
+			{ "TowerRound", -12, 0, 0, 0, "Stone", "Pointed", "LogHut" }, { "Room", -12, 8, 0, 0, "Stone" }, { "TowerRound", 4, 0, 0, 0, "Stone", nil, "LogHut" }, { "Room", 4, 8, 0, 0, "Stone" },
+			{ "Room", -4, 0, 0, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 26, 22, 62 }, at = { 0, 9, 8 }, fov = 46 },
+	},
 	-- all four in one small castle
 	Four = {
 		Parts = {
