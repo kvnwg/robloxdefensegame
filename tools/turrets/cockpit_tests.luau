@@ -89,6 +89,7 @@ local UP = Vector3.new(0, 1, 0)
 local LOOK = {
 	SnowballRoller = function(k) return k.Ball and k.Now > k.Ball.From + 0.4 and Vector3.new(k.Ball.X, k.Ball.Y + 2, k.Ball.Z) end,
 	GiantToaster = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	Copycat = function(k) return k.My.Eye and not k.Turning and k.My.Eye.At + Vector3.new(0, 4, 0) or k.My.ByHand and k.Spot or nil end, -- (the one it may paint)
 	TubeMan = function(k) return k.S:Point(nil, 0, 6, 0) end,
 	RockGoat = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	WantedPoster = function(k) local b = k.S.Bandit return b and b.Hat and b.Hat.CF and b.Hat.CF.Position end,
@@ -341,6 +342,84 @@ for _, id in ipairs(WAYS) do
 	-- (the Hungry Chest's trails go wrong now and then, with the best hand as well: one of the two has to have a mouthful)
 	local least = (id == "HungryChest" and math.max or math.min)(best.Average, best.Perfect)
 	ok(best.Idle == 0 and least > 0.25, "playing pays (their best moments; bench -pAll measures it over 70 s): %.2f, %.2f, %.2f", best.Idle, best.Average, best.Perfect)
+	W.UIS.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
+	Cockpit.Screen(W, roblox.Vector2.new(1280, 720))
+end
+
+---------------------------------------------------------------- the one that becomes another: choose, paint, play that one's way, choose again
+if table.find(WAYS, "Copycat") then
+	print("the painter")
+	local Motif, ItemCatalog = W.Shared("Util", "Motif"), W.Shared("Util", "ItemCatalog")
+	local A = ItemCatalog.ById.Copycat.Act
+	local R, run = start("Copycat", { With = { { "DiceThrower", 14, 9, 3, 0 }, { "GiantToaster", -12, 9, 3, 0 } } })
+	local function is(name) return R.Model:GetAttribute(name) end
+	run(2)
+	G.On(R)
+	run(0.8)
+	local UIS = W.UIS
+	run(0.6, function() UIS.Mouse += roblox.Vector2.new(6, 0) end) -- (to the right: the dice)
+	G.Key("ManFire", true)
+	run(0.1)
+	G.Key("ManFire", false)
+	run(0.15)
+	ok(is("Copy") == "DiceThrower" and is("PilotAs") ~= nil, "a click paints the one you point at (%s)", tostring(is("Copy")))
+	ok(G.Man.IsManning() and G.Kit.Is(R.Model), "you are still on it")
+	run(1.6)
+	local hud, texts = Cockpit.Gui(W), {}
+	local function walk(e) if e.t and (e.tt or 0) < 1 then table.insert(texts, e.t) end for _, k in ipairs(e.kids) do walk(k) end end
+	for _, e in ipairs(hud) do walk(e) end
+	local all = table.concat(texts, " ")
+	local keys = ItemCatalog.ById.DiceThrower.Act.Pilot.Keys
+	ok(all:find(keys.Move, 1, true) ~= nil and all:find("REPAINT", 1, true) ~= nil and not all:find("GET OFF", 1, true), "its keys, and the way back: %s", all)
+	G.Asked = {}
+	G.Key("ManGetOff", true)
+	ok(#G.Asked == 0 and G.Man.IsManning(), "E: not off yet")
+	run(0.6)
+	ok(is("PilotAs") == nil and is("Copy") == "DiceThrower", "you choose again, it stays what it is meanwhile")
+	G.Key("ManGetOff", true)
+	ok(G.Asked[1] == "Dismount" and not G.Man.IsManning(), "E again: off")
+	G.Off(R)
+	run(1.2)
+	ok(next(G.Binds) == nil and UIS.MouseBehavior == Enum.MouseBehavior.Default, "nothing left behind")
+	-- straight to the picture of the dice again, and off in the middle of it all
+	G.On(R)
+	run(0.8)
+	G.Key("ManFire", true)
+	run(0.3)
+	G.Off(R)
+	run(1)
+	ok(next(G.Binds) == nil and UIS.MouseBehavior == Enum.MouseBehavior.Default and not G.Kit.Is(R.Model), "off while it paints: nothing left either")
+	quiet("the painter", R)
+	R.Stop()
+	for _ = 1, 30 do W.Step(DT) end
+
+	-- every one it can become is played with its own way, camera and keys, on a phone (all of them only when this test is asked for)
+	local few = #WAYS > 1 and { "TubeMan", "GhostTrain", "DiceThrower", "BabyVolcano" } or nil
+	W.UIS.PreferredInput = Enum.PreferredInput.Touch
+	Cockpit.Screen(W, roblox.Vector2.new(PHONE.X, PHONE.Y))
+	for _, item in ipairs(ItemCatalog.Everything) do
+		if Motif.Can(item, A) and (not few or table.find(few, item.Id)) then
+			R, run = start("Copycat", { With = { { item.Id, 16, 9, 3, 0 } } })
+			run(1)
+			local P = Cockpit.On(W, R, "Average", { Touch = true, Seed = SEED })
+			local as, best = nil, 0
+			run(item.Id == "HungryChest" and 18 or 10, function()
+				P.Step(DT)
+				if P.K.Item.Id == item.Id then as = as or W.Now best = math.max(best, P.K.Skill) end
+			end)
+			ok(as ~= nil and P.K.Item.Id == item.Id and P.K.Host == R.Model, "%s: the kit plays its picture", item.Id)
+			ok(best > 0.02, "%s: and it pays (%.2f)", item.Id, best)
+			ok(W.Camera.CFrame.Position.Y > 0.5 or item.Act.Pilot.Deep, "%s: the camera is above ground", item.Id)
+			ok(G.Kit.Back() == true, "%s: back", item.Id)
+			run(0.7)
+			ok(P.K.Item.Id == "Copycat", "%s: you choose again", item.Id)
+			P.Off()
+			run(0.5)
+			quiet("the painter as " .. item.Id, R)
+			R.Stop()
+			for _ = 1, 20 do W.Step(DT) end
+		end
+	end
 	W.UIS.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
 	Cockpit.Screen(W, roblox.Vector2.new(1280, 720))
 end

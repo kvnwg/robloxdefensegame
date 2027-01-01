@@ -3709,6 +3709,186 @@ for _, id in ipairs(WAYS) do
 	ok(fs.isFile("src/StarterPlayer/StarterPlayerScripts/Controllers/TurretPilots/" .. id .. ".lua"), "%s: no Controllers.TurretPilots.%s", id, id)
 end
 
+if table.find(WAYS, "Copycat") then
+	print("the copycat")
+	-- its shows with what is in them
+	local function hear(a)
+		local list, show = {}, a.Show
+		a.Show = function(self, name, ...)
+			table.insert(list, { Name = name, ... })
+			return show(self, name, ...)
+		end
+		return list
+	end
+	local function last(list, name)
+		for i = #list, 1, -1 do if list[i].Name == name then return list[i] end end
+		return nil
+	end
+	-- nobody there to paint: its strokes, pulled by hand
+	local W = world("Copycat")
+	local t = W.T
+	local A, P = t.Item.Act, t.Item.Act.Pilot
+	local Motif = W.req("ReplicatedStorage/Shared/Util/Motif")
+	local PilotMath = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	mount(W, t)
+	local act, n = W.Acts:Get(t), 0
+	local list = hear(act)
+	local function p() return W.Pilots:Of(W.Player) end
+	local function go(x, z) n += 1 send(W, "ManPilot", W.Player, n, x + 0.3 * (n % 2), z) end
+	local function button(down, x, z) n += 1 send(W, "ManButton", W.Player, down, n, x, z) end
+	local function pull(ax, az, bx, bz)
+		button(true, ax, az)
+		steps(W, 0.2, function() go(bx, bz) end)
+		button(false, bx, bz)
+		steps(W, P.Every + 0.1, function() go(bx, bz) end)
+	end
+	local row = {}
+	for i = 1, 16 do row[i] = W.Spawn({ Health = 1e26, Speed = 0.001, At = V3((i - 8.5) * 2.5, 0, -50) }) end
+	go(0, -50)
+	steps(W, 0.3, function() go(0, -50) end)
+	ok(act.ByHand == true and p().Playing, "nobody to paint: the brush is yours")
+	pull(-20, -50, 20, -50)
+	local a = last(list, "Stroke")
+	ok(a and math.abs(a[2].X + 20) < 1 and math.abs(a[3].X - 20) < 1 and math.abs(a[2].Z + 50) < 1, "a stroke from where you pressed to where you let go")
+	steps(W, 0.3)
+	local hit = 0
+	for _, m in ipairs(row) do if m.Health < 1e26 then hit += 1 end end
+	ok(hit >= 14, "over all of them (%d)", hit)
+	ok(p().Skill > 0.3, "and that counts (%.2f)", p().Skill)
+	local skill = p().Skill
+	pull(20, -80, 20, -95)
+	ok(p().Skill <= skill, "one beside them doesn't (%.2f)", p().Skill)
+	pull(0, -50, 0, -50)
+	a = last(list, "Stroke")
+	ok(a and near((a[3] - a[2]).Magnitude, P.Short, 0.5) and math.abs(a[2].Z - a[3].Z) < 1, "a click lies across the lane, %d studs", P.Short)
+	pull(0, -50, 0, -50)
+	ok(count(list, "Bucket") == 1, "every fourth is the bucket")
+	pull(-60, -50, 60, -50)
+	a = last(list, "Stroke")
+	ok((a[3] - a[2]).Magnitude < P.Long + 0.5, "never longer than the brush lasts (%.0f)", (a[3] - a[2]).Magnitude)
+	-- as fast as one can click: no more strokes for that
+	local had = count(list, "Stroke") + count(list, "Bucket")
+	for _ = 1, 60 do
+		button(true, -20, -50)
+		button(false, 20, -50)
+		W.Step(DT)
+	end
+	ok(count(list, "Stroke") + count(list, "Bucket") - had <= 3, "no more than one every %.1f s (%d in 2 s)", P.Every, count(list, "Stroke") + count(list, "Bucket") - had)
+	clean(W, "the copycat by hand")
+
+	-- three turrets beside it: you choose, and it stays what you chose
+	W = world("Copycat")
+	t, n = W.T, 0
+	act = W.Acts:Get(t)
+	local toast, dice = W.Turret2("GiantToaster", 9), W.Turret2("DiceThrower", 24)
+	local human = W.Turret2("HumanCannonball", -12)
+	steps(W, 1)
+	ok(t.Model:GetAttribute("Copy") == "GiantToaster", "by itself it is its nearest neighbour (%s)", tostring(t.Model:GetAttribute("Copy")))
+	crowd(W, 20, 1e26)
+	mount(W, t)
+	list = hear(act)
+	local function at(o) return o.CFrame.X - t.CFrame.X, o.CFrame.Z - t.CFrame.Z end
+	local function hover(o, secs) local x, z = at(o) steps(W, secs or 0.3, function() go(x, z) end) end
+	hover(dice)
+	local e = last(list, "Eye")
+	ok(e and math.abs(e[1].X - dice.CFrame.X) < 0.1, "it holds the frame round the one you point at")
+	ok(p().Lets == true and not p().As and p().Playing, "and goes on by itself meanwhile")
+	hover(human)
+	e = last(list, "Eye")
+	ok(math.abs(e[1].X - toast.CFrame.X) < 0.1 or math.abs(e[1].X - dice.CFrame.X) < 0.1, "never one that fires its pilot")
+	ok(t.Model:GetAttribute("Copy") == "GiantToaster", "looking paints nothing")
+	local before = p().Number
+	hover(dice)
+	button(true, at(dice))
+	W.Step(DT)
+	ok(t.Model:GetAttribute("Copy") == "DiceThrower" and p().As == act._copy and act._copy.Item.Id == "DiceThrower", "a press: that one (%s)", tostring(t.Model:GetAttribute("Copy")))
+	ok(t.Model:GetAttribute("PilotAs") == act._copy.ShowId and (t.Model:GetAttribute("PilotFrom") or 0) > before, "the client is told whom it plays now")
+	ok(p().Data == act._copy.A.Pilot, "its own way, its own keys")
+	-- what was on its way is meant for the Copycat, not for the dice
+	local x0 = p().X
+	n += 1
+	send(W, "ManPilot", W.Player, n, 55, -55)
+	ok(p().X == x0, "a late word of before is not heard")
+	n = t.Model:GetAttribute("PilotFrom")
+	local copy = act._copy
+	steps(W, 2, function() n += 1 send(W, "ManPilot", W.Player, n, 0.5 + 0.2 * (n % 2), 0) end)
+	ok(p().Playing and t.Model:GetAttribute("Copy_Piloting") == true and t.Model:GetAttribute("Piloting") == nil, "it is played")
+	ok(act._copy == copy, "and stays the same picture")
+	-- once back: choose again; a second time: off
+	n += 1
+	send(W, "ManButton", W.Player, true, n, 0, 0, nil, 0)
+	W.Step(DT)
+	ok(p().As == nil and t.Model:GetAttribute("PilotAs") == nil and t.Model:GetAttribute("MannedBy") == 1, "back: you choose again, still on it")
+	ok(act._copy == copy and p().Data == t.Item.Act.Pilot, "it stays the dice meanwhile")
+	n = t.Model:GetAttribute("PilotFrom")
+	hover(dice, 1)
+	button(true, at(dice))
+	W.Step(DT)
+	ok(p().As == copy, "the one it is already: at once")
+	n = t.Model:GetAttribute("PilotFrom")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 2)
+	ok(t.Model:GetAttribute("Copy") == "DiceThrower" and t.Model:GetAttribute("PilotAs") == nil and t.Model:GetAttribute("PilotFrom") == nil, "off: it stays what you chose (%s)", tostring(t.Model:GetAttribute("Copy")))
+	-- what it copies goes while you play it: you choose again, and it is its neighbour
+	mount(W, t)
+	n = 0
+	hover(dice, 0.3)
+	button(true, at(dice))
+	W.Step(DT)
+	n = t.Model:GetAttribute("PilotFrom")
+	ok(p().As ~= nil, "on it again")
+	W.Remove(dice)
+	steps(W, 1.5)
+	ok(p().As == nil and t.Model:GetAttribute("Copy") == "GiantToaster" and t.Model:GetAttribute("PilotAs") == nil, "the dice are sold: the toaster, and you choose again (%s)", tostring(t.Model:GetAttribute("Copy")))
+	W.Remove(toast)
+	n = t.Model:GetAttribute("PilotFrom")
+	steps(W, 1.5, function() go(0, -40) end)
+	ok(act.ByHand == true and t.Model:GetAttribute("Copy") == nil, "only the cannon left: the brush is yours")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 1.5)
+	ok(t.Model:GetAttribute("Copy") == "HumanCannonball", "by itself it may be that one")
+	clean(W, "the copycat")
+
+	-- whoever it is, however well it is played: its own DPS times the gauge, never more because a strong one stands beside it
+	local few = #process.args == 0 and { "TubeMan", "DiceThrower", "BabyVolcano", "GhostTrain" } or nil
+	for _, other in ipairs(W.Catalog.Everything) do
+		if Motif.Can(other, A) and (not few or table.find(few, other.Id)) then
+			W = world("Copycat")
+			t = W.T
+			local o = W.Turret2(other.Id, 14)
+			steps(W, 0.5)
+			local dps = t.Item.Stats.Damage * t.Item.Stats.FireRate
+			local got, hurt, skills, times = 0, W.Enemy.Damage, 0, 0
+			function W.Enemy:Damage(m, amount, source)
+				if not source or source.Taker ~= t then return false, 0 end -- (its neighbour's hits hurt nobody here)
+				got += amount
+				return hurt(self, m, amount, source)
+			end
+			local r = Robot.On(W, t, "Perfect", { Seed = 4 })
+			W.Player:SetAttribute("ManningRange", A.Range)
+			local seconds = 24
+			local made = 0
+			steps(W, seconds, function()
+				made += 1
+				if made % 5 == 0 then W.Spawn({ Health = dps * 20, Speed = 9, Offset = V3((made * 37 % 21) - 10, 0, 0) }) end
+				r.Step(DT)
+				local a = W.Acts:Get(t)
+				if #a:Seen() > 0 then skills, times = skills + PilotMath.Buff(p().Skill), times + 1 end
+			end)
+			W.Enemy.Damage = hurt
+			local gauge = skills / math.max(times, 1)
+			local share = got / dps / math.max(times * DT, 1)
+			ok(p().As and t.Model:GetAttribute("Copy") == other.Id, "%s: it is played as that (%s)", other.Id, tostring(t.Model:GetAttribute("Copy")))
+			ok(gauge > 1.55, "%s: and played well (gauge %.2fx)", other.Id, gauge)
+			ok(share > 0.75 and share < 2.25 * 1.3, "%s: %.2f of its own DPS", other.Id, share)
+			print(("    as %s: gauge %.2fx, %.2f of its own DPS"):format(other.Id, gauge, share))
+			r.Off()
+			steps(W, 1)
+			clean(W, "the copycat as " .. other.Id)
+		end
+	end
+end
+
 if table.find(WAYS, "FlyingSaucer") then
 	print("the saucer")
 	local W = world("FlyingSaucer")

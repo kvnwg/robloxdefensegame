@@ -316,18 +316,31 @@ function Cockpit.On(W, R, how, o)
 		P.Body()
 	end
 	local way = assert(Kit.WayOf(item), item.Id .. " has no way here")
-	local start = way.Start
-	way.Start = function(k) P.K = k return start(k) end
+	-- (P.K = the k that plays: the Copycat becomes somebody else on the way)
+	W.Ways = W.Ways or {}
+	W.PilotP = P
+	local function mine(w)
+		if w and not W.Ways[w] then
+			W.Ways[w] = true
+			local start = w.Start
+			w.Start = function(k) W.PilotP.K = k if start then return start(k) end end
+		end
+		return w
+	end
+	mine(way)
+	if not W.WayOf then
+		W.WayOf = Kit.WayOf
+		Kit.WayOf = function(it) return mine(W.WayOf(it)) end
+	end
 	local c = { Model = model, Hitbox = model.PrimaryPart, Hum = { MoveDirection = Vector3.zero }, Building = {}, Yaw = 0 }
 	P.Buffs = {}
 	assert(Kit.On(c, item, way, { Buff = function(mult) table.insert(P.Buffs, mult) end }), "PilotKit.On")
-	way.Start = start
 	P.Flying = true
 	---------------------------------------------------------------- hands
 	local think = Robot.Brain(R.S, R.Obj, how, o.Seed or 3)
 	local cam = W.Shared("Data", "Piloting").Camera
 	local PilotMath = W.Shared("Util", "PilotMath")
-	local down, finger = false, nil
+	local down, finger, whose = false, nil, nil
 	local late = 0
 	function P.Drag(dx, dy)
 		if o.Touch then
@@ -359,6 +372,10 @@ function Cockpit.On(W, R, how, o)
 		late += dt
 		if late < (o.Wait or 0.5) then return end -- (a moment to look round)
 		R.S.Nose = k.S.Snake and k.S.Snake.Own and not k.S.Snake.Ends and k.S.Snake or nil -- (Ghost Train: where the train is, is the client's word)
+		if k ~= whose then -- (it has become somebody else: whoever held the button presses it again)
+			P.Button(false)
+			whose = k
+		end
 		local h = think(R.S.Clock(), dt, k) -- (k: what is on the screen, for brains that would guess it otherwise)
 		if not h then return end
 		local px = o.Touch and cam.Touch or cam.Mouse

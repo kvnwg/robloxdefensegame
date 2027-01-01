@@ -1930,6 +1930,77 @@ function Brains.GiantBathtub(W, obj, how, rng)
 	end
 end
 
+-- It points at the best neighbour there is (W.Motif = an id: at that one), paints it and then plays that one's way with that one's brain. Nobody to
+-- paint: it pulls the strokes over the row they come in.
+function Brains.Copycat(W, obj, how, rng)
+	local Motif = W.req("ReplicatedStorage/Shared/Util/Motif")
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local Pilots = W.req("ServerScriptService/Services/PilotService")
+	local perfect = how == "Perfect"
+	local is, brain, from = nil, nil, 0
+	local upAt, tapAt, look = 0, 0, 0
+	local aim, pull -- where it points, and { AX, AZ, BX, BZ, Down, Up } the stroke it is at
+	return function(now, dt, k)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local p = Pilots:Of(obj.Owner)
+		if p.As then
+			if p.As ~= is then
+				is, from = p.As, now + (perfect and 1.1 or 1.4) -- (till the picture is up)
+				brain = Brains[is.Item.Id](setmetatable({ Acts = { Get = function() return is end } }, { __index = W }), setmetatable({ Item = is.Item }, { __index = obj }), how, rng)
+			end
+			if now < from or k and k.Item.Id ~= is.Item.Id then return nil end
+			return brain(now, dt, k)
+		end
+		if is then is, tapAt = nil, now + 1 end
+		local P = t.A.Pilot
+		if not t.ByHand then
+			-- the rarest one (or W.Motif): what the server knows of, or on the screen what it sees there (the server hears nothing before the first move)
+			local list, eye = t.Hand and t.Hand.List, t.Hand and t.Hand.Eye
+			if k and k.My and k.My.List then list, eye = k.My.List, k.My.Eye end
+			if not list or #list == 0 then return { X = t.Front.X * 30 + 2 * math.sin(now * 3), Y = t.Front.Z * 30, Down = false } end -- (it looks about)
+			local o = list[1]
+			for _, e in ipairs(list) do if e.Item.Id == W.Motif or not W.Motif and e.Item.Chance > o.Item.Chance then o = e end end
+			if tapAt == 0 then tapAt = now + (W.Chooses or perfect and 0.4 or 0.9) end
+			if now >= tapAt and eye and eye.Item == o.Item then upAt, tapAt = now + 0.1, now + 1.5 end
+			local foot = o.Foot or o.At
+			return { X = foot.X - t.Foot.X, Y = foot.Z - t.Foot.Z, Down = now < upAt }
+		end
+		local points = {}
+		for _, m in ipairs(t:Seen()) do table.insert(points, m.Position + (m.Velocity or W.V3(0, 0, 0)) * 0.6) end
+		if pull and now >= pull.Up + 0.05 then pull = nil end
+		if #points == 0 then return aim and { X = aim[1], Y = aim[2], Down = false } end
+		if not pull and now >= look then
+			local pail = t.No == #t.A.Strokes
+			local spot = M.Spots(points, pail and t.A.Splash or t.A.Wide / 2, 1)[1]
+			if spot then
+				local ax, az, bx, bz = spot.X, spot.Z, spot.X, spot.Z
+				if not pail then ax, az, bx, bz = Motif.Best(P, points, spot.X, spot.Z, t.A.Wide) end
+				local function front(x, z) -- (nobody pulls it behind their own castle; on the ground they stand all round it)
+					if t.Height < 2 then return x, z end
+					local d = (x - t.Foot.X) * t.Front.X + (z - t.Foot.Z) * t.Front.Z
+					local by = math.max(8 - d, 0)
+					return x + t.Front.X * by, z + t.Front.Z * by
+				end
+				ax, az = front(ax, az)
+				bx, bz = front(bx, bz)
+				local off = perfect and 0 or 13
+				ax, az = ax + off * (rng:NextNumber() - 0.5), az + off * (rng:NextNumber() - 0.5)
+				bx, bz = bx + off * (rng:NextNumber() - 0.5), bz + off * (rng:NextNumber() - 0.5)
+				local d = now + (perfect and 0.15 or 0.35)
+				pull = { ax - t.Foot.X, az - t.Foot.Z, bx - t.Foot.X, bz - t.Foot.Z, Down = d, Up = d + (pail and 0.1 or perfect and 0.25 or 0.45) }
+				look = pull.Up + P.Every - (perfect and 0.4 or 0.5 - 0.5 * rng:NextNumber())
+			end
+		end
+		if pull then
+			local e = math.clamp((now - pull.Down - 0.06) / math.max(pull.Up - pull.Down - 0.1, 0.01), 0, 1)
+			aim = now < pull.Down and { pull[1], pull[2] } or { pull[1] + (pull[3] - pull[1]) * e, pull[2] + (pull[4] - pull[2]) * e }
+			return { X = aim[1], Y = aim[2], Down = now >= pull.Down and now < pull.Up }
+		end
+		return aim and { X = aim[1], Y = aim[2], Down = false } or { X = t.Front.X * 30, Y = t.Front.Z * 30, Down = false }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))
@@ -1941,8 +2012,15 @@ function Robot.Hands(W, player, think, lag)
 	local n, last, wire, was, downAt = 0, nil, {}, false, 0
 	local two = { false, false, At = {} }
 	local nextSend = 0
+	local Pilots, heard = W.req("ServerScriptService/Services/PilotService"), nil
 	return function(now, dt)
 		local h = think(now, dt)
+		local p = Pilots:Of(player)
+		if p and p.From ~= heard then -- (the turret has become somebody else: the kit begins anew as well)
+			heard, n, was, last = p.From, math.max(n, p.From), false, nil
+			two[1], two[2] = false, false
+			table.clear(wire)
+		end
 		if h then
 			for side, name in ipairs({ "Left", "Right" }) do
 				local on = h[name]

@@ -201,7 +201,7 @@ return function(W, id, o)
 		end
 	end
 	local ROOM = { Serves = true, Cook = true, Spit = true, Wets = true, Beat = true, Blow = true }
-	local TURRET = { Rooms = C ~= nil or nil, ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, ManSeat = true }
+	local TURRET = { Rooms = C ~= nil or nil, ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, PilotAs = true, PilotFrom = true, ManSeat = true }
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
 		TinyUntil = true, TinyTo = true, Coat = o.Combos, Health = o.Combos }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
