@@ -550,5 +550,10 @@ are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real dr
 **In Studio:** sync the files, run `tools/castle/bake_looks.luau` until it says "all baked", save the place; ADMIN TOOLS "Castle: ring", "Castle: eight sides", "Castle: summit".
 
 ## Part I: turrets and castle work together (behind `GameConfig.Combos = false`)
-Plan, names, numbers and what is built: `COMBOS.md` (part 10). Step 1, the coats on monsters and what sets them off, needs no castle. The
-special rooms come next and need both switches.
+Plan, names, numbers and what is built: `COMBOS.md`. Part 10: the coats on monsters and what sets them off, needs no castle. Part 11: the first four
+special rooms (Kitchen, Forge, Windmill, Water Spout), need both switches. Names the castle's side shares with them:
+- A part that is a special room has `Room` (text, `Util.RoomRules` Write / Read) and its model the attributes `Room`, `RoomSpots`, `RoomTop`,
+  `Serves`; `Style` is the look it is drawn in, `Look` the one it wears when that isn't drawn yet.
+- Requests: Build and Move as ever, with `Uid` a rolled room from the bag; `Room` { Id, Uid } makes a plain part a special room; `Look` { Id, Style, Roof }.
+- A special room is not `CastleTough.Replaced`: it stays in the bag until it is placed, and comes back to it.
+- What hangs on a room's walls keeps clear of doors, ladders, hatches and turrets (`RoomModels.Dress`), and moves when one opens there.

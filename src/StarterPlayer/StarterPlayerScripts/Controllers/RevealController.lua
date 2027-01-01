@@ -1204,6 +1204,12 @@ local function esc(s)
 	return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
+-- "RARE", or "RARE KITCHEN" for a special room of the castle (Util.RoomRules)
+function RevealController.TierLine(tr, tierId, itemId)
+	local room = require(ReplicatedStorage.Shared.Util.RoomRules).Label(itemId)
+	return string.upper(((tr and (tr.Name or tr.Id)) or tierId) .. (room and " " .. room or ""))
+end
+
 -- Display name with the tinted mutation prefix (RichText).
 function RevealController.RichName(name, mutationId)
 	local m = mutationId and Mutations.ById[mutationId]
@@ -1929,7 +1935,7 @@ function RevealController:Start()
 		RarityText.Apply(oddsLabel, tierId, { Full = true })
 		nameLabel.Text = RevealController.RichName(result.Name, result.Mutation)
 		local tr = UIKit.rarity(tierId)
-		tierLine.Text = string.upper((tr and (tr.Name or tr.Id)) or tierId)
+		tierLine.Text = RevealController.TierLine(tr, tierId, result.ItemId)
 		tierLine.Visible = true
 		RarityText.Apply(tierLine, tierId)
 		local ok = setModel(result.ItemId, result.Mutation)
@@ -2641,7 +2647,7 @@ function RevealController:Start()
 		RarityText.Apply(oddsLabel, tierId)
 		nameLabel.Text = it.Name
 		local tr = UIKit.rarity(tierId)
-		tierLine.Text = string.upper((tr and (tr.Name or tr.Id)) or tierId)
+		tierLine.Text = RevealController.TierLine(tr, tierId, it.Id)
 		tierLine.Visible = true
 		RarityText.Apply(tierLine, tierId)
 		local ok = setModel(it.Id, nil)
@@ -2878,7 +2884,7 @@ function RevealController:Start()
 			BackgroundTransparency = 1, FontFace = fontOf(S.NameFont or "Display"), TextScaled = true, TextColor3 = WHITE, ZIndex = 6,
 		}, h)
 		local tr = UIKit.rarity(tierId)
-		tl.Text = string.upper((tr and (tr.Name or tr.Id)) or tierId)
+		tl.Text = RevealController.TierLine(tr, tierId, t.ItemId)
 		UIKit.new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 7 }, tl)
 		UIKit.new("UIStroke", { Thickness = 2, Color = S.TextStrokeColor, LineJoinMode = Enum.LineJoinMode.Round }, tl)
 		RarityText.Apply(tl, tierId)

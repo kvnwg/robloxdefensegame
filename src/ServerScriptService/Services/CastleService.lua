@@ -10,6 +10,9 @@
 --   CastleService:Move(player, id, to), :Group(player, { { Id, Shape?, X, Z, Level, Turn } }) (all or none), :Take(player, id),
 --       :Look(player, id, { Style?, Roof? }), :Way(player, key, shut)
 --       between waves only (Build and Row: also in a fight, where nothing stands or stood), free, as often as one likes
+--   Build with Uid = a bag entry that is a special room (Util.RoomRules, only with GameConfig.Combos too): a part of that kind, out of the
+--       bag; :Room(player, id, uid) makes a part that stands already into it. It takes one of the player's structure slots
+--       (PlacementService:CountKinds); taken down, or undone, it is in the bag again. What it does: Services.CastleRooms
 --   CastleService:Undo(player, back) -> true or false, message       the last thing this player did taken back (back = true),
 --       or done again; turrets that lost their place by it hang where they hung (Util.CastleHistory, GameConfig.Castle.Steps)
 --   CastleService:Rolled(item, entry)    a structure was rolled (RollService): the best one of the run is the castle's toughness
@@ -25,7 +28,7 @@
 --   Hand(player, text)     what they have in their hand while they build (Util.CastleHand, "" = nothing): on them as the attribute
 --       CastleHand for the others' screens. For clients the RemoteEvent Remotes.CastleHand
 --   Remotes.CastleRequest(action, data): the same for clients ("Build", "Row" { List }, "Move", "Group" { List }, "Take", "Look",
---       "Way", "Undo", "Redo", "Save" { Slot }, "Put" { Slot, Turn, Clear }, "Designs"). Player attributes CastleComing = parts of a
+--       "Room", "Way", "Undo", "Redo", "Save" { Slot }, "Put" { Slot, Turn, Clear }, "Designs"). Player attributes CastleComing = parts of a
 --       design still to come, CastleDesign = "slot:quarters turned" of that design, CastleUndo, CastleRedo = steps to take back / to do again. RunState CastleUsed, CastleSize, CastleShut and
 --       CastleOpen (ways walled up or opened by hand, "3-7;4@2"), CastleTough = what a wall takes, CastleToughFrom = the roll it
 --       comes from ("ItemId|Mutation|Trait", nil: none yet), CastleNext and CastleNextFrom = a better one that counts after this wave
@@ -38,6 +41,8 @@
 -- Health, MaxHealth, LastHit, Doors ("side:first cell;..."), Keep, Open, Hatch, HatchBelow, Ladders ("x,z,side;..."), Holes,
 -- Bars ("side:first cell:1 = a player gets through;..."), FallDrop and FallAt (studs, server time: it came down)
 -- For what is drawn: Seams (what lies round it: Util.CastleSeams), Carry (what stands on it), Lids (hatches whose ladder is down)
+-- Style is the look it is drawn in, Look the one it wears where that isn't drawn yet (Util.CastleStyle). A special room: Room = the bag entry
+-- as text (Util.RoomRules), RoomSpots ("side:cubes from its middle;...") and RoomTop (corner of its roof): where its things go
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,6 +66,9 @@ local MountMath = require(Util:WaitForChild("MountMath"))
 local ItemModels = require(Util:WaitForChild("ItemModels"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
 local Tough = require(Util:WaitForChild("CastleTough"))
+local Style = require(Util:WaitForChild("CastleStyle"))
+local Rooms = require(Util:WaitForChild("RoomRules"))
+local RoomModels = require(Util:WaitForChild("RoomModels"))
 local Rarities = require(Shared.Data:WaitForChild("Rarities"))
 local PlacementService = require(script.Parent:WaitForChild("PlacementService"))
 
@@ -113,6 +121,12 @@ local function through(p) -- (monsters' paths go through a castle: Util.CastleNa
 	m.Parent = p
 end
 
+local function wear(model, style)
+	local drawn = Style.Drawn(style)
+	model:SetAttribute("Style", drawn)
+	model:SetAttribute("Look", style ~= drawn and style or nil)
+end
+
 local lastTheme = nil
 local function themeOf(seed)
 	local ok, theme = pcall(function() return require(Util:WaitForChild("CastleFurniture")).Theme(seed, { lastTheme }) end)
@@ -141,9 +155,10 @@ local function newModel(part)
 		cells.Parent = model
 	end
 	for k, v in pairs({
-		CastleId = part.Id, Builder = part.Owner, Category = "Structure", Kind = item.Kind, Shape = part.Shape, Style = part.Style, Seed = part.Seed,
-		Theme = part.Theme, Tier = part.Theme and st.Rich or nil,
+		CastleId = part.Id, Builder = part.Owner, Category = "Structure", Kind = item.Kind, Shape = part.Shape, Seed = part.Seed,
+		Theme = part.Theme, Tier = part.Theme and st.Rich or nil, Room = part.Room,
 	}) do model:SetAttribute(k, v) end
+	wear(model, part.Style)
 	return model, cells
 end
 
@@ -251,6 +266,16 @@ local function someoneIn(p): boolean
 	return false
 end
 
+-- where a special room's loose things go (Util.RoomModels): clear of doorways, turrets, ladders and what stands on it
+local function dress(m, ix, part, cuts, doors, load)
+	local kind, out = Rooms.KindOf(part), {}
+	local spots, corner = RoomModels.Dress(kind, Rooms.Outer(ix, part), Rooms.Serves((Rooms.Read(part.Room))), cuts, doors, load, m:GetAttribute("RoomTop"))
+	for i, s in ipairs(spots) do out[i] = s.Side .. ":" .. s.U end
+	m:SetAttribute("RoomSpots", table.concat(out, ";"))
+	m:SetAttribute("RoomTop", corner)
+	return RoomModels.Rect(kind, corner)
+end
+
 local CLASS = { Wedge = "WedgePart", Ladder = "TrussPart" }
 local function build(rec, cuts, bars, sig)
 	rec.Sig = sig
@@ -310,7 +335,6 @@ local function refresh()
 			for _, h in ipairs(cuts.Down) do table.insert(holes, ("%g,%g"):format(h[1], h[2])) end
 			m:SetAttribute("Roof", part.Roof)
 			m:SetAttribute("Doors", Body.Sides(doors))
-			m:SetAttribute("Keep", Body.Rects(cuts.Free))
 			m:SetAttribute("Open", table.concat(open, ","))
 			m:SetAttribute("Hatch", #cuts.Up > 0)
 			m:SetAttribute("HatchBelow", #cuts.Down > 0)
@@ -323,6 +347,15 @@ local function refresh()
 				table.insert(load, { at.X - half.X, at.Y - half.Y, at.Z - half.Z, at.X + half.X, at.Y + half.Y, at.Z + half.Z })
 			end
 			for name, value in pairs(Seams.Drawn(ix, ways, id, list, st.Now, load)) do m:SetAttribute(name, value) end
+			local keep = cuts.Free
+			if part.Room then
+				keep = table.clone(keep)
+				table.insert(keep, dress(m, ix, part, cuts, doors, load))
+			elseif m:GetAttribute("RoomSpots") then
+				m:SetAttribute("RoomTop", nil)
+				m:SetAttribute("RoomSpots", nil)
+			end
+			m:SetAttribute("Keep", Body.Rects(keep))
 			if rec.Obj then
 				local sig = text(cuts) .. text(list)
 				if sig ~= rec.Sig then build(rec, cuts, list, sig) end
@@ -612,9 +645,71 @@ local function mayChange(player, id)
 	return p
 end
 
-local function lookOf(look, p)
+local function mayWear(player, style): boolean
+	if Style.Free(style) then return true end
+	if not Style.Known(style) then return false end
+	local d = require(script.Parent.DataService):GetData(player)
+	return d ~= nil and type(d.Index) == "table" and Style.May(d.Index.Items, style)
+end
+local function lookOf(player, look, p)
 	local style, roof = look.Style, look.Roof
-	return table.find(B.Styles, style) and style or p.Style or B.Styles[1], table.find(B.Roofs, roof) and roof or p.Roof or B.Roofs[1]
+	return mayWear(player, style) and style or p.Style or B.Styles[1], table.find(B.Roofs, roof) and roof or p.Roof or B.Roofs[1]
+end
+
+---------------------------------------------------------------- THE SPECIAL ROOMS (Util.RoomRules): OUT OF THE BAG AND BACK
+
+local WHY_ROOM = { Gone = "That room isn't in your bag any more", Slots = "Every structure slot is taken" }
+
+-- how many slots this player's rooms take (PlacementService.CastleRooms)
+local function roomsOf(player): number
+	local n = 0
+	for _, p in pairs(st and st.Plan.Parts or {}) do
+		if p.Room and p.Owner == player.UserId then n += 1 end
+	end
+	return n
+end
+
+-- which bag entries a change takes and which it gives back -> { Out = { uid }, Back = { text } }, or nil, why
+local function swap(player, list, uid)
+	local out, back, used = {}, {}, {}
+	for _, c in ipairs(list) do
+		local was = c.Id and st.Plan.Parts[c.Id]
+		local a, b = was and was.Room or nil, nil
+		if c.To then
+			b = c.To.Room or nil
+			if was and c.To.Room == nil then b = a end
+		end
+		if a ~= b then
+			if a then table.insert(back, a) end
+			if b then table.insert(out, b) end
+		end
+	end
+	if #out + #back == 0 then return nil end
+	if not Rooms.On() then return nil, WHY_ROOM.Gone end
+	local run = require(script.Parent.RunPlayerService):Get(player)
+	local bag = run and run.Inventory or {}
+	for i, text in ipairs(out) do
+		local entry
+		for _, e in ipairs(bag) do
+			if not used[e.Uid] and Rooms.Kind(e.ItemId) and Rooms.Write(e) == text and (not entry or e.Uid == uid) then entry = e end
+		end
+		if not entry then return nil, WHY_ROOM.Gone end
+		used[entry.Uid] = true
+		out[i] = entry.Uid
+	end
+	if #out > #back then
+		local _, most = require(script.Parent.LuckService):PlaceLimits(player)
+		local _, n = PlacementService:CountKinds(player)
+		if n + #out - #back > most then return nil, WHY_ROOM.Slots end
+	end
+	return { Out = out, Back = back }
+end
+
+local function carry(player, load)
+	local bag = require(script.Parent.RunPlayerService)
+	if #load.Out > 0 then bag:RemoveItems(player, load.Out) end
+	for _, text in ipairs(load.Back) do bag:AddItem(player, Rooms.Entry(text)) end
+	PlacementService:SyncLimits(player)
 end
 
 -- a new part's model. The same after a checkpoint and for a design put up again
@@ -639,8 +734,11 @@ end
 -- lie where they fell. Also returns the step for the history.
 local function change(player, list, opts, hung)
 	local plan = st.Plan
+	local load, no = swap(player, list, opts.Uid)
+	if no then return nil, no end
 	local ev, why = State.Change(st, list, opts)
 	if not ev then return nil, why end
+	if load then carry(player, load) end
 	local step = { Parts = {}, Ways = {}, Hung = {} }
 	local drops = {}
 	local function off(id)
@@ -663,8 +761,13 @@ local function change(player, list, opts, hung)
 		else
 			local rec = recs[id]
 			if was.Style ~= p.Style then
-				rec.Model:SetAttribute("Style", p.Style)
+				wear(rec.Model, p.Style)
 				rec.Obj.Item = Body.Item(p.Shape, p.Style)
+			end
+			if was.Room ~= p.Room then
+				rec.Model:SetAttribute("Room", p.Room)
+				rec.Model:SetAttribute("Theme", p.Theme)
+				rec.Model:SetAttribute("RoomTop", nil)
 			end
 			if was.X ~= p.X or was.Z ~= p.Z or was.Level ~= p.Level or was.Turn ~= p.Turn then
 				pose(rec, st.Now.Parts[id])
@@ -710,14 +813,30 @@ local function doIt(player, list, opts)
 	return ev, step
 end
 
+-- makes that part (a new one, or the copy of one) the special room this entry of the bag is
+local function intoRoom(player, part, uid): boolean
+	local run = require(script.Parent.RunPlayerService):Get(player)
+	for _, e in ipairs(run and run.Inventory or {}) do
+		if e.Uid == uid then
+			local _, R = Rooms.Of(e.ItemId)
+			if not R or R.Shape ~= part.Shape then return false end
+			part.Room, part.Theme = Rooms.Write(e), R.Theme
+			return true
+		end
+	end
+	return false
+end
+
 -- what a client wants to build -> a part, or nil
 local function newPart(player, want, n)
 	if type(want) ~= "table" then return nil end
 	local part = { Shape = want.Shape, X = want.X, Z = want.Z, Level = want.Level, Turn = want.Turn, Owner = player.UserId }
-	part.Style, part.Roof = lookOf(want, part)
+	part.Style, part.Roof = lookOf(player, want, part)
 	part.Seed = st.Next + n - 1
 	local S = Grid.Shape(part.Shape)
-	if S and (S.Body == "Round" or S.Body == "Hollow") then -- (a gate becomes a guard post: Util.CastleFurniture.ThemeFor)
+	if want.Uid ~= nil then
+		if n > 1 or not intoRoom(player, part, want.Uid) then return nil end
+	elseif S and (S.Body == "Round" or S.Body == "Hollow") then -- (a gate becomes a guard post: Util.CastleFurniture.ThemeFor)
 		part.Theme = themeOf(part.Seed) or ""
 	end
 	return part
@@ -736,6 +855,7 @@ function CastleService:Row(player, wants)
 	end
 	local opts = options(player)
 	opts.Some = true
+	opts.Uid = wants[1].Uid
 	local ev, why = doIt(player, list, opts)
 	if not ev then return false, why end
 	-- (quests: "Place structures"; taking down and building again doesn't count twice)
@@ -800,10 +920,26 @@ function CastleService:Look(player, id, look)
 	if st.Fight then return false, State.Why.Fight end
 	if type(look) ~= "table" then return false, "Bad request" end
 	local to = table.clone(p)
-	to.Style, to.Roof = lookOf(look, p)
+	to.Style, to.Roof = lookOf(player, look, p)
 	if to.Style == p.Style and to.Roof == p.Roof then return true, "Changed" end
 	local opts = options(player)
 	opts.Blocked = nil -- (it stands there already)
+	local ev
+	ev, why = doIt(player, { { Id = id, To = to } }, opts)
+	if not ev then return false, why end
+	return true, "Changed"
+end
+
+function CastleService:Room(player, id, uid)
+	if not running() then return false, "No run in progress" end
+	local p, why = mayChange(player, id)
+	if not p then return false, why end
+	if st.Fight then return false, State.Why.Fight end
+	local to = table.clone(p)
+	if not intoRoom(player, to, uid) then return false, WHY_ROOM.Gone end
+	if to.Room == p.Room then return true, "Changed" end
+	local opts = options(player)
+	opts.Blocked, opts.Uid = nil, uid
 	local ev
 	ev, why = doIt(player, { { Id = id, To = to } }, opts)
 	if not ev then return false, why end
@@ -1030,8 +1166,19 @@ local function putNext(uid, design, now)
 		if not design.Ids[i] then
 			local part = Plan.Part(design.Plan, i)
 			part.Owner = uid
+			-- (a special room: with the like of it out of the bag, if there is one and a slot for it; else it goes up as a plain one)
+			local text, load = part.Room, nil
+			part.Room = nil
+			if text and Rooms.On() then
+				local run = require(script.Parent.RunPlayerService):Get(player)
+				local e = Rooms.Find(run and run.Inventory or {}, text)
+				if e and intoRoom(player, part, e.Uid) then load = swap(player, { { To = part } }, e.Uid) end
+				if not load then part.Room = nil end
+			end
+			if not mayWear(player, part.Style) then part.Style = Style.Drawn(part.Style) end
 			local id, why = State.Add(st, part, opts)
 			if id then
+				if load then carry(player, load) end
 				design.Ids[i] = id
 				raiseNew(id)
 				lift(player, id, design)
@@ -1082,6 +1229,11 @@ function CastleService:Restore(player, from)
 			if not ids[i] then
 				local part = Plan.Part(plan, i)
 				part.Owner = player.UserId
+				if part.Room and not Rooms.On() then
+					-- (the special rooms are switched off: it is a plain one, and what it was is in the bag)
+					require(script.Parent.RunPlayerService):AddItem(player, Rooms.Entry(part.Room))
+					part.Room, p.M = nil, nil
+				end
 				ids[i] = State.Add(st, part, { Id = p.I })
 				if ids[i] then raiseNew(ids[i]) end
 			end
@@ -1151,6 +1303,7 @@ local ACTIONS = {
 	Move = function(player, d) return CastleService:Move(player, d.Id, d) end,
 	Take = function(player, d) return CastleService:Take(player, d.Id) end,
 	Look = function(player, d) return CastleService:Look(player, d.Id, d) end,
+	Room = function(player, d) return CastleService:Room(player, d.Id, d.Uid) end,
 	Way = function(player, d) return CastleService:Way(player, d.Key, d.Shut) end,
 	Save = function(player, d) return CastleService:SaveDesign(player, d.Slot) end,
 	Put = function(player, d) return CastleService:PutUp(player, d.Slot, d.Turn, d.Clear) end,
@@ -1166,6 +1319,7 @@ function CastleService:Init()
 
 	PlacementService.OnCleared = function() self:Clear() end
 	PlacementService.CastleHost = function(id) return recs[id] and recs[id].Obj or nil end
+	PlacementService.CastleRooms = roomsOf
 	-- a turret goes on a part or comes off: a pointed roof makes way for it, a doorway behind it is walled up
 	local function turret(obj)
 		if obj.Category ~= "Turret" or not obj.Host or not obj.Host.Castle or not st then return end

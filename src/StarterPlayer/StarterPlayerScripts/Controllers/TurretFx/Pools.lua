@@ -3,6 +3,7 @@
 -- moved with the one BulkMoveTo a frame of TurretShowController. Rings, chunks and dust come from MonsterFx.Kit.
 local RS = game:GetService("ReplicatedStorage")
 local Cfg = require(RS.Shared.Data.TurretShow)
+local HOT = require(RS.Shared.Data.Combos).Hot
 local TurretKit = require(RS.Shared.Util.TurretKit)
 local ItemModels = require(RS.Shared.Util.ItemModels)
 local ShowMath = require(RS.Shared.Util.ShowMath)
@@ -22,16 +23,22 @@ end
 ---------------------------------------------------------------- props: things made of several parts
 local spare = {} -- [build function][mutation or ""] = list of free props
 
-local function takeProp(build, item, mutation: string)
+-- hot: it comes out of a castle's Forge
+local function takeProp(build, item, mutation: string, hot: boolean?)
 	local kinds = spare[build] or {}
 	spare[build] = kinds
-	local pool = kinds[mutation] or {}
-	kinds[mutation] = pool
+	local key = hot and mutation .. "+Hot" or mutation
+	local pool = kinds[key] or {}
+	kinds[key] = pool
 	local prop = table.remove(pool)
 	if prop then return prop end
 	prop = { Pool = pool, Parts = TurretKit.Prop(build, item), Factor = 1 }
-	for _, e in ipairs(prop.Parts) do
+	for i, e in ipairs(prop.Parts) do
 		ItemModels.TintPart(e.Part, mutation)
+		if hot then
+			e.Part.Color = e.Part.Color:Lerp(HOT.Colours[i % #HOT.Colours + 1], HOT.Mix)
+			if i % 2 == 0 then e.Part.Material = Enum.Material.Neon end
+		end
 		e.Part.CFrame = FAR
 		e.Part.Parent = Kit.Folder()
 		e.Cut = e.Off
@@ -73,12 +80,13 @@ local throws = {}
 --     (points and arcs don't matter then; a splat of paint),
 --   Hops = { n, high }: small bounces on the way, n of them, the first `high` studs, each lower; OnHop(point) at each,
 --   OnLeg(i, point) each time it reaches a point in between, OnEnd(point),
+--   Hot = true: it glows and leaves sparks behind,
 --   Duty = its stage's (TurretFx.Director) }
 function Pools.Throw(build, item, points, times, arcs, o)
 	if #throws >= (o.Duty.Own and Cfg.MaxThrows or Cfg.MaxThrows - Cfg.OwnThrows) then return nil end
 	local studs = o.Studs or o.Radius
 	if o.Way then o.Length = ActPath.Length(o.Way) end
-	local w = { Prop = takeProp(build, item, o.Mutation or ""), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = o.Turn or CFrame.identity,
+	local w = { Prop = takeProp(build, item, o.Mutation or "", o.Hot), P = points, T = times, H = arcs, At = o.At, O = o, Leg = 2, Turn = o.Turn or CFrame.identity,
 		Last = points[1], Extra = {}, Studs = studs, Want = studs, Hop = 0 }
 	table.insert(throws, w)
 	return w
@@ -214,6 +222,11 @@ local function stepThrows(now: number, dt: number, parts, cframes)
 		local n = #parts
 		if Kit.Near(mid, Cfg.ThrowFar) and Eye.Sees(mid, 2 * r + 2) then
 			w.Shown = true
+			if o.Hot and now >= (w.Ember or 0) and o.Duty:Lets() then
+				w.Ember = now + HOT.Every
+				Pools.Cube(CFrame.new(mid + Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5) * r), math.clamp(r * 0.45, 0.3, 0.8), HOT.Colours[math.random(#HOT.Colours)], 0.55,
+					{ V = Vector3.new(math.random() * 3 - 1.5, 2 + math.random() * 3, math.random() * 3 - 1.5), Glow = true, Spin = 0.5 }, o.Duty)
+			end
 			if was ~= w.Prop.Factor then Eye.Forget(w) end
 			if Eye.Moved(w, cf, r, Eye.Small(mid)) then
 				put(w.Prop, cf, parts, cframes)

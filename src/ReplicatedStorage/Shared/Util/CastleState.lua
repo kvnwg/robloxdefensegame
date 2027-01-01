@@ -14,7 +14,8 @@
 --   Take(st, Id) -> { Id } or nil, why              it and all that only it held up (Graph.With), out of the plan
 --   Change(st, { { Id?, To } }, opts) -> { Added, Moved, Taken = { Id } } or nil, why, Id     several at once, all of it or
 --       nothing: no Id (or one that isn't there: it had it before) = a new part, To = nil: it goes, else it moves there (its
---       Style and Roof change with it when To has them). The order doesn't matter. opts.Some: new parts that don't fit are
+--       Style and Roof change with it when To has them; so do Room (a special room: Util.RoomRules; false = a plain one again) and
+--       its Theme). The order doesn't matter. opts.Some: new parts that don't fit are
 --       left out instead (Left = their Ids, Why = what the first of them lacks). A row of walls, a part with all that stands
 --       on it, undo and redo
 --   Try(st, list, opts) -> the same, and Plan = the castle as it would be, without changing anything (the build screen; st
@@ -139,10 +140,12 @@ function CastleState.Try(st, list, opts)
 			if was then
 				for _, k in ipairs(PLACE) do p[k] = c.To[k] end
 				p.Style, p.Roof = c.To.Style or was.Style, c.To.Roof or was.Roof
+				if c.To.Room ~= nil then p.Room, p.Theme = c.To.Room or nil, c.To.Theme end
 			else
 				p.Id = c.Id
 				if not p.Id then p.Id, next_ = next_, next_ + 1 end
 				p.Landed = nil
+				p.Room = p.Room or nil
 			end
 			table.insert(left, p)
 		else

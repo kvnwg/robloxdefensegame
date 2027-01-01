@@ -1,6 +1,6 @@
 -- CastlePicture: still pictures of castle parts for the build screen's cards (helper, no Start; castle step 2, docs/design-review/castle/
 -- BUILD.md part G). Made of the same boxes as the ghosts (CastleGhost.Boxes). Each is one ViewportFrame, drawn once and never moved.
---   Shape(parent, shape) -> ViewportFrame       one shape, from the front
+--   Shape(parent, shape, style?, roof?) -> ViewportFrame       one shape, from the front (roof = "Pointed")
 --   Castle(parent, plan, aspect, pause?) -> ViewportFrame or nil     a saved castle (Util.CastlePlan) with its doorways, from where the monsters
 --       came, as big as a card that is aspect times as wide as high allows. pause is called often: in a coroutine it takes as many
 --       frames as it needs (and is nil when parent is gone by then)
@@ -39,10 +39,10 @@ end
 local function from(yaw, pitch) return CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(-math.rad(pitch), 0, 0) end
 
 local DOORS = { Room = { { 1, 9 } }, TowerRound = { { 1, 9 } }, TowerSquare = { { 1, 6 } } }
-function CastlePicture.Shape(parent, shape)
+function CastlePicture.Shape(parent, shape, style, roof)
 	local vf = frame()
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
-	for _, b in ipairs(Ghost.Boxes(shape, { Doors = DOORS[shape] })) do
+	for _, b in ipairs(Ghost.Boxes(shape, { Doors = DOORS[shape], Pointed = roof == "Pointed" or nil }, style)) do
 		box(b, CFrame.new(), vf)
 		local h = b.Size / 2
 		lo, hi = lo:Min(b.CFrame.Position - h), hi:Max(b.CFrame.Position + h)

@@ -334,7 +334,9 @@ local W = { -- some ways of each shape: doors, up, down
 	Room = { { { { 1, 9 }, { 2, 3 } } }, { { { 1, 4 }, { 3, 15 } }, { { 2, 16 } } }, { { { 2, 9 } }, { { 9, 9 } } } },
 }
 for _, shape in ipairs({ "TowerRound", "TowerSquare", "Gate", "Room" }) do
-	for t, theme in ipairs(FData.ThemesOf[shape] or CF.Themes()) do
+	local themes = table.clone(FData.ThemesOf[shape] or CF.Themes())
+	for _, theme in ipairs(FData.AlsoOf[shape] or {}) do table.insert(themes, theme) end
+	for t, theme in ipairs(themes) do
 		for k, w in ipairs(W[shape]) do
 			for seed = 1, 4 do
 				if mine() then

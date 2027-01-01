@@ -27,6 +27,7 @@ local Monetization = require(Data:WaitForChild("Monetization"))
 local Util = RS.Shared:WaitForChild("Util")
 local RollMath = require(Util:WaitForChild("RollMath"))
 local ItemCatalog = require(Util:WaitForChild("ItemCatalog"))
+local CastleTough = require(Util:WaitForChild("CastleTough"))
 local PullMoment = require(Util:WaitForChild("PullMoment"))
 local RollGate = require(Util:WaitForChild("RollGate"))
 local WaveGambleRules = require(Util:WaitForChild("WaveGambleRules"))
@@ -508,10 +509,11 @@ end
 
 -- How strong a bag entry is, for a full bag: its rarity (1 in N) times its mutation multiplier. With the castle on, the
 -- walls and rooms it takes the place of can't be placed (they counted when they were rolled): those go before anything else.
+-- What is a special room of the castle (Util.RoomRules) can be, and stays.
 local function power(e)
 	local it = ItemCatalog.Get(e.ItemId)
 	local m = e.Mutation and require(RS.Shared.Data.Mutations).ById[e.Mutation]
-	if it and GameConfig.Castle.On and GameConfig.Castle.Replaces[it.Kind] then return -1 / (it.Chance * (m and m.Multiplier or 1)) end
+	if CastleTough.Replaced(it) then return -1 / (it.Chance * (m and m.Multiplier or 1)) end
 	return (it and it.Chance or 1) * (m and m.Multiplier or 1)
 end
 
