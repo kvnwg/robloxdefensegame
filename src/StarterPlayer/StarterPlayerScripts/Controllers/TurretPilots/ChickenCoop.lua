@@ -102,6 +102,9 @@ end
 ---------------------------------------------------------------- every frame
 function Way.Step(k, dt)
 	local P, CAM, s = k.P, k.P.Camera, k.S
+	-- (what you draw and where the eggs lie stay in the picture)
+	k.Still = k.Drawn and 0.3 or nil
+	k.Also = k.Drawn and k.S:Ground(k.Drawn[1].X, k.Drawn[1].Z) or k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] or nil
 	local cf = PilotAim.Glide(k, dt)
 	k:Aim(k.Spot)
 	local L, far = k.Line, PilotAim.Thick(k, cf, k.Spot)

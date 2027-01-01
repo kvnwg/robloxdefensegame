@@ -604,6 +604,10 @@ end
 function T:Hold(m, kind: string, s: number): number
 	return EnemyService:Hold(m, kind, s, self.Obj)
 end
+-- Lets go of one it holds: it stands for at most s seconds more, and the rest of its Grit is its own again.
+function T:Unhold(m, s: number)
+	EnemyService:Unhold(m, self.Obj, s)
+end
 -- Pushes, pulls or throws it to a point, arc studs high at the top (0: it slides), in s seconds. Returns the studs it moves.
 -- opts = { Over (over walls its arc clears), Flip, OnLand (fn(m)) }
 function T:Move(m, to: Vector3, arc: number, s: number, opts): (number, number)
@@ -625,6 +629,11 @@ end
 -- Lets go of one it took before its time is over: it comes out at `to` (a point; nil: where its Take said). false: it hasn't got it.
 function T:Back(m, to: Vector3?): boolean
 	return EnemyService:Back(m, self.Obj, to)
+end
+
+-- Decides where one it took will come out (t:Back(m) or its time puts it there): returns that place, as far as it can go, to draw it on its way.
+function T:Settle(m, to: Vector3): Vector3?
+	return EnemyService:Settle(m, self.Obj, to)
 end
 
 -- Lures it for up to s seconds: it goes for the ground in front of the turret (or `at`) and grabs at it, whatever it was doing.

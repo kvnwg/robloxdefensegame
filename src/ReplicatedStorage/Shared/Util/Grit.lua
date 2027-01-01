@@ -63,6 +63,11 @@ function Grit.Hold(g, now: number, wave: number, cost: number, want: number, hel
 	return held + more
 end
 
+-- Seconds that were paid and not held after all (somebody let go of it early).
+function Grit.Back(g, cost: number, seconds: number)
+	g.Hold = math.min(g.Hold + math.max(seconds, 0) * cost, G.Hold.Full)
+end
+
 -- A hit stop of `seconds` (D22): only from the top half of the allowance. Pays and returns true, or false.
 function Grit.Stop(g, now: number, wave: number, cost: number, seconds: number): boolean
 	Grit.Refill(g, now, wave)

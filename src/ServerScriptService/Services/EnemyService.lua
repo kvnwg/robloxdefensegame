@@ -597,6 +597,17 @@ function EnemyService:Hold(state, kind: string, seconds: number, by): number
 	return got
 end
 
+-- `by` lets go of one it holds before the time is over: it stands for at most `seconds` more, and what it didn't stand goes back to its grit.
+function EnemyService:Unhold(state, by, seconds: number)
+	local now = os.clock()
+	local left = (state.HoldUntil or 0) - now
+	if state.HoldBy ~= by or state.Gone or state.Knock or state.Frozen or left <= seconds then return end
+	local g, cost = gritOf(state, now)
+	Grit.Back(g, cost, left - seconds)
+	state.HoldUntil = now + seconds
+	state.Model:SetAttribute("HoldUntil", workspace:GetServerTimeNow() + seconds)
+end
+
 -- Where a taken monster comes back out: opts.To of its Take, paid from its Move allowance like any move (the time is paid
 -- already); with too little of it left it gets only part of the way, with none, or no safe spot: nil, it stays where it was.
 local function wayOut(state, opts, to, now)
@@ -690,6 +701,14 @@ function EnemyService:Back(state, by, to): boolean
 	if not gone or gone.By ~= by then return false end
 	comeBack(state, os.clock(), to or gone.Out)
 	return true
+end
+
+-- `by` decides now where one it took will come out when it does (`to` a point, paid at once as in Take). Returns that place, or nil: `by` hasn't got it.
+function EnemyService:Settle(state, by, to: Vector3): Vector3?
+	local gone = state.Gone
+	if not gone or gone.By ~= by then return nil end
+	gone.Out = wayOut(state, gone.Opts, to, os.clock()) or state.Ground
+	return gone.Out
 end
 
 -- Whatever `by` (a placed turret) has taken comes back at once where it was: it is moved, sold, destroyed, or the run ends.

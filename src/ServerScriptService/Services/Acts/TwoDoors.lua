@@ -5,7 +5,12 @@
 -- Shows: Lick(is it the blue door, the way the carpet goes, seconds); Spit(is it the red door, those in it, where each lands, seconds,
 --   where the heap lands).
 -- State Door = where the blue door stands.
-local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+-- Piloted (Act.Pilot): the blue door hangs in the sky over the pointer (State Sky = the point under it), a press opens a red trapdoor in the grass. Who falls in
+-- comes out of the blue one; over the trapdoor they fall in again (a lap, bitten each time), anywhere else it is the last time: with all that was put aside.
+-- Shows: Hatch(where); Fell(those in it, seconds they are gone at most); Lap(which, the point under the blue door, seconds); Out(where they come down, seconds,
+--   laps, where each of them lands); Shut(where, is somebody stuck in it).
+local Util = game:GetService("ReplicatedStorage").Shared.Util
+local ActAim, PilotMoves = require(Util.ActAim), require(Util.PilotMoves)
 local V3 = Vector3.new
 local TwoDoors = {}
 
@@ -135,6 +140,137 @@ function TwoDoors.Act(t)
 		end)
 	end)
 	return A.Every
+end
+
+---------------------------------------------------------------- piloted
+-- t.Sky = { X, Z = the point under the blue door, Tell = when everybody else hears of it again }; t.Trap = the red one in the grass: { At, In = those who
+--   fall, Lap, NextAt, Save = seconds put aside }
+local Pilot = {}
+TwoDoors.Pilot = Pilot
+
+local function sky(t)
+	return t:Ground(t.Sky.X, t.Sky.Z)
+end
+
+function Pilot.Start(t)
+	t.Sky = { X = t.Door.X, Z = t.Door.Z, Tell = 0 }
+	t.Trap, t.Want, t.Ready = nil, nil, 0
+	t:Set("Sky", sky(t))
+end
+
+local function release(t)
+	local G = t.Trap
+	t.Trap = nil
+	if G then for _, m in ipairs(G.In) do t:Back(m) end end
+end
+function Pilot.Rest(t)
+	release(t)
+	t.Want, t.Next = nil, os.clock() + 1.5
+	t:Set("Sky", nil)
+end
+
+local function open(t, p, now)
+	local at = p:Spot(t)
+	at = t:Ground(PilotMoves.Clear(t.Foot, at.X, at.Z, t.A.Pilot.Near))
+	local out = t:Outside(at + V3(0, 2, 0), t.Front)
+	if out then at = t:Ground(out.X, out.Z) end
+	t.Want = nil
+	t.Trap = { At = at, In = {}, Lap = 0, NextAt = now + t.A.Pilot.Drop, Save = 0 }
+	t:Aim(at)
+	t:Show("Hatch", at)
+end
+
+-- as many as the best place for the rain has
+local function most(t)
+	local points = {}
+	for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+	local _, n = PilotMoves.Spots(points, t.A.Splash, 1)
+	return math.clamp(n, 1, t.A.Pilot.Full)
+end
+
+-- the end of it, at `to` in `secs` seconds; laps = how good that is, 0 to 1
+local function rain(t, p, to, secs, well)
+	local G, A, P = t.Trap, t.A, t.A.Pilot
+	t.Trap, t.Ready = nil, os.clock() + secs + P.Next
+	local shot = t:Shot(t:Budget(p:Due(t) + G.Save))
+	t:Later(secs, function()
+		for _, m in ipairs(G.In) do t:Back(m) end
+		local n = #t:Near(to + V3(0, 1, 0), A.Splash)
+		if p.Playing then p:Score(math.min(n / most(t), 1) * well, n > 0 and P.Score.Rain or P.Score.Miss) end
+		t:Blast(to, A.Splash, shot.Left, { Shot = shot })
+		t:Done(shot)
+	end)
+end
+
+-- the trapdoor is open: down with them
+local function drop(t, p, now)
+	local G, A, P = t.Trap, t.A, t.A.Pilot
+	local list, long = t:Near(G.At + V3(0, 1, 0), P.Wide), 0.15
+	for _, s in ipairs(P.Laps) do long += s end
+	table.sort(list, function(a, b) return flat(a.Position - G.At).Magnitude < flat(b.Position - G.At).Magnitude end)
+	for _, m in ipairs(list) do
+		if #G.In >= P.Eats then break end
+		if m.Radius <= A.Gulp and t:Take(m, "Fall", long, { Over = true, Arc = 30 }) > 0 then table.insert(G.In, m) end
+	end
+	if #G.In == 0 then
+		-- nobody there; or nobody fits through (a boss, or their Grit is gone): they are stuck in it, and it bites
+		t:Show("Shut", G.At, #list > 0)
+		rain(t, p, G.At, 0.05, 0.6)
+		return false
+	end
+	t:Show("Fell", G.In, long)
+	return true
+end
+
+-- they come out of the blue door
+local function fall(t, p, now)
+	local G, P = t.Trap, t.A.Pilot
+	local at = sky(t)
+	local over = flat(at - G.At).Magnitude <= P.Over
+	if over and G.Lap < #P.Laps - 1 then
+		G.Lap += 1
+		G.NextAt = now + P.Laps[G.Lap]
+		t:Show("Lap", G.Lap, at, P.Laps[G.Lap])
+		return
+	end
+	local secs = P.Laps[math.min(G.Lap + 1, #P.Laps)]
+	local out, lands = over and G.At or at, {}
+	for i, m in ipairs(G.In) do
+		local r = i == 1 and 0 or 3.5
+		lands[i] = t:Settle(m, t:Ground(out.X + math.cos(i * 2.4) * r, out.Z + math.sin(i * 2.4) * r)) or out
+	end
+	t:Show("Out", out, secs, G.Lap, lands)
+	rain(t, p, out, secs, 0.4 + 0.6 * math.min(G.Lap / P.Good, 1))
+end
+
+function Pilot.Press(t, p, now)
+	if not t.Trap and now >= t.Ready then open(t, p, now) else t.Want = now end
+end
+
+function Pilot.Step(t, p, now, dt)
+	local P, S, G = t.A.Pilot, t.Sky, t.Trap
+	S.Ox, S.Oz = G and G.At.X, G and G.At.Z
+	PilotMoves.Follow(S, t.Foot.X + p.X, t.Foot.Z + p.Y, dt, P.Fly, P.Soft, G and P.Pull or nil)
+	if now >= S.Tell then
+		S.Tell = now + P.Tell
+		t:Set("Sky", sky(t))
+	end
+	if not G then
+		if t.Want and now >= t.Ready then open(t, p, now) end
+		return
+	end
+	if now < G.NextAt then return end
+	if G.Lap > 0 then -- (through the trapdoor once more: it bites)
+		local due = p:Due(t)
+		G.Save += due * (1 - P.Loop)
+		local shot = t:Shot(t:Budget(due * P.Loop))
+		shot.Of = #G.In
+		for _, m in ipairs(G.In) do t:Hurt(m, shot.Total / #G.In, { Shot = shot, Kind = "Bite", From = G.At }) end
+		t:Done(shot)
+	elseif not drop(t, p, now) then
+		return
+	end
+	fall(t, p, now)
 end
 
 return TwoDoors

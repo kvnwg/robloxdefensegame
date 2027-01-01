@@ -1,8 +1,11 @@
 -- Giant Bathtub: the duck bobs, the shower drips, bubbles rise and float off to the monsters. Then the tub leans back and tips: the
 -- water goes over the edge of the wall and rolls out as a wave with a crest of foam, wider and wider, the duck riding on top and
 -- growing as it goes. Where the wave runs out the duck hops on by itself; then, plop, it is back in the tub.
+-- Piloted, its pilot rides the wave: the duck is bigger, slides along the crest (s.Slid; their own client sets s.SlideTo), hops ahead of the wave
+-- onto their heads (Hop, Stomp) and at the end dives into the crowd (Controllers.TurretPilots.GiantBathtub).
 -- From the act (Services.Acts.GiantBathtub): Bubbles, Pop, Tip, Wash, Quack, Squash (listed there).
 local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local UP = Vector3.yAxis
 
@@ -11,9 +14,10 @@ local YELLOW, WET = Color3.fromHex("ffd21f"), Color3.fromHex("3f7fb0")
 local PIECES = 7           -- the wave is so many pieces side by side (each 4.2 studs wide as built)
 local HIGH = 1.35          -- how big a piece is drawn
 local DUCK = { 1, 1.75 }   -- how big the duck is on the wave, at the tub and at the end (x its size in the tub)
+local RIDDEN = 1.3         -- and with a pilot, so much bigger still
 local WETS, DRY = 4, 3     -- wet patches it leaves behind; seconds they stay
 
-local Show = { On = {}, Props = {} }
+local Show = { On = {}, OnSet = {}, Props = {} }
 
 function Show.Props.Bubble(k)
 	k:Ball(nil, "Bubble", 0, 0, 0, 2, Color3.fromHex("bfeaff"), { transp = 0.5 })
@@ -79,14 +83,23 @@ local function noDuck(s)
 	s.Rider = nil
 end
 
-function Show.Setup(s) s.Crest = {} end
+function Show.Setup(s) s.Crest, s.Ridden, s.Slid = {}, 1, 0 end
 
-function Show.On.Tip(s, down, way, roll)
+-- it leans back and tips over (its pilot's client does that at once; the rest comes with the server's word)
+function Show.On.Lean(s, seconds)
+	s.Tips = seconds
+	s:Sound("TubTip")
+	s:Play("Tip", seconds + 1.5, function() end)
+end
+
+function Show.On.Tip(s, down, way, roll, ridden)
 	endWave(s)
 	noDuck(s)
-	local lip = math.min(s.A.Tip, down) * 0.62 -- (seconds until the first water is over the rim)
-	s:Sound("TubTip")
-	s:Play("Tip", s.A.Tip + 1.5, function() end)
+	s.Ridden, s.Slid, s.SlideTo, s.Hopped, s.Jump = ridden and RIDDEN or 1, 0, 0, nil, nil
+	local tips = ridden and s.A.Pilot.Tip or s.A.Tip
+	local lip = math.min(tips, down) * 0.62 -- (seconds until the first water is over the rim)
+	local lean = s.Plays.Tip
+	if not (lean and s.At - lean.T0 < 0.6) then Show.On.Lean(s, tips) end
 	s:Later(lip, function()
 		s.Plays.Plop = nil
 		s:Sound("TubPour")
@@ -94,7 +107,7 @@ function Show.On.Tip(s, down, way, roll)
 		s.Rider = s:Actor("Duck", DUCK[1])
 	end)
 	local far = ActPath.Length(way)
-	s.Wave = { From = s.At + down, Lip = s.At + lip, Way = way, Far = far, Time = roll, Slow = 0.5 * far / s.A.Long, Next = 0, Wet = 0 }
+	s.Wave = { From = s.At + down, Lip = s.At + lip, Way = way, Far = far, Time = roll, Next = 0, Wet = 0 }
 	-- the water on its way down
 	for i = 1, 12 do
 		s:Later(lip + (i - 1) * 0.045, function()
@@ -125,14 +138,47 @@ function Show.On.Wash(s, list)
 	end
 end
 
-function Show.On.Quack(s, from, to, seconds)
+function Show.On.Quack(s, from, to, seconds, high)
 	s:Sound("TubQuack", from)
 	s.Rider = s.Rider or s:Actor("Duck", DUCK[2])
-	s.Jump = { From = from, To = to, T0 = s.At, D = seconds }
+	-- (from where it is drawn: a hop may still be in the air)
+	if high and s.Rider and s.Rider.CF then from = s.Rider.CF.Position end
+	s.Jump = { From = from, To = to, T0 = s.At, D = seconds, High = high or 5.5 }
+	s.Hopped = nil
 end
-function Show.On.Squash(s, at, n)
+
+-- piloted: off the crest, ahead of it, and down
+function Show.On.Board(s) s.Ridden = RIDDEN end
+function Show.OnSet.Slide(s, v) if not s.Pilot then s.SlideTo = v or 0 end end
+function Show.On.Hop(s, seconds)
+	s.Hopped = { T0 = s.At, D = seconds }
+	if s.Rider and s.Rider.CF then
+		s:Sound("TubQuack", s.Rider.CF.Position)
+		s:Burst(s.Rider.CF.Position, { FOAM, LIGHT }, 5, { Speed = 9, Up = 1.4, Size = 0.6, Life = 0.4 })
+	end
+end
+function Show.On.Stomp(s, at, n)
+	if n > 0 then
+		s:Sound("TubSquash", at)
+		s:Ring(at, s.A.Pilot.Radius * 1.15, 0.3, YELLOW, 2)
+		s:Burst(at + UP, { YELLOW, LIGHT, FOAM }, 9, { Speed = 13, Up = 2.4, Size = 0.75, Life = 0.55, Spread = 3 })
+		s:Shake(0.45, 0.14, at)
+		s:Play("Boing", 0.3, function() end)
+	else
+		s:Sound("TubPlop", at)
+		s:Burst(at + UP, { FOAM, LIGHT }, 8, { Speed = 7, Up = 3.2, Size = 0.6, Life = 0.6 })
+		s:Play("Dunk", s.A.Pilot.Plop, function() end)
+	end
+end
+
+function Show.On.Squash(s, at, n, wide)
 	s:Sound("TubSquash", at)
-	s:Ring(at, s.A.Duck.Radius * 1.2, 0.35, LIGHT, 2.2)
+	s:Ring(at, wide or s.A.Duck.Radius * 1.2, 0.35, LIGHT, 2.2)
+	if wide then
+		s:Ring(at, wide * 0.6, 0.45, FOAM, 3)
+		s:Burst(at + UP, { WATER, LIGHT, FOAM }, 14, { Speed = 17, Up = 3.4, Size = 1.1, Life = 0.8, Spread = 4 })
+		s:Shake(1, 0.3, at)
+	end
 	s:Burst(at + UP, { YELLOW, LIGHT, FOAM }, 12, { Speed = 13, Up = 2.4, Size = 0.75, Life = 0.6, Spread = 3 })
 	s:Dust(at + UP, 4, FOAM, 2.6)
 	s:Shake(0.6, 0.18, at)
@@ -151,7 +197,7 @@ function Show.On.Squash(s, at, n)
 	end)
 end
 
-local function wave(s, w, now)
+local function wave(s, w, now, dt)
 	local k = (now - w.From) / w.Time
 	if now < w.From then
 		-- the duck comes over the rim with the water
@@ -160,17 +206,16 @@ local function wave(s, w, now)
 			local u = math.clamp((now - w.Lip) / math.max(w.From - w.Lip, 0.05), 0, 1)
 			local dir = select(2, ActPath.At(w.Way, 1))
 			local p = a:Lerp(b, u) + UP * 2.5 * sin(u * math.pi)
-			s.Rider.Size = DUCK[1] * s.Scale
+			s.Rider.Size = DUCK[1] * s.Scale * s.Ridden
 			s.Rider.CF = CFrame.lookAt(p, p + dir) * ANG(rad(-30) * u, 0, rad(12) * sin(u * 9))
 		end
 		return
 	end
 	if k > 1.12 then endWave(s) return end
 	local u = math.min(k, 1)
-	local far = w.Far * u * (1 - w.Slow * u / 2) / (1 - w.Slow / 2)
+	local far, wide = PilotMoves.Wave(s.A, w.Far, u)
 	local at, dir = ActPath.At(w.Way, far)
 	local side = V3(-dir.Z, 0, dir.X)
-	local wide = s.A.Wide[1] + (s.A.Wide[2] - s.A.Wide[1]) * far / s.A.Long
 	local rise = math.min(k * 9, 1) * (1 - math.max((k - 0.86) / 0.26, 0) ^ 2) -- (it rears up, and sinks away at the end)
 	local face = CFrame.lookAt(Vector3.zero, dir)
 	for i = 1, PIECES do
@@ -197,10 +242,28 @@ local function wave(s, w, now)
 		s.WetAt[w.Wet] = { At = at, R = wide * 0.42, T = now }
 	end
 	if s.Rider and not s.Jump then
-		local size = (DUCK[1] + (DUCK[2] - DUCK[1]) * u) * s.Scale
+		local size = (DUCK[1] + (DUCK[2] - DUCK[1]) * u) * s.Scale * s.Ridden
+		-- (ridden: where on the crest, and off it: a hop goes P.Ahead studs in front of the wave, which catches up with it)
+		local was, P = s.Slid, s.A.Pilot
+		s.Slid += ((s.SlideTo or 0) - s.Slid) * math.min(dt * 14, 1)
+		local lean = dt > 0 and math.clamp((s.Slid - was) / dt, -3, 3) or 0
+		local h, off, up, nose = s.Hopped, 0, 3.1 * HIGH * rise + 0.35 * sin(now * 8), 9 * sin(now * 6)
+		if h then
+			local j = (now - h.T0) / h.D
+			if j < 1 then
+				off, up, nose = P.Ahead * j, up * (1 - j) + 8.5 * sin(j * math.pi), 26 * math.cos(j * math.pi)
+			else
+				local b = (now - h.T0 - h.D) / 0.24 -- (back up onto it)
+				off, up = P.Ahead * math.max(1 - b, 0), up * math.min(b, 1) + 2.6 * sin(math.min(b, 1) * math.pi)
+				if b >= 1 then s.Hopped = nil end
+			end
+		end
+		local boing, dunk = s.Plays.Boing, s.Plays.Dunk
+		if boing then size *= 1 + 0.22 * sin((now - boing.T0) / boing.D * math.pi * 2) * (1 - (now - boing.T0) / boing.D) end
+		if dunk then up -= 2.4 * sin(math.clamp((now - dunk.T0) / dunk.D, 0, 1) * math.pi) end
 		s.Rider.Size = size
-		local p = at + UP * (3.1 * HIGH * rise + 0.35 * sin(now * 8)) - dir * 0.6
-		s.Rider.CF = CF(p) * face * ANG(rad(9) * sin(now * 6), rad(10) * sin(now * 3), rad(11) * sin(now * 4.3))
+		local p = at + side * PilotMoves.Crest(s.Slid, wide) + UP * up + dir * (off - 0.6)
+		s.Rider.CF = CF(p) * face * ANG(rad(nose), rad(10) * sin(now * 3) - rad(14) * lean, rad(11) * sin(now * 4.3) * (s.Ridden > 1 and 0.4 or 1) - rad(13) * lean)
 		local flap = s.Rider.Groups.Wings
 		if flap then flap.CF = CF(0, 0.12 * size * sin(now * 24), 0) end
 	end
@@ -213,7 +276,7 @@ function Show.Step(s, dt, now)
 	local tip = s.Plays.Tip
 	local lean = 0
 	if tip then
-		local t, T = now - tip.T0, s.A.Tip
+		local t, T = now - tip.T0, s.Tips or s.A.Tip
 		local back = 0.35 * T
 		if t < back then lean = 13 * sin(t / back * math.pi / 2)
 		elseif t < T then lean = 13 - 116 * ((t - back) / (T - back)) ^ 1.7
@@ -242,7 +305,7 @@ function Show.Step(s, dt, now)
 		end
 	end
 
-	if s.Wave then wave(s, s.Wave, now) end
+	if s.Wave then wave(s, s.Wave, now, dt) end
 	local h = s.Jump
 	if h and s.Rider then
 		local k = math.clamp((now - h.T0) / h.D, 0, 1)
@@ -250,9 +313,9 @@ function Show.Step(s, dt, now)
 		local d = h.To - h.From
 		d = V3(d.X, 0, d.Z)
 		s.Dir = d.Magnitude > 0.5 and d.Unit or s.Dir or V3(0, 0, -1)
-		local p = h.From:Lerp(h.To, k) + UP * (5.5 * sin(k * math.pi) - 0.9 * math.max(flat, 0))
-		s.Rider.Size = DUCK[2] * f
-		s.Rider.CF = CFrame.lookAt(p, p + s.Dir) * ANG(rad(24) * math.cos(k * math.pi), 0, rad(8) * sin(flat * 12) * math.max(flat, 0))
+		local p = h.From:Lerp(h.To, k) + UP * (h.High * sin(k * math.pi) - 0.9 * math.max(flat, 0))
+		s.Rider.Size = DUCK[2] * f * s.Ridden
+		s.Rider.CF = CFrame.lookAt(p, p + s.Dir) * ANG(h.High > 8 and -k * math.pi * 2 or rad(24) * math.cos(k * math.pi), 0, rad(8) * sin(flat * 12) * math.max(flat, 0))
 		s.Rider.Groups.Wings.CF = CF(0, 0.2 * f * sin(now * 40), 0)
 	end
 	for i, e in pairs(s.WetAt or {}) do

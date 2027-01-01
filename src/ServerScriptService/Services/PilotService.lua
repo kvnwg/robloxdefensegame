@@ -46,7 +46,7 @@ end
 
 ---------------------------------------------------------------- the pilot
 -- where the pointer is, within what this way allows; returns whether that is a move
-function P:_point(x: number, y: number): boolean
+function P:_within(x: number, y: number): (number, number)
 	local kind = self.Data.Pointer
 	if kind == "Yaw" then
 		x, y = PilotMath.Wrap(x), 0
@@ -57,6 +57,11 @@ function P:_point(x: number, y: number): boolean
 		local far = math.sqrt(x * x + y * y)
 		if far > most then x, y = x * most / far, y * most / far end
 	end
+	return x, y
+end
+function P:_point(x: number, y: number): boolean
+	local kind = self.Data.Pointer
+	x, y = self:_within(x, y)
 	local dx, dy = x - self.X, y - self.Y
 	if kind == "Yaw" then dx = PilotMath.Wrap(dx) end
 	if self.Pointed and dx * dx + dy * dy < SEND.Moved[kind] ^ 2 then return false end
@@ -112,7 +117,9 @@ function P:Step(t, now: number, dt: number): boolean
 	local on = now - self.MovedAt < Cfg.Idle
 	self:_play(t, on)
 	local fine = true
+	local nowX, nowY = self.X, self.Y
 	for _, e in ipairs(self.Buttons) do
+		self.X, self.Y = e.X, e.Y -- (where they pointed when they pressed: a later move may have come in the same frame)
 		local side = e.Side
 		local was = self.Held
 		if side then was = self.Sides[side] end
@@ -132,6 +139,7 @@ function P:Step(t, now: number, dt: number): boolean
 			end
 		end
 	end
+	self.X, self.Y = nowX, nowY
 	table.clear(self.Buttons)
 	if on and fine then fine = safe(t, "Pilot.Step", way.Step, t, self, now, dt) end
 	-- Skill runs out
@@ -172,7 +180,8 @@ local function onButton(player, down, n, x, y, held, side)
 	end
 	local now = os.clock()
 	p.MovedAt = now
-	table.insert(p.Buttons, { Down = down, At = now, Held = number(held) and held >= 0 and held or nil, Side = two and side or nil })
+	x, y = p:_within(x, y)
+	table.insert(p.Buttons, { X = x, Y = y, Down = down, At = now, Held = number(held) and held >= 0 and held or nil, Side = two and side or nil })
 end
 
 ---------------------------------------------------------------- on and off (ManningService)
