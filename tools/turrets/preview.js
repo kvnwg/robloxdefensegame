@@ -169,7 +169,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
   // film.luau's frames: every moving part's place at every frame, and the scene it asks for
   const f = data.film, S = f.scene;
   const broken = S.boxes && blocks(S.boxes);
-  let wallIs = null; if (S.wall) { castle(...S.wall); wallIs = scene.children.at(-1); } if (S.hero) hero(...S.hero);
+  let wallIs = null; if (S.wall) { castle(...S.wall); wallIs = scene.children.at(-1); } if (S.back) castle(...S.back); if (S.hero) hero(...S.hero);
   const meshes = f.parts.map(p => addPart(scene, p)), I = new THREE.Matrix4(), fx = new THREE.Group(); scene.add(fx);
   const soft = (c, t, o = {}) => new THREE.MeshBasicMaterial({ color: '#' + c, transparent: true, opacity: 1 - t, depthWrite: false, side: THREE.DoubleSide, ...o });
   if (f.frames[0].gui) await import('./hud.js');

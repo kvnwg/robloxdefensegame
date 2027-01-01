@@ -306,6 +306,7 @@ if home then
 end
 -- TOWER="x0,x1,height,z0,depth": it stands on that instead of the wall.  AT="x,y,z,yaw": where it stands (on the side of the tower: -90 or 90)
 -- WITH="CastleGiant,x,y,z,yaw;...": more turrets of the player
+-- BACK="x0,x1,height,z0,depth": one more structure, behind it (what does the pilot's camera do?)
 local function fields(text)
 	local list = {}
 	for i, v in ipairs((text or ""):split(",")) do list[i] = tonumber(v) or v end
@@ -314,6 +315,7 @@ end
 local tower, stand, with = fields(process.env.TOWER), fields(process.env.AT), {}
 for _, e in ipairs(process.env.WITH and process.env.WITH:split(";") or {}) do table.insert(with, fields(e)) end
 if tower then S.wall, S.hero = tower, { (tower[1] + tower[2]) / 2 - 2, tower[3], tower[4] + tower[5] / 2, 0.3 } end
+S.back = fields(process.env.BACK)
 if process.env.HERO then S.hero = fields(process.env.HERO) end
 -- LOOK="x,y,z,fov" (the point to look at and how wide): closer to where it happens
 local look = process.env.LOOK and process.env.LOOK:split(",")
@@ -355,7 +357,7 @@ if real then
 		Boss = process.env.BOSS ~= nil, Mobs = tonumber(process.env.MOBS or process.env.BOSS), Gap = tonumber(process.env.GAP),
 		From = tonumber(process.env.FROM), Wave = tonumber(process.env.WAVE), Seed = tonumber(process.env.SEED), State = process.env.STATE, Run = tonumber(process.env.RUN),
 		Junk = process.env.JUNK and process.env.JUNK:split(","), Waves = tonumber(process.env.WAVES), Ask = process.env.ASK,
-		Castle = home, Tower = tower, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
+		Castle = home, Tower = tower, Back = S.back, At = stand, With = with, Lane = tonumber(process.env.LANE), Speed = tonumber(process.env.SPEED),
 		Next = tonumber(process.env.NEXT), Over = tonumber(process.env.OVER), Night = S.night, Combos = process.env.COMBOS ~= nil,
 		Coat = process.env.COAT and { process.env.COAT:match("^(%a+)"), tonumber(process.env.COAT:match(",(.+)$")) } or nil, Pilot = how and (seen and how or true) or nil, Lag = how and 0.05 or nil })
 	local body, seat = {}, how and R.Item.Act.Pilot.Seat

@@ -8,6 +8,7 @@
 --     Run = 26 (the player runs about among the monsters so many studs in front of the wall, and is drawn),
 --     Junk = { ids of items the player's full bag deleted }, Waves = how many waves it has stood already,
 --     Tower = { x0, x1, height, z0, depth, battlements (studs, may be left out) } (what it stands on instead of the wall), At = { x, y, z, yaw } (where it stands: on a tower's side),
+--     Back = { x0, x1, height, z0, depth } (one more structure, behind it: the pilot's camera has to get past it),
 --     With = { { Id, x, y, z, yaw, owner }, ... } (more turrets, of the player or of another one's UserId), Alive = at most so many monsters at once, Speed = the monsters', Lane = how wide they come,
 --     Over = 12 (so many more, flyers that hover over what it stands on),
 --     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight),
@@ -106,6 +107,8 @@ return function(W, id, o)
 		model:SetAttribute("ManHost", "Wall1")
 	end
 	W.Boxes = wall and { { tower[1], tower[2], 0, tower[3], tower[4], tower[4] + tower[5] } } or {}
+	local back = o.Back
+	if back then table.insert(W.Boxes, { back[1], back[2], 0, back[3], back[4], back[4] + back[5] }) end
 	-- the special rooms: whom they serve by the real rules, what they do by the real service, what one sees by the real controller
 	local Castle, rooms = nil, {} -- { server's model, client's model, part }
 	if C then

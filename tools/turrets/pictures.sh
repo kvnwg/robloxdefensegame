@@ -17,6 +17,7 @@
 #       OVER=12 before it: so many flyers more, over what it stands on
 #       TOWER="-7,7,21,0,12" AT="-9.4,12,6,90" WITH="CastleGiant,9.4,12,6,-90": a tower (x0,x1,height,z0,depth[,height of its battlements]) instead of the wall, where
 #         it stands (x,y,z,yaw) and more turrets (Id,x,y,z,yaw;...).  HERO="x,y,z,yaw": the player.  LANE=2 SPEED=6: a wider, slower horde
+#       BACK="-18,18,24,9,7.5" before a pilot's: one more structure (x0,x1,height,z0,depth) behind it, in the way of the camera
 #       COMBOS=1 before it: with GameConfig.Combos (coats on monsters and what sets them off).  COAT="Tarred,-30": that one on whoever comes past that Z
 #   tools/turrets/pictures.sh pilot <Id> [seconds ...]    its pilot's own screen, desktop and phone -> <Id>_pilot.jpg, <Id>_pilot_phone.jpg, and what
 #       somebody else sees -> <Id>_pilot_seen.jpg.  HOW=Average (Idle, Perfect), ONLY=desktop (phone, seen), HEALTH, MOBS and so on as above

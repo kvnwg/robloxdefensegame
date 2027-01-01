@@ -126,7 +126,7 @@ local function camera(k)
 	return workspace.CurrentCamera.ViewportSize.Y < Shared.SmallScreen and P.Small or P
 end
 
-local function choose(k, dt): (CFrame, number)
+local function choose(k, dt): (CFrame, number, Vector3)
 	local my, G, P = k.My, k.Glide, camera(k)
 	local right, up = -PilotMath.Wrap(k.Yaw - G.Look), k.Pitch
 	local dir = PilotMath.Dir(G.Look)
@@ -169,11 +169,12 @@ local function choose(k, dt): (CFrame, number)
 	local far = math.clamp(half * P.Far[1] + 24, P.Far[2], P.Far[3])
 	local steep = math.rad(P.Steep)
 	local eye = my.Mid - dir * far * math.cos(steep) + UP * far * math.sin(steep)
-	return CFrame.lookAt(eye, my.Mid - dir * far * P.Low), P.Fov
+	-- (a tower behind your castle: it goes up over it until it sees the one you point at)
+	return CFrame.lookAt(eye, my.Mid - dir * far * P.Low), P.Fov, e.At - dir * e.R + UP * e.Size.Y
 end
 
 -- it paints: at its foot, the cat whirling round it
-local function painting(k): (CFrame, number)
+local function painting(k): (CFrame, number, Vector3)
 	local E, f = k.P.Easel, k.Scale
 	if k.My.Whirl ~= k.Turning then
 		k.My.Whirl = k.Turning
@@ -183,7 +184,7 @@ local function painting(k): (CFrame, number)
 	end
 	local dir = PilotMath.Dir(k.Glide and k.Glide.Look or k.Yaw)
 	local eye = k.Foot - dir * E.Back * f + V3(-dir.Z, 0, dir.X) * E.Side * f + UP * E.Up * f
-	return CFrame.lookAt(eye, k.Foot + UP * E.Look * f), E.Fov
+	return CFrame.lookAt(eye, k.Foot + UP * E.Look * f), E.Fov, k.Foot + UP * 4 * f
 end
 
 ---------------------------------------------------------------- pulling its strokes
