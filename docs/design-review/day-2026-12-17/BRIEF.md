@@ -877,7 +877,7 @@ there to look up what a part changed.
 1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
    and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
 2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
-3. **Take `src/` as it is at commit `e4319ed`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 426 EXTRA (new scripts) and 74 MISMATCH (changed ones);
+3. **Take `src/` as it is at commit `5bd3d20`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 426 EXTRA (new scripts) and 74 MISMATCH (changed ones);
    nothing is deleted. Take nothing newer unless a part here names it.
 4. New plain **Folders** (not scripts): `Shared.Furniture`, `Shared.TurretModels`, `Shared.Turrets`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.CastleRoomFx`, `Controllers.TurretFx`, `Controllers.TurretPilots`,
    `Controllers.TurretShows`. The remotes are made by the server.
@@ -1198,7 +1198,7 @@ FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sy
 **Check:** TESTING "Piloting the whale, the copycat and the saucer", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
 
 ## Part 65: piloting the Star Bear, The Cursor and the Pocket Black Hole (added 2027-01-01, after Part 64)
-FIXES line "for 2 u give them the ability to pilot a turret that buffs it": with these all 54 have their own way. **Sync:** `git diff --name-status 2fa8599 e4319ed -- src` (18 scripts). New: three in `Controllers/TurretPilots/`, `Shared/Util/StarTurn`, `CursorBox`, `StarOrbit`. The Snow Globe lifts only the nearest third.
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it": with these all 54 have their own way. **Sync:** `git diff --name-status 2fa8599 5bd3d20 -- src` (21 scripts). New: three in `Controllers/TurretPilots/`, `Shared/Util/StarTurn`, `CursorBox`, `StarOrbit`. The Snow Globe lifts only the nearest third, and the Banana Monkey sends only one in 0.3 s flying (they held too many).
 **Check:** TESTING "Piloting the bear, the cursor and the black hole", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
 
 The rest of the castle is being written in the cloud session.

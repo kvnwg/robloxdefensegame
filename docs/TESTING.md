@@ -1802,7 +1802,8 @@ Look: `docs/design-review/piloting/` `star-bear-*`, `cursor-*`, `black-hole-*`, 
 3. **The Cursor:** pull a box, let go: DELETED! xN. The picture stands still while you pull. After three good ones FATAL ERROR! falls on the lane. An empty box: NOTHING SELECTED, nothing lost.
 4. **Pocket Black Hole:** pull back, the dots show the way round the hole, let go. Can you read the dots and the moon? Three good ones: BIG BANG! A miss: IT ATE IT! or BYE BYE!, nothing lost.
 5. **Snow Globe:** only some of those under it fall up. Does it still feel like shaking them?
-6. **The robot and you:** ride any five turrets for a minute each and write down where the gauge stands: all damage numbers rest on a robot's hands.
+6. **Banana Monkey:** surf through a thick crowd. Does it still feel like ploughing through them when only some fly? If not: `FlyEvery` in `Shared/Turrets/BananaMonkey` (now 0.3; lower = more fly).
+7. **The robot and you:** ride any five turrets for a minute each and write down where the gauge stands: all damage numbers rest on a robot's hands.
 
 ### Piloting the whale, the copycat and the saucer (2027-01-01, D27, D40; brief Part 64)
 Look: `docs/design-review/piloting/` `whale-*`, `copycat-*`, `saucer-*`. In a wave of 30 or more, desktop, phone and gamepad, once with a tall structure right behind you; steps 4 to 8 of "Piloting a turret its own way" hold here too.
