@@ -249,11 +249,14 @@ end
 -- What piloting is worth (-pAll): its damage against the same turret with nobody on it, for the robot that does nothing, the average and the
 -- perfect one, over so many hordes each. User, 2026-12-31: at most 2.25x, whatever it hits (5% more is luck).
 -- And what it holds and moves: Grit pays for all of it, so with a pilot they stand still and are moved as long as without one (HOLDS more is luck).
-local HORDES = { HornetHive = 6 } -- so many each where two are not enough (a hive with one hornet more or less early on ends elsewhere); 2 for all others
+local HORDES = { HornetHive = 6 } -- so many each where two are not enough (one hornet more or less early on, and it ends elsewhere); 2 for all others
 local HOLDS = 1.3
 -- seconds without a hit or a show while it is piloted (2.2): more for what is on its way over the lane the whole time
 local QUIET = { DragonEgg = 6 }
 local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
+-- The hive, hands off, depends on how high it stands: over 18 hordes each 1.40x on the ground, 1.49x at 8 studs, 1.56x at 24 (with somebody on it, it
+-- grows slower than by itself: Act.Pilot.Hatch, set so that the three together are 1.5x). So on the ground it is a little less than its gauge says.
+local IDLE = { HornetHive = { 1.35, 1.65 } }
 local function compare(id)
 	local seeds = HORDES[id] or 2
 	local act = H.World().Catalog.Get(id).Act
@@ -285,7 +288,8 @@ local function compare(id)
 		for _, how in ipairs({ "Idle", "Average", "Perfect" }) do
 			local x = got[how] / got.Nobody
 			line ..= ("; %s %.2fx (gauge %.2fx)"):format(how:lower(), x, buff[how])
-			fine = fine and x >= LIMITS[how][1] and x <= LIMITS[how][2]
+			local limit = how == "Idle" and IDLE[id] or LIMITS[how]
+			fine = fine and x >= limit[1] and x <= limit[2]
 			if how ~= "Idle" then did, said = did + x, said + buff[how] end
 		end
 		row(fine and got.Perfect >= got.Average, "%s", line)
