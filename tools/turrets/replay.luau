@@ -13,7 +13,7 @@
 --     Next = 4 (so often, in seconds, the next wave starts), Night = true (RunState IsNight),
 --     Combos = true (GameConfig.Combos: what turrets do together), Coat = { "Tarred", z } (a coat on whoever comes past that Z, for one no turret brings),
 --     Castle = a scene of tools/castle/rooms_scenes.luau: its first turret is `id`, the others stand on it too, and its special rooms work
---       (the real Services.CastleRooms and Controllers.CastleRoomsController). R.Health(part id, share): it has that share of its health, 0 = broken,
+--       (the real Services.CastleRooms and Controllers.CastleRoomsController); its Even = true: all as strong as the first. R.Health(part id, share): it has that share of its health, 0 = broken,
 --     Pilot = true (the player is on it, Services.PilotService listens: cockpit.luau) or "Average" (a robot on the server's side pilots it: what
 --       somebody else sees), Lag = 0.05 (seconds a message is on its way, here and there) })
 --   step(dt) before every W.Step(dt).  R.Got[name] = messages of that name, R.Killed, R.Problems(),
@@ -72,7 +72,7 @@ return function(W, id, o)
 	local with = table.clone(o.With or {})
 	for i, t in ipairs(C and C.Turrets or {}) do if i > 1 then table.insert(with, { t.Id, t.X, t.Y, t.Z, t.Yaw, On = t.On }) end end
 	for _, e in ipairs(with) do
-		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e.On and hosts[e.On] or e[3] > 0 and wall or nil })
+		local b = S.Turret1(e[1], { X = e[2], Z = e[4], Y = e[3], Yaw = e[5] or 0, Host = e.On and hosts[e.On] or e[3] > 0 and wall or nil, Dps = C and C.Even and dps or nil })
 		local it = b.Item
 		table.insert(others, { b, (W.Place(e[1], CF(e[2], e[3], e[4]) * roblox.CFrame.Angles(0, math.rad(e[5] or 0), 0), { Act = real(it.Act), ModelScale = it.ModelScale, Rarity = it.Rarity, Owner = e[6] })) })
 	end
@@ -133,6 +133,7 @@ return function(W, id, o)
 			m:SetAttribute("MaxHealth", 100)
 			if p.Room then
 				local spots, corner = C.Dress(p)
+				m:SetAttribute("Style", p.Style)
 				m:SetAttribute("Room", p.Room)
 				m:SetAttribute("RoomSpots", spots)
 				m:SetAttribute("RoomTop", corner)
@@ -200,10 +201,10 @@ return function(W, id, o)
 			if (names and names[k] or string.sub(k, 1, 4) == "Act_" or string.sub(k, 1, 4) == "Copy") and from:GetAttribute(k) == nil then to:SetAttribute(k, nil) end
 		end
 	end
-	local ROOM = { Serves = true, Cook = true, Spit = true, Wets = true, Beat = true, Blow = true }
-	local TURRET = { Rooms = C ~= nil or nil, ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, PilotAs = true, PilotFrom = true, ManSeat = true }
+	local ROOM = { Serves = true, Cook = true, Spit = true, Wets = true, Beat = true, Blow = true, Strike = true, Look = true, LookAt = true }
+	local TURRET = { Rooms = C ~= nil or nil, Charged = C ~= nil or nil, ShowId = true, AimAt = true, AimTime = true, DpsFactor = true, PilotSkill = true, Piloting = true, PilotAs = true, PilotFrom = true, ManSeat = true }
 	local MONSTER = { HoldKind = true, HoldUntil = true, GoneKind = true, ShrugAt = true, BurnUntil = true, SoakUntil = true, Dead = true,
-		TinyUntil = true, TinyTo = true, Coat = o.Combos, Health = o.Combos }
+		TinyUntil = true, TinyTo = true, Coat = o.Combos or C ~= nil, Health = o.Combos or C ~= nil }
 	local forced, value = (o.State or ""):match("^(%w+)=(%w+)$")
 	-- (Boss on a Leash: the copies the server's BossPets makes are of the pretend server's empty monsters; these are the real ones)
 	if forced == "Boss" then Bosses.Add(W, value) end

@@ -1,12 +1,14 @@
 -- TurretFx SetOffs: the moment a combo goes off (Services.Combos sends it as "Combo" in the turret's own name; TurretShowController
--- calls Play). what = "Shards", "Flare", "Gust", "Bolt", "Steam", "Food", "Drift" (a Windmill's gust); from = where the hit came from; points = where it happened.
+-- calls Play). what = "Shards", "Flare", "Gust", "Bolt", "Steam", "Food", "Drift" (a Windmill's gust), "Jump"
+-- (a Storm Spire's lightning, on from one to the next), "Rim" (an Observatory's: how = "Core": nobody stood on the rim); from = where the hit came from; points = where it happened.
 -- Ice breaks the way it was hit (Data.Combos Break). The shell always comes off in plates and splinters fly to those round it, and:
 --   Row    a log or a train ploughs through: plates and spikes of ice go up on both sides of its way, one monster after the other
 --   Ring   something huge comes down: a crown of ice jumps out of the ground round it and runs outward
 --   Chip   a boulder, a ball: the ice runs on ahead the way the hit went, spike after spike, each a bit smaller
 --   Split  a trap, a sword, a gravestone: it stands there in two halves for a moment, then they fall apart
 -- The loose pieces are cubes of TurretFx.Pools with a limit of their own (Data.Combos Draw.Pieces): a Common turret's few cubes
--- wouldn't be enough to see it. Sounds: Data.Audio Combo...
+-- wouldn't be enough to see it. Much at once: what is only crumbs (o.Small) gets Draw.Crumbs of them, so that the one thing each of them
+-- is known by is always there; and once half of them are in the air everything new comes with less. Sounds: Data.Audio Combo...
 local RS = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Cfg = require(RS.Shared.Data.Combos)
@@ -29,7 +31,7 @@ local function round(a: number): Vector3 return V3(math.cos(a), 0, math.sin(a)) 
 ---------------------------------------------------------------- the pieces
 local ends, most = {}, nil -- when each piece in the air is gone
 
-local function room(): boolean
+local function count(): number -- how many are in the air, and how many may be
 	local now = Kit.Clock()
 	for i = #ends, 1, -1 do
 		if ends[i] <= now then
@@ -38,18 +40,21 @@ local function room(): boolean
 		end
 	end
 	most = Kit.Low() and DRAW.Pieces.Low or UserInputService.TouchEnabled and not UserInputService.MouseEnabled and DRAW.Pieces.Phone or DRAW.Pieces.Desktop
-	return #ends < most
+	return #ends
+end
+local function busy(): boolean
+	return Kit.Low() or count() > most / 2
 end
 
 local function piece(s, at, size: number, colour: Color3, seconds: number, o)
 	if typeof(at) ~= "CFrame" then at = CFrame.new(at) end
-	if not Eye.Sees(at.Position, 6) or not s.Duty:Lets() or not room() then return end
+	if not Eye.Sees(at.Position, 6) or o.Small and not s.Duty:Lets() or count() >= most * (o.Small and DRAW.Crumbs or 1) then return end
 	if Pools.Cube(at, size, colour, seconds, o, s.Duty) then table.insert(ends, Kit.Clock() + seconds) end
 end
 
 -- longer than wide, pointing the way it flies
 local function splinter(s, at: Vector3, v: Vector3, size: number, colour: Color3, seconds: number, pull: number?, long: number?)
-	piece(s, CFrame.lookAt(at, at + v), size, colour, seconds, { V = v, G = pull or 34, Box = V3(0.6, 0.6, long or 1.7) })
+	piece(s, CFrame.lookAt(at, at + v), size, colour, seconds, { V = v, G = pull or 34, Box = V3(0.6, 0.6, long or 1.7), Small = true })
 end
 
 -- a plate of the shell: it stands on edge facing `out` and tips over outward as it flies
@@ -158,7 +163,7 @@ local function shards(s, how, from: Vector3, points, wide: number)
 		if at then at.Broke = true end
 		list[i] = { P = p, G = p - UP * (at and at.High or 1.75), S = math.clamp(at and at.S or 1, 0.7, 2.4) * (iced and 1.3 or 1) }
 	end
-	local few = #points > 5 or Kit.Low()
+	local few = #points > 5 or busy()
 	if how == "Ring" then
 		local at = flat(from - mid).Magnitude < 20 and from or mid
 		crown(s, V3(at.X, list[1].G.Y, at.Z), list, wide, few)
@@ -194,7 +199,7 @@ end
 
 ---------------------------------------------------------------- fire
 local function flare(s, _, _, points, wide: number)
-	local few = #points > 4 or Kit.Low()
+	local few = #points > 4 or busy()
 	for i, p in ipairs(points) do
 		s:Later((i - 1) * 0.06, function()
 			if not Kit.Visible(p, wide) then return end
@@ -211,10 +216,10 @@ local function flare(s, _, _, points, wide: number)
 			for k = 1, n do
 				local out = round(k / n * 6.2832 + r(-0.2, 0.2))
 				piece(s, CFrame.lookAt(p + out * 0.9 - UP * 0.6, p + out * 9 - UP * 0.6), r(0.8, 1.3), C.Fire[k % 3 + 1], r(0.42, 0.62),
-					{ V = out * r(5, 12) + UP * r(9, 17), G = 20, Glow = true, Box = V3(0.8, 1.4, 0.8) })
+					{ V = out * r(5, 12) + UP * r(9, 17), G = 20, Glow = true, Box = V3(0.8, 1.4, 0.8), Small = k % 2 == 0 })
 			end
 			for _ = 1, few and 1 or 3 do
-				piece(s, p + V3(r(-1, 1), 1.5, r(-1, 1)), r(0.9, 1.5), C.Soot, 1, { V = V3(r(-2, 2), r(8, 12), r(-2, 2)), Spin = 0.2 })
+				piece(s, p + V3(r(-1, 1), 1.5, r(-1, 1)), r(0.9, 1.5), C.Soot, 1, { V = V3(r(-2, 2), r(8, 12), r(-2, 2)), Spin = 0.2, Small = true })
 			end
 			if Kit.Burst() then
 				Kit.Emit("Fire", p, 10, C.Fire[2], 1.8, UP)
@@ -252,7 +257,7 @@ local function food(s, _, _, points, wide: number)
 		s:Sound("ComboFood", p)
 		s:Ring(s:Ground(p.X, p.Z), wide, 0.24, C.Fire[1], 1)
 		for k = 1, 7 do
-			piece(s, p, r(0.6, 0.9), C.Fire[k % 2 + 1], 0.45, { V = round(k / 7 * 6.2832) * r(6, 11) + UP * r(7, 14), G = 30, Glow = true })
+			piece(s, p, r(0.6, 0.9), C.Fire[k % 2 + 1], 0.45, { V = round(k / 7 * 6.2832) * r(6, 11) + UP * r(7, 14), G = 30, Glow = true, Small = true })
 		end
 		if Kit.Burst() then Kit.Emit("Fire", p, 7, C.Fire[2], 1.4) end
 		-- and one of it as big as a head flies up out of the crowd
@@ -276,7 +281,7 @@ local function drift(s, _, from: Vector3, points, wide: number)
 		local way = flat(p - from)
 		local out = unit(way, V3(0, 0, -1))
 		local side = out:Cross(UP)
-		local few = Kit.Low()
+		local few = busy()
 		for k = 1, few and 3 or 6 do -- the wind
 			s:Later(k * 0.05, function()
 				local at = from - out * r(5, 9) + side * ((k % 3 - 1) * 2.6 + r(-0.6, 0.6)) + UP * r(3, 6)
@@ -291,7 +296,7 @@ local function drift(s, _, from: Vector3, points, wide: number)
 		end
 		s:Later(fly, function()
 			s:Ring(p, wide, 0.26, M.Wind, 0.9)
-			for k = 1, few and 3 or 8 do piece(s, p + UP * 0.5, r(0.45, 0.75), colours[k % #colours + 1], 0.4, { V = round(k * 0.79) * r(8, 13) + UP * r(5, 9), G = 36 }) end
+			for k = 1, few and 3 or 8 do piece(s, p + UP * 0.5, r(0.45, 0.75), colours[k % #colours + 1], 0.4, { V = round(k * 0.79) * r(8, 13) + UP * r(5, 9), G = 36, Small = true }) end
 			if Kit.Burst() then Kit.Emit("Cloud", p + UP, 5, M.Wind, 1.5, UP) end
 		end)
 	end
@@ -324,18 +329,94 @@ local function steam(s, _, _, points)
 		if i > 8 or not Kit.Visible(p, 5) then continue end
 		if i == 1 then s:Sound("ComboSteam", p) end
 		if Kit.Burst() then Kit.Emit("Steam", p + UP * 0.5, 7, C.Steam, 1.5, UP) end
-		for _ = 1, 2 do piece(s, p + V3(r(-0.8, 0.8), 0.6, r(-0.8, 0.8)), r(0.5, 0.8), C.Steam, 0.7, { V = V3(r(-1, 1), r(5, 9), r(-1, 1)) }) end
+		for _ = 1, 2 do piece(s, p + V3(r(-0.8, 0.8), 0.6, r(-0.8, 0.8)), r(0.5, 0.8), C.Steam, 0.7, { V = V3(r(-1, 1), r(5, 9), r(-1, 1)), Small = true }) end
 	end
 end
 
-local PLAY = { Shards = shards, Flare = flare, Gust = gust, Food = food, Drift = drift, Bolt = bolt, Steam = steam }
+---------------------------------------------------------------- a Storm Spire's lightning
+-- a crooked arc from one point to the next, over the heads; thick enough to be seen from across the map
+local function arc(s, a: Vector3, b: Vector3, wide: number, seconds: number, small: boolean?)
+	local long = (b - a).Magnitude
+	local n, was = math.clamp(math.floor(long / 3.2 + 0.5), 2, 8), a
+	local high, bend = math.min(long * 0.16, 3), math.min(0.5 + long * 0.05, 1.5)
+	for k = 1, n do
+		local u = k / n
+		local to = a:Lerp(b, u) + UP * high * 4 * u * (1 - u)
+		if k < n then to += V3(r(-bend, bend), r(-bend, bend) * 0.8, r(-bend, bend)) end
+		piece(s, CFrame.lookAt((was + to) / 2, to), wide, C.Jolt[k % 2 + 1], seconds, { Glow = true, Shrink = false, Box = V3(1, 1, ((to - was).Magnitude + wide) / wide), Small = small })
+		was = to
+	end
+end
+
+local function jump(s, _, from: Vector3, points)
+	if not Kit.Visible(from, 20) then return end
+	local few = busy()
+	s:Sound("ComboJump", from)
+	-- out of the turret into what it hit, and on from one to the next, each a blink later
+	local box = s.Hitbox
+	local out = (box.CFrame * CFrame.new(-box.Size.X / 2, box.Size.Y * 0.2, box.Size.Z / 2)).Position
+	if (from - out).Magnitude < 90 then arc(s, out, from, 0.34, 0.13) end
+	s:Spark(from, 6, C.Jolt[2], 1.4)
+	local was = from
+	for i, p in ipairs(points) do
+		local a = was
+		was = p
+		s:Later(0.05 * i, function()
+			arc(s, a, p, 0.62, 0.15)
+			s:Later(0.085, function() arc(s, a, p, 0.34, 0.12, true) end) -- (it flickers)
+			s:Spark(p, 6, C.Jolt[2], 1.5)
+			local ground = s:Ground(p.X, p.Z)
+			s:Ring(ground, 3.2, 0.2, C.Jolt[2], 0.7)
+			for k = 1, few and 2 or 4 do
+				local o = round(k * 1.57 + r(-0.5, 0.5))
+				piece(s, CFrame.lookAt(p, p + o + UP * 0.6), 0.32, C.Jolt[k % 2 + 1], 0.28, { V = o * r(9, 15) + UP * r(7, 12), G = 40, Glow = true, Box = V3(1, 1, 3), Small = true })
+			end
+		end)
+	end
+end
+
+---------------------------------------------------------------- an Observatory's rim
+-- Starlight runs out past where it came down, and stars stand up all round the rim. Nobody there: it runs inward and flashes in the middle.
+local function rim(s, _, _, points, wide: number, how)
+	local mid = points[1]
+	if not Kit.Visible(mid, wide) then return end
+	local few, ground = busy(), s:Ground(mid.X, mid.Z)
+	local inner, n = wide / Cfg.SetOff.Observatory.Wider, math.clamp(math.floor(wide * (few and 0.7 or 1.1)), 5, few and 9 or 16)
+	s:Sound("ComboRim", mid)
+	local a0 = r(0, 6.28)
+	if how == "Core" then
+		for k = 1, n do
+			local o = round(a0 + k / n * 6.2832)
+			local at = ground + o * wide + UP * 0.8
+			piece(s, CFrame.lookAt(at, at - o), 0.5, C.Star[k % 3 + 1], 0.26, { V = -o * wide / 0.26 + UP * 6, Glow = true, Box = V3(0.8, 0.8, 3.4), Shrink = false })
+		end
+		s:Later(0.24, function()
+			piece(s, CFrame.new(ground + UP * 2), 1.5, C.Star[1], 0.3, { V = UP * 7, Glow = true, Box = V3(0.8, 2.6, 0.8) })
+			s:Spark(ground + UP * 2, 9, C.Star[2], 1.7)
+		end)
+		return
+	end
+	Kit.Shockwave(ground, inner * 0.9, wide, { { Width = wide - inner + 0.6, Color = C.Star[3], T = 0.45 }, { Width = 0.7, Color = C.Star[1], T = 0.05 } }, 0.24, 0.5)
+	for k = 1, n do
+		s:Later(0.1 + k % 3 * 0.03, function()
+			local o = round(a0 + k / n * 6.2832)
+			local at = ground + o * (wide - 0.8)
+			local size = r(0.95, 1.35)
+			-- a star of two bars across each other stands up, turns, and is gone
+			piece(s, CFrame.new(at + UP * 0.7), size, C.Star[k % 2 + 1], 0.5, { V = UP * r(5, 8), G = 9, Glow = true, Box = V3(0.34, 2.4, 0.34), Small = k % 2 == 0 })
+			piece(s, CFrame.lookAt(at + UP * 0.7, mid), size, C.Star[k % 2 + 1], 0.5, { V = UP * r(5, 8), G = 9, Glow = true, Box = V3(1.7, 0.34, 0.34), Small = true })
+		end)
+	end
+end
+
+local PLAY = { Shards = shards, Flare = flare, Gust = gust, Food = food, Drift = drift, Bolt = bolt, Steam = steam, Jump = jump, Rim = rim }
 
 -- s = the turret's stage
 function SetOffs.Play(s, what: string, how, from, points, wide)
 	local fn = PLAY[what]
 	if not fn or type(points) ~= "table" or #points == 0 then return end
 	local at = typeof(from) == "Vector3" and from or s.Hitbox.Position
-	fn(s, BREAK[how] and how or how == "Ring" and how or "Chip", at, points, type(wide) == "number" and wide or 6)
+	fn(s, BREAK[how] and how or how == "Ring" and how or "Chip", at, points, type(wide) == "number" and wide or 6, how)
 end
 
 return SetOffs

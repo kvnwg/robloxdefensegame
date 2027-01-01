@@ -441,11 +441,12 @@ local function look(W, o, view)
 	local e = { n = o.Name, k = o.ClassName, p = u(o.Position), s = u(o.Size), a = { o.AnchorPoint.X, o.AnchorPoint.Y }, b = o.BackgroundColor3:ToHex(), bt = o.BackgroundTransparency, z = o.ZIndex,
 		o = o.LayoutOrder, r = o.Rotation, auto = o.AutomaticSize.Name, kids = {} }
 	if o.ClassName == "TextLabel" or o.ClassName == "TextButton" then
-		e.t, e.c, e.tt, e.ts, e.scaled, e.x = o.Text, o.TextColor3:ToHex(), o.TextTransparency, o.TextSize, o.TextScaled, o.TextXAlignment.Name
+		e.t, e.c, e.tt, e.ts, e.scaled, e.x = o.RichText and (o.Text:gsub("<[^>]->", "")) or o.Text, o.TextColor3:ToHex(), o.TextTransparency, o.TextSize, o.TextScaled, o.TextXAlignment.Name
 		e.w = o.FontFace and o.FontFace.Weight.Name
 	elseif o.ClassName == "ImageLabel" then
 		e.img, e.it = o.Image, o.ImageTransparency
 	end
+	if o.ClipsDescendants or o.ClassName == "ScrollingFrame" then e.clip = true end
 	if view then e.view = view(o) end -- (tools/castle/client.luau: its ViewportFrames)
 	for _, c in ipairs(raw[o].Kids) do
 		local k = c.ClassName
@@ -458,7 +459,12 @@ local function look(W, o, view)
 		elseif k == "UIPadding" then
 			local function pad(v) return v and { v.Scale, v.Offset } or { 0, 0 } end
 			e.pad = { pad(c.PaddingLeft), pad(c.PaddingRight), pad(c.PaddingTop), pad(c.PaddingBottom) }
-		elseif k == "UIListLayout" then e.list = c.Padding and c.Padding.Offset or 0
+		elseif k == "UIListLayout" then
+			e.list = c.Padding and c.Padding.Offset or 0
+			e.down = c.FillDirection == nil or c.FillDirection.Name == "Vertical" or nil -- (Roblox's own way; the ways' screens say Horizontal)
+			e.side = c.HorizontalAlignment and c.HorizontalAlignment.Name or nil
+		elseif k == "UIGridLayout" then e.cells = { u(c.CellSize), u(c.CellPadding or UDim2.fromOffset(5, 5)) }
+		elseif k == "UISizeConstraint" and c.MaxSize then e.most = { c.MaxSize.X, c.MaxSize.Y }
 		elseif k == "UIGradient" and (c.Name == "Lip" or c.Name == "Bevel") then e.lip = 1 - c.Color.Keypoints[4].Time
 		elseif k == "UIGradient" and c.Enabled ~= false then -- any other: { rotation, { time, colour }, { time, transparency } }
 			local cs, ts = {}, {}

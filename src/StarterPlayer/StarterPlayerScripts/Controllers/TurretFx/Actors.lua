@@ -50,7 +50,7 @@ function Actors.New(build, item, mutation: string, size: number, duty)
 			e.Part.Parent = Kit.Folder()
 		end
 	end
-	a.CF, a.Size, a.Seen, a.Was, a.Duty, a.Stretch = nil, size, false, nil, duty, nil
+	a.CF, a.Size, a.Seen, a.Was, a.Duty, a.Stretch, a.Big = nil, size, false, nil, duty, nil, nil
 	for _, g in ipairs(a.List) do g.CF, g.Was = CFrame.identity, nil end
 	live[a] = true
 	count += 1
@@ -106,7 +106,7 @@ end
 
 -- (what stands still isn't moved again, nor what nobody could see move)
 local function pose(a, parts, cframes)
-	local cf, f = a.CF, a.Size
+	local cf, f = a.CF, a.Size * (a.Big or 1) -- (Big: Stage.Widen)
 	if not cf or f <= 0.02 or not Kit.Near(cf.Position, Cfg.ThrowFar) or not seen(a, cf, f) then
 		if a.Seen then
 			a.Seen, a.Was = false, nil

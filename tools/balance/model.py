@@ -54,6 +54,16 @@ DEFAULT_CALIBRATION = {
     # Guesses: the front of the horde is under heavy fire (1.5 at most), the boss is everyone's target (7/6 at most).
     "HitStopSlack": 1.2,
     "HitStopBoss": 1.15,
+    # With a castle (GameConfig.Castle.On; castle_wave.luau, MODEL.md "Castles"): it holds until the wave clock runs out
+    # (WaveClock.Seconds, the last wave LastWaveSeconds) whatever its shape, so a wave takes at most the clock less Late
+    # seconds of the defence's full fire (the first monsters have to walk there, the last ones are few). Boss: so long a
+    # boss is under fire before it has broken its way to you; FirstBoss: while only one side is open (it stands before the
+    # same wall all the time); LastBoss: the one of wave 100. Rush: on waves with more monsters than the spawn window lets
+    # in, the faster start (GameConfig.Horde.Rush) brings this many of MaxAlive on top before they have piled up at the
+    # walls. Use: the share of all that a player gets out of their castle (1 = as measured, 0 = nobody builds). Learn: in
+    # this world they only get From of it on wave 1 and all of it from wave Full on, and Boss instead of FirstBoss: the
+    # first castle grows part by part, and who hasn't found the button yet must not be dead at once (both are guesses).
+    "Castle": {"Late": 25, "Boss": 40, "FirstBoss": 90, "LastBoss": 60, "Use": 1.0, "Rush": 0.5, "Learn": {"World": 1, "From": 0.5, "Full": 20}},
     # seconds after spawning ends until the last monsters are dead, and the break between waves
     "WaveTail": 15,
     "Break": 5,
@@ -227,8 +237,8 @@ class GameData:
         self.enemies = {e["Id"]: e for e in d["enemies"]}
         self.worlds = sorted(d["worlds"], key=lambda w: w["Order"])
         self.dice = sorted(d["dice"], key=lambda x: x["Order"])
-        # the die a new profile has equipped, and what a rebirth resets you to (Data.Dice.Start; user, 2026-12-18:
-        # new players start with the Iron die); the dice under it are owned too, so it is the least you ever have
+        # the die a new profile has equipped, and what a rebirth resets you to (Data.Dice.Start: Wooden
+        # since 2027-01-01, Iron before); the dice under it are owned too, so it is the least you ever have
         if "diceStart" not in d:
             raise KeyError("data.json has no diceStart: re-run `lune run tools/balance/dump_data.luau`")
         self.start_die = next(i for i, x in enumerate(self.dice) if x["Id"] == d["diceStart"])
@@ -435,13 +445,24 @@ def wave_needs(th: dict, cal, night: float = 1.0, bosses: bool = True, speed: fl
     (slack) and the boss fight."""
     hs = cal.get("HitStopSlack", 1.0)
     slack = cal["Slack"] * (1 + (hs - 1) * (1 - th.get("nostop", 0.0))) / speed
+    castle = th.get("castle")
+    use = cal["Castle"]["Use"] * castle["Use"] if castle else 0.0
+    if castle:  # the castle holds them off until the clock runs out
+        slack += use * max(0.0, castle["Hold"] - th["seconds"] - slack)
     need_h = th["hp_total"] * night / (th["seconds"] + slack)
+    if castle:
+        need_h *= 1 + use * (castle["Rush"] - 1)
     need_b = 0.0
     if bosses and th["boss_hp"]:
         hb = cal.get("HitStopBoss", 1.0)
         fight = cal["BossSeconds"] * (1 + (hb - 1) * (1 - th.get("boss_nostop", 0.0))) / speed
+        minions = th.get("minion_hp", 0.0) * night / fight  # (they go on coming while it lives)
+        if castle:  # (and with a castle there is the whole wave to kill them)
+            plain, fight = fight, fight + use * max(0.0, castle["Boss"] - fight)
+            whole = plain + use * max(0.0, castle["Hold"] - plain)
+            minions *= fight / whole
+        need_h += minions
         need_b = th["boss_hp"] * night / fight
-        need_h += th.get("minion_hp", 0.0) * night / fight
     return need_h, need_b
 
 
@@ -658,7 +679,16 @@ class Threat:
         # many as may be alive at once) and then get fewer until the last one dies (tools/waves/arrival.luau "held")
         alive = self.H.get("MaxAlive", 300)
         pile = spawned / 2 if spawned <= alive else alive - alive * alive / (2 * spawned)
+        castle = None
+        if (self.gd.gc.get("Castle") or {}).get("On"):
+            clock, c = self.gd.gc["Run"]["WaveClock"], self.cal["Castle"]
+            hold = (clock["Seconds"] if wave < 100 else clock["LastWaveSeconds"]) - c["Late"]
+            learns = self.order == c["Learn"]["World"]
+            learn = c["Learn"] if learns else {"From": 1, "Full": 2}
+            castle = {"Hold": hold, "Boss": min(hold, c["LastBoss" if wave >= 100 else "FirstBoss" if sides == 1 and not learns else "Boss"]), "Rush": min(total, spawned + c["Rush"] * alive) / spawned,
+                      "Use": min(1.0, learn["From"] + (1 - learn["From"]) * (wave - 1) / (learn["Full"] - 1))}
         return {
+            "castle": castle,
             "seconds": seconds, "spawned": spawned, "hp_total": spawned * avg_hp * sh.power_mult,
             "avg_hp": avg_hp, "hp_rate": hp_rate, "n": n, "per_sec": per_sec, "interval": interval,
             "boss_hp": boss_hp, "boss_plain": sh.boss_plain * bf, "coin_per_kill": coin_per_kill,

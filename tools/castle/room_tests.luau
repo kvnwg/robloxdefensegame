@@ -66,7 +66,10 @@ W.Config.Combos = false
 check("without Combos no structure is a room", Rules.Of("TimberShack") == nil and Rules.Kind("TimberShack") == "Kitchen")
 W.Config.Combos = true
 check("with both switches it is", Rules.Of("TimberShack") == "Kitchen")
-check("one that isn't built yet isn't", Rules.Of("IronColossusWall") == nil)
+for _, kind in ipairs(Data.Order) do check(kind .. " is built", Data.Rooms[kind].Built == true) end
+Data.Rooms.StormSpire.Built = nil
+check("one that isn't built wouldn't be", Rules.Of("IronColossusWall") == nil and Rules.Label("IronColossusWall") == nil)
+Data.Rooms.StormSpire.Built = true
 check("a turret isn't", Rules.Of("RockGoat") == nil)
 
 ---------------------------------------------------------------- the text
@@ -126,13 +129,13 @@ end
 do
 	for kind, P in pairs(Models.Place) do
 		local ctx = Models.Picture(kind, 4)
-		check(kind .. " has its things", #Models.Boxes(kind, ctx) >= 10 and #Models.Boxes(kind, ctx) <= 105, -- (four lions)
+		check(kind .. " has its things", #Models.Boxes(kind, ctx) >= 10 and #Models.Boxes(kind, ctx) <= 120, -- (four lions, four doors)
 			 #Models.Boxes(kind, ctx))
 		check(kind .. " finds a place on its front", ctx.Spots[1] and ctx.Spots[1].Side == 1 and ctx.Spots[1].U == 0)
 		local long = Parts.Build.Shapes[Data.Rooms[kind].Shape].Cells[1]
 		local door = (long - Parts.Build.Door.Width) / 2
 		local spots = Models.Spots(kind, { 1, 2, 4, 3 }, { { 1, door } }, {}, 1)
-		if P.Wall[2] < Parts.Build.Door.Top then
+		if P.Wall[2] < Parts.Build.Door.Top and not P.High then
 			check(kind .. " keeps off a doorway", spots[1] and (spots[1].Side ~= 1 or math.abs(spots[1].U) >= ((P.Small and math.abs(spots[1].U) >= P.Small[2] and P.Small[1] or P.Wall[1]) + Parts.Build.Door.Width) / 2))
 		end
 		-- every side: the door on the same spot of the world is avoided
@@ -148,6 +151,26 @@ do
 			check(kind .. " takes the back right corner", Models.Corner(kind, {}, {}) == 3)
 			check(kind .. " keeps off a ladder", Models.Corner(kind, { { long - 7, long - 7, long - 1, long - 1 } }, {}) ~= 3)
 			check(kind .. " gives way to what stands on it", Models.Corner(kind, { { 0, 0, long, long } }, {}) == 0)
+		end
+	end
+	-- a round tower has no wall beside a doorway: the ice house gets a low one over it
+	local door = { { 1, (24 - Parts.Build.Door.Width) / 2 } }
+	local over = Models.Spots("IceHouse", { 1, 2 }, door, {}, 2)
+	check("the ice house over a doorway", #over == 2 and over[1].Side == 1 and over[1].U ~= 0 and math.abs(over[1].U) < 1 and over[2].U == 0, #over)
+	local lowest = math.huge
+	for _, b in ipairs(Models.Boxes("IceHouse", { Spots = { over[1] }, Corner = 0 })) do lowest = math.min(lowest, (b.CFrame.Position.Y - b.Size.Y / 2) / Parts.Cube + Parts.Build.Rows / 2) end
+	check("and nothing of it hangs into that", lowest >= Parts.Build.Door.Top - 1, lowest)
+	check("a turret in front of it: on another side", Models.Spots("TarKettle", { 1, 3 }, {}, { { -3, 2, -9, 3, 6, -4 } }, 1)[1].Side == 3)
+	for _, kind in ipairs({ "Kitchen", "Forge", "Windmill", "StormSpire", "Observatory" }) do
+		check(kind .. " puts something beside a turret", #Models.Token(kind) >= 1 and Models.Beside(kind, V3(4, 4, 4)) ~= nil)
+	end
+	local seen = {}
+	for _, kind in ipairs(Data.Order) do
+		local at = Models.Beside(kind, V3(5, 4, 5))
+		if at then
+			local key = ("%.1f %.1f"):format(at.Position.X, at.Position.Z)
+			check(kind .. " has its own place beside it", not seen[key])
+			seen[key] = true
 		end
 	end
 	for _, name in ipairs({ "Bun", "Cheese", "Fish", "Nothing" }) do check("a snack: " .. name, #Models.Snack(name) >= 2) end
@@ -285,7 +308,7 @@ PS:Restore(me, old, 1) flush()
 check("placed the old way, Castle on without Combos: gone, as before", count(PS:GetAll()) == 0 and #bag() == 0)
 W.Config.Combos = true
 PS:Restore(me, old, 1) flush()
-check("with both: the shack is a kitchen in the bag", count(PS:GetAll()) == 0 and #bag() == 1 and bag()[1].ItemId == "TimberShack" and bag()[1].Trait == "Sturdy", #bag())
+check("with both: the shack is a kitchen in the bag, the wall a storm spire", count(PS:GetAll()) == 0 and #bag() == 2 and bag()[1].ItemId == "TimberShack" and bag()[1].Trait == "Sturdy" and have("IronColossusWall") == 1, #bag())
 table.clear(bag())
 W.Config.Castle.On = false
 PS:Restore(me, old, 1) flush()
@@ -299,8 +322,11 @@ do
 	table.clear(bag())
 	slots = 9
 	local acts, fed, wet, horde, hungry = {}, {}, {}, {}, true
-	W.fakes.TurretActs = { Get = function(_, o) acts[o] = acts[o] or { Obj = o } return acts[o] end, Wet = function(_, m, seconds) wet[m] = seconds end }
-	W.fakes.Combos = { Hungry = function() return hungry end, Feed = function(t) fed[t.Obj] = (fed[t.Obj] or 0) + 1 end }
+	W.fakes.TurretActs = { Get = function(_, o) acts[o] = acts[o] or { Obj = o } return acts[o] end, Coat = function(_, list, kind, seconds)
+		for _, m in ipairs(list) do wet[m] = { kind, seconds } end
+	end }
+	local charged = {}
+	W.fakes.Combos = { Hungry = function() return hungry end, Charge = function(t) charged[t.Obj] = (charged[t.Obj] or 0) + 1 end, Feed = function(t) fed[t.Obj] = (fed[t.Obj] or 0) + 1 end }
 	W.fakes.EnemyService.GetEnemies = function() return horde end
 	W.fakes.EnemyService.IsAlive = function() return true end
 	local run = W.L.env.game:GetService("RunService")
@@ -392,12 +418,55 @@ do
 	local near2, away = { Position = V3(0, 3, -14) }, { Position = V3(0, 3, -60) }
 	horde = { near2, away }
 	pass(2)
-	check("who stands before it is soaked", wet[near2] == Data.Rooms.WaterSpout.Seconds and not wet[away])
+	check("who stands before it is soaked", wet[near2] and wet[near2][1] == "Wet" and wet[near2][2] == Data.Rooms.WaterSpout.Seconds and not wet[away])
 	table.clear(wet)
 	pass(1)
 	check("not again at once", next(wet) == nil)
 	pass(6)
 	check("but soon", wet[near2] ~= nil)
+	-- the ice house and the kettle, the same way
+	for _, e in ipairs({ { "TowerRound", "IceBlockFort", "IceHouse", "Frosted" }, { "Gate", "IronGateBarricade", "TarKettle", "Tarred" } }) do
+		CS:Clear() PS:ClearAll() flush()
+		table.clear(bag())
+		table.clear(wet)
+		local R = Data.Rooms[e[3]]
+		local part, whyP = build(e[1], 0, 0, 0, { Uid = give(e[2]) })
+		check(e[3] .. " goes up", part, whyP)
+		local box = part and Parts.Build.Shapes[e[1]].Cells
+		local front = { Position = V3((box and box[1] or 0) / 2 * Parts.Cube, 3, -R.Out * 0.6) }
+		horde = { front, away }
+		pass(R.Every + 2)
+		check(e[3] .. " puts its coat on who stands before it", wet[front] and wet[front][1] == e[4] and wet[front][2] == R.Seconds and not wet[away], part and wet[front] and wet[front][1])
+		check(e[3] .. " shows it", model(part):GetAttribute("Spit") ~= nil and (model(part):GetAttribute("Wets") or "") ~= "")
+	end
+	-- the spire: who is of metal, each in its turn
+	CS:Clear() PS:ClearAll() flush()
+	table.clear(bag())
+	horde = {}
+	local spire = build("TowerSquare", 0, 0, 0, { Uid = give("WatchtowerPost") })
+	local side = build("Wall", 6, 1)
+	local t1, t2 = turret("GiantToaster", side, -5), turret("JunkCannon", side, 4)
+	local t3, why3 = turret("RockGoat", spire, -1, -2)
+	pass(0.3)
+	check("they stand", spire and side and t1 and t2 and t3, why3)
+	check("the spire is wired to the two of metal", spire and t1 and t2 and t3 and t1.Rooms and t1.Rooms.StormSpire and t2.Rooms and t2.Rooms.StormSpire and not t3.Rooms)
+	pass(Data.Rooms.StormSpire.Every * 3)
+	check("each is charged in its turn", (charged[t1] or 0) >= 2 and (charged[t2] or 0) >= 2 and math.abs(charged[t1] - charged[t2]) <= 1 and not charged[t3], (charged[t1] or 0) .. " / " .. (charged[t2] or 0))
+	check("a client sees where it goes", string.find(model(spire):GetAttribute("Strike") or "", "|") ~= nil)
+	-- many at once let each other go first
+	CS:Clear() PS:ClearAll() flush()
+	table.clear(bag())
+	local many = {}
+	for i = 1, 4 do many[i] = build("TowerSquare", (i - 1) * 6, 0, 0, { Uid = give("StoneKeep") }) end
+	horde = {}
+	for i = 1, 4 do horde[i] = { Position = V3((i - 1) * 13.5, 3, -14) } end
+	pass(3)
+	local times = {}
+	for i = 1, 4 do times[i] = model(many[i]):GetAttribute("Spit") or 0 end
+	table.sort(times)
+	local gap = math.huge
+	for i = 2, 4 do gap = math.min(gap, times[i] - times[i - 1]) end
+	check("four spouts: one after the other", times[1] > 0 and gap >= Data.Turns.Gap - 0.01 and times[4] - times[1] <= 4 * Data.Turns.Most, gap)
 	CS:Clear() PS:ClearAll() flush()
 	table.clear(bag())
 	pass(0.3)
@@ -458,7 +527,7 @@ do
 
 	local name, role = Rules.Label("MarbleFortress")
 	check("a fortress reads Kitchen", name == "Kitchen" and role == Data.Rooms.Kitchen.Role)
-	check("one that isn't built yet reads as ever", Rules.Label("IronColossusWall") == nil and Rules.Label("RockGoat") == nil)
+	check("a wall reads Storm Spire, a turret as ever", Rules.Label("IronColossusWall") == "Storm Spire" and Rules.Label("RockGoat") == nil)
 	local n, unit = Rules.Stat(Catalog.Get("MarbleFortress"))
 	check("and says how many it feeds", n == Rules.Serves(Catalog.Get("MarbleFortress")) and type(unit) == "string", tostring(n) .. " " .. tostring(unit))
 

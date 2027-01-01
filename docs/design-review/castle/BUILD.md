@@ -263,12 +263,15 @@ the others stay where they landed. A wall is solid again once nobody stands in i
 **7. Castle size and toughness** (numbers `Castle.Size`, `Castle.Tough`). 12 parts, one more every 2 waves cleared, at most 60 (wave
 96). Every part costs 1 (`Cost`), a broken one keeps its place. In co-op each player has an even share and changes only their own
 parts (anybody those of someone who left). Every wall has the same health, `Tough`; a part has `Health` times that (a
-gate 1.5, rooms, towers and walls 1, a square tower 0.9 because it is smaller, a bridge 0.6, stairs 0.5). `Tough` = 100 x N^0.45 x mutation x trait of the best structure rolled in this run ("1 in
-N"), 150 before the first; a better one counts from the next break on. That is about what one wall or room of the same odds has
-today. RunState shows `CastleSize`, `CastleUsed`, `CastleTough`.
-- **For the balance step** (`tools/balance`): the model counts structures by their slots (`sim.wave_slots`) and health; with the
-  switch on it has to count a castle instead: parts a side (size / open sides), health = Tough x share, whole at the start of every
-  wave. The numbers above are first guesses and deliberately low.
+gate 1.5, rooms, towers and walls 1, a square tower 0.9 because it is smaller, a bridge 0.6, stairs 0.5). `Tough` = Base x N^0.45 x mutation x trait of the best structure rolled in this run ("1 in
+N"), x 5 (`Rare`) when it is Legendary or rarer, `Start` before the first; a better one counts from the next break on. RunState shows
+`CastleSize`, `CastleUsed`, `CastleTough`.
+- **Why x 5 from Legendary on:** a turret's DPS makes the same step there, and monsters are fitted to the turrets. Without it a wall took
+  about 1,000 hits of a monster in the first runs and 100 to 400 later on, whatever one rolled.
+- **The balance step is done** (`tools/balance`, `docs/design-review/balance/MODEL.md` "Castles"): the model counts a castle by the time it buys,
+  not by the health of its parts. It sets `Base` and `Start` so that a wall takes about 1,200 hits on a wave one only just holds, all game: its
+  first part falls 25 to 45 s after the first hit on it. With `Castle.On` go tougher monsters, dearer dice and those two numbers, all in one
+  commit; without them castles make the game too easy.
 
 
 **8. Where monsters go** (`Util.CastleNav`, `Services.CastleHunt`; numbers `Castle.Nav`; tests `nav_tests.luau`, `hunt_tests.luau`,
@@ -547,6 +550,8 @@ The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on
 - Whole it is 595 parts baked, 892 merged on the machine. If nothing is baked **and** nothing can be merged it is up to 17,400 plain boxes: so bake.
 - After the wave all that is broken builds itself up at once: whole after about 2.5 s (4 s on a machine 5 times slower), up to 2,360 parts (Normal), 1,170 (Phone), 3,580 (High) meanwhile.
 - 300 monsters (250 hits a second on 20 parts) cost no more than 20: a part's work follows how much of it goes, not how often it is hit. Normal 1,853 parts at most, Phone 1,144.
+- Nobody hitting, High: 797 to 814 in 14 runs. Until 2027-01-01 it was up to 1,075 in about one run in four: a part's last merge was overtaken by a change, or its turn came while it
+  was still being drawn, and nobody asked again, so up to 250 loose cubes stayed for good. `controller_sim` ("the odd cases") forces each way that can happen.
 - First chip in the frame of the hit. First stone of the part itself after 0.18 s on Normal (at worst 0.27) and 0.27 s on a phone (at worst 0.67); hit again: 0.06 and 0.11 s.
 - Memory: a look whose cubes are in use 1.2 MB on average (round tower 1.9, bridge 0.3), shared by equal parts, given back 12 s after the part is whole. A third broken: about 25 MB, all 60: 66 MB. The plans: 14 MB.
 - Triangles of a whole part (at most, 12 a box): wall 4,900, slanted wall 8,600, gate 9,000, room 16,200, round tower 18,600, square tower 13,000, bridge 3,300, stairs 4,300.
@@ -571,10 +576,15 @@ are free, no flicker), `controller_sim.luau k/200` with k = 2 to 59 (the real dr
 **In Studio:** sync the files, run `tools/castle/bake_looks.luau` until it says "all baked", save the place; ADMIN TOOLS "Castle: ring", "Castle: eight sides", "Castle: summit".
 
 ## Part I: turrets and castle work together (behind `GameConfig.Combos = false`)
-Plan, names, numbers and what is built: `COMBOS.md`. Part 10: the coats on monsters and what sets them off, needs no castle. Part 11: the first four
-special rooms (Kitchen, Forge, Windmill, Water Spout), need both switches. Names the castle's side shares with them:
+Plan, names, numbers and what is built: `COMBOS.md`. Part 10: the coats on monsters and what sets them off, needs no castle. Parts 11 and 12: the eight
+special rooms (Kitchen, Forge, Windmill, Water Spout; Storm Spire, Observatory, Ice House, Tar Kettle), need both switches. Names the castle's side shares with them:
 - A part that is a special room has `Room` (text, `Util.RoomRules` Write / Read) and its model the attributes `Room`, `RoomSpots`, `RoomTop`,
   `Serves`. Its look is the rolled structure's own until the player picks another (Part G "LOOK").
 - Requests: Build and Move as ever, with `Uid` a rolled room from the bag; `Room` { Id, Uid } makes a plain part a special room; `Look`: Part G.
 - A special room is not `CastleTough.Replaced`: it stays in the bag until it is placed, and comes back to it.
+- On a room's model for clients: `Cook`, `Strike`, `Spit` (the server's time it happens), `Beat`, `Blow`, `Look` and `LookAt`; on a turret's `Rooms` and `Charged`.
+- A room's loose parts are a guest of the turret shows' budget (`TurretFx.Director` Guest): one in the middle of its action goes first.
 - What hangs on a room's walls keeps clear of doors, ladders, hatches and turrets (`RoomModels.Dress`), and moves when one opens there.
+- A thing of `RoomModels.Things` may have `Spin` (it always turns, radians a second) and `With` (it moves as that other thing does: the sails on the mill's back);
+  `CastleRoomsController` reads both. `ctx.Dye` = the colour of its cloth (`RoomModels.Dye(style, trim)`), from the banners the part wears.
+  In `RoomSpots` a mill's sails are 0, smaller ones over a doorway 0.25, a small mill on the corner of the roof 0.5 or -0.5.

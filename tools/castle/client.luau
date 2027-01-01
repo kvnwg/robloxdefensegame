@@ -13,6 +13,7 @@
 --   C.Walk = Vector3            what the keys that walk say (as the camera looks: 0, 0, -1 = on)     C.Body = where one stands     C.Moved = what the character was told last
 --   C.Touch(name, x, y) ...     see below                     C.Shot() -> what screen.js draws: { gui, boxes, frames, cam, ... }
 --   C.Rifts({ Vector3 })     the sides the monsters come from; the pins on them are the real SideMarkerController's
+--   C.Stub(name, table)      another controller, pretend
 --   C.Screen = CastleBuildController, C.Mirror, C.Ghost, C.S = fake_server, C.W = the pretend client, C.Me = the player on the server
 -- Pretend: rays against boxes, Highlights and adornments (kept, drawn by screen.js), TextService (a guess of Montserrat's widths).
 local roblox = require("@lune/roblox")
@@ -213,6 +214,7 @@ function C.Open(o)
 		m.Name, m.Parent = name, W.Controllers
 		raw[m].Stub = t
 	end
+	C.Stub = stub
 	stub("NotifyController", { Toast = function() end })
 	stub("InventoryController", { Toggle = function(kind) C.Panel = kind end })
 	stub("EnemyHitReactController", { Release = function() end })
@@ -489,7 +491,7 @@ function C.Shot()
 		if kind then
 			local spots = {}
 			for side, u in string.gmatch(m:GetAttribute("RoomSpots") or "", "(%d+):([%d%.%-]+)") do table.insert(spots, { Side = tonumber(side), U = tonumber(u) }) end
-			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
+			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Dye = W.Shared("Util", "RoomModels").Dye(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim")), Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
 		end
 		local see = m.PrimaryPart.LocalTransparencyModifier
 		for _, b in ipairs(see < 0.99 and list or {}) do

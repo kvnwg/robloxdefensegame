@@ -12,7 +12,7 @@ return {
 
 	-- Name, Role = what it does in a few words (cards), Unit = what the number on its card counts. Shape = the castle part it is (Data.CastleParts.Build). Theme = how it is furnished
 	-- (Data.CastleFurniture). Goes = the turrets it serves (Data.Combos Turrets Goes), Coat = it puts that coat on monsters instead.
-	-- Color = of the line of cubes to what it works with, Light = its glow. Built = it is in the game (the others only count for toughness).
+	-- Color = of the line of cubes to what it works with (Pool = on the ground where its coat goes, if that is another), Light = its glow. Built = it is in the game.
 	-- The strength of a room is in Data.Combos SetOff (Feed, Hot, Drift): it is paid from the combo purse of the turret.
 	Rooms = {
 		Kitchen = {
@@ -42,11 +42,31 @@ return {
 			High = 9,       -- studs above the ground the water still reaches
 			Seconds = 5,    -- so long they stay wet
 		},
-		StormSpire = { Name = "Storm Spire", Role = "Lightning for metal turrets", Shape = "TowerSquare", Theme = "Storm", Goes = "Metal", Color = rgb(120, 170, 255), Light = rgb(190, 220, 255) },
-		Observatory = { Name = "Observatory", Role = "Widens what comes from the sky", Shape = "TowerSquare", Theme = "Observatory", Goes = "Sky", Color = rgb(190, 140, 255), Light = rgb(225, 200, 255) },
-		IceHouse = { Name = "Ice House", Role = "Frosts monsters before it", Shape = "TowerRound", Theme = "Garden", Coat = "Frosted", Color = rgb(190, 240, 255), Light = rgb(225, 250, 255) },
-		TarKettle = { Name = "Tar Kettle", Role = "Tars monsters before it", Shape = "Gate", Theme = "Workshop", Coat = "Tarred", Color = rgb(120, 92, 74), Light = rgb(160, 128, 104) },
+		StormSpire = {
+			Name = "Storm Spire", Role = "Lightning for metal turrets", Unit = "TURRETS CHARGED", Shape = "TowerSquare", Theme = "Storm", Goes = "Metal", Built = true,
+			Color = rgb(255, 232, 70), Light = rgb(255, 246, 190), -- (its lightning is yellow; blue is the one on a wet monster)
+			Every = 7,      -- seconds between two bolts for the same turret (several: in turn, each as often)
+			Gather = 0.8,   -- seconds its cloud swells and grumbles before
+			Run = 0.35,     -- seconds the spark runs down the wire to the turret
+		},
+		Observatory = {
+			Name = "Observatory", Role = "Widens what comes from the sky", Unit = "TURRETS WIDENED", Shape = "TowerSquare", Theme = "Observatory", Goes = "Sky", Built = true,
+			Color = rgb(190, 140, 255), Light = rgb(225, 200, 255),
+		},
+		IceHouse = {
+			Name = "Ice House", Role = "Frosts monsters before it", Unit = "SIDES FROSTED", Shape = "TowerRound", Theme = "Cold", Coat = "Frosted", Built = true,
+			Color = rgb(190, 240, 255), Light = rgb(225, 250, 255),
+			Every = 7, Swell = 0.7, Fly = 0.6, Out = 16, Spread = 0, High = 9, Seconds = 6, -- (as the Water Spout's: its doors open, the cold rolls out)
+		},
+		TarKettle = {
+			Name = "Tar Kettle", Role = "Tars monsters before it", Unit = "SIDES TARRED", Shape = "Gate", Theme = "Guard", Coat = "Tarred", Built = true,
+			Color = rgb(255, 128, 36), Light = rgb(255, 170, 90), Pool = rgb(44, 34, 40), -- (its lines are the fire it waits for)
+			Every = 8, Swell = 0.8, Fly = 0.5, Out = 14, Spread = 1, High = 14, Seconds = 7, -- (the kettle rocks, and tips over)
+		},
 	},
+	-- With many of them in one castle they take turns, so that one sees one thing after the other: seconds from one to the next, and the
+	-- longest one waits for that (Kitchen, Storm Spire and the three that put a coat on)
+	Turns = { Gap = 0.4, Most = 1.6 },
 	Order = { "Kitchen", "Forge", "Windmill", "WaterSpout", "StormSpire", "Observatory", "IceHouse", "TarKettle" },
 
 	-- What each of the 55 is: { room, the one of Data.CastleParts Build.Styles its look is nearest to }. Each is a look of its own too
@@ -104,12 +124,14 @@ return {
 	-- How they are drawn (Controllers.CastleRoomsController). Studs from the camera
 	Draw = {
 		See = 260, Move = 150,   -- a room's loose things are there up to See, they move up to Move
-		Loose = { Desktop = 80, Phone = 40, Low = 14 }, -- cubes that fly about by themselves at once (smoke, water, crumbs)
+		Loose = { Desktop = 90, Phone = 44, Low = 14 }, -- cubes that fly about by themselves at once (smoke, water, crumbs)
+		Idle = 0.4,              -- what is only for looks gets this share of them: the rest is for what happens
 		-- a thing falls off when the room has less of its health left than this: what is on the roof first, what stands on the ground last;
 		-- and one that is hit itself when that hit took so much of the room's health (Near = studs from it)
 		Stands = { Top = 0.5, High = 0.35, Low = 0.18 }, Hit = 0.12, Near = 5,
 		Puff = 0.7,              -- seconds between two puffs of a chimney
 		Snack = 1.7,             -- how big a snack is in the air, x the one on the plate (one has to see it from the ground)
 		Turn = 24, Gale = 560,   -- degrees a second the sails turn: always, and when a gust comes
+		Wire = { Parts = 5, Sag = 0.09, Thick = 0.2 }, -- a spire's wire: pieces, how far it hangs through (x its length), studs thick
 	},
 }

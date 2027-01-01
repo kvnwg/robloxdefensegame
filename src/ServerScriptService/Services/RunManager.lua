@@ -877,20 +877,26 @@ local DEBUG = {
 			end
 		end
 	end,
-	-- the start dice on an older save (testing 2026-12-18's Iron start without a rejoin): your dice as a save from before
-	-- had them (Wooden owned and equipped; dice above the start die stay owned), then the step every load runs
-	-- (ProgressionService:EnsureStartDice; its Output line says what it gave). Only the player who asks, from the client
-	-- command bar: game.ReplicatedStorage.Remotes.DebugRequest:FireServer("OldSaveDice")
+	-- the dice of an older save (testing that the Wooden start of 2027-01-01 takes nothing from one, without a rejoin):
+	-- your dice as a save from the Iron start had them (Wooden, Stone and Iron owned, Iron equipped; better dice stay
+	-- owned), then the step every load runs (ProgressionService:EnsureStartDice), which must change nothing; the Output
+	-- says what you have after it. Only the player who asks, from the client command bar:
+	-- game.ReplicatedStorage.Remotes.DebugRequest:FireServer("OldSaveDice")
 	OldSaveDice = function(_, player)
 		local Dice = require(Data:WaitForChild("Dice"))
 		for _, p in ipairs(player and { player } or debugPlayers()) do
 			local d = DataService:GetData(p)
 			if d then
 				d.OwnedDice = type(d.OwnedDice) == "table" and d.OwnedDice or {}
-				for id in pairs(Dice.StartOwned()) do d.OwnedDice[id] = nil end
-				d.OwnedDice.Wooden = true
-				d.EquippedDie = "Wooden"
-				ProgressionService:EnsureStartDice(p)
+				for _, id in ipairs({ "Wooden", "Stone", "Iron" }) do d.OwnedDice[id] = true end
+				d.EquippedDie = "Iron"
+				local changed = ProgressionService:EnsureStartDice(p)
+				local have = {}
+				for _, die in ipairs(Dice.List) do
+					if d.OwnedDice[die.Id] then table.insert(have, die.Name) end
+				end
+				print(("[Debug] %s: old save's dice %s: %s owned, %s equipped"):format(p.Name,
+					changed and "CHANGED by the load" or "kept", table.concat(have, ", "), tostring(d.EquippedDie)))
 				ProgressionService:Send(p)
 			end
 		end
