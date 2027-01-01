@@ -14,6 +14,12 @@ local GOOD = 4 -- so many under it: the ring is gold
 
 local Way = { On = {} }
 
+-- the shower stands right in front of whom you tip it at: its pilot doesn't see it (everybody else does)
+local function shower(k, size: number)
+	local g = k.S.Groups.Shower
+	if g then g.Size = size end
+end
+
 function Way.Start(k)
 	k.My = { X = 0, Row = 0, Dry = 0, TippedAt = -9 }
 end
@@ -108,6 +114,7 @@ end
 ---------------------------------------------------------------- every frame
 function Way.Step(k, dt)
 	local P, CAM, my, s = k.P, k.P.Camera, k.My, k.S
+	shower(k, 0)
 	local w = riding(k)
 	local dives = s.Jump and s.Jump.High > 8 and s.Rider
 	my.Way = s.Wave and s.Wave.Way or my.Way
@@ -170,6 +177,7 @@ end
 
 function Way.Stop(k)
 	local s = k.S
+	shower(k, 1)
 	s.SlideTo = s.State.Slide or 0
 	s:Spot("Land")
 	s:Beam("Bank-1")

@@ -42,12 +42,13 @@ Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot Snow
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
 Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
-Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
+Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2 2.4 2.8 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
 Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
 Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`,
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
-Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
+Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
+Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
 
 ## What looked wrong, and what changed
 **Round 1**
@@ -430,17 +431,17 @@ sides always make seven, so whoever thinks of that knows where the six is when i
 - Open: a die against your own wall can't be pushed from the lane's side towards the wall.
 
 # The Mythics and Divines
-Being on one of these should feel like an event. Films as above.
+Being on one of these should feel like an event. Films as above. All measured on 2027-01-01 in the game as it is then (only the new turrets, their combos on).
 
 | | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
-| Wanted Poster | 1 | 1.48 / 1.48 / 1.48 | 1.76 / 1.94 / 2.01 | 2.22 / 2.26 / 2.24 |
-| Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.09 / 2.05 / 2.03 | 2.21 / 2.15 / 2.13 |
-| Giant Bathtub | 0.96 | 1.60 / 1.55 / 1.56 | 1.94 / 2.00 / 2.08 | 2.17 / 2.14 / 2.16 |
-| Shrink Lamp | 1.22 | 1.50 / 1.50 / 1.50 | 2.04 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
-| Ghost Train | 1 | 1.49 / 1.52 / 1.50 | 2.04 / 2.04 / 2.07 | 2.11 / 2.11 / 2.17 |
-| Grave Digger | 1.25 | 1.51 / 1.50 / 1.50 | 1.96 / 1.91 / 2.19 | 1.97 / 1.93 / 2.21 |
-| Castle Giant | 1.2 | 1.53 / 1.54 / 1.54 | 1.79 / 2.08 / 2.09 | 2.02 / 2.26 / 2.25 |
+| Wanted Poster | 1 | 1.48 / 1.47 / 1.47 | 1.68 / 2.01 / 2.02 | 2.20 / 2.26 / 2.23 |
+| Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.07 / 2.07 / 2.05 | 2.21 / 2.16 / 2.13 |
+| Giant Bathtub | 0.96 | 1.59 / 1.55 / 1.53 | 2.04 / 2.00 / 2.00 | 2.13 / 2.20 / 2.11 |
+| Shrink Lamp | 1.22 | 1.51 / 1.50 / 1.50 | 2.05 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
+| Ghost Train | 1 | 1.50 / 1.51 / 1.50 | 2.08 / 2.02 / 2.04 | 2.14 / 2.12 / 2.16 |
+| Grave Digger | 1.25 | 1.51 / 1.50 / 1.51 | 1.97 / 1.90 / 2.16 | 2.01 / 1.93 / 2.20 |
+| Castle Giant | 1.2 | 1.53 / 1.55 / 1.54 | 1.80 / 2.07 / 2.11 | 2.01 / 2.25 / 2.25 |
 | Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
 | Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
 
@@ -454,6 +455,8 @@ reaches for its gun). After 4 seconds it shoots the sheriff's hat off.
   for the pilot, and you can look down further.
 - **Round 3:** the sign over the one with the bounty (the wave's WANTED, ten times the Coins) looked like the thing to find. -> Half as big for the pilot, without
   its red ground. "TOO SLOW!" lay on his bald head: words come up right of him.
+- **Round 4** (after a look by somebody else): he still filled the left third from top to bottom and sat behind the menu tiles. -> The camera is higher and further
+  back: only his hat and his gun hand are left in the lower corner, the whole crowd is free. Where you look down steeply it goes up 6 studs more (`Camera.Rise`).
 - Open: in a dense crowd a big one can stand in front of the bandit. Its hat shows sooner or later, that is the game.
 
 ## Genie Lamp: rub it, then choose
@@ -473,6 +476,7 @@ their heads, up to four times a wave. Where the water stops the duck jumps by it
 - **Round 2:** the camera sat right behind the duck, its back hid the crowd. -> 18 studs behind it and 20 up; it follows softly, so a hop is a hop and not a jolt.
 - **Round 3:** in the bench a third of a wave's strength was lost when the last jump found nobody at the end of the lane. -> The duck looks round then and jumps
   back over the wave onto somebody. (Its bank is 14 seconds instead of 10, and its own wave reckons with the faster rate a pilot brings.)
+- **Round 4** (after a look by somebody else): before the wave the shower head stood right in front of the crowd. -> Its pilot doesn't see the shower, everybody else does.
 - Open: the ride turns the camera away from the turret and back every few seconds. Outside of Roblox it looks calm; only Studio shows whether it feels so.
 
 ## Shrink Lamp: a ring of light round them
