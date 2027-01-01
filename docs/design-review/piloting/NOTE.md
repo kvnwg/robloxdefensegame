@@ -672,6 +672,8 @@ swipe: it blows up its cheeks and blows them the way you swiped, back out into t
   puddles flash, rings run out, steam rises. Desktop: a little farther off again, or the jar was cut in half.
 - Films with good hands; the others' view with `CAM="52,30,-74" LOOK="-4,11,-32,56"`. (`weather-desktop.jpg`: six moments out of one longer film.)
 - A name trap more: `Camera.High` is how far up you may look (degrees), not a height.
+- The table is for Hail. Set to Wind, Snow or Thunder the jar does a little more by itself (1.04 to 1.09 of its DPS, Hail 0.96 to 0.99), and being on it does the same whichever it is, so
+  there it is 1.50x, 1.77 to 1.88x and 1.83 to 1.98x of that. It moves them less than the jar does by itself when set to Wind (6,500 to 9,300 studs; 13,300), and holds nobody (Snow: 1.5% of their time).
 
 ## Pop-Up Book: a word of dominoes
 The page's word stands on it in letters as tall as houses, in a winding row through the crowd: SHARK, SHIP, KNIGHT, VOLCANO, DINO, WOLF. You are the finger that reads, a
