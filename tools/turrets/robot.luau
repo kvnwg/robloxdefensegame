@@ -1148,7 +1148,188 @@ function Brains.HauntedOrgan(W, obj, how, rng)
 	end
 end
 
+-- turns time on, and back: the perfect hand when the round is full, or the first of those it hit are about to step off the dial; the average one whenever it
+-- thinks of it, and not always all the way
+function Brains.RewindClock(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local back, goal, stop, idle = false, 200, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local L, D, P = t.Desk, t.Dial, t.A.Pilot
+		if not L then return { X = -math.rad((t.N or 0) * t.A.Turn + 20), Y = 0 } end
+		local saved = L.A - L.Zero
+		if back then
+			if saved <= (perfect and 0.5 or stop) then
+				back = false
+				goal = perfect and 352 or 130 + 260 * rng:NextNumber()
+				idle = now + (perfect and 0 or 0.35 * rng:NextNumber())
+			end
+		elseif saved >= math.min(goal, 358) then
+			back = true
+		elseif perfect and D and saved > 190 then
+			local on, going = 0, 0
+			for _, m in ipairs(t:Seen()) do
+				if L.Struck[m] then
+					local d = W.V3(m.Position.X - D.At.X, 0, m.Position.Z - D.At.Z)
+					if d.Magnitude > t.A.Dial - 2 then going += 1 else on += 1 end
+				end
+			end
+			back = going > 1 and going > on * 0.3
+		elseif goal > 360 and saved > 355 and not perfect then
+			goal -= 1.5 -- (and there it goes on turning for a while)
+		end
+		if back and stop == 0 and not perfect then stop = 1 + 70 * rng:NextNumber() ^ 2 elseif not back then stop = 0 end
+		if now < idle then return { X = -math.rad(L.A), Y = 0 } end
+		return { X = -math.rad(L.A + (back and -1 or 1) * (perfect and P.Hand.Ahead - 5 or 24)), Y = 0 }
+	end
+end
+
 -- looks where they are thickest, hands over the eyes, and looks again as soon as somebody there turns round (or a little too early, or too late)
+-- hail over the thickest of them, lightning into the puddle, a swipe away from the castle, and again
+function Brains.WeatherJar(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local x, z, mode, at, look, tx, tz = nil, nil, "Pour", 0, 0, nil, nil
+	local ax, az, down = 0, 0, false
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local F, P, list = t.Sky, t.A.Pilot, t:Seen()
+		if not x then x, z = t.Front.X * 36, t.Front.Z * 36 end
+		if now >= look then
+			look = now + (perfect and 0.1 or 0.4)
+			local lead = {}
+			for _, m in ipairs(list) do table.insert(lead, { Position = m.Position }) end
+			local bx, bz = thick(lead, P.Wide)
+			if bx then
+				ax, az = perfect and 0 or 9 * (rng:NextNumber() - 0.5), perfect and 0 or 9 * (rng:NextNumber() - 0.5)
+				tx, tz = bx - t.Foot.X + ax, bz - t.Foot.Z + az
+			end
+		end
+		if tx and not F then x, z, down, mode = tx, tz, false, "Pour" end
+		if not tx or not F then return { X = x, Y = z, Down = false } end
+		local function go(gx, gz, step)
+			local dx, dz = gx - x, gz - z
+			local d = math.sqrt(dx * dx + dz * dz)
+			local k = math.min(step / math.max(d, 1e-3), 1)
+			x, z = x + dx * k, z + dz * k
+			return d <= step
+		end
+		if mode == "Pour" then
+			go(tx, tz, perfect and 2 or 1.2)
+			local near = (F.X - tx) ^ 2 + (F.Z - tz) ^ 2 < 36
+			if down then
+				local n = 0
+				for _, m in ipairs(list) do
+					for _, w in ipairs(F.Wet) do
+						if (m.Position.X - t.Foot.X - w.X) ^ 2 + (m.Position.Z - t.Foot.Z - w.Z) ^ 2 < (P.Puddle.R + 1) ^ 2 then n += 1 break end
+					end
+				end
+				local most = math.min(#list * P.Share, P.Most)
+				if F.Water <= 0.02 or perfect and now - at > 0.9 and n >= most * 0.95 or not perfect and now - at > 1 + rng:NextNumber() * 8 then down, mode, at = false, "Wait", now end
+			elseif near and #list > 0 and F.Water > 0.25 then
+				down, at = true, now
+			end
+		elseif mode == "Wait" then
+			if now - at > (perfect and 0.1 or 0.45) then mode, at, down = "Tap", now, true end
+		elseif mode == "Tap" then
+			if now - at > 0.09 then
+				down, at = false, now
+				mode = F.Water < P.Gust.Under and "Aim" or "Pour"
+			end
+		elseif mode == "Aim" then -- (to the castle's side of them)
+			local d = math.sqrt(tx * tx + tz * tz)
+			local k = math.max(d - 12, 6) / math.max(d, 1)
+			if go(tx * k, tz * k, perfect and 1.5 or 1) and now - at > (perfect and 0.12 or 0.6) then mode, at = "Swipe", now end
+		elseif mode == "Swipe" then
+			local d = math.sqrt(tx * tx + tz * tz)
+			go(tx * (d + 26) / d, tz * (d + 26) / d, 7)
+			if now - at > 0.24 then mode, at = "Pour", now end
+		end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- The word on the book: to the letter that brings down the most, round the others to its far side, and through it. When they lie: where most of them are.
+function Brains.PopUpBook(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local PilotMoves = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local x, z, plan, think, of = nil, nil, nil, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local F, L, list = t.Story, t.A.Pilot.Letters, t:Seen()
+		if not x then x, z = t.Front.X * 30, t.Front.Z * 30 end
+		local function go(gx, gz, step, round)
+			local dx, dz = gx - x, gz - z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d < 1e-3 then return true end
+			step = math.min(step, d)
+			dx, dz = dx / d, dz / d
+			if round then
+				for _, l in ipairs(F.List) do
+					local ox, oz = x - l.X, z - l.Z
+					local o = math.sqrt(ox * ox + oz * oz)
+					if not l.Down and o < L.Touch + 2.2 and ox * dx + oz * dz < 0 then -- (round it)
+						local s = -oz * dx + ox * dz < 0 and -1 or 1
+						dx, dz = -oz / o * s + ox / o * 0.25, ox / o * s + oz / o * 0.25
+						break
+					end
+				end
+			end
+			x, z = x + dx * step, z + dz * step
+			return d <= 1.2
+		end
+		if not F or not F.List or F.Left == 0 then
+			plan = nil
+			local lead = {}
+			for _, m in ipairs(list) do table.insert(lead, { Position = m.Position }) end
+			local bx, bz = thick(lead, 11)
+			if bx then go(bx - t.Foot.X, bz - t.Foot.Z, perfect and 2 or 1) end
+			if F and F.List ~= of then of, think = F.List, now + (perfect and 0.1 or 0.35) end
+			return { X = x + (F and 0 or math.sin(now * 9)), Y = z, Down = false }
+		end
+		if F.List ~= of then of, plan, think = F.List, nil, now + (perfect and 0.05 or 0.35) end
+		if plan and F.List[plan.I].Down then plan, think = nil, now + (perfect and 0 or 0.25) end
+		if not plan and now >= think then
+			local most, near
+			for i, a in ipairs(F.List) do
+				if not a.Down then
+					for j, b in ipairs(F.List) do
+						local dx, dz = b.X - a.X, b.Z - a.Z
+						local d = math.sqrt(dx * dx + dz * dz)
+						if j == i then dx, dz, d = a.X, a.Z, math.sqrt(a.X * a.X + a.Z * a.Z) end
+						if not b.Down and (j == i or d <= L.Tall) then
+							dx, dz = dx / d, dz / d
+							local n = #PilotMoves.Topple(F.List, i, dx, dz, L) + (perfect and 0 or rng:NextNumber() * 2)
+							local far = (a.X - x) ^ 2 + (a.Z - z) ^ 2
+							if not most or n > most or n == most and far < near then
+								most, near = n, far
+								plan = { I = i, DX = dx, DZ = dz }
+							end
+						end
+					end
+				end
+			end
+			if plan and not perfect then
+				local a = math.atan2(plan.DZ, plan.DX) + (rng:NextNumber() - 0.5) * 1.1
+				plan.DX, plan.DZ = math.cos(a), math.sin(a)
+			end
+		end
+		if plan then
+			local l = F.List[plan.I]
+			if not plan.At then
+				if go(l.X - plan.DX * (L.Touch + 2.4), l.Z - plan.DZ * (L.Touch + 2.4), perfect and 2.6 or 1.8, true) then plan.At = now end
+				plan.Since = plan.Since or now
+				if now - plan.Since > 1.2 then plan.At = now end
+			else
+				go(l.X + plan.DX * 3, l.Z + plan.DZ * 3, perfect and 2.6 or 2)
+			end
+		end
+		return { X = x, Y = z, Down = false }
+	end
+end
+
 function Brains.GardenGnomes(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, shut, from, plan = nil, nil, nil, nil, 0
