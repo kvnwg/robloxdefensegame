@@ -105,7 +105,7 @@ function HauntedOrgan.Step(t, now)
 		end
 	end
 	if #r.New > 0 and (now >= (r.Tell or 0) or s >= r.Far) then
-		r.Tell = now + 0.2
+		r.Tell = now + 0.25 -- (at its quickest the next tune plays already: together never more than a turret may send)
 		t:Show("Hit", r.New)
 		r.New = {}
 	end
