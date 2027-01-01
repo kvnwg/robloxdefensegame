@@ -1,7 +1,7 @@
 -- CastleStyle: the looks a castle part can wear. Four are everybody's (Data.CastleParts Build.Styles); every structure of
 -- Data.CastleRooms Items is one more, for whoever has ever rolled it (its id is the look's id). A look nobody has drawn yet
 -- (Data.CastleParts Styles doesn't have it) is shown as the one it is nearest to. Looks never change strength.
---   Drawn(style) -> the style to draw it in      Known(style) -> is there such a look?
+--   Drawn(style) -> the style to draw it in      Known(style) -> is there such a look?      Near(style) -> which of the four it is like
 --   Free(style) -> is it everybody's?             Owned(found) -> { style }, the free ones first, then by rarity
 --       (found = the player's Index: { [item id] = how many were rolled })
 --   May(found, style) -> may that player wear it?
@@ -16,6 +16,12 @@ function CastleStyle.Drawn(style: string?): string
 	if style and Data.Styles[style] then return style end
 	local near = style and Rooms.Items[style]
 	return near and near[2] or FREE[1]
+end
+
+-- the material that one is nearest to: one of the four
+function CastleStyle.Near(style: string?): string
+	local drawn = CastleStyle.Drawn(style)
+	return Data.Styles[drawn].Like or drawn
 end
 
 function CastleStyle.Free(style: any): boolean return table.find(FREE, style) ~= nil end

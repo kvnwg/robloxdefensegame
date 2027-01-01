@@ -73,7 +73,7 @@ local items = {}
 function CastleBody.Item(shape, style)
 	local S = Grid.Shape(shape)
 	if not S then return nil end
-	style = Style.Drawn(style)
+	style = Style.Near(style)
 	local id = shape .. "/" .. style
 	if not items[id] then
 		local look = B.Brackets[style] or B.Brackets[B.Styles[1]]

@@ -105,6 +105,12 @@ function CastleLookUI.Create(kit)
 		return box
 	end
 
+	-- a colour of stone as it is drawn in small squares: dark stone is made lighter, or it would not be seen on the dark card
+	local function seen(color, least)
+		local light = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+		return light < least and color:Lerp(WHITE, (least - light) / (1 - light)) or color
+	end
+
 	-- what lies on the strip now -> list of { Key, Mine, Draw(stage, px) -> what it drew, Tint, Off, Change }, is there a brush?, its colour
 	local function lists()
 		local now = Trim.Of(info.Style, info.Trim)
@@ -138,10 +144,10 @@ function CastleLookUI.Create(kit)
 			for _, top in ipairs(info.Tops) do
 				local roof = TRIMS.Tops[top].Kind == "Roof"
 				if roofed or not roof then
-					local color = roof and TRIMS.Dyes[now.Paint].Roof[1] or (S.Merlon or S.Wall)[1]
+					local color = roof and TRIMS.Dyes[now.Paint].Roof[1] or seen((S.Merlon or S.Wall)[1], LK.Light[1])
 					table.insert(out, { Key = "Top" .. top .. color:ToHex(), Mine = roof == pointed and (pointed and now.Roof or now.Teeth) == top, Change = { Top = top },
 						Off = info.Fight and roof ~= pointed, -- (the ways over it would change)
-						Draw = function(stage, px) return Glyphs.Draw(stage, "Top" .. top, px * 0.9, { Color = color, Colors = { o = S.Wall[1] } }) end })
+						Draw = function(stage, px) return Glyphs.Draw(stage, "Top" .. top, px * 0.9, { Color = color, Colors = { o = seen(S.Wall[1], LK.Light[2]) } }) end })
 				end
 			end
 		else

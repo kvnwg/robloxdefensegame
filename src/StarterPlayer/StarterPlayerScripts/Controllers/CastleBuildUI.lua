@@ -385,6 +385,7 @@ function CastleBuildUI.Create(on)
 		ui.Side(sideUp)
 		if sideUp == "Rolled" then ui.HoldItem(rolled.Held) elseif sideUp == "Saved" then ui.HoldSlot(saved.Held) else ui.Hold(held) end
 		looks.Layout(geo, k, touch, left + SP.S, W - right - SP.S)
+		size.Visible = not (looks.Info and narrow)
 		lineText = nil
 	end
 
@@ -728,6 +729,7 @@ function CastleBuildUI.Create(on)
 		if looks.Info == nil and info == nil then return end
 		looks.Info = info
 		looks.Show(info)
+		size.Visible = not (info and geo.Narrow) -- (a small phone: the number would stand on the cards)
 		row.Visible = act ~= nil and info == nil
 	end
 

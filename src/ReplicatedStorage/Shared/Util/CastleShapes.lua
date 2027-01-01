@@ -94,7 +94,7 @@ end
 
 ---------------------------------------------------------------- what it wears besides its walls
 local function ownTrim(styleName: string)
-	local own = Trims.Own[styleName]
+	local own = Trims.Own[Masonry.Near(styleName)]
 	return { Teeth = own.Teeth, Roof = own.Roof, Paint = own.Paint, Flag = own.Flag, Sign = own.Sign, Own = own }
 end
 -- the same look with some of its roles in other colours
@@ -237,6 +237,7 @@ local function holesName(list): string
 	return table.concat(names, "+")
 end
 local function ladders(add, styleName: string, ways, from: number)
+	styleName = Masonry.Near(styleName) -- (the same in every stonework that is like it: no new looks)
 	for _, h in ipairs(ways.Up or {}) do
 		local lean = h.Lean or 0
 		local free = lean == 0
@@ -246,6 +247,7 @@ local function ladders(add, styleName: string, ways, from: number)
 	end
 end
 local function decks(add, styleName: string, n: number, round: boolean, ways)
+	styleName = Masonry.Near(styleName)
 	local size = n .. (round and "R" or "")
 	local up, down = ways.Up or {}, ways.Down or {}
 	add(("Floor%s_%s%s"):format(size, styleName, #down > 0 and "_" .. holesName(down) or ""), function() return Masonry.Floor(styleName, n, n, down, round) end)
@@ -385,6 +387,7 @@ local function rim(add, styleName: string, shape: string, ways)
 end
 
 local function pointed(put, styleName: string, shape: string, ways)
+	styleName = Masonry.Near(styleName)
 	local trim = ways.Trim
 	local form = trim.Roof ~= "Cone" and trim.Roof or nil
 	local function add(...) return painted(put(...), trim) end
@@ -547,7 +550,7 @@ local function square(add, styleName, variant, ways, S)
 		local doors, beside = doorsOn(ways, s, n, n), besideOn(ways, s, n, n)
 		side(add, styleName, n, s, doors, beside, variant)
 		-- narrow banners beside its windows and doors: in stone, or when the player chose some
-		if trim.Sign and (trim.Full or styleName == "Stone") then
+		if trim.Sign and (trim.Full or Masonry.Near(styleName) == "Stone") then
 			for _, b in ipairs(baysOf(styleName, n, doors, beside, (s + variant) % Data.Variants)) do
 				local mid = b[3] + (b[2] - 1) // 2
 				if b[1] == "Plain" and b[2] >= 5 and (all or b[6] == "B") and roomFor(ways, s, mid - 3, mid + 3, n, n) then hang(add, trim, s, mid, n, n) end
@@ -649,7 +652,7 @@ function Shape.Gate(add, styleName, _, ways, S)
 	local up = ways.Up or {}
 	add(("GateTop_%s%s"):format(styleName, #up > 0 and "_" .. holesName(up) or ""), function() return Masonry.GateTop(styleName, up) end, 0, 0, 1)
 	for k = 1, Masonry.Grates do
-		add(("Grate%d_%s"):format(k, styleName), function() return Masonry.Grate(styleName, k) end, 0, S.Inside[1], 2).Lift = S.Ceiling - 3 * (k - 1)
+		add(("Grate%d_%s"):format(k, Masonry.Near(styleName)), function() return Masonry.Grate(Masonry.Near(styleName), k) end, 0, S.Inside[1], 2).Lift = S.Ceiling - 3 * (k - 1)
 	end
 	ladders(add, styleName, ways, 0)
 end
