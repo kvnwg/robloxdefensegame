@@ -1687,6 +1687,50 @@ function Brains.TheCursor(W, obj, how, rng)
 	end
 end
 
+-- pulls the star back until its way goes through as many as it can. Average: takes the best of a few it thought of, and lets go a little off it
+function Brains.PocketBlackHole(W, obj, how, rng)
+	local Orbit = W.req("ReplicatedStorage/Shared/Util/StarOrbit")
+	local perfect = how == "Perfect"
+	local x, z, down, goal, goAt, no = 0, 0, false, nil, 0, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local S, P, list = t.Sling, t.A.Pilot, t:Seen()
+		if #list == 0 and not (S and S.Down) then return nil end
+		if not S or now < S.Up then
+			down, goal = false, nil
+			return { X = math.sin(now * 3), Y = 0, Down = false }
+		end
+		if no ~= S then
+			no, goal, goAt = S, nil, now + (perfect and 0.1 or 0.25 + 0.3 * rng:NextNumber())
+		end
+		if now < goAt then return { X = 0, Y = 0, Down = false } end
+		if not goal then
+			local best
+			local a0 = math.atan2(S.From.Z - S.Hole.Z, S.From.X - S.Hole.X)
+			for _ = 1, perfect and 70 or 9 do
+				local a, far = a0 + (rng:NextNumber() - 0.5) * 3.6, P.Pull * (0.4 + 0.6 * rng:NextNumber())
+				local px, pz = math.cos(a) * far, math.sin(a) * far
+				local way, ends = Orbit.Way(S, px, pz, P)
+				local n = ends == "In" and #Orbit.Hits(list, way, P) or 0
+				if n > (best or -1) then best, goal = n, { X = px, Z = pz } end
+			end
+			local off = perfect and 0.2 or 2
+			goal.X += off * (rng:NextNumber() - 0.5)
+			goal.Z += off * (rng:NextNumber() - 0.5)
+			x, z, down = 0, 0, true
+			goal.At = now + (perfect and 0.25 or 0.5)
+		end
+		local dx, dz = goal.X - x, goal.Z - z
+		local far = math.sqrt(dx * dx + dz * dz)
+		local go = math.min((perfect and 60 or 30) * dt, far)
+		if far > 1e-3 then x, z = x + dx / far * go, z + dz / far * go end
+		if far < 0.3 and now > goal.At then down = false end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
 -- turns the sky until it looks like a bear, and presses. Average: lets go a few degrees off it
 function Brains.StarBear(W, obj, how, rng)
 	local Sky = W.req("ReplicatedStorage/Shared/Util/StarTurn")

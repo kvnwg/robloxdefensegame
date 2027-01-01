@@ -28,5 +28,40 @@ return {
 		Burp = 0.25,                    -- of its damage: the burp, on those that come out and those round it
 		Star = { 11, 13, 20 },          -- studs round the star that feel it
 		Fall = 0.7,                     -- seconds the star flies
+		-- piloted: a star lies in an elastic beside it. Pull back and let go: everything pulls it, so round the hole it goes, through the crowd, and in (Util.StarOrbit)
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "AIM", Button = "PULL BACK", Hold = true },
+			Crowd = 1.3,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Ghost = 0.75, Seat = { X = 4.4, Y = 0, Z = 1.6 }, Word = { X = 0.5, Y = 0.3 },
+			Free = 17,             -- studs the hole stays away from anything that is built
+			Rest = 26,             -- studs from the hole the star lies, beside it
+			Round = 72,            -- studs a second a star goes round it (as quick near it as far away)
+			Pull = 16, Least = 2.5, -- studs the elastic gives; less than that is no shot
+			Shot = { 25, 150 },    -- studs a second it leaves it with: hardly pulled, all the way
+			Moon = 40, MoonOut = { 27, 34 }, -- the moon pulls as well: how much (as Round), and how far from the hole it hangs
+			Drag = { 0.25, 0.22 }, -- it gets slower by so much a second, and more and more: about two rounds and it falls in
+			Mouth = 3.5, Off = 60, Most = 3.4, -- studs from the hole: it is eaten; it is gone for good; and seconds it flies at most
+			Wide = 3.5,            -- studs beside its way that feel it
+			Section = 6,           -- points of its way (Util.StarOrbit) that hit together: about 0.2 s
+			Fly = 0.6, Gulp = 0.5, -- of what it has: on its way; and of the rest: as it goes in (what is left is the burp)
+			Tries = 26, Good = 0.95, -- ways to pull the best one is looked for with; and so much of that is as good as it gets
+			Gold = 0.8, Row = 3,   -- so good is good: the third of those is too much for it. The Big Bang
+			Lead = 1.6,            -- seconds ahead it looks where the crowd will be
+			Move = 9,              -- studs the crowd must have gone before it hops after them
+			First = 0.6, Next = 0.35, -- seconds of its first hop, and of one from there to the next place
+			Hold = 7,              -- seconds the elastic holds; then it goes off by itself
+			Size = { 3.9, 4.6, 5.3 }, High = 6.6, -- studs of radius it has, by how many good ones it ate; and how high it hangs
+			Swallow = 20,          -- studs round it: those nearest are slurped up with the star (Files of them, as Grit allows)
+			Eat = 0.6, Quiet = 0.25, -- seconds it eats, and is quiet then, before it burps
+			Burst = 24,            -- studs round it that feel the gulp and the burp
+			Swell = 0.6, Bang = 36, -- seconds until the Big Bang, and how far that goes
+			Meteor = 0.8,          -- seconds until a star that flew off comes down on them after all
+			Keep = 7,              -- seconds of its DPS in one star at most
+			Score = 0.75,          -- how much a star counts
+			Tell = 0.12,           -- seconds between two messages how it is pulled, for everybody else
+			Glide = { 13, 17 },    -- studs the star goes for a radian of your hand: across, and towards you
+			-- (Back and Up = studs from the hole; Short = it looks so far this side of it; Turn = how quickly it comes along)
+			Camera = { Back = 43, Up = 43, Short = 0, Turn = 3.5, Low = -89, High = 89, Fov = 62, Small = { Up = 44 } },
+		},
 	},
 }
