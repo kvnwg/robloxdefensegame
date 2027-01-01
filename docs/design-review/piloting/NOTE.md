@@ -157,17 +157,17 @@ all three `MOBS=45 WAVES=20` and for the others `CAM="-62,26,18" LOOK="2,10,-24,
 
 | | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
-| Snowball Roller | 1.2 | 1.58 / 1.46 / 1.43 | 2.09 / 1.98 / 2.02 | 2.24 / 2.05 / 2.08 |
-| Giant Toaster | 1 | 1.51 / 1.54 / 1.51 | 1.85 / 1.87 / 1.86 | 2.20 / 2.20 / 2.21 |
+| Snowball Roller | 1.2 | 1.49 / 1.45 / 1.43 | 1.94 / 1.92 / 2.02 | 2.08 / 2.04 / 2.09 |
+| Giant Toaster | 1 | 1.52 / 1.53 / 1.55 | 1.85 / 1.85 / 1.80 | 2.16 / 2.19 / 2.19 |
 | Tube Man | 1.07 | 1.50 / 1.44 / 1.45 | 1.95 / 1.92 / 1.90 | 2.26 / 2.23 / 2.19 |
 | Rock Goat | 1.18 | 1.50 / 1.54 / 1.53 | 1.91 / 2.01 / 2.00 | 2.05 / 2.17 / 2.08 |
-| Spring Glove | 1.18 | 1.53 / 1.50 / 1.53 | 1.84 / 2.08 / 2.10 | 1.95 / 2.19 / 2.18 |
+| Spring Glove | 1.18 | 1.53 / 1.49 / 1.51 | 1.78 / 2.07 / 2.07 | 1.94 / 2.13 / 2.12 |
 | Giant Mousetrap | 1.02 | 1.48 / 1.43 / 1.42 | 2.04 / 2.06 / 2.03 | 2.17 / 2.08 / 2.08 |
-| Log Roller | 1.19 | 1.48 / 1.51 / 1.42 | 1.99 / 2.04 / 2.01 | 2.11 / 2.28 / 2.11 |
-| Popcorn Pot | 1.08 | 1.59 / 1.55 / 1.55 | 2.09 / 2.04 / 2.07 | 2.25 / 2.15 / 2.16 |
-| Banana Monkey | 0.97 | 1.51 / 1.54 / 1.55 | 2.07 / 2.03 / 2.12 | 2.20 / 2.22 / 2.18 |
-| Giant Yo-Yo | 1.13 | 1.44 / 1.51 / 1.44 | 2.04 / 2.10 / 2.06 | 2.12 / 2.18 / 2.15 |
-| Chicken Coop | 1.13 | 1.48 / 1.51 / 1.52 | 2.10 / 2.03 / 2.01 | 2.15 / 2.10 / 2.09 |
+| Log Roller | 1.19 | 1.47 / 1.47 / 1.51 | 1.81 / 2.03 / 2.12 | 1.98 / 2.28 / 2.36 |
+| Popcorn Pot | 1.08 | 1.53 / 1.56 / 1.59 | 2.00 / 2.13 / 2.12 | 2.13 / 2.20 / 2.21 |
+| Banana Monkey | 0.97 | 1.50 / 1.54 / 1.54 | 2.06 / 2.09 / 2.09 | 2.13 / 2.19 / 2.19 |
+| Giant Yo-Yo | 1.13 | 1.48 / 1.52 / 1.43 | 2.01 / 2.10 / 2.05 | 2.10 / 2.17 / 2.14 |
+| Chicken Coop | 1.13 | 1.49 / 1.51 / 1.51 | 2.11 / 2.05 / 2.01 | 2.16 / 2.13 / 2.08 |
 
 Up to about 0.1 of each is luck: the same turret measured twice can differ by that much.
 
@@ -189,14 +189,14 @@ hordes instead of two, see there):
 | The Fisherman | 1.03 | 1.52 / 1.61 / 1.54 | 1.99 / 2.06 / 2.02 | 2.00 / 2.12 / 2.09 |
 | Jack-in-the-Box | 0.95 | 1.60 / 1.48 / 1.48 | 2.02 / 1.88 / 1.88 | 2.28 / 2.12 / 2.09 |
 | Hornet Hive | 1 | 1.42 / 1.43 / 1.51 | 1.80 / 1.78 / 1.86 | 2.23 / 2.15 / 2.24 |
-| The Frog King | 1.2 | 1.54 / 1.53 / 1.55 | 1.89 / 1.91 / 1.96 | 2.24 / 2.18 / 2.21 |
+| The Frog King | 1.2 | 1.55 / 1.56 / 1.55 | 1.98 / 1.97 / 1.99 | 2.23 / 2.23 / 2.23 |
 | Monster Flinger | 1.16 | 1.54 / 1.52 / 1.53 | 1.92 / 1.97 / 1.89 | 2.20 / 2.16 / 2.21 |
 | Junk Cannon | 1.19 | 1.50 / 1.50 / 1.49 | 1.91 / 1.92 / 1.87 | 2.22 / 2.13 / 2.13 |
-| Hot Potato | 1.17 | 1.52 / 1.50 / 1.50 | 1.97 / 2.00 / 1.97 | 2.22 / 2.17 / 2.17 |
-| Disco Ball | 1.25 | 1.49 / 1.49 / 1.50 | 2.01 / 1.95 / 1.99 | 2.13 / 2.12 / 2.13 |
+| Hot Potato | 1.17 | 1.52 / 1.50 / 1.50 | 1.98 / 2.02 / 2.02 | 2.19 / 2.17 / 2.17 |
+| Disco Ball | 1.25 | 1.49 / 1.50 / 1.50 | 1.96 / 2.00 / 2.00 | 2.13 / 2.13 / 2.13 |
 | Garden Gnomes | 1.13 | 1.50 / 1.51 / 1.51 | 1.99 / 1.97 / 1.94 | 2.22 / 2.16 / 2.17 |
 | Paint Popper | 1.21 | 1.48 / 1.49 / 1.51 | 1.91 / 1.97 / 1.94 | 2.02 / 2.00 / 1.97 |
-| Human Cannonball | 1.21 | 1.50 / 1.51 / 1.51 | 1.93 / 1.95 / 1.87 | 2.20 / 2.15 / 2.15 |
+| Human Cannonball | 1.21 | 1.49 / 1.50 / 1.51 | 1.93 / 1.94 / 1.94 | 2.21 / 2.16 / 2.15 |
 
 **On a phone** nothing the pilot has to look at lies under a button: the menu tiles are top left, the round button bottom left, GET OFF bottom
 right, the gauge and the roll bar in the middle below. Every way was checked against them in its phone picture; where they need another
@@ -350,9 +350,9 @@ Films as above. The rules both sides share (the cat's run and pounce, the pats, 
 | Giant Cat | 1.15 | 1.50 / 1.48 / 1.49 | 1.87 / 1.94 / 1.92 | 2.15 / 2.10 / 2.16 |
 | Baby Volcano | 1.24 | 1.53 / 1.51 / 1.51 | 1.98 / 1.95 / 1.94 | 2.20 / 2.07 / 2.09 |
 | Hungry Chest | 1.25 | 1.52 / 1.47 / 1.49 | 2.06 / 1.96 / 1.97 | 2.18 / 2.13 / 2.14 |
-| Pinball Cannon | 1.18 | 1.57 / 1.51 / 1.46 | 1.86 / 2.07 / 2.04 | 2.04 / 2.22 / 2.20 |
+| Pinball Cannon | 1.18 | 1.45 / 1.53 / 1.49 | 1.78 / 2.15 / 1.92 | 1.98 / 2.33 / 2.15 |
 | Party Cake | 1.18 | 1.51 / 1.51 / 1.51 | 2.11 / 2.09 / 2.09 | 2.23 / 2.17 / 2.16 |
-| Dice Thrower | 1.15 | 1.47 / 1.47 / 1.49 | 1.88 / 1.93 / 1.92 | 2.21 / 2.16 / 2.14 |
+| Dice Thrower | 1.15 | 1.48 / 1.53 / 1.52 | 1.91 / 1.87 / 1.84 | 2.18 / 2.12 / 2.12 |
 
 (The Pinball Cannon: the mean of four runs. One ball that lands well or badly makes a run 0.1 better or worse, so a single run often has one value just
 outside the bench's limits.)
@@ -678,7 +678,7 @@ Films as above. Before they were built, each was compared with the ways that are
 | `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
 | Haunted Organ | 0.97 | 1.52 / 1.50 / 1.49 | 2.08 / 2.09 / 2.09 | 2.24 / 2.15 / 2.11 |
-| Tornado Jar | 1.2 | 1.51 / 1.51 / 1.50 | 1.99 / 2.03 / 1.99 | 2.03 / 2.08 / 2.16 |
+| Tornado Jar | 1.2 | 1.48 / 1.52 / 1.51 | 1.94 / 1.97 / 1.97 | 2.01 / 2.11 / 2.14 |
 | Dragon Egg, the egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
 | Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.50 | 1.99 / 1.93 / 1.94 | 2.13 / 2.03 / 2.06 |
 | Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
@@ -953,3 +953,73 @@ phone: Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party Cake, Dice T
 play with are in the picture in all of them.
 - The Copycat's own castle was hidden (its round 5 above). Of the Volcano, the Cake and the Dice the tower covers the foot or half of the turret, not what you aim with.
 - What the films can't show: they start with the player's own camera inside that tower, where Roblox would have pushed it out.
+
+# All 54 at a glance
+How much more damage each does with somebody on it than the same turret with nobody on it: same castle, same waves (`bench.luau <Id> -pAll`, wave 25, walls of 0 / 8 / 24 studs,
+two hordes each; six for the Hornet Hive, the Land Whale and the Star Bear). Nothing (idle) = somebody sits on it and does nothing. A robot has the average and the perfect hands.
+Wanted: 1.5, about 1.9 to 2.0, at most 2.25; the same turret measured twice can differ by 0.1. **Bold** = outside of what the bench lets pass (1.40 to 1.60, 1.72 to 2.12,
+1.95 to 2.36). Crowd = `Act.Pilot.Crowd`. The rows were measured when each was built; the fifteen whose act had changed since then were measured again on 2027-01-01.
+All of it is made up outside of Roblox: in Studio the first question is how a real hand compares to the robot's.
+
+| | Turret | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|---|
+| Common | Wobbly Tube Man | 1.07 | 1.50 / 1.44 / 1.45 | 1.95 / 1.92 / 1.90 | 2.26 / 2.23 / 2.19 |
+|  | Rock Goat | 1.18 | 1.50 / 1.54 / 1.53 | 1.91 / 2.01 / 2.00 | 2.05 / 2.17 / 2.08 |
+|  | Spring Glove | 1.18 | 1.53 / 1.49 / 1.51 | 1.78 / 2.07 / 2.07 | **1.94** / 2.13 / 2.12 |
+|  | Giant Toaster | 1 | 1.52 / 1.53 / 1.55 | 1.85 / 1.85 / 1.80 | 2.16 / 2.19 / 2.19 |
+|  | Giant Mousetrap | 1.02 | 1.48 / 1.43 / 1.42 | 2.04 / 2.06 / 2.03 | 2.17 / 2.08 / 2.08 |
+| Uncommon | Log Roller | 1.19 | 1.47 / 1.47 / 1.51 | 1.81 / 2.03 / 2.12 | 1.98 / 2.28 / 2.36 |
+|  | Popcorn Pot | 1.08 | 1.53 / 1.56 / 1.59 | 2.00 / **2.13** / 2.12 | 2.13 / 2.20 / 2.21 |
+|  | Banana Monkey | 0.97 | 1.50 / 1.54 / 1.54 | 2.06 / 2.09 / 2.09 | 2.13 / 2.19 / 2.19 |
+|  | Giant Yo-Yo | 1.13 | 1.48 / 1.52 / 1.43 | 2.01 / 2.10 / 2.05 | 2.10 / 2.17 / 2.14 |
+|  | Chicken Coop | 1.13 | 1.49 / 1.51 / 1.51 | 2.11 / 2.05 / 2.01 | 2.16 / 2.13 / 2.08 |
+| Rare | Snowball Roller | 1.2 | 1.49 / 1.45 / 1.43 | 1.94 / 1.92 / 2.02 | 2.08 / 2.04 / 2.09 |
+|  | The Fisherman | 1.03 | 1.52 / **1.61** / 1.54 | 1.99 / 2.06 / 2.02 | 2.00 / 2.12 / 2.09 |
+|  | Jack-in-the-Box | 0.95 | 1.60 / 1.48 / 1.48 | 2.02 / 1.88 / 1.88 | 2.28 / 2.12 / 2.09 |
+|  | Paint Popper | 1.21 | 1.48 / 1.49 / 1.51 | 1.91 / 1.97 / 1.94 | 2.02 / 2.00 / 1.97 |
+|  | Hornet Hive | 1 | 1.42 / 1.43 / 1.51 | 1.80 / 1.78 / 1.86 | 2.23 / 2.15 / 2.24 |
+| Epic | Junk Cannon | 1.19 | 1.50 / 1.50 / 1.49 | 1.91 / 1.92 / 1.87 | 2.22 / 2.13 / 2.13 |
+|  | Garden Gnomes | 1.13 | 1.50 / 1.51 / 1.51 | 1.99 / 1.97 / 1.94 | 2.22 / 2.16 / 2.17 |
+|  | Hot Potato | 1.17 | 1.52 / 1.50 / 1.50 | 1.98 / 2.02 / 2.02 | 2.19 / 2.17 / 2.17 |
+|  | The Frog King | 1.2 | 1.55 / 1.56 / 1.55 | 1.98 / 1.97 / 1.99 | 2.23 / 2.23 / 2.23 |
+|  | The Monster Flinger | 1.16 | 1.54 / 1.52 / 1.53 | 1.92 / 1.97 / 1.89 | 2.20 / 2.16 / 2.21 |
+|  | Human Cannonball | 1.21 | 1.49 / 1.50 / 1.51 | 1.93 / 1.94 / 1.94 | 2.21 / 2.16 / 2.15 |
+| Legendary | Disco Ball | 1.25 | 1.49 / 1.50 / 1.50 | 1.96 / 2.00 / 2.00 | 2.13 / 2.13 / 2.13 |
+|  | Giant Cat | 1.15 | 1.50 / 1.48 / 1.49 | 1.87 / 1.94 / 1.92 | 2.15 / 2.10 / 2.16 |
+|  | Baby Volcano | 1.24 | 1.53 / 1.51 / 1.51 | 1.98 / 1.95 / 1.94 | 2.20 / 2.07 / 2.09 |
+|  | Hungry Chest | 1.25 | 1.52 / 1.47 / 1.49 | 2.06 / 1.96 / 1.97 | 2.18 / 2.13 / 2.14 |
+|  | Pinball Cannon | 1.18 | 1.45 / 1.53 / 1.49 | 1.78 / **2.15** / 1.92 | 1.98 / 2.33 / 2.15 |
+|  | Party Cake | 1.18 | 1.51 / 1.51 / 1.51 | 2.11 / 2.09 / 2.09 | 2.23 / 2.17 / 2.16 |
+| Mythic | Dice Thrower | 1.15 | 1.48 / 1.53 / 1.52 | 1.91 / 1.87 / 1.84 | 2.18 / 2.12 / 2.12 |
+|  | Wanted Poster | 1 | 1.48 / 1.47 / 1.47 | **1.68** / 2.01 / 2.02 | 2.20 / 2.26 / 2.23 |
+|  | Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.07 / 2.07 / 2.05 | 2.21 / 2.16 / 2.13 |
+|  | Giant Bathtub | 0.96 | 1.59 / 1.55 / 1.53 | 2.04 / 2.00 / 2.00 | 2.13 / 2.20 / 2.11 |
+|  | Shrink Lamp | 1.22 | 1.51 / 1.50 / 1.50 | 2.05 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
+|  | Grave Digger | 1.25 | 1.51 / 1.50 / 1.51 | 1.97 / 1.90 / **2.16** | 2.01 / **1.93** / 2.20 |
+| Divine | Castle Giant | 1.2 | 1.53 / 1.55 / 1.54 | 1.80 / 2.07 / 2.11 | 2.01 / 2.25 / 2.25 |
+|  | Ghost Train | 1 | 1.50 / 1.51 / 1.50 | 2.08 / 2.02 / 2.04 | 2.14 / 2.12 / 2.16 |
+|  | Snow Globe | 1.05 | 1.54 / 1.57 / 1.58 | 2.05 / 2.02 / 2.06 | 2.18 / 2.18 / 2.19 |
+|  | Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
+|  | Haunted Organ | 0.97 | 1.52 / 1.50 / 1.49 | 2.08 / 2.09 / 2.09 | 2.24 / 2.15 / 2.11 |
+|  | Tornado Jar | 1.2 | 1.48 / 1.52 / 1.51 | 1.94 / 1.97 / 1.97 | 2.01 / 2.11 / 2.14 |
+| Celestial | Dragon Egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
+|  | Chess Master | 1.05 | 1.52 / 1.57 / 1.51 | 1.92 / 2.08 / 2.05 | 2.11 / 2.19 / 2.16 |
+|  | Rewind Clock | 1.2 | 1.49 / 1.47 / 1.48 | 1.77 / 1.81 / 1.85 | 2.11 / 2.03 / 2.04 |
+|  | Weather Jar | 1.02 | 1.55 / 1.54 / 1.58 | 1.95 / 1.97 / 1.97 | 2.01 / 2.07 / 2.09 |
+|  | Pop-Up Book | 1.25 | 1.54 / 1.49 / 1.50 | 1.89 / 2.00 / 1.99 | 2.08 / 2.07 / 2.09 |
+| Cosmic | Moon Winch | 0.97 | 1.55 / 1.50 / 1.51 | **2.14** / 2.05 / 2.05 | 2.27 / 2.13 / 2.13 |
+|  | Land Whale | 0.9 | 1.51 / 1.57 / 1.53 | 1.89 / 1.94 / 1.90 | 2.12 / 2.10 / 2.14 |
+|  | Copycat | 1.2 | 1.50 / 1.50 / 1.50 | 2.06 / 2.02 / 1.99 | 2.16 / 2.11 / 2.11 |
+|  | Flying Saucer | 1.2 | 1.47 / 1.51 / 1.53 | 1.77 / 1.92 / 1.94 | 2.12 / 2.10 / 2.20 |
+|  | Star Bear | 1 | **1.27** / 1.52 / 1.52 | 1.99 / 1.83 / 1.83 | 2.29 / 2.04 / 2.03 |
+| Infinite | The Cursor | 1.13 | 1.52 / 1.55 / 1.53 | 2.10 / 1.92 / 1.89 | 2.19 / 2.01 / 2.02 |
+|  | Pocket Black Hole | 1.25 | 1.50 / 1.52 / 1.52 | 1.78 / 1.91 / 1.93 | 2.04 / 2.11 / 2.07 |
+|  | Playtime | 1.07 | 1.54 / 1.51 / 1.50 | 2.10 / 1.90 / 1.92 | 2.26 / 2.01 / 2.00 |
+|  | Instant Replay | 1.23 | 1.50 / 1.52 / 1.53 | 1.75 / **2.13** / 2.10 | **1.81** / 2.17 / 2.11 |
+|  | Boss on a Leash | 1.03 | **1.61** / 1.51 / 1.53 | **2.19** / 1.95 / 1.94 | 2.28 / 2.00 / 1.98 |
+
+- Over all 54: idle 1.51x, average hands 1.97x, perfect hands 2.13x.
+- Ten of the thirteen bold ones are within 0.05 of the limit. The other three have no wall under them: the Star Bear idle (1.27, why is said above), the Instant Replay with perfect hands (1.81) and the
+  Boss on a Leash with average hands (2.19).
+- **Still holding too much:** the Banana Monkey. By itself its bananas hold a horde for 0.4% of its time, average hands 5.5%, perfect ones 8.8% (the bench lets 1.4% pass). All of it is paid from Grit.
+  Found in this last round, not changed. The Disco Ball with perfect hands is just over (6.1% against 4.6% by itself, 6.0% allowed).
