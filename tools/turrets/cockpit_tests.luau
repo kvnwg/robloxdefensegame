@@ -408,7 +408,7 @@ if table.find(WAYS, "Copycat") then
 			run(1)
 			local P = Cockpit.On(W, R, "Average", { Touch = true, Seed = SEED })
 			local as, best = nil, 0
-			run(item.Id == "HungryChest" and 18 or 10, function()
+			run(({ HungryChest = 18, TornadoJar = 15 })[item.Id] or 10, function() -- (these two take longer until the first go is paid)
 				P.Step(DT)
 				if P.K.Item.Id == item.Id then as = as or W.Now best = math.max(best, P.K.Skill) end
 			end)
