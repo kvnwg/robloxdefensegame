@@ -265,6 +265,8 @@ end
 
 ---------------------------------------------------------------- the game's scripts
 local ws, RS, remotes = new("Workspace"), new("ReplicatedStorage"), new("Folder")
+W.RunState = new("Folder") -- (its attributes, as the server sets them: IsNight)
+W.RunState.Name, W.RunState.Parent = "RunState", RS
 ws.Name, remotes.Name, remotes.Parent = "Workspace", "Remotes", RS
 W.Workspace, W.RS = ws, RS
 for _, name in ipairs({ "Placed", "Enemies", "Map" }) do

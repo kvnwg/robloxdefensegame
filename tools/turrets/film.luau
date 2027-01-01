@@ -273,6 +273,7 @@ if process.env.HERO then S.hero = fields(process.env.HERO) end
 local look = process.env.LOOK and process.env.LOOK:split(",")
 -- NIGHT=1: by night (RunState IsNight, and a dark sky in the picture)
 S.night = process.env.NIGHT ~= nil or nil
+if S.night then W.RunState:SetAttribute("IsNight", true) end
 if look then S.at, S.fov = { tonumber(look[1]), tonumber(look[2]), tonumber(look[3]) }, tonumber(look[4]) or S.fov end
 -- CAM="x,y,z": the camera stands there (CAM="9,19,24" = what the player on the wall sees)
 local stands = process.env.CAM and process.env.CAM:split(",")

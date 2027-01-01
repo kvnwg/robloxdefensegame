@@ -31,5 +31,31 @@ return {
 		SplashPart = 0.22, SplashRadius = 27, -- this much of it for the wave that runs out round it
 		Soaks = 3,             -- seconds they stay wet
 		Stay = 3,              -- seconds without anybody until it goes home
+		-- Piloted (Services.Acts.LandWhale Pilot): you swim under the lane and see them from below, their feet on the water. Line them up and tap: it leaps
+		-- out of the ground. Its shadow glides over them; tap again and it drops flat on whoever is in it. Forget to, and it falls at the end of its jump;
+		-- stay under too long, and it has to come up for air.
+		Pilot = {
+			Pointer = "Yaw", Keys = { Move = "SWIM", Button = "LEAP" }, Crowd = 0.92,
+			Seat = { X = 0.6, Y = 0, Z = 3.1 }, Word = { X = 0.5, Y = 0.3 },
+			Speed = 33, Turn = 2.9,        -- studs and radians a second under the lane
+			Whip = 2.6, WhipFor = 0.8,     -- so many times faster still it turns when it has just gone under, for so many seconds (less and less)
+			Rim = 13,                      -- studs from the end of its range where it turns along it
+			Breath = 5.5,                  -- seconds it stays under at most
+			Ready = 0.45, Early = 0.4,     -- seconds under until it can leap again; a tap so much too early still counts
+			Under = 0.32, Run = 6,         -- seconds and studs from the tap to the hole it comes out of
+			First = 3, Fly = 31,           -- its shadow comes out so many studs past the hole, and glides on so fast
+			Peak = 27, Air = 1.75,         -- studs up; seconds until it lies there, if you don't tap
+			Soonest = 0.3, Drop = 0.27,    -- seconds in the air before it can drop, and that takes
+			Lie = 0.55, Past = 14,         -- seconds it lies there until it is under again, so many studs on
+			Bump = 0.4, BumpShare = 0.22,  -- its back runs into those over it so often; this much of its DPS
+			Full = 30, Good = 0.8,         -- falling on this much of the most it could have fallen on (Full monsters at most) is as good as it gets
+			Most = 7,                      -- seconds of its DPS it puts into one jump at most
+			-- who stands where it comes out ends in its mouth and leaves it again through the hole in its back (paid from their Grit; never towards the castle)
+			Gulp = { Radius = 7, Most = 5, Size = 3.2, Seconds = 1.25, Far = 34, Arc = 24 },
+			-- under the lane it is so many studs down, and the camera right behind it, looking up so many degrees: the whale below, their feet above it.
+			-- in the air the camera looks from the side, down on its shadow
+			Deep = 33,
+			Camera = { Back = 55, Down = 5, Tip = 14, Fov = 66, Behind = 27, Above = 35, Side = 31, Small = { Back = 50, Behind = 24, Above = 32, Side = 28 } },
+		},
 	},
 }

@@ -1192,6 +1192,97 @@ function Brains.ChickenCoop(W, obj, how, rng)
 	end
 end
 
+-- Land Whale: swims so that the crowd lies along the way it would fall, leaps, and drops when its shadow has the most of them (the average one: swims
+-- at the thickest spot, leaps when that is about far enough ahead, and drops about over it)
+function Brains.LandWhale(W, obj, how, rng)
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
+	local Dive = W.req("ReplicatedStorage/Shared/Util/WhaleDive")
+	local Act = W.req("ServerScriptService/Services/Acts/LandWhale")
+	local perfect = how == "Perfect"
+	local yaw, look, downTill, waits, L0, dropAt = nil, 0, 0, nil, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, A, D, list = t.A.Pilot, t.A, t.Dive, t:Seen()
+		local long, wide = A.Long / 2, A.Wide / 2
+		if #list == 0 and not D then return nil end
+		if not yaw then yaw = M.Yaw(t.Front) end
+		if not D or not D.On then return { X = yaw + 0.03 * math.sin(now * 9), Y = 0, Down = false } end
+		-- how many it would get, out of a hole at x, z that way round, and after how many seconds in the air (the castle pushes it aside;
+		-- `since`: seconds until it is out)
+		local function worth(x, z, a, since, lands)
+			local d = M.Dir(a)
+			lands = lands or Act.Pilot.Lands(t, x, z, a)
+			local best, at = 0, P.Air - P.Drop
+			for u = math.max(P.Soonest, -since), P.Air - P.Drop, 0.12 do
+				local mid = Dive.At(P, lands, u)
+				local n = Dive.On(list, mid.X, mid.Z, d.X, d.Z, long, wide)
+				if n > best then best, at = n, u end
+			end
+			return best, at
+		end
+		local L = D.L
+		if L then
+			waits = nil
+			if L.Fall then -- (already looks back to where they are)
+				local x, z = thick(list, 14)
+				if x then yaw = M.Yaw(W.V3(x - L.Mid.X, 0, z - L.Mid.Z)) end
+				return { X = yaw, Y = 0, Down = false }
+			end
+			local u = now - L.T0
+			if L ~= L0 then L0, dropAt = L, nil end
+			if u > 0.1 and (perfect or not dropAt) then
+				if perfect then
+					_, dropAt = worth(0, 0, L.Yaw, -u, L.Lands)
+				else
+					_, dropAt = worth(0, 0, L.Yaw, -u, L.Lands)
+					dropAt += 0.4 * (rng:NextNumber() - 0.5)
+				end
+			end
+			if dropAt and u >= math.max(dropAt, P.Soonest) - (perfect and 0.03 or 0) then downTill = now + 0.09 end
+			return { X = yaw, Y = 0, Down = now < downTill, Since = u }
+		end
+		if #list == 0 then return { X = yaw + 0.03 * math.sin(now * 9), Y = 0, Down = false } end
+		local under = now - D.Since
+		if now >= look then
+			look = now + (perfect and 0.15 or 0.3)
+			if perfect then
+				local best, bestS = D.Yaw, -1
+				for i = 0, 14 do
+					local a = D.Yaw + (i + 1) // 2 * (i % 2 == 0 and 0.2 or -0.2)
+					local e = M.Dir(a)
+					local s = worth(D.X + e.X * P.Run, D.Z + e.Z * P.Run, a, P.Under) * (1 - 0.015 * i)
+					if s > bestS then best, bestS = a, s end
+				end
+				local most = P.Good * math.max(math.min(Dive.Best(list, long, wide), P.Full), 1)
+				if bestS < 0.75 * most then -- (not from here: on, until there is room to turn, and back to where they are)
+					local x, z = thick(list, 14)
+					local want = M.Yaw(W.V3(x - D.X, 0, z - D.Z))
+					local far, off = math.sqrt((x - D.X) ^ 2 + (z - D.Z) ^ 2), math.abs(M.Wrap(want - D.Yaw))
+					best = (far < 14 or far < 40 and off > 1.2 and under > 0.7) and D.Yaw or want
+				end
+				yaw = best
+				local d = M.Dir(D.Yaw)
+				local n = worth(D.X + d.X * P.Run, D.Z + d.Z * P.Run, D.Yaw, P.Under)
+				if under >= P.Ready and n >= most * (under < 2.2 and 1 or under < 3.5 and 0.85 or 0.5) then
+					yaw, downTill = D.Yaw, now + 0.09
+				end
+			else
+				local x, z = thick(list, 11)
+				local want = M.Yaw(W.V3(x - D.X, 0, z - D.Z))
+				local far = math.sqrt((x - D.X) ^ 2 + (z - D.Z) ^ 2)
+				local off = math.abs(M.Wrap(want - D.Yaw))
+				yaw = (far < 14 or far < 36 and off > 1.2 and under > 0.8) and D.Yaw or want + 0.3 * (rng:NextNumber() - 0.5)
+				if under > 0.5 and far > 14 and far < 58 and off < 0.35 then
+					waits = waits or now + 0.1 + 0.25 * rng:NextNumber()
+				end
+			end
+		end
+		if waits and now >= waits then waits, downTill = nil, now + 0.09 end
+		return { X = M.Wrap(yaw + 0.02 * math.sin(now * 5)), Y = 0, Down = now < downTill }
+	end
+end
+
 function Robot.Brain(W, obj, how, seed)
 	if how == "Idle" then return function() return nil end end
 	return assert(Brains[obj.Item.Id], "no robot can pilot " .. obj.Item.Id)(W, obj, how, dice(seed or 1))

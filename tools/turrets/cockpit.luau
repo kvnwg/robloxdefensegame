@@ -165,7 +165,7 @@ function Cockpit.Man(W)
 		i.Name, i.Parent = name, parent
 		return i
 	end
-	G.RunState = add("Folder", "RunState", I.RS)
+	G.RunState = W.RunState
 	G.RunState:SetAttribute("State", "Wave")
 	for _, name in ipairs({ "ManRequest", "ManAim", "ManShot", "ManRide", "RunRequest" }) do add("RemoteEvent", name, I.Remotes) end
 	I.DEFAULT.Attachment.WorldPosition = Vector3.zero -- (the prompts of turrets you don't stand at)

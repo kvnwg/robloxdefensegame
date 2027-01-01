@@ -90,6 +90,12 @@ local LOOK = {
 	LogRoller = function(k) return k.S:Point(nil, -4.7, 4, 0) end,
 	GiantYoYo = function(k) return k.Yo and Vector3.new(k.Yo.X, k.Yo.Y + 2, k.Yo.Z) end,
 	ChickenCoop = function(k) return k.Line and k.Line.Eggs[math.ceil(#k.Line.Eggs / 2)] end,
+	LandWhale = function(k) -- (the lane it would jump along, or its shadow)
+		local my, L = k.My, k.S.Whale and k.S.Whale.Leap
+		if L then return L.Shade and not L.Fall and k.Now > L.T0 + 0.35 and L.Shade end
+		if not my.On or k.Now < my.Since + 0.8 then return nil end
+		return Vector3.new(my.X - 24 * math.sin(my.Yaw), k.Foot.Y, my.Z - 24 * math.cos(my.Yaw))
+	end,
 	DiceThrower = function(k) return k.Lies and k.Lies.At end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
@@ -260,7 +266,8 @@ for _, id in ipairs(WAYS) do
 		ok(worst < 4, "%s: the ball is where the server has it (%.1f studs)", how, worst)
 		ok(not touch or frames > 300, "%d frames of it on a phone", frames)
 		for what, n in pairs(hidden) do ok(n / frames < 0.05, "on a phone: %s %.0f%% of the time", what, 100 * n / frames) end
-		ok(buried == 0, "%s: the camera stays above ground", how)
+		-- (Pilot.Deep: it is played under the ground, so many studs down; its set is drawn there)
+		ok(buried == 0 or P.K.P.Deep ~= nil, "%s: the camera stays above ground", how)
 		if how == "Idle" then ok(most <= 1.5 + 1e-6 and #P.Words == words, "hands in the lap: 1.5x and no word") else ok(#P.Words > words, "%s: it says how it went", how) end
 		P.Off()
 		run(1)
