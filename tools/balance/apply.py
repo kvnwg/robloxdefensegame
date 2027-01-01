@@ -3,7 +3,7 @@
   * Data/Worlds.lua       each world's Waves.HealthMult, HealthGrowthPerWave, BossHealthMult, FinalBossMult, the
                           late growth (LateGrowthFrom, LateGrowthPerWave) where the tuner fits one, and the CoopPreset Luck
   * Data/UpgradeTree.lua  the Roll Speed hex prices
-  * Data/GameConfig.lua   Combat.StructureDamageMult
+  * Data/GameConfig.lua   Combat.StructureDamageMult, with a castle (Castle.On) Castle.Tough.Base and Start
 
     python3 tools/balance/apply.py     # reads out/tuned.json and out/report_extra.json (run tune.py, report.py first)
 """
@@ -137,6 +137,13 @@ def structure_mult(s, x):
                        "strength x this (WaveMath.StructureDamage; balance model)")
 
 
+def castle_tough(s, extra):
+    """Castle.Tough.Base and Start (what a wall takes before anything is rolled)."""
+    out, n = re.subn(r"(Tough = \{ Start = )[\d.]+(, Base = )[\d.]+", lambda m: f"{m[1]}{extra['CastleToughStart']:g}{m[2]}{extra['CastleToughBase']:g}", s)
+    assert n == 1, "Castle.Tough not found"
+    return out
+
+
 def final_boss_mult(s, x, hits):
     return combat_line(s, "FinalBossDamageTakenMult", x, "the last boss (wave WavesToClear) deals this fraction of its "
                        f"Damage to players instead: {hits} hits kill you with no Health upgrades, in every world "
@@ -158,6 +165,8 @@ def main():
     if extra.get("StructureDamageMult") and edit(os.path.join(DATA, "GameConfig.lua"),
                                                  lambda s: structure_mult(s, extra["StructureDamageMult"])):
         changed.append("GameConfig")
+    if extra.get("CastleToughBase") and edit(os.path.join(DATA, "GameConfig.lua"), lambda s: castle_tough(s, extra)):
+        changed.append("GameConfig (castle)")
     if extra.get("FinalBossDamageTakenMult") and edit(os.path.join(DATA, "GameConfig.lua"),
                                                       lambda s: final_boss_mult(s, extra["FinalBossDamageTakenMult"],
                                                                                 extra.get("FinalBossHits", 2))):

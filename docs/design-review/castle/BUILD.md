@@ -263,12 +263,15 @@ the others stay where they landed. A wall is solid again once nobody stands in i
 **7. Castle size and toughness** (numbers `Castle.Size`, `Castle.Tough`). 12 parts, one more every 2 waves cleared, at most 60 (wave
 96). Every part costs 1 (`Cost`), a broken one keeps its place. In co-op each player has an even share and changes only their own
 parts (anybody those of someone who left). Every wall has the same health, `Tough`; a part has `Health` times that (a
-gate 1.5, rooms, towers and walls 1, a square tower 0.9 because it is smaller, a bridge 0.6, stairs 0.5). `Tough` = 100 x N^0.45 x mutation x trait of the best structure rolled in this run ("1 in
-N"), 150 before the first; a better one counts from the next break on. That is about what one wall or room of the same odds has
-today. RunState shows `CastleSize`, `CastleUsed`, `CastleTough`.
-- **For the balance step** (`tools/balance`): the model counts structures by their slots (`sim.wave_slots`) and health; with the
-  switch on it has to count a castle instead: parts a side (size / open sides), health = Tough x share, whole at the start of every
-  wave. The numbers above are first guesses and deliberately low.
+gate 1.5, rooms, towers and walls 1, a square tower 0.9 because it is smaller, a bridge 0.6, stairs 0.5). `Tough` = Base x N^0.45 x mutation x trait of the best structure rolled in this run ("1 in
+N"), x 5 (`Rare`) when it is Legendary or rarer, `Start` before the first; a better one counts from the next break on. RunState shows
+`CastleSize`, `CastleUsed`, `CastleTough`.
+- **Why x 5 from Legendary on:** a turret's DPS makes the same step there, and monsters are fitted to the turrets. Without it a wall took
+  about 1,000 hits of a monster in the first runs and 100 to 400 later on, whatever one rolled.
+- **The balance step is done** (`tools/balance`, `docs/design-review/balance/MODEL.md` "Castles"): the model counts a castle by the time it buys,
+  not by the health of its parts. It sets `Base` and `Start` so that a wall takes about 1,200 hits on a wave one only just holds, all game: its
+  first part falls 25 to 45 s after the first hit on it. With `Castle.On` go tougher monsters, dearer dice and those two numbers, all in one
+  commit; without them castles make the game too easy.
 
 
 **8. Where monsters go** (`Util.CastleNav`, `Services.CastleHunt`; numbers `Castle.Nav`; tests `nav_tests.luau`, `hunt_tests.luau`,

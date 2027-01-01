@@ -2,12 +2,17 @@
 -- from under the lid. It hatches with the lid for a hat, and with every form the same dragon is bigger: it sits on the nest, looks round,
 -- breathes smoke, and sweeps its fire over the crowd; in its last form it circles the castle and dives over the lane.
 -- From the act (Services.Acts.DragonEgg): Sparks, Breath; state Form, listed there.
+-- Piloted: somebody sits on the egg as it leans (state Lean, message Fell), and rides the dragon, whatever its size (states Ride, Blow; message Swoop). For its
+-- own pilot both come from their way at once: s.Mine = { Lean, Warm } or { At, Yaw, Turn, Blow, Air } (Controllers.TurretPilots.DragonEgg). s.Rider = where their
+-- feet are (ManningController puts them there on every screen).
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
 local hex = Color3.fromHex
 local UP = Vector3.yAxis
 local RED, SHELL = { hex("e2402f"), hex("d63a2b") }, { hex("e2402f"), hex("ffc83d"), hex("b83226") }
 local DARKRED, BELLY, WING, CREAM, GOLD, INK = hex("b83226"), hex("ffc45a"), hex("ff8a2b"), hex("fff0d0"), hex("ffc83d"), hex("26222e")
 local FIRE = { hex("ffd23a"), hex("ff9a1f"), hex("f4591b"), hex("d93a1a") }
+local EGG, HOTEGG = hex("e2402f"), hex("ff9a2b")
 local SMOKE, SCORCH = hex("6b6468"), hex("3b2a1c")
 local NEST = 1.55       -- where it sits (in the model's units)
 local JET = 85          -- studs a second its fire flies
@@ -65,10 +70,21 @@ function Show.Props.Dragon(k)
 	k:Box("Tail3", "Tail", 0, 1.1, 4.95, 0.46, 0.42, 1.5, RED)
 	k:Box("Tail3", "TailTip", 0, 1.1, 5.8, 0.95, 0.2, 0.95, WING, { ry = 45 })
 end
-function Show.Props.Ember(k) k:Box(nil, "Ember", 0, 0, 0, 1.1, 1.1, 1.1, hex("ff8a1f"), { glow = true, rx = 30, rz = 30 }) end
+-- (for whoever flies it: they are over there, point to -Z)
+function Show.Props.Way(k)
+	for i = 0, 1 do
+		for x = -1, 1, 2 do k:Box(nil, "Way", x * 0.62, 0, i * 1.5, 0.62, 0.3, 2.1, hex(i == 0 and "ffb22e" or "ff7a1f"), { glow = true, ry = x * 45 }) end
+	end
+end
+function Show.Props.Ember(k) -- (a red-hot lump, its heart shows at the corners: a plain glowing cube is a flat patch close by)
+	k:Box(nil, "Ember", 0, 0, 0, 0.9, 0.9, 0.9, hex("f0641e"), { rx = 30, rz = 30 })
+	k:Box(nil, "Heart", 0, 0, 0, 0.8, 0.8, 0.8, hex("ffd34a"), { glow = true, rx = -20, ry = 45 })
+end
 
 ---------------------------------------------------------------- what it is
 local function seat(s) return s:Point(nil, 0, s.Drawn == 1 and 1.9 or NEST, 0) end
+local FULL = 5.75        -- the top of the egg (in the model's units)
+local BACK = V3(0, 2.62, 0.34) -- where its rider's feet are on the dragon (its feet at 0, size 1)
 local function flies(s) return s.Drawn > 0 and s.A.Forms[s.Drawn].Flies end
 
 local function become(s, form)
@@ -189,10 +205,10 @@ local function fire(s, now)
 	f.Next = now + 0.034
 	local big = 0.75 + 0.55 * s.Grown
 	if now < f.From or now > f.To then
-		if now > f.To then flames(s, f, 0, 1, 2, big * 1.1) end
+		if now > f.To and not f.Live then flames(s, f, 0, 1, 2, big * 1.1) end
 		return
 	end
-	local k = (now - f.From) / (f.To - f.From)
+	local k = f.Live and 1 or (now - f.From) / (f.To - f.From)
 	local p = f.A:Lerp(f.B, k)
 	local m = s.Mouth
 	if not m then return end
@@ -208,6 +224,59 @@ local function fire(s, now)
 			{ V = (d + off) / T, Spin = 1.2, Glow = true, Shrink = false })
 	end
 	flames(s, f, math.max(k - 0.3, 0), k, 2, big * 1.3)
+end
+
+---------------------------------------------------------------- the egg with somebody on it
+local function manned(s): boolean return s.Model:GetAttribute("MannedBy") ~= nil end
+
+-- it fell over: rolls on its side and comes up again, and whoever sat on it is up in the air meanwhile
+local function tumble(s, side)
+	local top = s:Point("Egg", 0, FULL, 0)
+	s:Sound("DragonCrack", top, { Speed = 0.6 })
+	s:Dust(s:Point(nil, side * 2, 1, 0), 5, CREAM, 2.4)
+	s:Burst(s:Point(nil, side * 1.6, 1.2, 0), { GOLD }, 7, { Speed = 16, Size = 0.5, Up = 1.6 })
+	s.Fall = { At = s.At, Side = side, For = s.A.Pilot.Egg.Up }
+end
+Show.Tumble = tumble
+function Show.On.Fell(s, side) tumble(s, side) end
+
+-- which way is right for its pilot (they look down the lane), in the world
+local function rightOf(s)
+	local look = s.Mine and s.Mine.Look or s.Hitbox.CFrame.LookVector
+	return V3(-look.Z, 0, look.X).Unit
+end
+
+-- the egg and its rider at that lean: where the egg is turned to (in its own space), and s.Rider
+local function balance(s, now, dt)
+	local M = s.Mine
+	if not manned(s) then
+		s.Lean, s.Rider, s.Fall = nil, nil, nil
+		return nil
+	end
+	local want = M and M.Lean or s.State.Lean or 0.03 * sin(now * 1.9)
+	s.Lean = M and M.Lean or (s.Lean or 0) + (want - (s.Lean or 0)) * (1 - math.exp(-14 * dt))
+	local a, hop, spin = s.Lean, 0, 0
+	local f = s.Fall
+	if f then
+		local k = (now - f.At) / f.For
+		if k >= 1 then
+			s.Fall, s.Lean = nil, 0
+			a = 0
+		else
+			a = f.Side * (k < 0.35 and 0.75 + 0.75 * k / 0.35 or 1.5 * (1 - (k - 0.35) / 0.65) ^ 2 * cos((k - 0.35) * 9))
+			hop, spin = 7 * sin(math.pi * k), -f.Side * 2 * math.pi * math.clamp(k * 1.25, 0, 1)
+		end
+	end
+	local right = rightOf(s)
+	local look = V3(right.Z, 0, -right.X)
+	local axis = s.Hitbox.CFrame:VectorToObjectSpace(look)
+	local turn = CFrame.fromAxisAngle(axis, a)
+	-- (whoever sits there leans the other way, arms out)
+	local pivot = s:Point(nil, 0, 1.2, 0)
+	local top = pivot + CFrame.fromAxisAngle(look, a):VectorToWorldSpace(UP * (FULL - 1.2) * s.Scale)
+	if f and s.Fall then top = pivot + UP * ((FULL - 1.2) * s.Scale + hop * s.Scale) + right * f.Side * 2.5 * sin(math.pi * (now - f.At) / f.For) end
+	s.Rider = CFrame.lookAt(top, top + look) * ANG(0, 0, 0.55 * a + spin) * CF(0, -0.35 * s.Scale, 0)
+	return turn
 end
 
 ---------------------------------------------------------------- the dragon, every frame
@@ -313,6 +382,122 @@ local function soars(s, d, now, dt)
 	pose(s, d, CF(s.P) * ANG(0, s.Yaw, 0) * ANG(climb, 0, 0) * ANG(0, 0, s.Bank), see or s.P + s.V + UP * -4, 1, s.Beat, now, true)
 end
 
+-- its pilot rides it. On their own screen it is where they have it, on the others where the server says, a moment later
+local function rides(s, d, now, dt)
+	local M, R = s.Mine, s.A.Pilot.Ride
+	local size = s.Grown
+	local at = M and M.At or s.State.Ride
+	local low = M and M.Blow or not M and s.State.Blow == true
+	local first = not s.P
+	s.P, s.V, s.Rode = s.P or seat(s), s.V or Vector3.zero, true
+	local before, was = s.P, s.Yaw
+	if first then s.Lift, s.Under = s.P.Y - at.Y, at.Y end
+	s.Under = (s.Under or at.Y) + (at.Y - (s.Under or at.Y)) * math.min(dt * 5, 1)
+	-- low while it breathes; over the nest and what that stands on always high enough
+	local foot = seat(s)
+	local off = V3(at.X - foot.X, 0, at.Z - foot.Z).Magnitude
+	local high = low and R.Low[1] + R.Low[2] * size or R.High[1] + R.High[2] * size
+	high = math.max(high, (foot.Y + 5 * size - s.Under) * math.clamp((30 - off) / 14, 0, 1))
+	s.Lift = (s.Lift or high) + (high - (s.Lift or high)) * (1 - math.exp(-(low and 5.5 or 3) * dt))
+	local x, z = at.X, at.Z
+	if not M then
+		local k = 1 - math.exp(-8 * dt)
+		x, z = s.P.X + (at.X - s.P.X) * k, s.P.Z + (at.Z - s.P.Z) * k
+	end
+	s.P = V3(x, s.Under + s.Lift + 0.6 * size * sin(now * 2.6), z)
+	local v = (s.P - before) / math.max(dt, 1e-3)
+	s.V = s.V:Lerp(v.Magnitude > 95 and v.Unit * 95 or v, math.min(dt * 8, 1))
+	local turn
+	if M then
+		s.Yaw, turn = M.Yaw, M.Turn
+	else
+		local flat = V3(s.V.X, 0, s.V.Z)
+		if flat.Magnitude > 4 then s.Yaw += ((math.atan2(-flat.X, -flat.Z) - s.Yaw + math.pi) % (2 * math.pi) - math.pi) * math.min(dt * 7, 1) end
+		turn = ((s.Yaw - was + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-3)
+	end
+	s.Bank = (s.Bank or 0) + (math.clamp(turn * 0.32, -0.85, 0.85) - (s.Bank or 0)) * math.min(dt * 6, 1)
+	local climb = math.clamp(s.V.Y / 50, -0.5, 0.5)
+	s.Beat = (s.Beat or 0) + dt * (low and 5 or 9 - 1.5 * size + 5 * math.max(climb, 0))
+	local dir = V3(-sin(s.Yaw), 0, -cos(s.Yaw))
+	-- its fire goes ahead of it, down to the ground
+	s.Dive = s.Dive or {}
+	local reach = PilotMoves.Dive(s.Dive, low == true, size, dt, R)
+	local to = s:Ground(s.P.X + dir.X * reach, s.P.Z + dir.Z * reach)
+	s.Hot = s.Hot or {}
+	local f = s.Fire
+	if low then
+		if not (f and f.Live and now < f.To) then
+			f = { Live = true, From = now, To = math.huge, Wide = s.A.Forms[s.Drawn].Wide, Next = 0 }
+			s.Fire, s.HotAt = f, nil
+			s:Sound("DragonFire", s.P, { Speed = 1.25 - 0.25 * math.min(size, 1.75) })
+		end
+		f.A, f.B, f.Way = to, to, dir
+		if not s.HotAt or (s.HotAt - to).Magnitude > f.Wide * 0.42 then
+			s.HotAt, s.HotNo = to, (s.HotNo or 0) % 8 + 1
+			s.Hot[s.HotNo] = { P = to, Till = now + 2, Wide = f.Wide }
+			s:Spot("Burnt" .. s.HotNo, to, f.Wide * 0.55, SCORCH, 0.3)
+			s:Ring(to, f.Wide * 0.6, 0.3, FIRE[2], 1.4)
+		end
+	elseif f and f.Live and f.To > now then
+		f.To = now
+	end
+	d.Size = size * s.Scale
+	pose(s, d, CF(s.P) * ANG(0, s.Yaw, 0) * ANG(climb, 0, 0) * ANG(0, 0, s.Bank), low and to + UP or s.P + dir * 30 - UP * 14, 1, s.Beat, now, true)
+	-- how much breath there is glows in its throat
+	if M and now >= (s.NextBelly or 0) then
+		s.NextBelly = now + 0.08
+		local c = hex("8a5a3a"):Lerp(FIRE[1], M.Air)
+		s:Colour("Throat", c, d)
+		s:Colour("Belly", c, d)
+		s.Bellied = true
+	end
+end
+
+-- the ground it has breathed on
+local function embers(s, now)
+	local hot = s.Hot
+	if not hot then return end
+	local more = false
+	local go = now >= (s.NextHot or 0)
+	if go then s.NextHot = now + 0.05 end
+	for i, h in pairs(hot) do
+		if now > h.Till then
+			hot[i] = nil
+			s:Spot("Burnt" .. i)
+		else
+			more = true
+			if go and math.random() < 0.55 then
+				local size = (0.7 + 0.45 * s.Grown) * (0.8 + 0.7 * math.random())
+				local r = h.Wide * 0.45
+				s:Cube(CF(h.P + V3((math.random() - 0.5) * 2 * r, size * 0.3, (math.random() - 0.5) * 2 * r)) * ANG(0, math.random() * 3, 0), size, FIRE[math.random(1, 4)],
+					0.42 + 0.2 * math.random(), { V = UP * (6 + 7 * math.random()), Glow = true })
+			end
+		end
+	end
+	if not more then s.Hot = nil end
+end
+
+-- they got off out there: it flies home to its nest
+local function home(s, d, now, dt)
+	local to = seat(s)
+	local v = to - s.P
+	local far = v.Magnitude
+	if far < 1.2 then
+		s.P, s.Rode, s.Bank = nil, nil, nil
+		return sits(s, d, now, dt)
+	end
+	local go = math.min(far, math.max(46 * math.min(far / 14, 1), 6) * dt)
+	local flat = V3(v.X, 0, v.Z)
+	s.P += v / far * go + UP * (flat.Magnitude > 12 and 6 * dt or 0)
+	if flat.Magnitude > 2 then s.Yaw += ((math.atan2(-flat.X, -flat.Z) - s.Yaw + math.pi) % (2 * math.pi) - math.pi) * math.min(dt * 5, 1) end
+	s.Bank = (s.Bank or 0) * math.exp(-4 * dt)
+	s.Beat = (s.Beat or 0) + dt * 9
+	d.Size = s.Grown * s.Scale
+	pose(s, d, CF(s.P) * ANG(0, s.Yaw, 0) * ANG(0, 0, s.Bank), to, 1, s.Beat, now, true)
+end
+
+function Show.On.Swoop() end -- (its pilot's way says how it went)
+
 function Show.Step(s, dt, now)
 	local g = s.Groups
 	local lit = 0.5 + 0.5 * sin(now * 3.1)
@@ -322,9 +507,17 @@ function Show.Step(s, dt, now)
 		-- the egg: rocks, shivers; the lid lifts as it spits and something looks out
 		local shiver = s.Shiver or 0
 		local spit = s.Spit and now - s.Spit < s.SpitFor and 1 or 0
-		s.Up = (s.Up or 0) + ((spit > 0 and 1 or (now % 5.2 < 1.1 and 0.55 or 0)) - (s.Up or 0)) * math.min(dt * 10, 1)
+		local sat = s.Drawn == 0 and balance(s, now, dt)
+		s.Up = (s.Up or 0) + ((spit > 0 and (sat and 0.35 or 1) or (now % 5.2 < 1.1 and (sat and 0.2 or 0.55) or 0)) - (s.Up or 0)) * math.min(dt * 10, 1)
 		local rock = s.Drawn == 0 and 3.5 * sin(now * 1.9) + (spit + shiver * 2) * 2.4 * sin(now * 31) or 1.5 * sin(now * 1.9)
-		g.Egg.CF = ANG(rad(rock * 0.5 * cos(now * 1.3)), 0, rad(rock))
+		local bump = s.Bump and now - s.Bump < 0.25 and 0.09 * s.Scale * sin((now - s.Bump) / 0.25 * math.pi) or 0
+		if sat then
+			g.Egg.CF = CF(0, bump, 0) * sat * ANG(0, 0, rad((spit + shiver * 2) * 1.6 * sin(now * 31)))
+			if s.Mine then lit = 0.15 + 0.85 * s.Mine.Warm end
+		else
+			g.Egg.CF = ANG(rad(rock * 0.5 * cos(now * 1.3)), 0, rad(rock))
+		end
+		if s.State.Toasty then lit = math.max(lit, 0.8) end
 		g.Peek.CF = CF(0.12 * s.Scale * sin(now * 1.6), 0.3 * s.Scale * s.Up, 0)
 		if s.Drawn == 0 then g.Lid.CF = CF(0, 0.12 * s.Scale * s.Up, 0) * ANG(rad(24 * s.Up + 3 * spit * sin(now * 26)), 0, 0) end
 		if now > (s.NextGlow or 0) then
@@ -332,6 +525,13 @@ function Show.Step(s, dt, now)
 			local c = FIRE[3]:Lerp(FIRE[1], math.max(lit, spit, shiver))
 			s:Colour("Seam", c)
 			s:Colour("Crack", c)
+			-- (kept nicely in the middle, all of it gets hot)
+			local warm = math.floor((s.State.Toasty and 0.75 or 0) * 10 + 0.5)
+			if sat and s.Mine then warm = math.max(warm, math.floor(s.Mine.Warm * 10 + 0.5)) end
+			if warm ~= (s.Warmed or 0) then
+				s.Warmed = warm
+				s:Colour("Shell", EGG:Lerp(HOTEGG, warm / 10))
+			end
 		end
 		if now > s.NextPop and s.Drawn == 0 then
 			s.NextPop = now + 0.35
@@ -339,7 +539,38 @@ function Show.Step(s, dt, now)
 		end
 	end
 	if not d then return end
-	if flies(s) then soars(s, d, now, dt) else sits(s, d, now, dt) end
+	if s.Drawn > 0 and (s.Mine and s.Mine.At or not s.Mine and s.State.Ride) then
+		rides(s, d, now, dt)
+	else
+		if s.Bellied then
+			s.Bellied = nil
+			s:Colour("Throat", BELLY, d)
+			s:Colour("Belly", BELLY, d)
+		end
+		if s.Fire and s.Fire.Live and s.Fire.To > now then s.Fire.To = now end
+		if flies(s) then
+			soars(s, d, now, dt)
+		elseif s.Rode and s.P then
+			home(s, d, now, dt)
+		else
+			sits(s, d, now, dt)
+		end
+	end
+	-- its pilot has lost them: this way (s.Mine.Over)
+	local over = s.Mine and s.Mine.Over
+	if over and s.P then
+		s.Way = s.Way or s:Actor("Way", s.Grown)
+		if s.Way then
+			local a = s.Yaw + math.clamp((over - s.Yaw + math.pi) % (2 * math.pi) - math.pi, -0.8, 0.8)
+			local out = (8.4 + 0.7 * math.abs(sin(now * 6))) * d.Size
+			s.Way.CF = CF(s.P + V3(-sin(a), 0, -cos(a)) * out + UP * d.Size) * ANG(0, a, 0) * ANG(0.35, 0, 0)
+		end
+	elseif s.Way then
+		s:Free(s.Way)
+		s.Way = nil
+	end
+	-- whoever is on it rides along, whatever it does
+	s.Rider = manned(s) and d.CF * CF(0, 1.2 * d.Size, 0) * d.Groups.Body.CF * CF((BACK - UP * 1.2) * d.Size) or nil
 	if s.Drawn == 1 then -- half the egg is its hat
 		s:Put("Lid", d.CF * CF(0, 1.2 * d.Size, 0) * d.Groups.Body.CF * CF(0, 1.5 * d.Size, -1.1 * d.Size) * d.Groups.Neck.CF * CF(0, 1.2 * d.Size, -0.2 * d.Size)
 			* d.Groups.Head.CF * CF(0, 1.05 * d.Size, 0.55 * d.Size) * ANG(rad(-8), 0, rad(9)))
@@ -347,6 +578,7 @@ function Show.Step(s, dt, now)
 		g.Lid.Size = 0.56
 	end
 	fire(s, now)
+	embers(s, now)
 	if now > s.NextSmoke and s.Mouth and not s.Fire then -- it smokes a little
 		s.NextSmoke = now + (flies(s) and 0.5 or 1.7)
 		s:Dust(s.Mouth, 2, SMOKE, 0.8 + s.Grown)

@@ -263,7 +263,7 @@ do
 	CS:Rolled(legend, { Mutation = "Golden" })
 	check("in a fight it waits", obj(id).MaxHealth == h and near(obj(id).Health, h / 2))
 	wave(false)
-	check("until the break", near(obj(id).MaxHealth, 2 * C.Tough.Base * legend.Chance ^ C.Tough.Exponent, 1) and obj(id).Health == obj(id).MaxHealth)
+	check("until the break", near(obj(id).MaxHealth, 2 * C.Tough.Base * legend.Chance ^ C.Tough.Exponent * C.Tough.Rare, 1) and obj(id).Health == obj(id).MaxHealth)
 	local v = CS:Version()
 	wave(true)
 	wave(false)

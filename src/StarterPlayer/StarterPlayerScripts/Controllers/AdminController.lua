@@ -66,7 +66,7 @@ local flashUntil = 0
 local show, update -- forward
 
 local function short(n) return NumberFormat.Short(tonumber(n) or 0) end
-local START_DIE = (Dice.ById[Dice.Start] or {}).Name or tostring(Dice.Start) -- new players' die (Iron since 2026-12-18)
+local START_DIE = (Dice.ById[Dice.Start] or {}).Name or tostring(Dice.Start) -- new players' die (Wooden since 2027-01-01)
 local function profile() return ProfileController.Get() or {} end
 
 local function inRun()

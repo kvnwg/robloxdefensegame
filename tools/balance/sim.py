@@ -35,6 +35,7 @@ class Policy:
     #                                             "Rolls": n (Double Roll), "Nonstop": True (Nonstop Rolling)}
     max_hours: float = 80.0
     max_rebirths: int = 8
+    shop_in_run: bool = True     # also buys in the breaks of a run (the Upgrade menu is open there), not only after it
 
 
 @dataclass
@@ -83,7 +84,7 @@ class Sim:
         self.pickup = self.pol.pickup_share if self.pol.pickup_share is not None else self.cal["PickupShare"]
         self.scales = scales or {}
         self.defence = defence or {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
-        self.threat = {k: Threat(self.gd, k, self.scales.get(k)) for k in range(1, 9)}
+        self.threat = {k: Threat(self.gd, k, self.scales.get(k), self.cal) for k in range(1, 9)}
         self.gc = self.gd.gc
         self.events = []
         self.samples = []
@@ -91,7 +92,7 @@ class Sim:
         self.t = 0.0
         self.extra_luck = 1.0  # the tuner's correction for its anchor players (1 in a normal simulation)
         self.purchases = []  # (t, kind, what, cost, rebirths): every die and upgrade hex bought
-        # a new profile's die and what a rebirth resets to (Data.Dice.Start: Iron since 2026-12-18)
+        # a new profile's die and what a rebirth resets to (Data.Dice.Start: Wooden since 2027-01-01)
         self.start_die = self.gd.start_die
         # day and night (Grasslands, DayNightService): (monster health x, walk speed x, share of the waves at night).
         # A monster's health and speed are set when it spawns, at night NightEnemyHealthMult and NightEnemySpeedMult;
@@ -342,7 +343,10 @@ class Sim:
             spawn_s = th["total"] / th["per_sec"] / rush
             spawned = th["total"] if rush >= th["total"] / max(th["per_sec"] * th["max_seconds"], 1) or wave >= 100 else th["per_sec"] * th["max_seconds"]
             spawned = min(spawned, th["total"])
-            dur = min(spawn_s, th["max_seconds"]) + self.cal["WaveTail"] * min(1, max(0.3, load)) + self.cal["Break"]
+            dur = min(spawn_s, th["max_seconds"]) + self.cal["WaveTail"] * min(1, max(0.3, load))
+            if th["castle"]:  # behind a castle one fights on until the clock runs out
+                dur = max(dur, min(1, load) * (th["castle"]["Hold"] + 5))
+            dur += self.cal["Break"]
             coins = (spawned * th["coin_per_kill"] + th["boss_coins"]) * cm
             coins *= self.pickup  # kill Coins drop as gold on the ground (D21)
             kill_coins += coins
@@ -358,6 +362,12 @@ class Sim:
             p.total_item_rolls += new_rolls
             self.t += dur
             p.coins += coins
+            if self.pol.shop_in_run:  # the shop is open during a run: buy in the break
+                old = self.luck(p)
+                self.shop_permanent(p)
+                item_rolls *= old / self.luck(p)  # the rolls so far, at the new Luck (as at a CONTINUE)
+                roll_s, cm, wb = self.roll_seconds(p), self.coin_mult(p), self.wave_bonus(p)
+                sell_tree = 1 + self.tree_value(p, "SellValue")
             if not lost:
                 last_ok = wave
             p.highest_wave = max(p.highest_wave, wave)
@@ -419,7 +429,10 @@ class Sim:
             ok, load, th, *_ = self.wave_check(p, world, w, rolls)
             if not ok:
                 break
-            dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"] + self.cal["Break"]
+            dur = min(th["seconds"], th["max_seconds"]) + self.cal["WaveTail"]
+            if th["castle"]:
+                dur = max(dur, min(1, load) * (th["castle"]["Hold"] + 5))
+            dur += self.cal["Break"]
             step = min(4, 101 - w)
             got = step * ((th["spawned"] * th["coin_per_kill"] + th["boss_coins"] / 4) * self.pickup
                           + th["clear_coins"]) * cm
