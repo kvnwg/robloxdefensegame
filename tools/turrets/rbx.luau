@@ -13,6 +13,8 @@ local VM = {}
 function VM.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function VM.Cross(a, b) return vec(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function VM.Lerp(a, b, k) return vec(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k, a.Z + (b.Z - a.Z) * k) end
+function VM.Min(a, b) return vec(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z)) end
+function VM.Max(a, b) return vec(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) end
 function VM.FuzzyEq(a, b, e) return (a - b).Magnitude <= (e or 1e-5) end
 V.__index = function(v, k)
 	if k == "Magnitude" then return sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) end
@@ -36,6 +38,20 @@ V.__tostring = function(a) return ("(%.2f, %.2f, %.2f)"):format(a.X, a.Y, a.Z) e
 M.Vector3 = { new = function(x, y, z) return vec(x or 0, y or 0, z or 0) end, zero = vec(0, 0, 0), one = vec(1, 1, 1),
 	xAxis = vec(1, 0, 0), yAxis = vec(0, 1, 0), zAxis = vec(0, 0, 1) }
 
+local V2 = {}
+local function vec2(x, y) return setmetatable({ X = x, Y = y }, V2) end
+V2.__index = function(v, k)
+	if k == "Magnitude" then return sqrt(v.X * v.X + v.Y * v.Y) end
+	if k == "Unit" then return vec2(v.X / v.Magnitude, v.Y / v.Magnitude) end
+	return nil
+end
+V2.__add = function(a, b) return vec2(a.X + b.X, a.Y + b.Y) end
+V2.__sub = function(a, b) return vec2(a.X - b.X, a.Y - b.Y) end
+V2.__mul = function(a, b) return type(a) == "number" and vec2(a * b.X, a * b.Y) or type(b) == "number" and vec2(a.X * b, a.Y * b) or vec2(a.X * b.X, a.Y * b.Y) end
+V2.__div = function(a, b) return type(b) == "number" and vec2(a.X / b, a.Y / b) or vec2(a.X / b.X, a.Y / b.Y) end
+V2.__eq = function(a, b) return a.X == b.X and a.Y == b.Y end
+M.Vector2 = { new = function(x, y) return vec2(x or 0, y or 0) end, zero = vec2(0, 0), one = vec2(1, 1) }
+
 local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 	return setmetatable({ x = x, y = y, z = z, a = a, b = b, c = c, d = d, e = e, f = f, g = g, h = h, i = i }, C)
 end
@@ -56,6 +72,7 @@ function CM.Inverse(m)
 end
 function CM.ToObjectSpace(m, o) return CM.Inverse(m) * o end
 function CM.ToWorldSpace(m, o) return m * o end
+function CM.ToEulerAnglesYXZ(m) return math.asin(math.clamp(-m.f, -1, 1)), math.atan2(m.c, m.i), math.atan2(m.d, m.e) end
 function CM.GetComponents(m) return m.x, m.y, m.z, m.a, m.b, m.c, m.d, m.e, m.f, m.g, m.h, m.i end
 C.__index = function(m, k)
 	if k == "Position" or k == "p" then return vec(m.x, m.y, m.z) end
@@ -213,6 +230,7 @@ local function instance(class, name, parent)
 	return t
 end
 M.Instance = { new = function(class, parent) return instance(class, nil, parent) end }
+M.Methods = IM -- (tools/castle/whole_run.luau adds what placing and building need)
 M.Make = instance
 M.Sent = {} -- [remote name] = { Calls, last arguments }: what the server sent to clients
 function IM.SetAttribute(t, k, v)
@@ -301,8 +319,16 @@ end
 M.Enum = enum("Enum")
 M.RaycastParams = { new = function() return {} end }
 M.OverlapParams = { new = function() return {} end }
+local Cm = {}
+Cm.__index = { ToHSV = function(c)
+	local hi, lo = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+	local d = hi - lo
+	if d == 0 then return 0, 0, hi end
+	local h = hi == c.R and (c.G - c.B) / d % 6 or hi == c.G and (c.B - c.R) / d + 2 or (c.R - c.G) / d + 4
+	return h / 6, d / hi, hi
+end }
 local function colour(r, g, b)
-	local c = { R = r, G = g, B = b }
+	local c = setmetatable({ R = r, G = g, B = b }, Cm)
 	c.Lerp = function(a, o, k) return colour(a.R + (o.R - a.R) * k, a.G + (o.G - a.G) * k, a.B + (o.B - a.B) * k) end
 	return c
 end
@@ -315,7 +341,7 @@ local function any(kind) return setmetatable({}, { __index = function() return f
 M.Any = any
 function M.typeof(v)
 	local mt = type(v) == "table" and getmetatable(v)
-	if mt == V then return "Vector3" elseif mt == C then return "CFrame" elseif mt == I then return "Instance" end
+	if mt == V then return "Vector3" elseif mt == V2 then return "Vector2" elseif mt == Cm then return "Color3" elseif mt == C then return "CFrame" elseif mt == I then return "Instance" end
 	return type(v)
 end
 return M
