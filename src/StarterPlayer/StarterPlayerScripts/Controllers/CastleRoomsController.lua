@@ -32,7 +32,7 @@ local connection = nil
 -- group = { Frame, CF, Size, Tall, Food, Down, Grow (0 to 1: it comes back), Wear, Till, Boxes = { { P, Off, Size, Food? } }, Was }
 
 ---------------------------------------------------------------- the things
-local HIGH = { Sails = true, Axle = true, Lion = true, Jaw = true, Cheeks = true }
+local HIGH = { Sails = true, Axle = true, Niche = true, Lion = true, Jaw = true, Cheeks = true }
 local ONTOP = { Chimney = true, Smoke = true, Sparks = true, Tank = true, Water = true }
 
 local function drop(rec)

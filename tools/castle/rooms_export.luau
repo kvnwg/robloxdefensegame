@@ -32,8 +32,8 @@ for n = 2, #process.args do
 			local n = R.RoomRules.Serves((R.RoomRules.Read(p.Room)))
 			for _, b in ipairs(R.RoomModels.Boxes(kind, { Spots = spots, Corner = corner, Serves = n, Snacks = { "Bun", "Pie", "Fish" } })) do
 				local c, s = b.CFrame.Position, b.Size
-				local _, yaw = b.CFrame:ToOrientation()
-				table.insert(out, { x + c.X, (p.Level + 0.5) * ROWS * CUBE + c.Y, z + c.Z, s.X, s.Y, s.Z, Draw.Hex(b.Color), b.Glow == true, math.abs(yaw) > 0.01 and yaw or nil })
+				local rx, yaw, rz = b.CFrame:ToOrientation()
+				table.insert(out, { x + c.X, (p.Level + 0.5) * ROWS * CUBE + c.Y, z + c.Z, s.X, s.Y, s.Z, Draw.Hex(b.Color), b.Glow == true, yaw, rx, rz })
 			end
 		end
 	end

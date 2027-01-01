@@ -36,10 +36,10 @@ local RoomModels = {}
 -- Wall = the place its thing takes on a side: cubes wide, from row to row. Many: one on each side instead of one in all.
 -- Top = cubes square on a corner of the roof. Small = a smaller one beside a doorway: cubes wide, how far from the middle (so U says which it is)
 local PLACE = {
-	Kitchen = { Wall = { 12, 4, 15 }, Small = { 8, 7 }, Top = 5 },
-	Forge = { Wall = { 14, 0, 12 }, Small = { 8, 7 }, Top = 6 },
+	Kitchen = { Wall = { 14, 4, 15 }, Small = { 8, 7 }, Top = 5 },
+	Forge = { Wall = { 16, 0, 14 }, Small = { 8, 7 }, Top = 6 },
 	Windmill = { Wall = { 4, 12, 15 } },
-	WaterSpout = { Wall = { 6, 7, 14 }, Small = { 5, 5.5 }, Many = true, Top = 8 },
+	WaterSpout = { Wall = { 11, 4, 15 }, Small = { 5, 5.5 }, Many = true, Top = 8 },
 }
 RoomModels.Place = PLACE
 
@@ -50,7 +50,7 @@ local C = {
 	Ember = rgb(255, 112, 32), Flame = rgb(255, 190, 70), Leather = rgb(150, 82, 48), Cloth = rgb(246, 236, 212), ClothShade = rgb(226, 206, 168),
 	Tile = rgb(46, 128, 214), TileDark = rgb(30, 96, 178), Water = rgb(118, 206, 255), Stone = rgb(206, 196, 178), Mane = rgb(226, 138, 44), ManeDark = rgb(178, 96, 36),
 	Face = rgb(252, 206, 104), Muzzle = rgb(255, 240, 206), Nose = rgb(126, 66, 44), Duck = rgb(255, 214, 52), Beak = rgb(255, 128, 36),
-	Dark = rgb(34, 30, 40), Moustache = rgb(74, 48, 34),
+	Dark = rgb(34, 30, 40), Moustache = rgb(74, 48, 34), Soup = rgb(255, 196, 72), Coal = rgb(74, 68, 80), CoalDark = rgb(54, 49, 60),
 }
 
 local function shapeOf(kind) return B.Shapes[Data.Rooms[kind].Shape].Cells end
@@ -232,22 +232,24 @@ function BUILD.Kitchen(list, ctx)
 		local at = face("Kitchen", spot.Side, spot.U)
 		local small = isSmall("Kitchen", spot)
 		local h = small and 3 or 5 -- (half the opening)
-		-- the hatch: a dark opening in a frame of wood, a striped awning over it, a sill with a plate for each it feeds
+		-- the hatch: a dark opening in a frame of wood, a sill with a plate for each it feeds, and over it a great striped awning
 		local _, box = group(list, "Hatch", at)
-		box(-h, 5, -0.35, h, 12, 0.1, C.Inside)
-		for _, x in ipairs({ -h - 0.5, h - 0.5 }) do box(x, 4.4, -0.7, x + 1, 12.6, 0.1, C.Wood) end
-		box(-h - 0.5, 11.9, -0.8, h + 0.5, 12.9, 0.1, C.WoodDark)
-		box(-h - 1, 4, -2.2, h + 1, 4.8, 0.1, C.WoodLight)
-		for _, x in ipairs({ 0.4 - h, h - 1.2 }) do box(x, 3, -1.4, x + 0.8, 4, 0.1, C.WoodDark) end
-		for k = 0, h do
-			local x = -h - 1 + k * 2
-			box(x, 13, -3.2, x + 2, 13.7, 0.1, k % 2 == 0 and C.Red or C.White, { Turn = CFrame.Angles(math.rad(-20), 0, 0) })
-			box(x, 11.6, -3.5, x + 2, 12.8, -3, k % 2 == 0 and C.Red or C.White)
+		box(-h, 4.8, -0.35, h, 13, 0.1, C.Inside)
+		for _, x in ipairs({ -h - 1, h }) do box(x, 4.4, -0.9, x + 1, 13.4, 0.1, C.Wood) end
+		box(-h - 1.4, 4, -2.3, h + 1.4, 4.8, 0.1, C.WoodLight)
+		for _, x in ipairs({ 0.4 - h, h - 1.4 }) do box(x, 2.8, -1.5, x + 1, 4, 0.1, C.WoodDark) end
+		local w, n = small and 4 or 7, small and 5 or 7 -- (half as wide as the awning, its stripes)
+		local each = w * 2 / n
+		for step = 0, 2 do
+			local y, z = 14.6 - step * 1.2, -1.7 - step * 1.6
+			box(-w + 0.1, y, z, w - 0.1, y + 1.2, z + 1.7, C.White)
+			for k = 0, n - 1, 2 do box(-w + k * each, y - 0.08, z - 0.08, -w + (k + 1) * each, y + 1.28, z + 1.62, C.Red) end
 		end
+		for k = 0, n - 1 do box(-w + k * each, k % 2 == 0 and 10.8 or 11.3, -5.4, -w + (k + 1) * each, 12.9, -4.98, k % 2 == 0 and C.Red or C.White) end
 		-- copper pots on their hooks
-		for k, x in ipairs(small and {} or { -3.9, 3.1 }) do
-			box(x, 10 - k * 0.3, -0.9, x + 1.6, 11.2 - k * 0.3, 0, k == 1 and C.Copper or C.CopperDark, { Shine = 0.35 })
-			box(x + 0.6, 11.2 - k * 0.3, -0.6, x + 1, 12, -0.2, C.Iron)
+		for k, x in ipairs(small and {} or { -4.4, 2.8 }) do
+			box(x, 9.6 - k * 0.3, -1.1, x + 1.8, 11 - k * 0.3, 0, k == 1 and C.Copper or C.CopperDark, { Shine = 0.35 })
+			box(x + 0.7, 11 - k * 0.3, -0.7, x + 1.1, 12.8, -0.3, C.Iron)
 		end
 		local n = math.max(ctx.Serves or 2, 1)
 		for i = 1, n do
@@ -274,21 +276,28 @@ function BUILD.Kitchen(list, ctx)
 		arm(-0.4, -0.4, -0.4, 0.5, 2.2, 0.4, C.White)
 		arm(-0.35, 2.2, -0.35, 0.45, 2.9, 0.35, C.Skin)
 	end
-	if ctx.Corner > 0 then -- a fat chimney
+	if ctx.Corner > 0 then -- the biggest pot of soup there is, on a stove of brick: one knows the Kitchen by it from afar
 		local at = top("Kitchen", ctx.Corner)
 		local _, box = group(list, "Chimney", at)
-		box(-1.8, 0, -1.8, 1.8, 6, 1.8, C.Brick)
-		for k = 0, 2 do box(-1.95, 0.6 + k * 2, -1.95, 1.95, 1.2 + k * 2, 1.95, C.BrickDark) end
-		box(-2.3, 6, -2.3, 2.3, 7, 2.3, C.BrickDark)
-		box(-1.3, 7, -1.3, 1.3, 7.1, 1.3, C.Soot)
-		group(list, "Smoke", at * CFrame.new(0, 7.2 * CUBE, 0))
+		box(-2.4, 0, -2.4, 2.4, 5.4, 2.4, C.Brick)
+		for k = 0, 1 do box(-2.55, 1.2 + k * 2.4, -2.55, 2.55, 2.2 + k * 2.4, 2.55, C.BrickDark) end
+		box(-3, 5.4, -3, 3, 6.1, 3, C.Iron)
+		box(-3.1, 6.1, -3.1, 3.1, 11, 3.1, C.Red)
+		box(-3.7, 6.9, -2.2, 3.7, 10.2, 2.2, C.Red)
+		box(-2.2, 6.9, -3.7, 2.2, 10.2, 3.7, C.Red)
+		box(-3.6, 11, -3.6, 3.6, 12, 3.6, C.White)
+		box(-2.9, 12, -2.9, 2.9, 12.2, 2.9, C.Soup)
+		local foot = CFrame.new(0.4 * CUBE, 11.8 * CUBE, 0.6 * CUBE)
+		for _, b in ipairs({ box(-0.4, 0, -0.4, 0.4, 5.6, 0.4, C.WoodLight), box(-0.9, 5.6, -0.7, 0.9, 7.4, 0.7, C.Wood) }) do -- the spoon that stirs it
+			b.CFrame = foot * CFrame.Angles(0, 0, math.rad(-22)) * b.CFrame
+		end
+		group(list, "Smoke", at * CFrame.new(-0.8 * CUBE, 12.4 * CUBE, -0.6 * CUBE))
 	elseif spot then -- (something stands on it: a pipe out of the wall)
-		local at = face("Kitchen", spot.Side, spot.U) * CFrame.new(5.2 * CUBE, 13.4 * CUBE, 0)
+		local at = face("Kitchen", spot.Side, spot.U) * CFrame.new((isSmall("Kitchen", spot) and 2.6 or 5.4) * CUBE, 15 * CUBE, 0)
 		local _, box = group(list, "Chimney", at)
-		box(-0.7, 0, -1.8, 0.7, 1.4, 0, C.Iron)
-		box(-0.7, 0, -3, 0.7, 3, -1.6, C.Iron)
-		box(-1, 3, -3.3, 1, 3.6, -1.3, C.IronLight)
-		group(list, "Smoke", at * CFrame.new(0, 3.8 * CUBE, -2.3 * CUBE))
+		box(-0.8, 0, -2.2, 0.8, 4, -0.6, C.Iron)
+		box(-1.2, 4, -2.6, 1.2, 4.8, -0.2, C.IronLight)
+		group(list, "Smoke", at * CFrame.new(0, 5 * CUBE, -1.4 * CUBE))
 	end
 end
 
@@ -296,44 +305,56 @@ function BUILD.Forge(list, ctx)
 	local spot = ctx.Spots[1]
 	local size = spot and isSmall("Forge", spot) and 0.62 or 1
 	if spot then
-		local at = face("Forge", spot.Side, spot.U) * CFrame.new(-1.6 * CUBE * size, 0, 0)
-		-- its mouth: iron all round, fire inside
+		local at = face("Forge", spot.Side, spot.U) * CFrame.new(-2.5 * CUBE * size, 0, 0)
+		-- a furnace with a face: dark iron, teeth, and fire behind them
 		local _, box = group(list, "Mouth", at, size)
-		box(-4.6, 0, -1.1, -3.2, 8.4, 0.1, C.Iron)
-		box(3.2, 0, -1.1, 4.6, 8.4, 0.1, C.Iron)
-		box(-4.6, 8, -1.3, 4.6, 9.6, 0.1, C.Iron)
-		box(-3.4, 9.6, -0.9, 3.4, 10.6, 0.1, C.IronLight)
-		box(-5, 0, -1.8, 5, 1, 0.1, C.Iron)
-		for k = -1, 1 do box(k * 2 - 0.25, 6.2, -1.05, k * 2 + 0.25, 8, -0.7, C.IronLight) end
+		for _, m in ipairs({ -1, 1 }) do
+			local function side(x0, y0, z0, x1, y1, z1, color, more) return box(m < 0 and -x1 or x0, y0, z0, m < 0 and -x0 or x1, y1, z1, color, more) end
+			side(3.6, 1.2, -1.6, 5.3, 9, 0.1, C.Coal)
+			side(2.2, 7.8, -1.5, 3.6, 9, 0.1, C.Coal)
+			side(1.1, 10.3, -1.9, 3.5, 11.6, -1.5, C.Flame, GLOW)
+			side(0.8, 11.5, -2.3, 3.9, 12.3, -1.5, C.CoalDark, { Turn = CFrame.Angles(0, 0, m * math.rad(14)) })
+			side(0.5, 7.4, -1.45, 1.5, 9.1, -1, C.IronLight)
+			side(1.6, 1.1, -1.45, 2.6, 2.6, -1, C.IronLight)
+		end
+		box(-5.3, 9, -1.6, 5.3, 12.4, 0.1, C.Coal)
+		box(-4, 12.4, -1.3, 4, 13.8, 0.1, C.CoalDark)
+		box(-5.9, 0, -2.6, 5.9, 1.2, 0.1, C.IronLight)
 		local _, fire = group(list, "Coals", at, size)
-		fire(-3.2, 1, -0.5, 3.2, 8, 0.1, C.Ember, GLOW)
-		fire(-2.4, 1, -0.8, 2.4, 3.4, -0.4, C.Flame, GLOW)
-		fire(-1.2, 3.2, -0.7, 0.8, 5, -0.4, C.Flame, GLOW)
+		fire(-3.7, 1, -0.5, 3.7, 9, 0.1, C.Ember, GLOW)
+		fire(-3, 1, -0.8, 3, 3.6, -0.4, C.Flame, GLOW)
+		fire(-2.2, 3.6, -0.7, -0.6, 5.6, -0.4, C.Flame, GLOW)
+		fire(0.6, 3.6, -0.7, 1.8, 6.6, -0.4, C.Flame, GLOW)
 		-- the stones round it are hot: embers in their joints
 		local _, vein = group(list, "Veins", at, size)
-		for _, v in ipairs({ { -5.9, 2.2, 0.45, 1.7 }, { -5.6, 5.4, 0.8, 0.45 }, { -5.8, 7.4, 0.45, 1.3 }, { -4.2, 10.6, 0.45, 1.5 }, { -2.2, 11.6, 1.5, 0.45 }, { 1.2, 11, 0.45, 1.2 }, { 2.6, 11.9, 1.2, 0.45 }, { 5.1, 6.6, 0.45, 1.6 } }) do
+		for _, v in ipairs({ { 5.9, 10.4, 0.5, 2.2 }, { 5.9, 9.9, 2, 0.5 }, { 7.4, 8.4, 0.5, 1.5 }, { 4.9, 12.9, 1.5, 0.5 } }) do
 			vein(v[1], v[2], -0.3, v[1] + v[3], v[2] + v[4], 0.1, C.Ember, GLOW)
 		end
 		-- the bellows beside it: two boards, leather between them
-		local by = at * CFrame.new(Vector3.new(6.6, 1.4, -1.6) * CUBE * size)
-		local _, bag = group(list, "Bag", by, size)
+		local k = size * 1.3
+		local by = at * CFrame.new(Vector3.new(8, 1.8, -2.1) * CUBE * size)
+		local _, bag = group(list, "Bag", by, k)
 		bag(-1.5, 0, -1.3, 1.5, 3, 1.3, C.Leather)
-		local _, board = group(list, "Board", by * CFrame.new(0, 3 * CUBE * size, 0), size)
+		local _, board = group(list, "Board", by * CFrame.new(0, 3 * CUBE * k, 0), k)
 		board(-1.8, 0, -1.6, 1.8, 0.6, 1.6, C.WoodLight)
 		board(-0.4, 0.6, -2.6, 0.4, 1.2, -0.6, C.WoodDark)
-		local _, foot = group(list, "Bench", by, size)
-		foot(-1.8, -1.4, -1.6, 1.8, 0, 1.6, C.WoodDark)
-		foot(-2.8, 0.2, -0.5, -1.5, 1.2, 0.5, C.IronLight)
+		local _, foot = group(list, "Bench", by, k)
+		foot(-1.8, -1.38, -1.6, 1.8, 0, 1.6, C.WoodDark)
+		foot(-2.4, 0.2, -0.5, -1.5, 1.2, 0.5, C.IronLight)
 	end
-	local at = ctx.Corner > 0 and top("Forge", ctx.Corner) or spot and face("Forge", spot.Side, spot.U) * CFrame.new(Vector3.new(-1.6, 10.6, -1.4) * CUBE * size)
-	if at then -- a square chimney, embers in its top
-		local k = ctx.Corner > 0 and 1 or 0.55
-		local _, box = group(list, "Chimney", at)
-		box(-2.3 * k, 0, -2.3 * k, 2.3 * k, 8 * k, 2.3 * k, C.Iron)
-		box(-2.8 * k, 5 * k, -2.8 * k, 2.8 * k, 6 * k, 2.8 * k, C.IronLight)
-		box(-2.8 * k, 8 * k, -2.8 * k, 2.8 * k, 9 * k, 2.8 * k, C.IronLight)
-		box(-1.8 * k, 9 * k, -1.8 * k, 1.8 * k, 9.2 * k, 1.8 * k, C.Ember, GLOW)
-		group(list, "Sparks", at * CFrame.new(0, 9.3 * k * CUBE, 0))
+	local at = ctx.Corner > 0 and top("Forge", ctx.Corner) or spot and face("Forge", spot.Side, spot.U) * CFrame.new(Vector3.new(-2.5, 13.8, -1.4) * CUBE * size)
+	if at then -- a tall square chimney: the fire shows through its slits on every side, embers in its top
+		local k = ctx.Corner > 0 and 1 or 0.5
+		local _, box = group(list, "Chimney", at, k)
+		box(-2.4, 0, -2.4, 2.4, 12, 2.4, C.Coal)
+		for _, y in ipairs({ 4.2, 7.6 }) do
+			box(-1.3, y, -2.5, 1.3, y + 2, 2.5, C.Ember, GLOW)
+			box(-2.5, y, -1.3, 2.5, y + 2, 1.3, C.Ember, GLOW)
+		end
+		box(-2.7, 6.5, -2.7, 2.7, 7.3, 2.7, C.IronLight)
+		box(-3, 10.6, -3, 3, 12.6, 3, C.CoalDark)
+		box(-2.1, 12.6, -2.1, 2.1, 12.8, 2.1, C.Ember, GLOW)
+		group(list, "Sparks", at * CFrame.new(0, 12.9 * k * CUBE, 0))
 	end
 end
 
@@ -342,27 +363,34 @@ function BUILD.Windmill(list, ctx)
 	if not spot then return end
 	local at = face("Windmill", spot.Side, spot.U) * CFrame.new(0, 13.5 * CUBE, 0)
 	local _, box = group(list, "Axle", at)
-	box(-1.6, -1.6, -0.8, 1.6, 1.6, 0.1, C.WoodDark)
-	box(-0.8, -0.8, -2.6, 0.8, 0.8, -0.8, C.Iron)
-	-- four sails of cloth on long arms, turning about the axle
-	local _, sail = group(list, "Sails", at * CFrame.new(0, 0, -2.2 * CUBE))
-	sail(-1.1, -1.1, -0.9, 1.1, 1.1, 0.4, C.Red)
+	box(-1.8, -1.8, -1.2, 1.8, 1.8, 0.1, C.WoodDark)
+	box(-0.8, -0.8, -3.4, 0.8, 0.8, -1.2, C.Iron)
+	-- four great sails, two red and two white, turning about the axle: they go over all of the tower's front
+	local _, sail = group(list, "Sails", at * CFrame.new(0, 0, -3 * CUBE))
+	sail(-1.4, -1.4, -1.1, 1.4, 1.4, 0.3, C.WoodDark)
+	sail(-0.8, -0.8, -1.6, 0.8, 0.8, -1.1, C.Duck)
 	for k = 0, 3 do
 		local turn = CFrame.Angles(0, 0, k * math.pi / 2)
 		local function arm(x0, y0, z0, x1, y1, z1, color)
 			local b = sail(x0, y0, z0, x1, y1, z1, color)
 			b.CFrame = turn * b.CFrame
 		end
-		arm(-0.35, 1, -0.5, 0.35, 12, 0.1, C.WoodDark)
-		for i = 0, 2 do arm(0.35, 2.6 + i * 3.1, -0.35, 3.9, 5.5 + i * 3.1, -0.1, i == 1 and C.ClothShade or C.Cloth) end
-		for i = 0, 3 do arm(0.35, 2.2 + i * 3.1, -0.5, 4.1, 2.6 + i * 3.1, 0, C.Wood) end
+		arm(-0.45, 1.4, -0.6, 0.45, 12, 0.1, C.WoodDark)
+		arm(0.45, 2.6, -0.4, 5.6, 11.6, -0.1, k % 2 == 0 and C.Red or C.White)
+		for i = 0, 1 do arm(0.45, 2.3 + i * 9, -0.55, 5.8, 2.9 + i * 9, 0, C.WoodDark) end
 	end
 end
 
 function BUILD.WaterSpout(list, ctx)
 	for i, spot in ipairs(ctx.Spots) do -- a stone lion looks out of every wall it wets
-		local at = face("WaterSpout", spot.Side, spot.U) * CFrame.new(0, 10.4 * CUBE, 0)
-		local size = isSmall("WaterSpout", spot) and 0.8 or 1
+		local at = face("WaterSpout", spot.Side, spot.U) * CFrame.new(0, 10 * CUBE, 0)
+		local small = isSmall("WaterSpout", spot)
+		local size, w = small and 0.78 or 1.25, small and 2.7 or 5
+		-- on a field of blue tiles in a white frame
+		local _, tile = group(list, "Niche" .. i, at)
+		tile(-w - 0.5, -5.8, -0.6, w + 0.5, 5.7, 0.1, C.White)
+		tile(-w + 0.4, -4.9, -0.8, w - 0.4, 4.8, 0, C.Tile)
+		tile(-w + 1.3, -4, -0.9, w - 1.3, 3.9, 0, C.TileDark)
 		local _, box = group(list, "Lion" .. i, at, size)
 		box(-3.2, -3, -0.8, 3.2, 3.2, 0.1, C.ManeDark)
 		box(-2.6, -3.4, -1.2, 2.6, 3.7, -0.2, C.Mane)
@@ -383,29 +411,22 @@ function BUILD.WaterSpout(list, ctx)
 		local _, cheek = group(list, "Cheeks" .. i, at * CFrame.new(Vector3.new(0, -0.3, -1.6) * CUBE * size), size)
 		for _, x in ipairs({ -2.4, 1.2 }) do cheek(x, -0.8, -0.95, x + 1.2, 0.6, 0.4, C.Muzzle) end
 	end
-	if ctx.Corner > 0 then -- the tank they drink from
+	if ctx.Corner > 0 then -- the tank they drink from, on legs, and who swims in it
 		local at = top("WaterSpout", ctx.Corner)
 		local _, box = group(list, "Tank", at)
-		for _, x in ipairs({ -3.4, 2.4 }) do for _, z in ipairs({ -3.4, 2.4 }) do box(x, 0, z, x + 1, 2, z + 1, C.Stone) end end
-		box(-3.6, 2, -3.6, 3.6, 6, 3.6, C.Tile)
-		for k = 0, 3 do -- (a row of white tiles all round)
-			local u = -3.3 + k * 1.8
-			for _, m in ipairs({ -1, 1 }) do
-				box(u, 3.4, m * 3.7 - 0.12, u + 1.2, 4.6, m * 3.7 + 0.12, C.White)
-				box(m * 3.7 - 0.12, 3.4, u, m * 3.7 + 0.12, 4.6, u + 1.2, C.White)
-			end
-		end
-		box(-4, 6, -4, 4, 6.8, 4, C.White)
-		group(list, "Water", at * CFrame.new(0, 6.8 * CUBE, 0))
+		for _, x in ipairs({ -3.5, 2.1 }) do for _, z in ipairs({ -3.5, 2.1 }) do box(x, 0, z, x + 1.4, 4.4, z + 1.4, C.Stone) end end
+		box(-3.6, 4.4, -3.6, 3.6, 10, 3.6, C.Tile)
+		box(-3.7, 6.2, -3.7, 3.7, 8, 3.7, C.White)
+		box(-4, 10, -4, 4, 11, 4, C.White)
+		group(list, "Water", at * CFrame.new(0, 11 * CUBE, 0))
 		local g = list[#list]
 		table.insert(g.Boxes, { CFrame = CFrame.new(0, 0.1 * CUBE, 0), Size = Vector3.new(6.6, 0.3, 6.6) * CUBE, Color = C.Water, Glow = true })
-		-- somebody swims in it
-		local _, duck = group(list, "Duck", at * CFrame.new(-0.6 * CUBE, 7 * CUBE, -0.8 * CUBE) * CFrame.Angles(0, 0.7, 0))
-		duck(-1, 0, -1.4, 1, 1.2, 1.5, C.Duck)
-		duck(-0.7, 1.1, -1.7, 0.7, 2.5, -0.3, C.Duck)
-		duck(-0.45, 1.3, -2.4, 0.45, 1.75, -1.7, C.Beak)
-		for _, x in ipairs({ -0.76, 0.6 }) do duck(x, 1.8, -1.45, x + 0.16, 2.15, -1.1, C.Dark) end
-		duck(-0.6, 0.9, 1.3, 0.6, 1.7, 1.9, C.Duck)
+		local _, duck = group(list, "Duck", at * CFrame.new(0, 11.1 * CUBE, 0) * CFrame.Angles(0, 0.7, 0), 1.75)
+		duck(-1.1, 0, -1.2, 1.1, 1.3, 1.6, C.Duck)
+		duck(-0.8, 1.2, -1.6, 0.8, 2.8, 0, C.Duck)
+		duck(-0.5, 1.4, -2.4, 0.5, 1.9, -1.6, C.Beak)
+		for _, x in ipairs({ -0.86, 0.7 }) do duck(x, 2, -1.35, x + 0.16, 2.4, -0.95, C.Dark) end
+		duck(-0.6, 0.9, 1.4, 0.6, 1.8, 2, C.Duck)
 	end
 end
 

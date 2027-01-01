@@ -27,6 +27,15 @@ local SCENES = {
 		Turrets = { { "RockGoat", 2, 0, 0 } },
 		View = { cam = { 24, 16, -40 }, at = { 0, 6, -8 }, fov = 46 },
 	},
+	-- a doorway in front and a storey on top: less room for what one knows them by
+	Tight = {
+		Parts = {
+			{ "Room", -12, 0, 0, 0, "Stone", nil, "TimberShack" }, { "Room", -12, 0, 1, 0, "Stone" }, { "Room", -4, 0, 0, 0, "Stone", nil, "ClayBrickWall" }, { "Room", -4, 0, 1, 0, "Stone" },
+			{ "TowerSquare", 4, 0, 0, 0, "Stone", nil, "StoneKeep" }, { "TowerSquare", 4, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
 	-- all four in one small castle
 	Four = {
 		Parts = {
