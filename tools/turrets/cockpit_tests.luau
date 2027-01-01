@@ -122,6 +122,9 @@ local LOOK = {
 	end,
 	DiceThrower = function(k) return k.Lies and k.Lies.At end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
+	HauntedOrgan = function(k) return k.Spot end, -- (the key your hands are on)
+	TornadoJar = function(k) return k.Spot end, -- (where the storm stands)
+	DragonEgg = function(k) return k.S.Rider and k.S.Rider.Position end, -- (you, up there)
 	JunkCannon = function(k) return k.S:Point(nil, 0, 4, 0) end,
 	FrogKing = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HumanCannonball = function() return W.BodyRoot and W.BodyRoot.CFrame.Position end, -- (you)
@@ -435,6 +438,52 @@ if table.find(WAYS, "HumanCannonball") then
 	ok(not Fx.Flying(me), "let go of: your body is yours again")
 	quiet("your own flight", R)
 	R.Stop()
+end
+
+---------------------------------------------------------------- hatched: you ride the dragon (Controllers.TurretPilots.DragonEgg)
+if table.find(WAYS, "DragonEgg") then
+	print("DragonEgg, hatched")
+	for _, how in ipairs({ "Average", "Perfect" }) do
+		local touch = how == "Perfect"
+		W.UIS.PreferredInput = touch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse
+		Cockpit.Screen(W, touch and roblox.Vector2.new(PHONE.X, PHONE.Y) or roblox.Vector2.new(1280, 720))
+		local R, run = start("DragonEgg", { Waves = 16 })
+		run(1)
+		local P = Cockpit.On(W, R, how, { Touch = touch })
+		local worst, frames, high, best, arrow, lost, longest, hidden, rider, under = 0, 0, math.huge, 0, 0, 0, 0, 0, 0, {}
+		run(16, function()
+			P.Step(DT)
+			local k = P.K
+			local my, K = k.My, R.Act.K
+			best = math.max(best, k.Skill)
+			if not (my.F and K and not K.Egg) then return end
+			frames += 1
+			worst = math.max(worst, math.sqrt((my.F.X + k.Foot.X - K.At.X) ^ 2 + (my.F.Z + k.Foot.Z - K.At.Z) ^ 2))
+			high = math.min(high, W.Camera.CFrame.Position.Y)
+			lost = my.Lost and lost + DT or 0
+			longest = math.max(longest, lost)
+			if k.S.Way then arrow += 1 end
+			if k.S.Rider and (k.S.Rider.Position - k.S.P).Magnitude < 12 then rider += 1 end
+			local where = touch and not k.From and covered(k.S.Rider and k.S.Rider.Position or k.Foot)
+			if where then
+				hidden += 1
+				under[where] = (under[where] or 0) + 1
+			end
+		end)
+		ok(frames > 700, "%s: it flies where you steer it (%d frames)", how, frames)
+		ok(worst < 6, "%s: it is where the server has it (%.1f studs)", how, worst)
+		local said = {}
+		for where, n in pairs(under) do table.insert(said, ("%d %s"):format(n, where)) end
+		ok(rider == frames and hidden < frames * 0.05, "%s: you sit on its back, in the picture (%d of %d frames, %s)", how, rider, frames, table.concat(said, ", "))
+		ok(high > 3, "%s: the camera is over it (%.1f)", how, high)
+		ok(arrow > 0 and longest < 5, "%s: past them, an arrow says where they are, and they are found again within %.1f s", how, longest)
+		ok(best > 0.4, "%s: it pays (%.2f)", how, best)
+		P.Off()
+		run(1)
+		ok(R.S.Mine == nil and R.S.Way == nil and R.S.Rider == nil, "%s: got off, and it is its own again", how)
+		quiet("the dragon", R)
+		R.Stop()
+	end
 end
 
 print(("%d passed, %d failed"):format(passed, failed))

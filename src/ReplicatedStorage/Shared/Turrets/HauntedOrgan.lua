@@ -32,5 +32,28 @@ return {
 		ChorusLong = 92, ChorusWide = 15, ChorusSpeed = 44,
 		Sway = 9, Wave = 80,   -- the stave winds this many studs to each side, once every so many studs
 		Rest = 2.7,            -- seconds until the next tune
+		-- piloted: the lane is its keyboard. Seven keys lie one behind the other in front of it, the highest at the gate, the lowest far out, and your hands
+		-- run over them: big slow ghosts far away, small quick ones close by. No button, no beat
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "PLAY" },
+			Crowd = 0.97,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.4, Y = 0, Z = 1.4 },
+			Word = { X = 0.27, Y = 0.56 }, -- where the words come up
+			Edges = { 4, 13, 21, 30, 41, 53, 67, 82 }, -- studs from its foot: where each key begins, the nearest first, and where the last one ends (at its own Range)
+			Half = { 10, 16 },      -- a key is so many studs wide to each side: the nearest, the farthest
+			Again = { 0.36, 0.8 }, -- a key you stay on plays again after so many seconds: the nearest, the farthest
+			Rise = { 0.05, 0.2 },  -- ...and its ghost is out of it after so many
+			Fresh = 1.2,           -- only a key that rested so long can be a good note
+			Pipes = 7,             -- so many good notes, each lights a pipe, and it has air for the chorus: sweep over the keyboard in one go
+			Enough = 3,            -- a good note: so many on its key (or half of the most there are on any)
+			Long = 6, Sweep = 1.1, -- in one go: so many keys one after the other within so many seconds
+			Wait = 0.35,           -- seconds until the chorus starts down the stave then
+			Save = 0.34,           -- so much of what it earns goes into the chorus
+			Most = 9,              -- so many on a key: as good as it gets
+			Score = { Key = 0.08, Sour = 0.07, Chorus = 0.3 }, -- how much each counts
+			Glide = { 40, 90 },    -- (for a hand on the ground: studs for a radian, across and away from you)
+			Stroke = 8.5,          -- keys your hand goes over for a radian up or down
+			Camera = { Back = 9, Up = 16, Side = 6.4, Ahead = 21, Low = -89, High = 89, Fov = 57, Small = { Ahead = 20, Fov = 60 } },
+		},
 	},
 }

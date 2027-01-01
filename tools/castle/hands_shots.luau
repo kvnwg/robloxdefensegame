@@ -15,7 +15,7 @@ local function shot(name)
 	if not touch then s.at = { C.W.UIS.At.X, C.W.UIS.At.Y } end
 	shots[(touch and "phone-" or "desk-") .. name] = s
 end
-C.Open({ Size = size, Touch = touch, Above = true, At = V3(6, 3, 46) })
+C.Open({ Size = size, Touch = touch, Above = true, Drawn = true, At = V3(6, 3, 46) })
 C.Rifts({ V3(0, 0, -240) })
 local Hand = S.require(S.shared.Util.CastleHand)
 local Samples = S.require(S.shared.Data.CastleParts).Samples
@@ -28,7 +28,7 @@ a.DisplayName, b.DisplayName = "Robin", "Kim"
 C.Step(0.2)
 C.Screen.Open()
 C.Step(1)
-S.CS:Hand(a, Hand.Write({ { Shape = "TowerRound", X = 12, Z = 12, Level = 1, Turn = 0 } }))
+S.CS:Hand(a, Hand.Write({ { Shape = "TowerRound", X = 12, Z = 12, Level = 1, Turn = 0, Style = "Marble", Roof = "Pointed", Trim = "Cone/Teal/Rose/Heart" } }))
 local row = {}
 for i = 0, 4 do row[i + 1] = { Shape = "Wall", X = -36, Z = -18 + i * 8, Level = 0, Turn = 1 } end
 S.CS:Hand(b, Hand.Write(row))
@@ -39,7 +39,7 @@ shot("friends")
 -- one of them has a whole saved castle in their hand
 S.CS:Hand(b, "")
 local star = {}
-for i, p in ipairs(Samples.Star) do star[i] = { Shape = p[1], X = p[2], Z = p[3], Level = p[4] or 0, Turn = p[5] or 0 } end
+for i, p in ipairs(Samples.Star) do star[i] = { Shape = p[1], X = p[2], Z = p[3], Level = p[4] or 0, Turn = p[5] or 0, Style = "Timber", Roof = p[7], Trim = "/Green/Black/Skull" } end -- (with its player's look)
 S.CS:Hand(a, Hand.Write(star))
 C.Step(0.6)
 shot("friend-castle")

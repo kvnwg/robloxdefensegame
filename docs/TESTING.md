@@ -1691,12 +1691,22 @@ With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now)
 4. ADMIN "Cube test" prints what one merge really takes (the simulator guessed 28 ms): into `STUDIO.md`.
 
 ### Castle step 3: all shapes in cubes (2026-12-31, D39)
-Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked", save the place. For the test only: `Castle.On = true`, back afterwards. The Output must not say that the baked looks are out of date. Hang a turret on a side with something sticking out over it: no bracket goes through it.
+Look: `docs/design-review/castle/looks/*.jpg`. Run `tools/castle/bake_looks.luau` in Studio until it says "all baked" (625 looks), save the place. For the test only: `Castle.On = true`, back afterwards. The Output must not say that the baked looks are out of date. Hang a turret on a side with something sticking out over it: no bracket goes through it.
 1. ADMIN > TOOLS "Castle: summit", "ring", "eight sides", each by day and by night, desktop and phone: next to `castles.jpg`. Do the windows glow but not blind? Does a joint shimmer from far away?
 2. Walk through the summit from the gate to the top: every doorway, hatch and ladder; nothing to get stuck on, the camera doesn't fight the walls.
 3. Let monsters break a wall, a room and the lower storey of a tower: cubes fall where they hit, one last row still holds them, the storey above drops. When the wave ends the cubes fly back.
 4. Never a hole or a flicker while something changes, also with the phone emulator and Settings > Performance.
 5. Frame times with 60 parts: at rest, with a third half broken, with 300 monsters. RenderCPUFrameTime and part counts into `STUDIO.md`. How big is the place file after the baking?
+
+### The castle's LOOK button (2027-01-01, D39)
+Look: `docs/design-review/castle/look-button/*.jpg`. Bake the looks again first (625). For the test only: `Castle.On = true`, back afterwards.
+1. Build screen, choose a room, LOOK: WALLS, TOP, FLAG and THIS ROOM. Tap each of the four walls, the roofs, a colour: it changes at once, the part is outlined white. Note how long a new colour really takes to appear.
+2. The reach button: THIS ROW, ALL ROOMS, EVERYTHING; the outlines show what will change. One Z takes the whole group back.
+3. ADMIN > PROGRESS or ITEMS: roll a few walls and rooms (Index). Their outfits and signs are on the strip, each card shows its picture within a second; horns, dome and spire appear with them.
+4. Start a wave: colours, banners and walls still change; a roof doesn't become battlements (the reason stands at the part). Nothing flickers, no doorway changes.
+5. Save the castle, take it down, put it up again: same looks. With two players: the friend's ghost wears what they picked; their parts can't be changed by you.
+6. Strength: the toughness number at the top right never changes with a look.
+7. Three castles as in `three-castles.jpg`, day and night, desktop and phone: does anybody find LOOK without being told? Do the white outlines stay thin on a phone? Frame time with all 60 parts in another colour.
 
 ### Castle step 2: the build screen (2026-12-31, D39)
 Look: `docs/design-review/castle/build-screen/desktop.jpg`, `phone.jpg`. Set `GameConfig.Castle.On = true` for this test only, and back to false after it.

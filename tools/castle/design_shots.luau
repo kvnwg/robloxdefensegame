@@ -20,16 +20,17 @@ end
 local Plan = S.require(S.shared.Util.CastlePlan)
 local State = S.require(S.shared.Util.CastleState)
 local Samples = S.require(S.shared.Data.CastleParts).Samples
-local function plan(list, front)
+local function plan(list, front, style, trim) -- (each in its own look)
 	local st = State.New(200)
 	st.Size = 60
-	for _, p in ipairs(list) do State.Add(st, { Shape = p[1], X = p[2], Z = p[3], Level = p[4] or 0, Turn = p[5] or 0 }, {}) end
+	for _, p in ipairs(list) do State.Add(st, { Shape = p[1], X = p[2], Z = p[3], Level = p[4] or 0, Turn = p[5] or 0, Style = style, Trim = trim,
+		Roof = (p[4] or 0) > 0 and (p[1] == "TowerRound" or p[1] == "TowerSquare" and p[2] % 8 ~= 0 or p[1] == "Room") and "Pointed" or nil }, {}) end
 	local out = Plan.Pack(st)
 	out.Front = front
 	return out
 end
-C.Open({ Size = size, Touch = touch, Above = true, At = V3(6, 3, 46) })
-S.saves[C.Me.UserId].CastleDesigns = { ["1"] = plan(Samples.Ring, 0), ["2"] = plan(Samples.Star, 0) }
+C.Open({ Size = size, Touch = touch, Above = true, Drawn = true, At = V3(6, 3, 46) })
+S.saves[C.Me.UserId].CastleDesigns = { ["1"] = plan(Samples.Ring, 0, "Marble", "/Teal/Rose/Heart"), ["2"] = plan(Samples.Star, 0, "Timber", "/Green/Black/Skull") }
 C.Rifts({ V3(0, 0, -240) })
 
 ---------------------------------------------------------------- a new run: nothing stands, the last one is in the hand

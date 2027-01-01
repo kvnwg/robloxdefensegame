@@ -157,7 +157,7 @@ local function run(id, o)
 				else
 					gone[m] = nil
 				end
-				if m.Held then R.Held += DT end
+				if m.Held or m.Gone then R.Held += DT end
 				if not m.Gone and m.Ground.Z > -14 and (o.Kind == "Horde" or o.Kind == "Easy") then
 					stood[m] = (stood[m] or 0) + DT
 					if stood[m] > (m.Data.IsBoss and 20 or 7) then
@@ -256,11 +256,21 @@ end
 
 -- What piloting is worth (-pAll): its damage against the same turret with nobody on it, for the robot that does nothing, the average and the
 -- perfect one, over so many hordes each. User, 2026-12-31: at most 2.25x, whatever it hits (5% more is luck).
+-- And what it holds and moves: Grit pays for all of it, so with a pilot they stand still and are moved as long as without one (HOLDS more is luck).
+local HORDES = { HornetHive = 6 } -- so many each where two are not enough (one hornet more or less early on, and it ends elsewhere); 2 for all others
+local HOLDS = 1.3
+-- seconds without a hit or a show while it is piloted (2.2): more for what is on its way over the lane the whole time
+local QUIET = { DragonEgg = 6 }
 local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
-local function compare(id, seeds)
+-- The hive, hands off, depends on how high it stands: over 18 hordes each 1.40x on the ground, 1.49x at 8 studs, 1.56x at 24 (with somebody on it, it
+-- grows slower than by itself: Act.Pilot.Hatch, set so that the three together are 1.5x). So on the ground it is a little less than its gauge says.
+local IDLE = { HornetHive = { 1.35, 1.65 } }
+local function compare(id)
+	local seeds = HORDES[id] or 2
 	local act = H.World().Catalog.Get(id).Act
 	local crowd = act.Pilot.Crowd
 	local all, did, said = 0, 0, 0
+	local held, alive, moved, kills = {}, {}, {}, {}
 	print(("%s (Act.Pilot.Crowd %s)"):format(id, tostring(crowd)))
 	for _, h in ipairs({ 0, 8, 24 }) do
 		local got, buff = {}, {}
@@ -271,8 +281,10 @@ local function compare(id, seeds)
 				local R = run(id, { Kind = "Horde", Height = h, Seconds = 70, Seed = seed + s - 1 })
 				-- (standing high counts for both and is taken out; what one grows by in the fight is part of what it does: Factor is that at the end only)
 				a, b = a + R.Card / (act.Grow and 1 or R.Factor or 1) / seeds, b + R.Skill / math.max(R.Reach, DT) / seeds
+				held[how], alive[how] = (held[how] or 0) + R.Held, (alive[how] or 0) + R.Alive
+				moved[how], kills[how] = (moved[how] or 0) + R.Moved / seeds / 3, (kills[how] or 0) + R.Kills / seeds / 3
 				problems(R)
-				if R.MaxBuff and R.MaxBuff > 2.25 + 1e-6 or R.Vanished + R.Early > 0 or R.Lost > 0 or R.Idle > 2.2 then
+				if R.MaxBuff and R.MaxBuff > 2.25 + 1e-6 or R.Vanished + R.Early > 0 or R.Lost > 0 or R.Idle > (QUIET[id] or 2.2) then
 					row(false, "%s, wall %d: buff up to %.3f, %d gone with health left, %d shows over the limit, nothing to see for %.1f s", how, h, R.MaxBuff or 0, R.Vanished + R.Early, R.Lost, R.Idle)
 				end
 			end
@@ -284,10 +296,20 @@ local function compare(id, seeds)
 		for _, how in ipairs({ "Idle", "Average", "Perfect" }) do
 			local x = got[how] / got.Nobody
 			line ..= ("; %s %.2fx (gauge %.2fx)"):format(how:lower(), x, buff[how])
-			fine = fine and x >= LIMITS[how][1] and x <= LIMITS[how][2]
+			local limit = how == "Idle" and IDLE[id] or LIMITS[how]
+			fine = fine and x >= limit[1] and x <= limit[2]
 			if how ~= "Idle" then did, said = did + x, said + buff[how] end
 		end
 		row(fine and got.Perfect >= got.Average, "%s", line)
+	end
+	if moved.Nobody > 0 or held.Nobody > 0 then
+		local line, own, fine = "held and moved:", held.Nobody / alive.Nobody, true
+		for _, how in ipairs({ "Nobody", "Idle", "Average", "Perfect" }) do
+			local x = held[how] / alive[how]
+			line ..= ("%s %s %.1f%% of their time, %.0f studs"):format(how == "Nobody" and "" or ";", how == "Nobody" and "by itself" or how:lower(), 100 * x, moved[how])
+			fine = fine and x <= math.max(own * HOLDS, own + 0.01)
+		end
+		row(fine, "%s", line)
 	end
 	row(crowd and math.abs(did / said - 1) < 0.04, "played it does %.2f of what its gauge says (by itself %.2f of its DPS): Act.Pilot.Crowd should be about %.2f",
 		did / said, all, (crowd or all) * said / did)
@@ -304,6 +326,6 @@ if #ids == 0 then
 	process.exit(1)
 end
 local table_ = pilot == "All"
-for _, id in ipairs(ids) do if table_ then compare(id, 2) else check(id, verbose) end end
+for _, id in ipairs(ids) do if table_ then compare(id) else check(id, verbose) end end
 print(bad == 0 and "all good" or (bad .. " checks failed"))
 process.exit(bad == 0 and 0 or 1)

@@ -384,7 +384,7 @@ away again with the reason.
 - **A row** starts after 12 studs of pulling, follows the pointer in eight directions, at most 24 parts. More than there is room for: those that
   fit are green and are placed, the rest is red. One undo takes the whole row back.
 - **TAKE DOWN** with more than one part to come down asks for a second press and shows them in red. One part goes at once: undo has it back.
-- **In a fight** one can place new parts (`Part F`), nothing else; the buttons are grey and the reason stands at the part.
+- **In a fight** one can place new parts (`Part F`) and change looks (LOOK, below), nothing else; the other buttons are grey and the reason stands at the part.
 - **Undo** 40 steps a player and run (`Castle.Steps`), in co-op one's own only. Turrets that hung on what comes back hang there again.
 - **A step that can't be taken back** (somebody has built there since) says why and is left out the second time.
 - **On a phone** jumping is off while one builds: the green tick stands where that button is.
@@ -399,6 +399,23 @@ spread over frames (`Work.Budget`).
 **Only Studio can show:** how the snap and the drop feel, the sounds, the Highlight lines, thumbs on a real phone, whether 60 parts and a
 ghost stay smooth on a phone, whether MAN TURRET and other prompts stay away meanwhile.
 **To try it:** `GameConfig.Castle.On = true`, a solo run, press STRUCTURES (or B).
+
+### LOOK: what the castle looks like (user, 2026-12-31: "where they can build their unique looking castles as well")
+Plan, pictures, critique, cost: `look-button/NOTE.md`. Free, at any time, also on parts that stand and in a fight; never changes strength.
+- **On the screen.** Choose a part, press LOOK: BACK, WALLS, TOP, FLAG and how far a tap reaches (this part, its row, all of its kind, everything; what will change is
+  outlined white). Over them one strip of pictures; a tap puts it on at once, one undo takes the whole group back. The next new part wears what was picked last.
+- **Files.** Data `CastleTrims` (10 colours, 8 tops, 8 signs, what each of the 55 rolled structures looks like). Util `CastleTrim` (what a part wears besides its walls, as a
+  short text "top/roof colour/banner colour/sign", blanks = the material's own; who may wear what), `CastleLook` (how far a tap reaches, what it changes).
+  Controller `CastleLookUI` (the strip and its buttons); numbers in `Data.CastleBuild.Looks`.
+- **A part** has `Style` (one of the four, or a rolled structure's id), `Roof` ("Pointed") and `Trim` (that text, nil = nothing chosen). On its model: `Style` = the walls it is
+  drawn with, `Look` = the rolled structure's id if it wears one, `Trim`. Saved castles keep it in field `W`, the hand other players see has it too.
+- **Request** `Look` { Id, Reach = nil / "Row" / "Kind" / "All", Style, Top, Paint, Flag, Sign }: the server works out the group itself, changes only what that player may, and writes one undo step.
+  In a fight a roof doesn't become battlements or the other way round (one walks there); everything else changes.
+- **Who has what:** everybody the four materials, four battlements, the pointed roof, ten colours, eight signs or none. Each rolled structure (player's Index) gives its look and its
+  sign; horns, dome and spire come with the first look that has them. Nothing is for sale.
+- **Special rooms** wear looks like any part; no banner hangs behind their things and no flag stands on their roof (`RoomModels.Over`, `CastleShapes` ways.Room). Pictures: `rooms_export.luau`.
+- **Parts of another player** can't be changed; a saved castle somebody else's run knows more looks of than this player owns comes back without them.
+- **Test:** `look_tests`; also in `hands_tests`, `state_tests`, `plan_tests`, `room_screen_tests` (by mouse and thumb), `cube_tests` (castles "dressed") and `controller_sim` 56 to 59.
 
 ### What was rolled, and how tough the castle is
 **Files.** Util `CastleTough` (from which roll, the number written short), `ItemStat` (the one line under an item's name), Controllers `CastleToughUI`
@@ -473,7 +490,7 @@ Pictures and critique: `looks/NOTE.md`. All eight shapes of part F in cubes, in 
 
 **Files.** Util `CastleParts` (a part's cubes; what stands at which health, in which order), `CastleShapes` (which looks a part is put together
 from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeams` (what lies round a part, as one text), `CastleSketch` (a part in at most
-40 boxes), `CastleFurniture`. Data `CastleParts`. Client `CastleCubesController` and its folder `CastleCubes` (`Draw`, `Bake`, `Bars`, `Decor`,
+40 boxes), `CastleFurniture`, `CastleTrim` (tops, colours, signs: Part G "LOOK"). Data `CastleParts`, `CastleTrims`. Client `CastleCubesController` and its folder `CastleCubes` (`Draw`, `Bake`, `Bars`, `Decor`,
 `Movers`, `Pool`, `Meter`). Studio tool `tools/castle/bake_looks.luau`.
 
 **Who says what is drawn.** `CastleService` writes on each part's model, and only when it changes:
@@ -481,6 +498,7 @@ from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeam
 | Attribute | What |
 |---|---|
 | `Shape`, `Style`, `Seed` | what it is |
+| `Look`, `Trim` | the rolled structure whose look it wears; top, roof colour, banners (`CastleTrim.Of`) |
 | `Seams` | one short text: doorways, hatches, battlements, what is walled up, where a neighbour touches it, where the eaves have room, a bridge's legs (`CastleSeams.Text` / `Read`) |
 | `Health`, `MaxHealth`, `LastHit` | how much of it stands, and where the cubes go first |
 | `Bars`, `Lids` | what shuts a doorway or a hatch while the part behind it is down |
@@ -489,14 +507,15 @@ from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeam
 | `Builder`, `BuiltAt` | a new part of somebody else comes down from above |
 | `Held`, `Fade` (only on this client, from the build screen) | not drawn; see-through, and what stands in it doesn't show |
 
-**After any change of a look:** `lune run tools/castle/looks_tests.luau` says which number belongs in `Data.CastleParts.Bake.Version`; then bake again in Studio (614 looks, only the changed ones
+**After any change of a look:** `lune run tools/castle/looks_tests.luau` says which number belongs in `Data.CastleParts.Bake.Version`; then bake again in Studio (625 looks, only the changed ones
 are made anew). Until then the game sees that the baked looks are old, says so in the Output and merges on the player's machine instead.
 
 **One castle, not boxes side by side.** A side that a neighbour touches gets no window, no corner stones and no battlements there; the joint is flat. Two
 doorways that overlap become one wide one. A walled-up doorway keeps its frame, with rough stones in it. A bridge gets arches where it hangs on something
 and legs where it lies on something. Eaves stop where a neighbour stands. No two colours ever lie in one plane (that would flicker).
 What sticks out over the part below rests on brackets: they belong to the lower part (`Seams` letter `T`, `CastleSeams` Juts, `CastleMasonry.Jetty`), are worked out so that two parts never
-build into the same space, are only drawn, and keep clear of a turret that hangs there (letter `G`, `CastleSeams` Guns). `H` in `Seams` = not on the ground: marble then has no gold foot (`Data.CastleParts.Upper`). A straight
+build into the same space, are only drawn, and keep clear of a turret that hangs there (letter `G`, `CastleSeams` Guns). `S` = the roof or the battlements of a
+lower part rise before that side (`CastleSeams` Rises): no banner hangs there. `H` in `Seams` = not on the ground: marble then has no gold foot (`Data.CastleParts.Upper`). A straight
 wall has six faces (`Data.CastleParts.Faces`, `CastleMasonry` FACES; a letter a bay, so a new one is one short word), everything else two.
 
 **For the build screen:**
@@ -534,18 +553,20 @@ The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on
 - What a merge (`UnionAsync`) costs on a real machine only Studio can say: the test counts 5 ms and 0.15 ms a box; ADMIN "Cube test" prints the real number ("merges of .. ms").
 
 **Building itself up again** (user: "and then rebuild when they regen"). A few broken parts: stone by stone from the ground up, 3 s. Many at once, or a phone: what there is room for goes stone by stone, the
-nearest first; the others go **look by look** (a side of a room, a floor, a roof), each whole at once with a few of its cubes flying in, one part beginning after the other. A look that is whole again is one
+nearest first; the others go **look by look** (a side of a room, a floor, a roof), each whole at once with a few of its cubes flying in, one part beginning after the other, and never long between two looks (`Rebuild.Gap`). A look that is whole again is one
 mesh, so nothing is merged for it. Numbers in `Data.CastleParts.Rebuild` (`Few`, `Quick`, `Spread`, `Wait`, `Late`, `AtOnce`), code in `CastleCubesController` (`turn`, `build`) and `Draw.Raise` / `Draw.Fits`.
 The test holds it to that: with twenty broken parts each one shows something new every 0.8 s or sooner (phone 1.2), and something of the castle grows every 0.5 s.
 Until 2026-12-31 a part there was no room for stood still for up to 2.7 s and then popped up whole (it came in with "Few parts").
 
 **What the rules leave open** (not bent, for whoever owns them):
 - A bridge's legs are only drawn: one can walk through them.
+- Colours and signs never make a wall anew: banners (`BannerRound_`, `Banner_`, `BannerSlant_`), flags and pennants are looks of their own, shared by all materials; a roof or a gate's
+  crest in another colour is the same stones with other colours ("Roof~Red"). Only what the four materials wear by themselves is baked.
 - A slanted wall cuts off the corner of a stair beside it (its solid does too). It looks natural.
 - A room (18 deep) on a gate (9 deep) hangs over by 4.5 studs at both ends; since round 3 of `looks/NOTE.md` brackets hold it.
 
 **Tests** (Lune, from the repo root): `cube_tests.luau k/10` (every shape, style and roof, the parts of the three samples and four random castles: what stands matches the health, nothing floats, the last row spans the whole width, the ways
-are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing; it fails when the Summit needs more parts than its `AIM`), `controller_sim.luau film out.json` (the pictures of a fight).
+are free, no flicker), `controller_sim.luau k/200` with k = 2 to 59 (the real drawing code with a made-up clock: fast, slow, phone, 60 parts, meshes late or missing; it fails when the Summit needs more parts than its `AIM`), `controller_sim.luau film out.json` (the pictures of a fight).
 **Pictures:** `shapes_export`, `castles_export`, `sketch_export`, each gives a file for `render.js`.
 **In Studio:** sync the files, run `tools/castle/bake_looks.luau` until it says "all baked", save the place; ADMIN TOOLS "Castle: ring", "Castle: eight sides", "Castle: summit".
 
@@ -553,7 +574,7 @@ are free, no flicker), `controller_sim.luau k/200` with k = 2 to 56 (the real dr
 Plan, names, numbers and what is built: `COMBOS.md`. Part 10: the coats on monsters and what sets them off, needs no castle. Part 11: the first four
 special rooms (Kitchen, Forge, Windmill, Water Spout), need both switches. Names the castle's side shares with them:
 - A part that is a special room has `Room` (text, `Util.RoomRules` Write / Read) and its model the attributes `Room`, `RoomSpots`, `RoomTop`,
-  `Serves`; `Style` is the look it is drawn in, `Look` the one it wears when that isn't drawn yet.
-- Requests: Build and Move as ever, with `Uid` a rolled room from the bag; `Room` { Id, Uid } makes a plain part a special room; `Look` { Id, Style, Roof }.
+  `Serves`. Its look is the rolled structure's own until the player picks another (Part G "LOOK").
+- Requests: Build and Move as ever, with `Uid` a rolled room from the bag; `Room` { Id, Uid } makes a plain part a special room; `Look`: Part G.
 - A special room is not `CastleTough.Replaced`: it stays in the bag until it is placed, and comes back to it.
 - What hangs on a room's walls keeps clear of doors, ladders, hatches and turrets (`RoomModels.Dress`), and moves when one opens there.

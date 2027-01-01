@@ -14,10 +14,12 @@
 --   Take(st, Id) -> { Id } or nil, why              it and all that only it held up (Graph.With), out of the plan
 --   Change(st, { { Id?, To } }, opts) -> { Added, Moved, Taken = { Id } } or nil, why, Id     several at once, all of it or
 --       nothing: no Id (or one that isn't there: it had it before) = a new part, To = nil: it goes, else it moves there (its
---       Style and Roof change with it when To has them; so do Room (a special room: Util.RoomRules; false = a plain one again) and
+--       Style, Roof and Trim change with it when To has them (Trim "": none); so do Room (a special room: Util.RoomRules; false = a plain one again) and
 --       its Theme). The order doesn't matter. opts.Some: new parts that don't fit are
 --       left out instead (Left = their Ids, Why = what the first of them lacks). A row of walls, a part with all that stands
 --       on it, undo and redo
+--   Wear(st, { { Id, Style, Roof, Trim } }) -> { { Id, From, To } }       only looks (Util.CastleLook.Change says what is allowed): nothing
+--       has to fit for it, so it also works in a fight, and on what is broken
 --   Try(st, list, opts) -> the same, and Plan = the castle as it would be, without changing anything (the build screen; st
 --       needs only Plan, Now, Next, Size and Fight for it)
 --   Way(st, ways, key, shut, may) -> true or nil, why       a way walled up or opened by hand (st.Shut, st.Open)
@@ -140,6 +142,7 @@ function CastleState.Try(st, list, opts)
 			if was then
 				for _, k in ipairs(PLACE) do p[k] = c.To[k] end
 				p.Style, p.Roof = c.To.Style or was.Style, c.To.Roof or was.Roof
+				if c.To.Trim ~= nil then p.Trim = c.To.Trim ~= "" and c.To.Trim or nil end
 				if c.To.Room ~= nil then p.Room, p.Theme = c.To.Room or nil, c.To.Theme end
 			else
 				p.Id = c.Id
@@ -224,6 +227,27 @@ function CastleState.Change(st, list, opts)
 		st.Next = math.max(st.Next, p.Id + 1)
 	end
 	return ev
+end
+
+function CastleState.Wear(st, list)
+	local plan, step = { Parts = table.clone(st.Plan.Parts), At = st.Plan.At }, {}
+	for _, e in ipairs(list) do
+		local was = plan.Parts[e.Id]
+		if was then
+			local p = table.clone(was)
+			p.Style, p.Roof, p.Trim = e.Style or was.Style, e.Roof or was.Roof, e.Trim ~= "" and e.Trim or nil
+			plan.Parts[e.Id] = p
+			local now = st.Now.Parts[e.Id]
+			if now then
+				now = table.clone(now)
+				now.Style, now.Roof, now.Trim = p.Style, p.Roof, p.Trim
+				st.Now.Parts[e.Id] = now
+			end
+			table.insert(step, { Id = e.Id, From = table.clone(was), To = table.clone(p) })
+		end
+	end
+	st.Plan = plan
+	return step
 end
 
 function CastleState.Add(st, part, opts)
