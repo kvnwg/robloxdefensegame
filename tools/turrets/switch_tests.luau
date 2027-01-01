@@ -128,6 +128,7 @@ local function game(on)
 	table.clear(players)
 	for _, m in ipairs(placedFolder:GetChildren()) do m:Destroy() end
 	local G = { Catalog = L.requireInst(shared.Util.ItemCatalog), Config = L.requireInst(shared.Data.GameConfig) }
+	G.Config.Castle.On = false -- (rolled walls and rooms, as the checkpoints of today have them: with castles see tools/castle/service_tests.luau)
 	local profiles, runs, uid = {}, {}, 0
 	local fakes = {
 		DataService = { MockMode = false, BeforeRelease = {}, ProfileLoaded = { Event = { Connect = function() end } },
