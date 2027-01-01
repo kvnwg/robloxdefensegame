@@ -353,6 +353,8 @@ Inside each has furniture of its own: a kitchen, a forge, the mill's workshop, t
 them, the rarest first. A look never changes strength. The next new part wears the look picked last. Each of the 55 is the walls of the nearest of the four
 with a roof, battlements, colours and a sign of its own (`Data.CastleTrims` Outfits; `BUILD.md` Part G "LOOK"). Walls of its own for one means adding it to
 `Data.CastleParts` `Styles` under its item id, nothing else changes.
+The first four rooms are known from afar by one big thing on their roof (soup pot, glowing chimney, sails, tank with a duck), and their awning and sails
+have the colour of the banners: `room-looks/NOTE.md`, with pictures and films.
 
 **What the 55 are now.** The last four kinds of room aren't built: with both switches on these structures still count for the toughness, as today.
 

@@ -578,3 +578,6 @@ special rooms (Kitchen, Forge, Windmill, Water Spout), need both switches. Names
 - Requests: Build and Move as ever, with `Uid` a rolled room from the bag; `Room` { Id, Uid } makes a plain part a special room; `Look`: Part G.
 - A special room is not `CastleTough.Replaced`: it stays in the bag until it is placed, and comes back to it.
 - What hangs on a room's walls keeps clear of doors, ladders, hatches and turrets (`RoomModels.Dress`), and moves when one opens there.
+- A thing of `RoomModels.Things` may have `Spin` (it always turns, radians a second) and `With` (it moves as that other thing does: the sails on the mill's back);
+  `CastleRoomsController` reads both. `ctx.Dye` = the colour of its cloth (`RoomModels.Dye(style, trim)`), from the banners the part wears.
+  In `RoomSpots` a mill's sails are 0, smaller ones over a doorway 0.25, a small mill on the corner of the roof 0.5 or -0.5.
