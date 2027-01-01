@@ -131,6 +131,7 @@ Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, f
   as at home.
 - Round 2: he grew, but his face and arms didn't, so he had none. -> They grow with him, sunglasses first, and the camera comes closer while he is out.
 - Round 3: on a phone he slid out of the picture 6% of the time, when the next banana lay far from him. -> The lens opens as he nears the edge (1.4% over a minute).
+- Round 4: when he slid past the foot of his own turret he was under the gauge, with 2 of 10 hands for 8% of the time. -> The camera keeps him over it (10 of 10 fine, 2.9% at most).
 
 **Giant Yo-Yo**
 - Round 1: the camera turned with the ring, so swinging it round and round made you dizzy. -> The picture stands still and only the ring moves (`PilotAim.Glide`).
@@ -665,8 +666,8 @@ Films as above. Before they were built, each was compared with the ways that are
 
 | `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
-| Haunted Organ | 0.97 | 1.42 / 1.43 / 1.43 | 2.06 / 2.00 / 2.06 | 2.18 / 2.14 / 2.12 |
-| Tornado Jar | 1.2 | 1.52 / 1.50 / 1.51 | 1.91 / 1.99 / 2.03 | 2.06 / 2.12 / 2.06 |
+| Haunted Organ | 0.97 | 1.52 / 1.50 / 1.49 | 2.08 / 2.09 / 2.09 | 2.24 / 2.15 / 2.11 |
+| Tornado Jar | 1.2 | 1.51 / 1.51 / 1.50 | 1.99 / 2.03 / 1.99 | 2.03 / 2.08 / 2.16 |
 | Dragon Egg, the egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
 | Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.50 | 1.99 / 1.93 / 1.94 | 2.13 / 2.03 / 2.06 |
 | Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
@@ -796,11 +797,15 @@ Films as above. What each is nearest to, and why it still isn't the same:
 
 | `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
-| Land Whale | 0.9 | 1.50 / 1.42 / 1.51 | 1.96 / 1.96 / 1.95 | 2.12 / 2.08 / 2.27 |
+| Land Whale | 0.9 | 1.51 / 1.57 / 1.53 | 1.89 / 1.94 / 1.90 | 2.12 / 2.10 / 2.14 |
 | Copycat, alone (its strokes by hand) | 1.2 | 1.50 / 1.50 / 1.50 | 2.06 / 2.02 / 1.99 | 2.16 / 2.11 / 2.11 |
 | Copycat as a Dice Thrower (`-cDiceThrower`) | its 1.15 | 1.55 / 1.51 / 1.53 | 1.91 / 1.86 / 1.98 | 2.22 / 2.09 / 2.19 |
 | Copycat as a Dragon Egg (`-cDragonEgg`) | its 1.2 | 1.50 / 1.53 / 1.51 | 1.93 / 1.90 / 1.90 | 2.11 / 2.06 / 2.09 |
-| Flying Saucer | 1.2 | 1.48 / 1.51 / 1.52 | 1.73 / 1.96 / 1.97 | 2.08 / 2.12 / 2.16 |
+| Copycat as a Pop-Up Book | its 1.25 | 1.53 / 1.49 / 1.51 | 1.89 / 1.99 / 2.02 | 2.02 / 2.06 / 2.10 |
+| Copycat as a Rewind Clock | its 1.2 | 1.50 / 1.49 / 1.48 | 1.94 / 1.88 / 1.89 | 2.10 / 2.01 / 2.02 |
+| Copycat as a Tornado Jar | its 1.2 | 1.49 / 1.53 / 1.52 | 1.94 / 2.01 / 2.03 | 2.08 / 2.15 / 2.11 |
+| Copycat as a Snow Globe | its 1.02 | 1.40 / 1.44 / 1.44 | 2.08 / 2.08 / 2.07 | 2.10 / 2.12 / 2.12 |
+| Flying Saucer | 1.2 | 1.47 / 1.51 / 1.53 | 1.77 / 1.92 / 1.94 | 2.12 / 2.10 / 2.20 |
 
 **What they hold:** all of it is paid from Grit. Of a horde's time the whale has them in her mouth for 0.9% with perfect hands (by herself never), the saucer under its
 beam for 4.0% (by itself 4.1%). Five monsters she swallows again and again are away 3.3% of the time, five the beam takes again and again 36%, in wave 25. Neither
@@ -821,6 +826,8 @@ and her shadow slides over the crowd and turns gold where it is worth it: a seco
   hung beside her own shadow. -> Bigger and darker soles; in the air the camera stands higher and farther off; she drifts over her shadow.
 - **The bench** found that at the foot of the castle even perfect hands got 1.8 to 1.9x: a jump was held against the best there is, also where the castle stands. -> The server
   says five times a second how many she could really lie on, and the lane's gold and the score go by that.
+- **Paid for the time that went by:** with somebody on her who does nothing she leaps 1.5 times as often, but was paid as if she didn't (so were the Star Bear, the Haunted Organ and the Tornado Jar, `_rate`).
+  And what a leap into nobody had cost is with her at the next one (`Pilot.Spend`).
 - Open, only Studio shows it: whether it is too dark down there, whether the terrain can be seen through from below as it should, whether grass covers her shadow (0.3 studs up).
 
 ## Copycat: be any turret you own
@@ -828,17 +835,19 @@ You see your own castle from behind. The cat flies over to the turret you point 
 splash of paint, it dashes home and whirls round its foot, and there is the picture. The cockpit becomes that turret's: its camera, its keys, its gauge, its words (GRAB, SHAKE!).
 E (the grey button on a phone) says REPAINT then and brings you back to your castle to choose again; E once more gets you off. It stays what you painted until you get on
 again. With no other turret of yours near, you pull its strokes over the lane yourself: hold where one begins, let go where it ends; every fourth is the BUCKET.
-- **As strong as itself, never as its neighbour:** it plays with its own DPS times the gauge. `pilot_tests` has perfect hands play every one of the 41 it can become: 1.3 to 2.1 times its
-  own DPS, at most 6% over what the gauge says (the test fails from 12%). As a Land Whale only 0.9 there: a thin trickle of monsters has no row for her to lie on. In the bench's
-  horde it is 2.1 to 2.3 as a whale, too (average hands 1.94 / 2.10 / 1.70; the 1.70 is a hair under the 1.72 asked for), and beside a Dice Thrower and a Dragon Egg as in the table.
-- Not to be had: another Copycat, and the Human Cannonball (your own body is the shot, a picture of it can't be).
+- **As strong as itself, never as its neighbour:** it plays with its own DPS times the gauge. `pilot_tests` has perfect hands play every one of the 48 it can become: 1.2 to 2.2 times its
+  own DPS, at most 10% over what the gauge says (the test fails from 12%, or from what the turret itself is paid for its crowd, `Pilot.Crowd`, where that is more).
+- **A copy of one that holds or moves monsters** did as much as any other, though its card said 0.75 or 0.9 of it: the share was only shown (`TurretActs`). -> The hits do it now too: a copied
+  Snow Globe went from 1.06 to 0.81 of its card, a copied Tornado Jar from 1.05 to 0.93. Played, the Snow Globe holds them 15% of their time and by itself 5%; so does the real one.
+- Not to be had: another Copycat, the Instant Replay (a mirror in a mirror), and the Human Cannonball (your own body is the shot, a picture of it can't be).
 - **Round 1 (desktop, day):** the cat was seen from behind and hid the turret in its frame; the name lay under the wave card. -> The cat hovers on the lane side of it and looks at
   you; the name stands at the turret's foot.
 - **Round 2:** its head was cut off at the top, and while it painted a neighbour stood in the way. -> The castle lies lower in the picture; the painting is seen straight from behind and above.
 - **Round 3 (phone, day):** it reads well in all its steps. By hand on the desktop the picture spun round when the hand came behind the castle. -> It stands still at your feet.
 - **Round 4 (by hand, desktop day, phone night):** the cat flew across the middle of the crowd while it painted, turret and crowd were small. -> For its pilot it stays to
   the right of the brush and low, the camera is nearer, nearer still on a phone. A stroke says now how good it was: x7, MASTERPIECE! x14, SPLASH!, OOPS.
-- **Its cockpit test** (every one of the 41 on a phone) found that a thumb lying on the screen pointed at nothing any more once the turret had become somebody else. It goes on pointing now.
+- **Round 5 (phone and desktop, day, a tower of 24 studs right behind):** choosing, one saw the tower and not one's turrets. -> The camera goes up over it until it sees the one you point at.
+- **Its cockpit test** (every one of them on a phone) found that a thumb lying on the screen pointed at nothing any more once the turret had become somebody else. It goes on pointing now.
 - Open: near the castle the ring of its bucket is drawn over the wall. On the way into a Snow Globe the picture goes through its own globe for a moment.
 
 ## Flying Saucer: pick them up, throw the cow
@@ -860,3 +869,9 @@ fetch her, or trots after you.
 - Open: on a phone the camera moves about 1.4 times as fast as before round 6 (with a robot's hand, which flicks harder than a thumb): feel it on a real one. Monsters are small at the far end of the
   lane; on a phone the dome touches the wave card there; near the castle the cow can be half behind the gauge. None of the films
   happened to show a STRIKE!.
+
+## A tower behind you
+The camera of every way goes up over a structure that stands in its way (`PilotKit`). Filmed with a tower of 24 studs, 3 studs behind the turret (`BACK="-18,18,24,9,7.5"`), by day, on a desktop and on a
+phone: Giant Cat, Baby Volcano, Hungry Chest, Pinball Cannon, Party Cake, Dice Thrower, Land Whale, Copycat, Flying Saucer. Crowd, pointer and what you play with are in the picture in all of them.
+- The Copycat's own castle was hidden (its round 5 above). Of the Volcano, the Cake and the Dice the tower covers the foot or half of the turret, not what you aim with.
+- What the films can't show: they start with the player's own camera inside that tower, where Roblox would have pushed it out.
