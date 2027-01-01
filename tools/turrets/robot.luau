@@ -1534,6 +1534,43 @@ function Brains.MoonWinch(W, obj, how, rng)
 	end
 end
 
+-- plays wherever most of them are, and hears the footsteps
+function Brains.Playtime(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local look, to, door, stop, again = 0, nil, nil, 0, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, T = t.A.Pilot, t.Toy
+		if not T then return { X = t.Front.X * 30 + now * 3 % 2, Y = t.Front.Z * 30, Down = false } end
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.4)
+			-- (whoever was run over just now is no use)
+			local points, all = {}, t:Seen()
+			for _, m in ipairs(all) do if T.Seen or now >= (T.Hit[m] or 0) - 0.15 then table.insert(points, m.Position) end end
+			if #points == 0 then for _, m in ipairs(all) do table.insert(points, m.Position) end end
+			local most
+			for _, s in ipairs((V.Spots(points, T.Seen and P.BoxRadius or P.Wide[T.Kind] * 0.6, perfect and 4 or 2))) do
+				local far = math.sqrt((s.X - T.X) ^ 2 + (s.Z - T.Z) ^ 2)
+				local worth = s.N / (T.Seen and 1 or 8 + far)
+				if not most or worth > most then
+					most = worth
+					local o = perfect and 0 or 10
+					to = W.V3(s.X + o * (rng:NextNumber() - 0.5), 0, s.Z + o * (rng:NextNumber() - 0.5))
+				end
+			end
+		end
+		if T.Near and T.Door ~= door then
+			door = T.Door
+			stop = door - (perfect and 0.16 or 0.02 + 0.75 * rng:NextNumber() ^ 1.4) + (not perfect and rng:NextNumber() < 0.15 and 0.5 or 0)
+			again = door + P.Look + (perfect and 0.06 or 0.1 + 0.4 * rng:NextNumber())
+		end
+		if not to then return { X = t.Front.X * 30 + now * 3 % 2, Y = t.Front.Z * 30, Down = false } end
+		return { X = to.X - t.Foot.X, Y = to.Z - t.Foot.Z, Down = not (door and now >= stop and now < again) }
+	end
+end
+
 function Brains.GhostTrain(W, obj, how, rng)
 	local V, M = W.req("ReplicatedStorage/Shared/Util/PilotMoves"), W.req("ReplicatedStorage/Shared/Util/PilotMath")
 	local perfect = how == "Perfect"

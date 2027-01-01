@@ -220,7 +220,7 @@ for _, id in ipairs(WAYS) do
 	ok(t.Model:GetAttribute("Piloting") == true and near(t.Model:GetAttribute("PilotSkill"), W.Pilots:Of(W.Player).Skill, 0.06), "clients see how good it goes")
 	ok(acts == 0, "its own act rests meanwhile (%d)", acts)
 	own.Act = theirs
-	crowd(W, 12) -- (it may have chased the others away)
+	crowd(W, 12, 1e18) -- (it may have chased the others away, or finished them)
 	-- three seconds of nothing: by itself again
 	shows = {}
 	steps(W, 3.3 + (P.Patience and P.Patience + 0.5 or 0)) -- (Patience: a way in which waiting is part of it; those go on half a second longer)
@@ -3360,6 +3360,128 @@ if table.find(WAYS, "ChickenCoop") then
 	steps(W, 2)
 	ok(not act.Trail and not act.Draw, "got off: what lies there goes off, and that is that")
 	clean(W, "the chickens")
+end
+
+if table.find(WAYS, "Playtime") then
+	print("past bedtime")
+	local W = world("Playtime")
+	local t, P = W.T, W.T.Item.Act.Pilot
+	local mobs = crowd(W, 24, 1e18, V3(0, 0, -40))
+	mount(W, t)
+	local got, act = {}, W.Acts:Get(t)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, At = W.Clock(), ... }) return show(self, name, ...) end)
+	local function all(name) local r = {} for _, e in ipairs(got) do if e[1] == name then table.insert(r, e) end end return r end
+	local function last(name) local r = all(name) return r[#r] end
+	local no, down = 0, false
+	local function at(x, z) no += 1 send(W, "ManPilot", W.Player, no, x - t.CFrame.X, z - t.CFrame.Z) end
+	local function key(d, x, z) no += 1 down = d send(W, "ManButton", W.Player, d, no, (x or 0) - t.CFrame.X, (z or -40) - t.CFrame.Z) end
+	local function pilot() return W.Pilots:Of(W.Player) end
+	local function lost() local s = 0 for _, m in ipairs(mobs) do s += m.MaxHealth - m.Health end return s end
+	-- there and back through them for so many seconds
+	local function play(s)
+		local till = W.Clock() + s
+		while W.Clock() < till - 1e-6 do
+			at(math.sin(W.Clock() * 5) * 9, -40)
+			for _ = 1, 6 do if W.Clock() < till - 1e-6 then W.Step(DT) end end
+		end
+	end
+	local T = function() return act.Toy end
+	play(0.5)
+	ok(T() ~= nil and T().Door == nil and #all("Toy") == 0, "nothing happens before you play")
+	local before = lost()
+	key(true)
+	play(1)
+	ok(lost() > before and #all("Toy") >= 2 and last("Toy")[2] == "Car", "the car drives through them (%d messages)", #all("Toy"))
+	ok(pilot().Skill > 0, "it counts (%.2f)", pilot().Skill)
+	ok(T().Save > 0, "something is put aside (%.2f s)", T().Save / act._rate)
+	local wait = T().Door - T().Beat
+	ok(wait <= P.Play[2] and T().Door - W.Clock() > 1, "somebody will come (in %.1f s)", T().Door - W.Clock())
+	-- just in time
+	local function toDoor(before_) play(math.max(T().Door - before_ - W.Clock(), 0)) end
+	toDoor(P.Steps * P.Step - 0.1)
+	ok(#all("Steps") == 1 and near(last("Steps")[2], P.Steps * P.Step, 0.06), "footsteps, %.2f s before", last("Steps")[2])
+	toDoor(0.2)
+	local skill = pilot().Skill
+	key(false)
+	play(0.05)
+	ok(#all("Up") == 1 and not T().Down, "let go")
+	play(0.15 + P.Grace + 0.1)
+	ok(last("Look")[2] == 3 and pilot().Skill > skill, "just in time (%.2f, %.2f)", skill, pilot().Skill)
+	ok(T().Row == 1, "one in a row")
+	before = lost()
+	local toys = #all("Toy")
+	key(true)
+	play(0.5)
+	ok(#all("Toy") == toys and lost() == before and T().Want, "while they look nobody plays")
+	play(P.Look - 0.4)
+	ok(#all("Box") == 1 and last("Box")[3] == P.Rains[3], "they have gone: the whole box (%d toys)", last("Box")[3])
+	ok(T().Kind == "Dino" and T().Down, "the next toy, and your finger was still down")
+	before = lost()
+	key(false)
+	play(0.3)
+	ok(lost() == before, "the box isn't down yet")
+	play(P.Tip - 0.3 + P.Rain * P.Rains[3])
+	ok(lost() > before, "down it comes")
+	key(true)
+	-- caught
+	toDoor(0)
+	play(P.Grace + 0.1)
+	ok(last("Look")[2] == 1 and not T().Down and T().Row == 0, "busted")
+	local save, boxes = T().Save, #all("Box")
+	ok(save > 0, "something is put aside")
+	play(P.Look + 0.1)
+	ok(#all("Box") == boxes and T().Save == save and T().Kind == "Plane", "no box, and nothing is lost (%.2f s)", save / act._rate)
+	-- early
+	key(false)
+	steps(W, 0.1)
+	key(true)
+	play(1)
+	toDoor(P.Late + 0.5)
+	key(false)
+	play(P.Late + 0.5 + P.Grace + 0.1)
+	ok(last("Look")[2] == 2, "phew")
+	play(P.Look + 0.1)
+	ok(last("Box")[3] == P.Rains[2] and T().Save == 0 and T().Kind == "Car", "a smaller box, and the car again")
+	-- bosses stay where they are
+	local boss = W.Spawn({ Boss = true, Health = 1e18, Size = 4, Speed = 0.001, At = V3(0, 0, -40) })
+	local stood = boss.Position
+	key(true)
+	play(1)
+	ok(flat3(boss.Position - stood) < 0.1, "no toy moves a boss (%.2f)", flat3(boss.Position - stood))
+	local function put(m, x, z) m.Ground = V3(x, m.Ground.Y, z) m.Position = V3(x, m.Position.Y, z) end
+	put(boss, 0, 400)
+	-- nobody there: the toy is played with all the same
+	for _, m in ipairs(mobs) do put(m, 0, 400) end
+	key(false)
+	for _ = 1, 80 do if T().Door and not T().Seen and T().Door - W.Clock() > 1.3 then break end play(0.1) if not T().Door then key(true) end end
+	key(true)
+	skill = pilot().Skill
+	play(1)
+	ok(pilot().Skill >= skill - 1e-6, "nobody there: that isn't bad play (%.2f, %.2f)", skill, pilot().Skill)
+	for i, m in ipairs(mobs) do put(m, i % 6 * 3 - 8, -44 + i % 4 * 3) end
+	-- rubbish
+	table.clear(got)
+	local from = W.Clock()
+	for i = 1, 90 do
+		key(i % 2 == 1, i % 20, -40)
+		W.Step(DT)
+	end
+	ok(#got <= 15 * (W.Clock() - from) + 2, "hammering: %d messages in %.1f s", #got, W.Clock() - from)
+	-- left alone with the toy in its hand; got off
+	key(true)
+	play(1)
+	steps(W, W.req("ReplicatedStorage/Shared/Data/Piloting").Idle + 0.3)
+	ok(act.Toy == nil and last("Room") and last("Room")[2] == nil, "left alone: it puts the toy away")
+	key(false)
+	key(true)
+	play(1)
+	ok(act.Toy ~= nil and last("Room")[2] ~= nil, "and takes it out again")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.5)
+	ok(act.Toy == nil and last("Room")[2] == nil, "got off: the same")
+	steps(W, 8)
+	clean(W, "past bedtime")
 end
 
 if table.find(WAYS, "ChessMaster") then

@@ -6,8 +6,12 @@
 -- Every game spends what the turret has earned since the last one.
 -- Shows: Peek(which way from the turret); Car(from, to); Dino(where it jumps to first); Jump(which one, where); Plane(where, where to, the monsters, where each lands,
 --   seconds for each); Poke(where); Tower(where); Fall(which way it will fall); Home().
+-- Piloted (Pilot): you play its hand, and it is past bedtime. Held: the toy drives, hops or flies where the pilot points, and a share of what it does is put
+-- aside. Then footsteps, and a door opens: whoever has let go by then gets the whole toy box, tipped out over where the hand lies. Shows: Room(which way, or
+-- nothing: over), Toy(which, where, how many), Up(where), Steps(seconds until the door opens), Look(1 caught, 2 early, 3 just in time), Box(where, how many toys, how many in a row).
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local ActTurns = require(script.Parent.Parent.ActTurns)
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local Playtime = {}
@@ -20,7 +24,7 @@ function Playtime.Start(t)
 end
 
 local function pay(t, now)
-	local shot = t:Shot(t:Budget(math.min(now - t.Spent, t.A.Bank)))
+	local shot = t:Shot(t:Budget(math.min((now - t.Spent) * t._rate, t.A.Bank)))
 	t.Spent = now
 	return shot
 end
@@ -270,6 +274,141 @@ function Playtime.Step(t, now)
 	if t.Here and now > t.Idle then
 		t.Here = false
 		t:Show("Home")
+	end
+end
+
+---------------------------------------------------------------- somebody plays it
+local Pilot = {}
+Playtime.Pilot = Pilot
+
+function Pilot.Start(t, p)
+	local P, to = t.A.Pilot, p:Spot(t)
+	local x, z = PilotMoves.Clear(t.Foot, to.X, to.Z, P.Near)
+	t.Toy = { X = x, Z = z, Lx = x, Lz = z, Ox = t.Foot.X, Oz = t.Foot.Z, Hit = {}, No = 1, Beat = 0, Save = 0, Row = 0, Kind = P.Toys[1] }
+	ActTurns.Leave(t)
+	t.Here = true
+	t:Show("Room", unit(flat(to - t.Foot), t.Front))
+end
+
+-- who is there now, and as many as the best place has
+local function best(t, r)
+	local points = {}
+	for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+	local spot = PilotMoves.Spots(points, r, 1)[1]
+	return math.clamp(spot and spot.N or 0, 1, t.A.Pilot.Full)
+end
+
+local function tip(t, p, T, now, rains)
+	local P = t.A.Pilot
+	local at = t:Ground(T.X, T.Z)
+	local shot = t:Shot(t:Budget(T.Save))
+	T.Save = 0
+	t:Show("Box", at, rains, T.Row)
+	local n = #t:Near(at + UP, P.BoxRadius)
+	for i = 1, rains do
+		t:Later(P.Tip + (i - 1) * P.Rain, function()
+			t:Blast(at + UP, P.BoxRadius, shot.Total / rains, { Shot = shot, From = at + UP * 26 })
+			if i == rains then t:Done(shot) end
+		end)
+	end
+	if p.Playing and n > 0 then p:Score(math.min(n / best(t, P.BoxRadius) / P.Good, 1), P.Score.Box) end
+end
+
+function Pilot.Rest(t, p)
+	local T, now = t.Toy, os.clock()
+	t.Toy = nil
+	t:Show("Room")
+	if T and T.Save > 0.4 then
+		T.Row = 0
+		tip(t, p, T, now, t.A.Pilot.Rains[1])
+	end
+	t.Spent, t.Idle = now, now + t.A.Stay
+	t.Next = math.max(t.Next or 0, now + 1.2)
+end
+
+-- the toy goes down
+local function begin(t, T, now)
+	local P = t.A.Pilot
+	T.Down, T.Want, T.Lx, T.Lz, T.Beat = true, nil, T.X, T.Z, now + P.Beat * 0.5
+	if not T.Door then T.Door = now + P.Play[1] + (P.Play[2] - P.Play[1]) * t.Rng:NextNumber() end
+end
+
+function Pilot.Press(t, p, now)
+	local T = t.Toy
+	if T.Seen then T.Want = true else begin(t, T, now) end
+end
+function Pilot.Release(t, p, now)
+	local T = t.Toy
+	T.Want = nil
+	if T.Down then
+		T.Down, T.Let = false, now
+		t:Show("Up", t:Ground(T.X, T.Z))
+	end
+end
+
+-- whom it ran over since the last time
+local function beat(t, p, T, now)
+	local P = t.A.Pilot
+	local a, b = t:Ground(T.Lx, T.Lz), t:Ground(T.X, T.Z)
+	T.Lx, T.Lz, T.Beat = T.X, T.Z, now + P.Beat
+	local list = t:Along(a + UP, b + UP, P.Wide[T.Kind])
+	local new, hops = 0, 0
+	local way = unit(b - a, t.Front)
+	for _, m in ipairs(list) do
+		if now >= (T.Hit[m] or 0) then
+			T.Hit[m] = now + P.Again
+			new += m.Data.IsBoss and 3 or 1
+			if hops < P.Hop and not m.Data.IsBoss then
+				hops += 1
+				local s = flat(m.Position - a):Dot(V3(-way.Z, 0, way.X)) >= 0 and 1 or -1
+				t:Move(m, m.Position + V3(-way.Z, 0, way.X) * s * P.Hops[1], 3, P.Hops[2])
+			end
+		end
+	end
+	if #list > 0 then
+		local due = math.min(p:Due(t), 3 * P.Beat * t._rate)
+		T.Save = math.min(T.Save + due * P.Save, P.Most * t._rate)
+		local shot = t:Shot(t:Budget(due * (1 - P.Save)))
+		t:Share(list, shot.Total, { Shot = shot, From = b + UP * 4 })
+		t:Done(shot)
+	end
+	local most = best(t, P.Wide[T.Kind] * 0.5 + 3)
+	if #t:Seen() > 0 then p:Score(math.min(new / most / P.Good, 1), P.Score.Beat) end
+	if new > 0 or (b - (T.Told or t.Foot)).Magnitude > 1 then
+		T.Told = b
+		t:Show("Toy", T.Kind, b, new)
+	end
+end
+
+function Pilot.Step(t, p, now, dt)
+	local P, T = t.A.Pilot, t.Toy
+	if not T then return end
+	t.Idle, t.Spent = now + t.A.Stay, now
+	local to = p:Spot(t)
+	local x, z = PilotMoves.Clear(t.Foot, to.X, to.Z, P.Near)
+	PilotMoves.Follow(T, x, z, dt, P.Speed, P.Soft, t.Range)
+	local at = t:Ground(T.X, T.Z)
+	t:Aim(at)
+	if T.Down and not T.Seen and now >= T.Beat then beat(t, p, T, now) end
+	if not T.Door then return end
+	if not T.Near and now >= T.Door - P.Steps * P.Step then
+		T.Near = true
+		t:Show("Steps", math.round((T.Door - now) * 100) / 100)
+	end
+	if not T.Seen and now >= T.Door + P.Grace then
+		-- the door is open
+		local S = P.Score
+		T.Seen = T.Down and 1 or (T.Let or 0) >= T.Door - P.Late and 3 or 2
+		T.Down = false
+		T.Row = T.Seen == 3 and T.Row + 1 or 0
+		t:Show("Look", T.Seen)
+		p:Score(T.Seen == 3 and 1 or T.Seen == 2 and 0.6 or 0, T.Seen == 3 and S.Time or T.Seen == 2 and S.Early or S.Caught)
+	elseif T.Seen and now >= T.Door + P.Look then
+		-- they have gone: the whole box (whoever was caught has it next time, nothing is lost)
+		if T.Seen > 1 then tip(t, p, T, now, T.Save > 0 and P.Rains[T.Seen] or P.Rains[1]) end
+		T.No = T.No % #P.Toys + 1
+		T.Kind, T.Door, T.Near, T.Seen, T.Let = P.Toys[T.No], nil, nil, nil, nil
+		if T.Want and p.Held then begin(t, T, now) end
 	end
 end
 

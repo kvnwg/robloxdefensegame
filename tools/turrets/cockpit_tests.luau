@@ -102,6 +102,7 @@ local LOOK = {
 		for _, m in ipairs(k.S.Men) do if m.Lift and m.Lift.At then return m.Lift.At + Vector3.new(0, 4, 0) end end
 		return nil
 	end,
+	Playtime = function(k) local e = k.S.Game return e and e.Kind == "Hand" and e.Mode ~= "Up" and e.Pos + Vector3.new(0, 2, 0) or nil end, -- (the toy in its hand)
 	MoonWinch = function(k) local B = k.S.Ball return B and B.Own and not B.From and B.At + Vector3.new(0, 2, 0) end, -- (where it lands)
 	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	SnowGlobe = function(k) return k.My.At and k.My.At + Vector3.new(0, 14, 0) or nil end, -- (while you hold it)
