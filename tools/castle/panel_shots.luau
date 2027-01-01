@@ -19,50 +19,7 @@ local function shot(name)
 	shots[(touch and "phone-" or "desk-") .. name] = s
 end
 C.Open({ Size = touch and V2(812, 375) or V2(1280, 720), Touch = touch, Combos = true, Drawn = true, At = V3(-34, 3, -30) })
-local EVENTS = { Destroying = true, SelectionGained = true, SelectionLost = true, InputBegan = true, InputEnded = true, InputChanged = true, TouchLongPress = true }
-local gui = W.Inside.DEFAULT.Frame
-for k in pairs(EVENTS) do gui[k] = W.Signal() end
-W.Inside.DEFAULT.TextLabel.TextBounds, W.Inside.DEFAULT.TextLabel.TextFits = V2(60, 16), true
-W.Inside.ISA.ScrollingFrame = { "GuiObject" }
-W.Inside.DEFAULT.ScrollingFrame = W.Inside.DEFAULT.Frame
-function W.Inside.M:GetBoundingBox() -- (along the world's axes: these models stand at the origin)
-	local lo, hi = roblox.Vector3.one * math.huge, -roblox.Vector3.one * math.huge
-	for _, p in ipairs(self:GetDescendants()) do
-		if p:IsA("BasePart") then
-			local cf, h = p.CFrame, p.Size / 2
-			local e = V3(0, 0, 0)
-			for _, a in ipairs({ cf.RightVector * h.X, cf.UpVector * h.Y, cf.LookVector * h.Z }) do e += V3(math.abs(a.X), math.abs(a.Y), math.abs(a.Z)) end
-			lo, hi = lo:Min(cf.Position - e), hi:Max(cf.Position + e)
-		end
-	end
-	return roblox.CFrame.new((lo + hi) / 2), hi - lo
-end
-do -- (a window is no bigger than its UISizeConstraint says; a card in a grid as big as its cell)
-	local mt = getmetatable(W.Workspace)
-	local plain = mt.__index
-	mt.__index = function(self, k)
-		local v = plain(self, k)
-		if k == "AbsoluteSize" then
-			local up = plain(self, "Parent")
-			for _, c in ipairs(up and W.Inside.raw[up] and W.Inside.raw[up].Kids or {}) do
-				if c.ClassName == "UIGridLayout" and c.CellSize then return V2(c.CellSize.X.Offset, c.CellSize.Y.Offset) end
-			end
-			for _, c in ipairs(W.Inside.raw[self].Kids) do
-				if c.ClassName == "UISizeConstraint" and c.MaxSize then v = V2(math.min(v.X, c.MaxSize.X), math.min(v.Y, c.MaxSize.Y)) end
-			end
-		end
-		return v
-	end
-end
-for _, name in ipairs({ "PanelKit", "SelectController", "RunStatsPanel", "ItemPicture", "ComboSigns", "InventoryController" }) do W.Real(name) end
-for _, name in ipairs({ "SellPlacedRequest", "RunStats", "SellRequest", "InventoryUpdate" }) do
-	local r = W.New("RemoteEvent")
-	r.Name, r.Parent = name, W.Inside.Remotes
-end
-for _, name in ipairs({ "BuildUI", "InventoryUI", "ProgressUI" }) do
-	local g = W.New("ScreenGui")
-	g.Name, g.Enabled, g.Parent = name, name ~= "InventoryUI", W.PlayerGui
-end
+C.Panels("SelectController", "RunStatsPanel")
 C.Stub("TurretTagController", { DpsOf = function(m) return m:GetAttribute("Dps") or 0 end })
 local Catalog = W.Shared("Util", "ItemCatalog")
 W.Require("SelectController"):Start()

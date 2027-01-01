@@ -654,7 +654,8 @@ local function tick(rec): boolean
 		local mark = rec.Mark
 		rec.SetMark = mark
 		task.delay(BR.Quiet, function()
-			if parts[rec.Model] == rec and rec.Mark == mark and rec.Cubes and rec.Count < rec.N and not rec.More then Draw.Settle(rec, true) end
+			if parts[rec.Model] ~= rec or rec.Mark ~= mark or not rec.Cubes or rec.Count >= rec.N then return end
+			if rec.More then rec.SetMark = nil else Draw.Settle(rec, true) end -- (still being drawn: once more when it has been)
 		end)
 	end
 	if rec.Count == rec.N then

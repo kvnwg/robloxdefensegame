@@ -106,6 +106,24 @@ do
 	check("one of a kind is enough: the second kitchen takes who is left", by.a.Kitchen == 1 and by.c.Kitchen == 1 and (not by.b or by.b.Kitchen ~= 1))
 	check("nobody beside it, nobody far off, nobody who doesn't eat", not by.d and not by.e and not by.f)
 	check("copycat eats too, as itself", Rules.Fits("Kitchen", "Copycat") == (table.find(Combos.Turrets.Copycat.Goes, "Eats") ~= nil))
+	-- on the ground, right up against it (the kitchen is 18 studs wide, its middle at 9, 9)
+	local function g(x, z, half) return { Id = "g", Item = "RockGoat", At = V3(x, 2, z), Half = half } end
+	check("on the ground, 3 studs from its wall: fed", #Rules.Work(ix, { g(-5.9, 9, 3) })[1] == 1)
+	check("4 studs from it: not", #Rules.Work(ix, { g(-7.1, 9, 3) })[1] == 0)
+	check("round the corner: as the crow flies", #Rules.Work(ix, { g(-5, -5, 3) })[1] == 0 and #Rules.Work(ix, { g(-3, -3, 3) })[1] == 1)
+	local up = ixOf({ { "Room", 0, 0, 0 }, { "Room", 0, 0, 1, 0, K("TimberShack") } })
+	check("under a kitchen upstairs: not", #Rules.Work(up, { g(-5, 9, 3) })[2] == 0)
+	-- who would be fed if he stood there
+	local function w(list, parts, mine) return Rules.Wants(ix, list, parts or {}, mine or {}, Rules.Links(ix, list, parts or {}, mine or {})) end
+	local two = { t("a", "RockGoat", 1, 9), t("c", "RockGoat", 1, 1) }
+	local far = { Id = "h", Item = "RockGoat", At = at + V3(-60, 0, 0) }
+	local wants = w({ far }, nil, { h = true })
+	check("a goat in the hand, far off: both kitchens want it, the nearest first", #wants == 2 and wants[1].Part == 1 and wants[2].Part == 5, #wants)
+	check("one that is full doesn't", #w({ two[1], two[2], far }, nil, { h = true }) == 1)
+	check("a log roller in the hand: none", #w({ { Id = "h", Item = "SnowballRoller", At = far.At } }, nil, { h = true }) == 0)
+	wants = w({ far, { Id = "i", Item = "ChickenCoop", At = at + V3(-30, 0, 0) }, { Id = "j", Item = "SnowballRoller", At = at } }, { [1] = true })
+	check("a kitchen in the hand: who is hungry, the nearest first", #wants == 2 and wants[1].Turret.Id == "i" and wants[2].Turret.Id == "h", #wants)
+	check("who hangs on it has a line instead", #w({ two[1] }, { [1] = true }) == 0)
 	-- free sides of a spout
 	local ix2 = ixOf({ { "TowerSquare", 0, 0, 0, 0, K("StoneKeep") }, { "Wall", 6, 2 } })
 	local sides = Rules.Outer(ix2, ix2.Parts[1])

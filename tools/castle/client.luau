@@ -14,6 +14,7 @@
 --   C.Touch(name, x, y) ...     see below                     C.Shot() -> what screen.js draws: { gui, boxes, frames, cam, ... }
 --   C.Rifts({ Vector3 })     the sides the monsters come from; the pins on them are the real SideMarkerController's
 --   C.Stub(name, table)      another controller, pretend
+--   C.Panels(name, ...)      the TURRETS / STRUCTURES panels (InventoryController) and the controllers named, real (after C.Open)
 --   C.Screen = CastleBuildController, C.Mirror, C.Ghost, C.S = fake_server, C.W = the pretend client, C.Me = the player on the server
 -- Pretend: rays against boxes, Highlights and adornments (kept, drawn by screen.js), TextService (a guess of Montserrat's widths).
 local roblox = require("@lune/roblox")
@@ -377,6 +378,55 @@ function C.Ruins()
 	return nil
 end
 
+---------------------------------------------------------------- the panels
+-- the TURRETS / STRUCTURES panels (the real InventoryController) and what else is named: what they need of Roblox's gui
+function C.Panels(...)
+	local EVENTS = { Destroying = true, SelectionGained = true, SelectionLost = true, InputBegan = true, InputEnded = true, InputChanged = true, TouchLongPress = true }
+	local gui = W.Inside.DEFAULT.Frame
+	for k in pairs(EVENTS) do gui[k] = W.Signal() end
+	W.Inside.DEFAULT.TextLabel.TextBounds, W.Inside.DEFAULT.TextLabel.TextFits = Vector2.new(60, 16), true
+	W.Inside.ISA.ScrollingFrame = { "GuiObject" }
+	W.Inside.DEFAULT.ScrollingFrame = W.Inside.DEFAULT.Frame
+	function W.Inside.M:GetBoundingBox() -- (along the world's axes: these models stand at the origin)
+		local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+		for _, p in ipairs(self:GetDescendants()) do
+			if p:IsA("BasePart") then
+				local cf, h = p.CFrame, p.Size / 2
+				local e = Vector3.new(0, 0, 0)
+				for _, a in ipairs({ cf.RightVector * h.X, cf.UpVector * h.Y, cf.LookVector * h.Z }) do e += Vector3.new(math.abs(a.X), math.abs(a.Y), math.abs(a.Z)) end
+				lo, hi = lo:Min(cf.Position - e), hi:Max(cf.Position + e)
+			end
+		end
+		return CFrame.new((lo + hi) / 2), hi - lo
+	end
+	do -- (a window is no bigger than its UISizeConstraint says; a card in a grid as big as its cell)
+		local mt = getmetatable(W.Workspace)
+		local plain = mt.__index
+		mt.__index = function(self, k)
+			local v = plain(self, k)
+			if k == "AbsoluteSize" then
+				local up = plain(self, "Parent")
+				for _, c in ipairs(up and W.Inside.raw[up] and W.Inside.raw[up].Kids or {}) do
+					if c.ClassName == "UIGridLayout" and c.CellSize then return Vector2.new(c.CellSize.X.Offset, c.CellSize.Y.Offset) end
+				end
+				for _, c in ipairs(W.Inside.raw[self].Kids) do
+					if c.ClassName == "UISizeConstraint" and c.MaxSize then v = Vector2.new(math.min(v.X, c.MaxSize.X), math.min(v.Y, c.MaxSize.Y)) end
+				end
+			end
+			return v
+		end
+	end
+	for _, name in ipairs({ "PanelKit", "ItemPicture", "ComboSigns", "InventoryController", ... }) do W.Real(name) end
+	for _, name in ipairs({ "SellPlacedRequest", "RunStats", "SellRequest", "InventoryUpdate" }) do
+		local r = W.New("RemoteEvent")
+		r.Name, r.Parent = name, W.Inside.Remotes
+	end
+	for _, name in ipairs({ "BuildUI", "InventoryUI", "ProgressUI" }) do
+		local g = W.New("ScreenGui")
+		g.Name, g.Enabled, g.Parent = name, name ~= "InventoryUI", W.PlayerGui
+	end
+end
+
 ---------------------------------------------------------------- time and hands
 function C.Step(s)
 	for _ = 1, math.max(math.floor((s or 1 / 60) * 60 + 0.5), 1) do
@@ -491,7 +541,7 @@ function C.Shot()
 		if kind then
 			local spots = {}
 			for side, u in string.gmatch(m:GetAttribute("RoomSpots") or "", "(%d+):([%d%.%-]+)") do table.insert(spots, { Side = tonumber(side), U = tonumber(u) }) end
-			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
+			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Dye = W.Shared("Util", "RoomModels").Dye(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim")), Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
 		end
 		local see = m.PrimaryPart.LocalTransparencyModifier
 		for _, b in ipairs(see < 0.99 and list or {}) do

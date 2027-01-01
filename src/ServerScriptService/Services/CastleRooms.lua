@@ -60,9 +60,10 @@ local function work()
 		if st then
 			local ix, turrets, objs = st.Now, {}, {}
 			for _, obj in pairs(PlacementService:GetAll()) do
-				if obj.Category == "Turret" and not obj.Dead and obj.Host and obj.Host.Castle then
+				if obj.Category == "Turret" and not obj.Dead and (not obj.Host or obj.Host.Castle) then
 					objs[obj.Id] = obj
-					table.insert(turrets, { Id = obj.Id, Item = countsAs(obj), On = obj.Host.Castle, At = obj.CFrame.Position })
+					table.insert(turrets, { Id = obj.Id, Item = countsAs(obj), On = obj.Host and obj.Host.Castle, At = obj.CFrame.Position,
+						Half = not obj.Host and math.max(obj.Size.X, obj.Size.Z) / 2 or nil })
 				end
 			end
 			table.sort(turrets, function(a, b) return tostring(a.Id) < tostring(b.Id) end)

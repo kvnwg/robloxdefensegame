@@ -2253,6 +2253,8 @@ end
 --    on each level. A structure that stays keeps everything of yours under it that holds it up, so nothing of yours
 --    falls or takes fall damage. Another player's piece that stood on a recalled one settles as after a pickup.
 -- The turrets on a recalled structure fall whoever placed them, as on a pickup or a sale (PlacementService:TakeOff).
+-- With the castle on, its special rooms come back too, between waves: plain rooms stand in their place, so nothing of the
+-- castle falls and its turrets stay up (CastleService:RoomsBack).
 -- Returns { Ok, Msg, Recalled, Total, Dropped }: how many came back, how many were placed, how many turrets fell.
 
 -- what a placed thing is worth to a nearly full bag: its 1 in N x its mutation's multiplier
@@ -2273,7 +2275,8 @@ function PlacementService:RecallAll(player, kind)
 			worth[o] = recallWorth(o)
 		end
 	end
-	local total = #list
+	local rooms = kind == "Structure" and self.CastleRooms and self.CastleRooms(player) or 0 -- (with the castle: its special rooms)
+	local total = #list + rooms
 	if total == 0 then return { Ok = false, Msg = "None placed", Recalled = 0, Total = 0 } end
 	local free = (tonumber(player:GetAttribute("InventoryMax")) or 0) - #st.Inventory
 	if free < 1 then return { Ok = false, Msg = "Bag full", Recalled = 0, Total = total } end
@@ -2336,7 +2339,13 @@ function PlacementService:RecallAll(player, kind)
 			end)
 		end
 	end
-	if recalled == 0 then return { Ok = false, Msg = "Couldn't recall", Recalled = 0, Total = total } end
+	local why
+	if rooms > 0 then
+		local n
+		n, why = self.CastleRoomsBack(player, free)
+		recalled += n
+	end
+	if recalled == 0 then return { Ok = false, Msg = why or "Couldn't recall", Recalled = 0, Total = total } end
 	if IS_STUDIO then
 		print(("[RecallAll] %s: %d of %d %s(s) back in the bag, %d turret(s) falling"):format(player.Name, recalled, total,
 			string.lower(kind), #drops))

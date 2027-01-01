@@ -198,6 +198,13 @@ UI.Tips = {
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 	"You roll while a wave is fought. Before wave 1, the First Round Buff gives you a stack of rolls.",
 }
+-- with the castle on (GameConfig.Castle.On) these stand in their place; ComboTip is one more with GameConfig.Combos
+UI.CastleTips = {
+	[5] = "Bells and spiked rings pull enemies away from you. Use them to buy time.",
+	[6] = "Walls, gates, rooms, towers and bridges are free: build your own castle. Turrets go on top of it and on its sides.",
+	[10] = "Each world has its own weather. Wait out a storm inside a room of your castle.",
+}
+UI.ComboTip = "Some rooms you roll work with turrets: a Kitchen feeds the goat beside it, a Forge makes heavy things red hot."
 
 -- Photo mode (PhotoModeController, Luxury pass 6): a PHOTO button shows after a Legendary or rarer pull
 -- (and in Settings). Photo mode hides all UI, freezes the character and gives a free orbit camera.

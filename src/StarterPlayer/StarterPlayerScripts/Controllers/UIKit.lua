@@ -18,6 +18,7 @@ local Traits = require(ReplicatedStorage.Shared.Data.Traits)
 local Icons = require(ReplicatedStorage.Shared.Data.Icons)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local CastleTough = require(ReplicatedStorage.Shared.Util.CastleTough)
 
 local UIKit = {}
 
@@ -1351,7 +1352,12 @@ end
 -- item (optional): the text on that item (a structure shows its trait without the regen part, Traits.DescriptionFor)
 function UIKit.traitDescription(id, item)
 	local t = id and Traits.ById[id]
-	return t and Traits.DescriptionFor(t, item) or nil
+	return t and (CastleTough.Says(item, t) or Traits.DescriptionFor(t, item)) or nil
+end
+
+-- what a mutation does on a special room of the castle ("x2 castle toughness": Util.CastleTough); nil on everything else
+function UIKit.mutationDescription(id, item)
+	return CastleTough.Says(item, id and Mutations.ById[id])
 end
 
 function UIKit.mutationMult(id)

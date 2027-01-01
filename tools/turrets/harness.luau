@@ -139,7 +139,7 @@ function H.World(o)
 		local s = table.concat(t, " ", 1, t.n)
 		W.Warnings[s] = (W.Warnings[s] or 0) + 1
 	end
-	local values = { game = game, workspace = workspace, Vector3 = Vector3, CFrame = CFrame, Instance = rbx.Instance, Random = rbx.Random,
+	local values = { game = game, workspace = workspace, Vector3 = Vector3, Vector2 = rbx.Vector2, CFrame = CFrame, Instance = rbx.Instance, Random = rbx.Random,
 		RaycastParams = rbx.RaycastParams, OverlapParams = rbx.OverlapParams, Enum = rbx.Enum, Color3 = rbx.Color3,
 		task = rbx.task, typeof = rbx.typeof, os = fakeOs, warn = warnTo, print = function() end }
 	for _, n in ipairs(NAMES) do values[n] = values[n] or (n ~= "script" and n ~= "require") and rbx.Any(n) or nil end

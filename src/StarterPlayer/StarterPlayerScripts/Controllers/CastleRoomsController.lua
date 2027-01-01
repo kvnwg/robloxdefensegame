@@ -38,8 +38,8 @@ local connection = nil
 --   Boxes = { { P, Off, Size, Color, Food? } }, Was }
 
 ---------------------------------------------------------------- the things
-local HIGH = { Sails = true, Axle = true, Lion = true, Jaw = true, Cheeks = true, Beams = true, Pot = true, Tar = true, Crow = true, Penguin = true, Wing = true }
-local ONTOP = { Chimney = true, Smoke = true, Sparks = true, Tank = true, Water = true, Duck = true, Mast = true, Coil = true, Ball = true, Cloud = true, Drum = true, Dome = true, Scope = true }
+local HIGH = { Sails = true, Axle = true, Fan = true, Niche = true, Lion = true, Jaw = true, Cheeks = true, Beams = true, Pot = true, Tar = true, Crow = true, Penguin = true, Wing = true }
+local ONTOP = { Chimney = true, Spoon = true, Smoke = true, Sparks = true, Tank = true, Water = true, Duck = true, Mast = true, Coil = true, Ball = true, Cloud = true, Drum = true, Dome = true, Scope = true }
 
 local function drop(rec)
 	for _, g in pairs(rec.G or {}) do
@@ -73,7 +73,7 @@ local function build(rec)
 	if rec.Serves[1] == "" then rec.Serves = {} end
 	local snacks = {}
 	for i, id in ipairs(rec.Serves) do snacks[i] = snackFor(id) end
-	rec.Ctx = { Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = Rules.Serves(item), Snacks = snacks }
+	rec.Ctx = { Dye = RoomModels.Dye(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim")), Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = Rules.Serves(item), Snacks = snacks }
 	rec.G = {}
 	for _, t in ipairs(RoomModels.Things(rec.Kind, rec.Ctx)) do
 		local name = string.match(t.Id, "^%a+")
@@ -81,6 +81,7 @@ local function build(rec)
 		local g = { Id = t.Id, Frame = t.Frame, K = t.K, CF = CFrame.identity, Size = 1, Tall = 1, Food = 1, Grow = 1, Wear = 0, Boxes = {}, Live = true,
 			Till = DRAW.Stands[ONTOP[name] and (rec.Ctx.Corner > 0 and "Top" or "High") or HIGH[name] and "High" or "Low"] }
 		for i, b in ipairs(t.Boxes) do g.Boxes[i] = { P = Cubes.Take(b.Size, b.Color, b.Glow, b.Clear), Off = b.CFrame, Size = b.Size, Color = b.Color, Food = plate and i > 1 } end
+		g.Spin, g.With = t.Spin, t.With
 		rec.G[t.Id] = g
 	end
 end
@@ -211,7 +212,8 @@ local function step(dt: number)
 			continue
 		end
 		rec.At = box.CFrame + V3(0, CastleCubes.DropOf(m), 0)
-		local sig = ("%s/%s/%s/%s"):format(m:GetAttribute("Room") or "", m:GetAttribute("RoomSpots") or "", tostring(m:GetAttribute("RoomTop")), m:GetAttribute("Serves") or "")
+		local sig = ("%s/%s/%s/%s/%s/%s"):format(m:GetAttribute("Room") or "", m:GetAttribute("RoomSpots") or "", tostring(m:GetAttribute("RoomTop")), m:GetAttribute("Serves") or "",
+			m:GetAttribute("Look") or m:GetAttribute("Style") or "", m:GetAttribute("Trim") or "")
 		if sig ~= rec.Sig or not rec.G then
 			if built then continue end -- (one a frame)
 			built = true
@@ -230,6 +232,9 @@ local function step(dt: number)
 		local moving = rec.Seen and Kit.Near(box.Position, DRAW.Move) and (rec.Share or 1) > 0
 		if moving then Moves[rec.Kind](rec, now, rec.Acc) else Moves.Look(rec) end
 		for _, g in pairs(rec.G) do
+			local other = g.With and rec.G[g.With]
+			if other then g.CF, g.Size, g.Tall = other.CF, other.Size, other.Tall end
+			if g.Spin and moving then g.CF = CFrame.Angles(0, now * g.Spin % 6.2832, 0) end
 			if g.Grow < 1 then g.Grow = math.min(g.Grow + rec.Acc / 0.35, 1) end
 			draw(rec, g)
 		end

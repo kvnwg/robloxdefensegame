@@ -1,8 +1,8 @@
 --!nocheck
 -- castle_bench.luau: is there one best castle? (docs/design-review/castle/COMBOS.md part 7.) Three castles with an idea of their own, and one
 -- that wants everything at once, fight the same horde with six turrets each, all of the same odds (the same DPS), with GameConfig.Combos on and off.
---   lune run tools/turrets/castle_bench.luau [-s<seeds>] [-f<from which>] [<name> ...]      from the repo root
---       names: Crag, Gate, Yard, All; without one: all four
+--   lune run tools/turrets/castle_bench.luau [-s<seeds>] [-f<from which>] [-big] [<name> ...]      from the repo root
+--       names: Crag, Gate, Yard, All; without one: all four.  -big: late in the game, seven or eight rooms instead of three
 -- Said for each: how much of its turrets' DPS comes down with combos and without, the two against each other, what the combos paid, who got
 -- through. Aims: at least 1.1 times as much as without, never over 1.6, and no castle's combos are worth over 10% more than another's.
 -- Pretend: boxes for the castle's parts; whom a room serves is written down here (three each: Epic rooms).
@@ -15,15 +15,18 @@ local CASTLES = {
 	{ Name = "Crag", Title = "The High Crag", -- narrow and very tall
 		Walls = { { -12, 0, 9, 36, 9 }, { 0, 0, 9, 48, 9 }, { 12, 0, 9, 36, 9 } },
 		Turrets = { { "RockGoat", 1, -2, -2 }, { "LogRoller", 1, 2, 2 }, { "TheFisherman", 2, -2, -2 }, { "GiantCat", 2, 2, 2 }, { "MoonWinch", 3, -2, 2 }, { "FrogKing", 3, 2, -2 } },
-		Rooms = { { "Kitchen", 2, { 1, 3, 4 } }, { "IceHouse", 2 }, { "IceHouse", 1 } } },
+		Rooms = { { "Kitchen", 2, { 1, 3, 4 } }, { "IceHouse", 2 }, { "IceHouse", 1 } },
+		Big = { { "Kitchen", 2, { 1, 3, 4 } }, { "Kitchen", 3, { 6 } }, { "Forge", 1, { 1, 2 } }, { "Observatory", 3, { 5 } }, { "IceHouse", 1 }, { "IceHouse", 2 }, { "IceHouse", 3 } } },
 	{ Name = "Gate", Title = "The Hot Gate", -- one long low wall
 		Walls = { { 0, 0, 60, 12, 9 } },
 		Turrets = { { "GiantToaster", 1, -24, 0 }, { "PopcornPot", 1, -15, 0 }, { "PartyCake", 1, -6, 0 }, { "DragonEgg", 1, 6, 0 }, { "TubeMan", 1, 15, 0 }, { "BabyVolcano", 1, 24, 0 } },
-		Rooms = { { "TarKettle", 1 }, { "Forge", 1, { 2, 4 } }, { "Windmill", 1, { 2, 5 } } } },
+		Rooms = { { "TarKettle", 1 }, { "Forge", 1, { 2, 4 } }, { "Windmill", 1, { 2, 5 } } },
+		Big = { { "TarKettle", 1, nil, 0 }, { "TarKettle", 1, nil, -20 }, { "TarKettle", 1, nil, 20 }, { "Forge", 1, { 2, 4 } }, { "Windmill", 1, { 2, 5 } }, { "Kitchen", 1, { 3, 4 } }, { "StormSpire", 1, { 1 } } } },
 	{ Name = "Yard", Title = "The Storm Yard", -- low towers round an open yard
 		Walls = { { -14, 0, 9, 12, 9 }, { 0, 0, 9, 12, 9 }, { 14, 0, 9, 12, 9 }, { -14, 18, 9, 12, 9 }, { 0, 14, 9, 24, 9 }, { 14, 18, 9, 12, 9 } },
 		Turrets = { { "GiantToaster", 1, 0, 0 }, { "GiantBathtub", 2, 0, 0 }, { "PinballCannon", 3, 0, 0 }, { "GhostTrain", 4, 0, 0 }, { "WeatherJar", 5, 0, 0, "Thunder" }, { "FlyingSaucer", 6, 0, 0 } },
-		Rooms = { { "StormSpire", 5, { 1, 3, 6 } }, { "WaterSpout", 1 }, { "WaterSpout", 3 } } },
+		Rooms = { { "StormSpire", 5, { 1, 3, 6 } }, { "WaterSpout", 1 }, { "WaterSpout", 3 } },
+		Big = { { "StormSpire", 5, { 1, 3, 6 } }, { "StormSpire", 4, { 2, 4 } }, { "WaterSpout", 1 }, { "WaterSpout", 2 }, { "WaterSpout", 3 }, { "Forge", 3, { 3, 4 } }, { "Observatory", 6, { 5, 6 } }, { "Windmill", 5, { 5 } } } },
 	{ Name = "All", Title = "Everything at once", -- one of each of the eight, and turrets that go with most of them
 		Walls = { { 0, 0, 60, 24, 9 } },
 		Turrets = { { "RockGoat", 1, -24, 0 }, { "PopcornPot", 1, -15, 0 }, { "GhostTrain", 1, -6, 0 }, { "DragonEgg", 1, 6, 0 }, { "GenieLamp", 1, 15, 0 }, { "StarBear", 1, 24, 0 } },
@@ -31,9 +34,9 @@ local CASTLES = {
 			{ "WaterSpout", 1, nil, -20 }, { "IceHouse", 1, nil, 0 }, { "TarKettle", 1, nil, 20 } } },
 }
 local ITEM = { Kitchen = "TimberShack", Forge = "ClayBrickWall", Windmill = "LogHut", StormSpire = "WatchtowerPost", Observatory = "AuroraDeck", WaterSpout = "StoneKeep", IceHouse = "IceBlockFort", TarKettle = "IronGateBarricade" }
-local seeds, first, only = 1, 1, {}
+local seeds, first, only, big = 1, 1, {}, false
 for _, a in ipairs(process.args) do
-	if a:sub(1, 2) == "-s" then seeds = tonumber(a:sub(3)) elseif a:sub(1, 2) == "-f" then first = tonumber(a:sub(3)) else only[a] = true end
+	if a:sub(1, 2) == "-s" then seeds = tonumber(a:sub(3)) elseif a:sub(1, 2) == "-f" then first = tonumber(a:sub(3)) elseif a == "-big" then big = true else only[a] = true end
 end
 
 local function run(C, seed, on)
@@ -49,7 +52,7 @@ local function run(C, seed, on)
 		turrets[i] = obj
 	end
 	local D, B = W.req("ReplicatedStorage/Shared/Data/CastleRooms"), W.req("ReplicatedStorage/Shared/Data/CastleParts")
-	for i, r in ipairs(C.Rooms) do
+	for i, r in ipairs(big and C.Big or C.Rooms) do
 		local R, w, serves = D.Rooms[r[1]], C.Walls[r[2]], {}
 		for k, n in ipairs(r[3] or {}) do
 			assert(table.find(W.req("ReplicatedStorage/Shared/Data/Combos").Turrets[C.Turrets[n][1]].Goes, R.Goes), C.Turrets[n][1] .. " has nothing of a " .. r[1])
