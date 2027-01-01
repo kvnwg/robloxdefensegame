@@ -414,7 +414,7 @@ drawn each shows the nearest of the four; drawing one means adding it to `Data.C
 | Paradox Barrier | Infinite, 1 in 200Sx | **Tar Kettle** | Stone |
 
 **Pictures** in `combos/`: `rooms.jpg` (the four, desktop), `rooms-phone.jpg`; `four.mp4` and `four-phone.mp4`, a small castle with all four in a fight, `kitchen.mp4`,
-`forge.mp4`, `windmill.mp4`, `water-spout.mp4`; `rooms-build.jpg` (the build screen, desktop and phone). They are drawn from the real scripts, not in Studio.
+`forge.mp4`, `windmill.mp4`, `water-spout.mp4`, each also as `-phone.mp4`; `rooms-build.jpg` (the build screen, desktop and phone). They are drawn from the real scripts, not in Studio.
 How to look: `Castle:<scene>` in `tools/turrets/film.luau`, scenes in `tools/castle/rooms_scenes.luau`; `tools/castle/room_shots.luau` + `screen.js`.
 
 First round of criticism: the lines were too thin to follow, LOOK's last page had a hole in it, a turret in the hand vanished under a pointed roof,
