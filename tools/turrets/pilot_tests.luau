@@ -5241,5 +5241,384 @@ if table.find(WAYS, "LandWhale") then
 	clean(W, "the whale")
 end
 
+if table.find(WAYS, "StarBear") then
+	print("the night sky")
+	local W = world("StarBear")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	local Turn = W.req("ReplicatedStorage/Shared/Util/StarTurn")
+	mount(W, t)
+	local list = shown(W)
+	local act, n, press = W.Acts:Get(t), 0, 0
+	local function look(u, v) n += 1 send(W, "ManPilot", W.Player, n, u * Turn.Stud, -v * Turn.Stud) end
+	local function tap(u, v)
+		press += 1
+		send(W, "ManButton", W.Player, true, press, u * Turn.Stud, -v * Turn.Stud)
+		send(W, "ManButton", W.Player, false, press, u * Turn.Stud, -v * Turn.Stud, 0.05)
+		W.Step(DT)
+	end
+	local people = crowd(W, 14, 1e15, V3(0, 0, -45))
+	steps(W, 4) -- (they make room for each other first)
+	local where = {}
+	for i, m in ipairs(people) do where[i] = m.Position end
+	look(0, 0)
+	W.Step(DT)
+	look(1, 0)
+	W.Step(DT)
+	local S = act.Sky
+	ok(S ~= nil and count(list, "Sky") == 1, "a sky comes up")
+	tap(1, 0)
+	ok(count(list, "Bear") == 0, "no bear before it is there")
+	steps(W, P.First, function() look(1, 0) end)
+	-- turned to the right side: every star falls into its place once, and one comes down for each of them
+	ok(count(list, "Stars") == 0 or S.Best < Turn.Count, "a heap of stars (%d sit)", S.Best)
+	steps(W, 1, function() look(S.U, S.V) end)
+	ok(S.Best == Turn.Count, "turned to the right side all of them sit (%d)", S.Best)
+	ok(count(list, "Stars") >= 1 and count(list, "Stars") <= 5, "and stars come down, not one message each (%d)", count(list, "Stars"))
+	local skill = W.Pilots:Of(W.Player).Skill
+	tap(S.U, S.V)
+	ok(near(act.Walks.Size, P.Large, 0.01), "BEAR! As big as it gets (%.2f)", act.Walks.Size)
+	ok(W.Pilots:Of(W.Player).Skill > skill + 0.3, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	local before = {}
+	for i, m in ipairs(people) do before[i] = m.Health end
+	steps(W, P.Come + 0.1, function() look(S.U, S.V) end)
+	local hit = 0
+	for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end end
+	ok(count(list, "Landed") == 1 and hit >= 10, "on %d of the 14", hit)
+	-- three in a row: the Great Bear; then it starts again
+	local function good()
+		steps(W, P.Next + 0.3, function() look(0, 0) end)
+		S = act.Sky
+		look(S.U, S.V)
+		W.Step(DT)
+		tap(S.U, S.V)
+	end
+	good()
+	ok(near(act.Walks.Size, P.Large, 0.01) and act.Good == 2, "the second one")
+	good()
+	ok(near(act.Walks.Size, P.Great, 0.01) and act.Good == 0, "the third one is the Great Bear (%.2f)", act.Walks.Size)
+	-- pressed in a heap: a small bear with something wrong about it, and it still does its work
+	steps(W, P.Next + 0.3, function() look(0, 0) end)
+	S = act.Sky
+	local u, v = S.U > 0 and S.U - 40 or S.U + 40, S.V
+	for i, m in ipairs(people) do before[i] = m.Health end
+	tap(u, v)
+	ok(near(act.Walks.Size, P.Small, 0.01), "in a heap: a little one (%.2f)", act.Walks.Size)
+	steps(W, P.Come + 0.1, function() look(u, v) end)
+	hit = 0
+	for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end end
+	ok(hit >= 1, "but it does land on somebody (%d)", hit)
+	-- the next sky is always somewhere else, and within reach of your hand
+	local least, most = math.huge, 0
+	local x, y = 0, 0
+	for i = 1, 300 do
+		local s = Turn.Next(x, y, i * 1.7, P.Far[1] + (P.Far[2] - P.Far[1]) * (i * 0.618 % 1), P.Most)
+		least = math.min(least, select(3, Turn.Off(x, y, s)))
+		most = math.max(most, math.sqrt(s.U ^ 2 + s.V ^ 2))
+		x, y = s.U * Turn.Stud, -s.V * Turn.Stud
+	end
+	ok(least > P.Lost and most <= math.min(P.Most, P.Hand) + 1e-6, "every sky has to be turned (%.0f degrees at least, %.0f from the middle at most)", least, most)
+	local moved = 0
+	for i, m in ipairs(people) do moved = math.max(moved, flat3(m.Position - where[i])) end
+	ok(moved < 2, "it holds and moves nobody (%.1f studs)", moved)
+	-- off while the bear is out
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, 0.2)
+	ok(act.Sky == nil and act.Walks == nil and count(list, "Dawn") == 1, "off: the sky goes down, and the bear with it")
+	steps(W, 4)
+	clean(W, "the night sky")
+end
+
+if table.find(WAYS, "TheCursor") then
+	print("your own mouse")
+	local W = world("TheCursor")
+	local t = W.T
+	local A, P = t.Item.Act, t.Item.Act.Pilot
+	local Box = W.req("ReplicatedStorage/Shared/Util/CursorBox")
+	mount(W, t)
+	local list = shown(W)
+	local act, n, press = W.Acts:Get(t), 0, 0
+	local hx, hz = 0, -40
+	local function hand(x, z) hx, hz = x, z n += 1 send(W, "ManPilot", W.Player, n, x - act.Foot.X + 0.3 * (n % 2), z - act.Foot.Z) end -- (it has to move, or the mouse has it again)
+	local function button(down)
+		if down then press += 1 end
+		send(W, "ManButton", W.Player, down, press, hx - act.Foot.X, hz - act.Foot.Z, not down and 0.3 or nil)
+		W.Step(DT)
+	end
+	local function drag(x, z, w, d) -- (round x, z)
+		hand(x - w / 2, z + d / 2)
+		W.Step(DT)
+		button(true)
+		hand(x + w / 2, z - d / 2)
+		steps(W, 0.2, function() hand(hx, hz) end)
+		button(false)
+	end
+	local function put(m, i) m.Ground = V3((i % 4) * 3 - 4, 0, -45 - (i % 3) * 3) m.Position = m.Ground + V3(0, 2, 0) end
+	hand(0, -40)
+	steps(W, 0.5, function() hand(0, -40) end)
+	local H = act.Hand
+	ok(H ~= nil and count(list, "Mine") == 1, "the mouse is yours")
+	local people = crowd(W, 12, 1e18, V3(0, 0, -45))
+	crowd(W, 3, 1e18, V3(50, 0, -45)) -- (out of the way)
+	steps(W, 0.3, function() hand(0, -40) end)
+	-- the box holds who stands in it, nobody else
+	local seen = act:Seen()
+	local b = Box.Of(V3(-9, 0, -36), V3(9, 0, -54), V3(0, 0, -1), A)
+	local inside = Box.In(seen, b)
+	ok(#inside == 12, "a box round them: %d of them in it", #inside)
+	ok(Box.Of(V3(0, 0, 0), V3(500, 0, -500), V3(0, 0, -1), A).W == A.Wide and Box.Of(V3(0, 0, 0), V3(500, 0, -500), V3(0, 0, -1), A).D == A.Deep, "never bigger than the turret's own")
+	-- only a click: nothing
+	drag(0, -45, 1, 1)
+	ok(H.Load == nil and count(list, "Grab") == 0, "a click does nothing")
+	local before = {}
+	for i, m in ipairs(people) do before[i] = m.Health end
+	local skill = W.Pilots:Of(W.Player).Skill
+	drag(0, -45, 18, 18)
+	local L = H.Load
+	ok(L ~= nil and count(list, "Grab") == 1, "let go, and they hang there")
+	ok(L and #L.List >= 6 and #L.List <= A.Files, "%d of them, never more than %d", L and #L.List or 0, A.Files)
+	local hit = 0
+	for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end end
+	ok(hit == 12, "the box hits all 12 (%d)", hit)
+	local sk1 = W.Pilots:Of(W.Player).Skill
+	ok(sk1 > skill, "that counts (%.2f)", sk1)
+	-- over the bin: in they go, and they come out beside it
+	ok(W.Acts:Get(t) == act and flat3(L.Bin - V3(0, 0, -45)) < 45, "the bin stands beside them (%.0f studs)", flat3(L.Bin - V3(0, 0, -45)))
+	local models = {}
+	for i, e in ipairs(L.List) do models[i] = e.M end
+	hand(L.Bin.X, L.Bin.Z)
+	W.Step(DT)
+	W.Step(DT)
+	ok(count(list, "Dunk") == 1 and H.Load == nil, "over the bin: in they go")
+	ok(W.Pilots:Of(W.Player).Skill > sk1, "and that is the better half of it (%.2f)", W.Pilots:Of(W.Player).Skill)
+	steps(W, P.Slam + P.Burp + 0.2, function() hand(hx, hz) end)
+	local back = 0
+	for _, m in ipairs(models) do if not m.Gone and m.Health > 0 and flat3(m.Position - L.Bin) < A.Out + 4 then back += 1 end end
+	ok(back == #models, "they climb out again beside it (%d of %d)", back, #models)
+	-- held too long: they slip off
+	for i, m in ipairs(people) do put(m, i) end
+	steps(W, 20, function() hand(0, -40) end) -- (their Grit comes back)
+	local slips = count(list, "Slip")
+	drag(0, -48, 18, 18)
+	steps(W, P.Carry + P.Fall + 0.3, function() hand(0, -60) end)
+	ok(count(list, "Slip") > slips and H.Load == nil, "too slow: they slip off")
+	local gone = 0
+	for _, m in ipairs(people) do if m.Gone then gone += 1 end end
+	ok(gone == 0, "and nobody hangs there any more (%d)", gone)
+	-- a boss never comes along
+	local boss = W.Spawn({ Health = 1e18, Speed = 0.001, At = V3(-50, 0, -50), Boss = true })
+	local at = boss.Position
+	drag(-50, -50, 16, 16)
+	ok(H.Load == nil and count(list, "Busy") == 1, "a boss: FILE IN USE")
+	steps(W, 1, function() hand(-20, -50) end)
+	ok(flat3(boss.Position - at) < 1, "and it stays where it is")
+	-- three good ones, and the next one is the blue screen
+	H.Row = P.Row
+	local blue = count(list, "Blue")
+	for i, m in ipairs(people) do put(m, i) before[i] = m.Health end
+	hand(0, -48)
+	steps(W, 0.3, function() hand(0, -48) end)
+	drag(0, -48, 20, 18)
+	ok(count(list, "Blue") == blue + 1 and H.Load == nil, "after three good ones the computer has had enough")
+	button(true)
+	ok(H.Box == nil, "and hears nobody while it falls")
+	button(false)
+	steps(W, P.Crash + 0.1, function() hand(hx, hz) end)
+	hit = 0
+	for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end end
+	ok(count(list, "Fatal") == 1 and hit == 12 and H.Row == 0, "FATAL ERROR, on all 12 (%d)", hit)
+	-- the same ones again and again: their Grit runs out
+	local away, all = 0, 0
+	for _ = 1, 10 do
+		H.Row = 0
+		drag(0, -48, 18, 18)
+		steps(W, 2.6, function()
+			hand(0, -60)
+			for i, m in ipairs(people) do
+				all += DT
+				if m.Gone then away += DT else put(m, i) end
+			end
+		end)
+	end
+	ok(away > 0 and away / all < 0.35, "the same ones, picked up again and again: away %.0f%% of the time", 100 * away / all)
+	-- off while they hang there
+	steps(W, 20, function() hand(0, -40) end)
+	H.Row = 0
+	drag(0, -48, 18, 18)
+	ok(H.Load ~= nil, "(they hang there)")
+	W.Man:Dismount(W.Player, "asked")
+	steps(W, P.Fall + 0.2)
+	gone = 0
+	for _, m in ipairs(people) do if m.Gone then gone += 1 end end
+	ok(act.Hand == nil and gone == 0, "off: they come down first (%d still gone)", gone)
+	steps(W, 3)
+	clean(W, "the mouse")
+end
+
+if table.find(WAYS, "PocketBlackHole") then
+	print("a slingshot round a black hole")
+	local W = world("PocketBlackHole")
+	local t = W.T
+	local A, P = t.Item.Act, t.Item.Act.Pilot
+	local Orbit = W.req("ReplicatedStorage/Shared/Util/StarOrbit")
+	local people = crowd(W, 14, 1e18, V3(0, 0, -50))
+	mount(W, t)
+	local list = shown(W)
+	local act, n, press = W.Acts:Get(t), 0, 0
+	local hx, hz = 0, 0
+	local function hand(x, z) hx, hz = x, z n += 1 send(W, "ManPilot", W.Player, n, x + 0.3 * (n % 2), z) end
+	local function button(down)
+		if down then press += 1 end
+		send(W, "ManButton", W.Player, down, press, hx, hz, not down and 0.5 or nil)
+		W.Step(DT)
+	end
+	local function ready() -- (until the next star lies there)
+		for _ = 1, 400 do
+			if act.Sling and W.Clock() >= act.Sling.Up then return act.Sling end
+			hand(0, 0)
+			W.Step(DT)
+		end
+		return nil
+	end
+	local function shoot(x, z)
+		hand(0, 0)
+		button(true)
+		hand(x, z)
+		W.Step(DT)
+		hx, hz = x, z
+		button(false)
+	end
+	local S = ready()
+	ok(S ~= nil and count(list, "Sling") == 1, "a star lies beside the hole")
+	ok(S and near(flat3(S.From - S.Hole), P.Rest, 1), "%.0f studs from it", S and flat3(S.From - S.Hole) or 0)
+	shoot(0.5, 0.5)
+	ok(act.Star == nil and act.Sling == S, "hardly pulled: it stays where it is")
+	-- the best way there is: round it goes, hits them, falls in, and they are burped out
+	local most, bx, bz = Orbit.Best(act:Seen(), S, P)
+	ok(most >= 8, "there is a way through %d of the 14", most)
+	local before = {}
+	for i, m in ipairs(people) do before[i] = m.Health end
+	shoot(bx, bz)
+	local F = act.Star
+	ok(F ~= nil and F.How == "In" and F.Hits >= most - 2, "off it goes, for %d of them", F and F.Hits or 0)
+	local t0 = W.Clock()
+	steps(W, #F.Way * Orbit.Every + 0.1, function() hand(0, 0) end)
+	ok(count(list, "Gulp") == 1, "and in, after %.1f s", W.Clock() - t0)
+	local hit, gone = 0, 0
+	for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end if m.Gone then gone += 1 end end
+	ok(hit >= F.Hits - 1, "it went through %d", hit)
+	ok(gone >= 1 and gone <= A.Files[2], "%d are slurped up with it", gone)
+	ok(W.Pilots:Of(W.Player).Skill > 0.4, "and that counts (%.2f)", W.Pilots:Of(W.Player).Skill)
+	steps(W, P.Eat + P.Quiet + A.Out + 0.2, function() hand(0, 0) end)
+	gone = 0
+	for _, m in ipairs(people) do if m.Gone then gone += 1 end end
+	ok(count(list, "Belch") == 1 and gone == 0, "burped out again, all of them (%d)", gone)
+	-- straight in; far too hard: never for nothing
+	local function find(how)
+		for i = 0, 71 do
+			for _, k in ipairs({ 1, 0.8, 0.6, 0.4 }) do
+				local a = i * math.pi / 36
+				local x, z = math.cos(a) * P.Pull * k, math.sin(a) * P.Pull * k
+				if select(2, Orbit.Way(act.Sling, x, z, P)) == how then return x, z end
+			end
+		end
+		return nil
+	end
+	S = ready()
+	local x, z = find("Eaten")
+	ok(x ~= nil, "(there is a way straight in)")
+	if x then
+		shoot(x, z)
+		steps(W, 1.2, function() hand(0, 0) end)
+		ok(count(list, "Gulp") == 2 and act.Meals == 1, "straight in: it eats it, and that is no good one")
+	end
+	S = ready()
+	x, z = find("Off")
+	ok(x ~= nil, "(and one that flies off)")
+	if x then
+		for i, m in ipairs(people) do before[i] = m.Health end
+		shoot(x, z)
+		steps(W, P.Most + P.Meteor + 0.2, function() hand(0, 0) end)
+		hit = 0
+		for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end end
+		ok(count(list, "Away") == 1 and count(list, "Star") == 1 and hit >= 5, "too hard: it comes back down on %d of them", hit)
+	end
+	-- nobody lets go: it goes by itself
+	S = ready()
+	hand(0, 0)
+	button(true)
+	_, bx, bz = Orbit.Best(act:Seen(), S, P)
+	steps(W, P.Hold + 0.2, function() hand(bx, bz) end)
+	ok(act.Sling ~= S, "after %.0f s the elastic lets go by itself", P.Hold)
+	button(false)
+	-- three good ones: the Big Bang
+	S = ready()
+	act.Meals = P.Row - 1
+	for i, m in ipairs(people) do before[i] = m.Health end
+	_, bx, bz = Orbit.Best(act:Seen(), S, P)
+	shoot(bx, bz)
+	steps(W, #act.Star.Way * Orbit.Every + P.Swell + 0.2, function() hand(0, 0) end)
+	hit = 0
+	for i, m in ipairs(people) do if m.Health < before[i] then hit += 1 end end
+	ok(count(list, "Swell") == 1 and count(list, "Bang") == 1 and act.Meals == 0, "the third good one is too much for it")
+	ok(hit >= 13, "the Big Bang hits hardly fewer than all of them (%d of 14)", hit)
+	-- a boss is never swallowed, and the same few can't be kept
+	for _, m in ipairs(people) do W.Enemy:Despawn(m) end
+	local boss = W.Spawn({ Health = 1e18, Speed = 0.001, At = V3(0, 0, -50), Boss = true })
+	local five = crowd(W, 5, 1e18, V3(0, 0, -50))
+	local away, all, at = 0, 0, boss.Position
+	for _ = 1, 12 do
+		S = ready()
+		_, bx, bz = Orbit.Best(act:Seen(), S, P)
+		shoot(bx, bz)
+		steps(W, 3, function()
+			hand(0, 0)
+			for i, m in ipairs(five) do
+				all += DT
+				if m.Gone then away += DT else m.Ground = V3(i * 2 - 6, 0, -50) m.Position = m.Ground + V3(0, 2, 0) end
+			end
+		end)
+	end
+	ok(not boss.Gone and flat3(boss.Position - at) < 1, "a boss is never swallowed")
+	ok(away > 0 and away / all < 0.35, "the same five, slurped up again and again: away %.0f%% of the time", 100 * away / all)
+	-- the star always lies where there is room for it, wherever they stand
+	local wall, n2 = 0, 0
+	local Aim = W.req("ReplicatedStorage/Shared/Util/ActAim")
+	for _, m in ipairs(five) do W.Enemy:Despawn(m) end
+	W.Enemy:Despawn(boss)
+	for i = 1, 24 do
+		local a = i * math.pi / 12
+		local m = W.Spawn({ Health = 1e18, Speed = 0.001, At = V3(math.cos(a) * 42, 0, math.sin(a) * 30) })
+		act.Was, act.Sling, act.Star, act.Next = nil, nil, nil, 0
+		W.Step(DT)
+		S = act.Sling
+		if S then
+			n2 += 1
+			if Aim.Wall(act, S.From) < 5 or Aim.Wall(act, S.Hole) < 8 then wall += 1 end
+		end
+		W.Enemy:Despawn(m)
+		W.Step(DT)
+	end
+	ok(n2 == 24 and wall == 0, "the star and the hole never lie in the wall (%d of %d)", wall, n2)
+	-- off while it flies
+	crowd(W, 8, 1e18, V3(0, 0, -50))
+	act.Was, act.Sling, act.Star, act.Next = nil, nil, nil, 0
+	S = ready()
+	_, bx, bz = Orbit.Best(act:Seen(), S, P)
+	shoot(bx, bz)
+	steps(W, 0.4, function() hand(0, 0) end)
+	W.Man:Dismount(W.Player, "asked")
+	W.Step(DT)
+	ok(act.Star == nil and act.Sling == nil and count(list, "Pack") == 1, "off while it flies: back into the pocket")
+	steps(W, 8)
+	-- and on again while it eats by itself: who is in it comes out
+	mount(W, t)
+	steps(W, 1.6)
+	gone = 0
+	for _, m in pairs(W.Enemy:GetEnemies()) do if m.Gone then gone += 1 end end
+	ok(gone == 0, "on again while it eats: nobody stays in it (%d)", gone)
+	clean(W, "the black hole")
+end
+
 print(("%d passed, %d failed"):format(passed, failed))
 process.exit(failed > 0 and 1 or 0)

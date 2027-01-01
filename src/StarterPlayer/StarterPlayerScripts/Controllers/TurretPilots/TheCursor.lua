@@ -64,13 +64,16 @@ function Way.On.Mouse() return true end
 function Way.On.Corner() return true end
 function Way.On.Shut() return true end
 
+-- (hands in your lap, it works by itself: nothing to say)
 function Way.On.Grab(k, list, _, _, bin)
+	if not k.Playing then return false end
 	k.My.Bin, k.My.BinAt = bin, k.Now
 	k:Kick(-0.25 * math.min(#list, 6), 0, 0)
 	k:Buzz("Light")
 	return false
 end
 function Way.On.Busy(k, _, at)
+	if not k.Playing then return false end
 	k:Word("FILE IN USE!", C.TextDim, false, at + UP * 10)
 	k:Buzz("Error")
 	return false
@@ -87,7 +90,7 @@ function Way.On.Slip(k, list)
 	return false
 end
 function Way.On.Slam(k, at, n)
-	if n == 0 then return false end -- (the mouse's own, from before)
+	if n == 0 or not k.Playing then return false end
 	local much = math.min(n / k.A.Files, 1)
 	k:Word("DELETED! x" .. n, much > 0.7 and GOLD or C.Text, much > 0.7, at + UP * 20)
 	k:Kick(-1 - 2.2 * much, 0, -0.5 - much)

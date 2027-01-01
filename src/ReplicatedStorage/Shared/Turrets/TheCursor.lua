@@ -65,7 +65,7 @@ return {
 			Near = 12,             -- studs from its foot the pointer stays away from its own castle
 			Loose = 26,            -- degrees the pointer wanders off the middle of the picture before that turns after it
 			-- (Back and Up = studs from its foot; Out = it looks at least and at most so far out, More = and so much farther than the pointer; Turn = how quickly it comes along)
-			Camera = { Back = 5, Up = 27, Out = { 13, 72 }, More = 1.06, Turn = 2, Low = -89, High = 89, Fov = 62, Small = { Up = 26 } },
+			Camera = { Back = 5, Up = 27, Out = { 13, 72 }, More = 1.06, Turn = 2, Low = -89, High = 89, Fov = 62, Small = { Up = 27, More = 0.88, Out = { 11, 66 } } },
 		},
 	},
 }

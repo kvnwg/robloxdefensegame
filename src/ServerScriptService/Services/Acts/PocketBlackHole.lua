@@ -167,7 +167,7 @@ local function fling(t, p, now)
 	local well = how == "In" and most > 0 and math.clamp(n / (P.Good * most), 0, 1) or 0
 	local shot = t:Shot(t:Budget(math.min(t.Owed, P.Keep * t._rate)))
 	t.Owed = math.max(t.Owed - shot.Total, 0)
-	shot.Of = n -- (it counts as one shot for all it goes through, from the first of them on)
+	shot.Of = math.max(n, #t:Near(S.Hole + V3(0, 2, 0), P.Burst)) -- (one shot for all it goes through and all who feel the gulp, from the first of them on)
 	t.Star = { Way = way, How = how, Hits = n, Well = well, T0 = now, I = 1, Said = now, Shot = shot, Hole = S.Hole, Some = most > 0, Half = #way / 2 }
 	t.Sling = nil
 	t:Show("Fling", px, pz)

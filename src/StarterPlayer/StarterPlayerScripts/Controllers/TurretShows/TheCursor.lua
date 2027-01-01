@@ -81,6 +81,7 @@ local function ease(k) return k * k * (3 - 2 * k) end
 function Show.Setup(s)
 	s.Way, s.Windows, s.Out = {}, {}, 0
 	s.Puck = V3()
+	s.Tip = s.Hitbox.Position + UP * 8 -- (a message may come before the first frame)
 end
 
 local function pointer(s, dt, now)

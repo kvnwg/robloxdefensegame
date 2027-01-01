@@ -31,7 +31,7 @@ return {
 		-- piloted: a star lies in an elastic beside it. Pull back and let go: everything pulls it, so round the hole it goes, through the crowd, and in (Util.StarOrbit)
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "PULL BACK", Hold = true },
-			Crowd = 1.3,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.25,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Ghost = 0.75, Seat = { X = 4.4, Y = 0, Z = 1.6 }, Word = { X = 0.5, Y = 0.3 },
 			Free = 17,             -- studs the hole stays away from anything that is built
 			Rest = 26,             -- studs from the hole the star lies, beside it

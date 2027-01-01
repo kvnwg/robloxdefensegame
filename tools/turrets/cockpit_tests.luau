@@ -130,6 +130,12 @@ local LOOK = {
 		return k.My.Beam and k.S.Ship.P - Vector3.new(0, 11, 0) or Vector3.new(k.My.X, k.Foot.Y, k.My.Z)
 	end,
 	DiceThrower = function(k) return k.Lies and k.Lies.At end,
+	StarBear = function(k) local n = k.S.Atlas return n and n.CF and not n.Shut and k.Now > n.T0 + 1.2 and n.CF.Position or nil end, -- (the middle of the sky)
+	TheCursor = function(k) return k.Spot end, -- (the tip of the mouse)
+	PocketBlackHole = function(k) -- (the star in its elastic)
+		local g = k.S.Sling
+		return g and not g.Shot and k.Now > g.Up + 0.3 and g.From + Vector3.new(g.Px or 0, 6, g.Pz or 0) or nil
+	end,
 	JackInTheBox = function(k) return k.S:Point(nil, 0, 3, 0) end,
 	HauntedOrgan = function(k) return k.Spot end, -- (the key your hands are on)
 	RewindClock = function(k) return k.S.Dial and k.S.Dial.Position end, -- (the middle of its dial)

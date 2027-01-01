@@ -53,7 +53,7 @@ return {
 			Tell = 0.16,           -- seconds between two messages how it is turned, for everybody else
 			Jokes = 3,             -- how many ways there are for a bear to go wrong
 			-- Left = degrees it looks left of the sky; Back and Up = studs from its foot; Tip = degrees it looks down (up: below 0); Dip = how much lower while the bear comes down
-			Camera = { Left = 24, Back = 38, Up = 50, Tip = 26, Dip = 5, Turn = 3, Low = -89, High = 89, Fov = 70, Small = { Tip = 27 } },
+			Camera = { Left = 24, Back = 38, Up = 50, Tip = 26, Dip = 5, Turn = 3, Low = -89, High = 89, Fov = 70, Small = { Tip = 27, Back = 64 } },
 		},
 	},
 }

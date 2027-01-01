@@ -56,6 +56,11 @@ local function drag(t, m, aim)
 	local stay = math.max(A.Stay / math.sqrt(t._rate), A.Slam + 0.45) -- (quicker: it has them more often, so not as long each time)
 	t:Later(A.Go + A.Drag, function()
 		local list = inside(t, mid, way, A.Deep / 2, A.Wide / 2)
+		if t.Hand then -- (somebody has taken the mouse meanwhile: this box is all)
+			t:Share(list, shot.Left, { Shot = shot })
+			t:Done(shot)
+			return
+		end
 		t:Share(list, shot.Total * A.Pick, { Shot = shot })
 		local at = bin(t, mid, way)
 		local files, lands, heavy = {}, {}, nil
