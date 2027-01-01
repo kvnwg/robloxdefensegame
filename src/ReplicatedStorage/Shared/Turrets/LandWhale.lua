@@ -35,7 +35,7 @@ return {
 		-- out of the ground. Its shadow glides over them; tap again and it drops flat on whoever is in it. Forget to, and it falls at the end of its jump;
 		-- stay under too long, and it has to come up for air.
 		Pilot = {
-			Pointer = "Yaw", Keys = { Move = "SWIM", Button = "LEAP" }, Crowd = 0.92,
+			Pointer = "Yaw", Keys = { Move = "SWIM", Button = "LEAP" }, Crowd = 0.9,
 			Seat = { X = 0.6, Y = 0, Z = 3.1 }, Word = { X = 0.5, Y = 0.3 },
 			Speed = 33, Turn = 2.9,        -- studs and radians a second under the lane
 			Whip = 2.6, WhipFor = 0.8,     -- so many times faster still it turns when it has just gone under, for so many seconds (less and less)

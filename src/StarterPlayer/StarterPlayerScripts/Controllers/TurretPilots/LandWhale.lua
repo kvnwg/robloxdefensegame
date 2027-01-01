@@ -93,9 +93,11 @@ function Way.On.Steer(k, at, yaw)
 	return false
 end
 
+-- (most: the most of them it could lie on just now; only the server knows where the castle is in the way.)
 -- where mine was when the server's was there: the difference goes, a bit at a time
-function Way.On.Track(k, at, yaw)
+function Way.On.Track(k, at, yaw, most)
 	local my, s = k.My, k.S
+	my.Most = most
 	local L = leapOf(k)
 	if L and not L.Sure and k.Now > L.T0 + 0.6 then -- (it never jumped: back under)
 		s.Whale.Leap = nil
@@ -204,7 +206,7 @@ local function air(k, L, dt, now)
 			my.Look = now + 0.1
 			local list, w = k:Monsters(), k.S.Whale
 			local n = WhaleDive.On(list, L.Shade.X, L.Shade.Z, L.Dir.X, L.Dir.Z, A.Long / 2, A.Wide / 2)
-			w.Gold = n > 0 and n >= (w.Gold and 0.7 or 0.8) * math.min(WhaleDive.Best(list, A.Long / 2, A.Wide / 2), P.Full)
+			w.Gold = n > 0 and n >= (w.Gold and 0.7 or 0.8) * math.min(my.Most or WhaleDive.Best(list, A.Long / 2, A.Wide / 2), P.Full)
 		end
 		return
 	end
@@ -244,7 +246,7 @@ local function feet(k, dir)
 			most = math.max(most, WhaleDive.On(all, my.X + dir.X * far, my.Z + dir.Z * far, dir.X, dir.Z, A.Long / 2, A.Wide / 2))
 		end
 		local was = my.Good
-		my.Good = most > 0 and k.Now - my.Since >= P.Ready and most >= (was and 0.7 or 0.8) * math.min(WhaleDive.Best(all, A.Long / 2, A.Wide / 2), P.Full)
+		my.Good = most > 0 and k.Now - my.Since >= P.Ready and most >= (was and 0.7 or 0.8) * math.min(my.Most or WhaleDive.Best(all, A.Long / 2, A.Wide / 2), P.Full)
 		if my.Good and not was then k:Buzz("PlaceTick") end
 	end
 end

@@ -73,14 +73,16 @@ function WhaleDive.On(list, x: number, z: number, dx: number, dz: number, long: 
 	return n
 end
 
--- the most of them that any strip like that could lie on, about (tried through a dozen of them, four ways round)
-function WhaleDive.Best(list, long: number, wide: number): number
+-- the most of them that any strip like that could lie on, about (tried through a dozen of them, four ways round). free(middle, way) -> the nearest middle
+-- that isn't on the castle (only the server knows)
+function WhaleDive.Best(list, long: number, wide: number, free): number
 	local best = 0
 	for i = 1, #list, math.max(1, #list // 12) do
 		local p = list[i].Position
 		for a = 0, 3 do
 			local dx, dz = math.cos(a * math.pi / 4), math.sin(a * math.pi / 4)
-			best = math.max(best, WhaleDive.On(list, p.X, p.Z, dx, dz, long, wide))
+			local mid = free and free(p, Vector3.new(dx, 0, dz)) or p
+			best = math.max(best, WhaleDive.On(list, mid.X, mid.Z, dx, dz, long, wide))
 		end
 	end
 	return best

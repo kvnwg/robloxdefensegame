@@ -4,7 +4,7 @@
 -- Shows: Dive(where it comes up, seconds); Swim(from, to, seconds, part of the way after which it blows, deep?); Blow(where, monsters hit); Jump(from, the middle of the strip, which way,
 --   seconds under, in the air); Flop(where, which way, monsters hit, how good: 0 to 1, or nil); Home(from, seconds). State: Away = is it out there.
 -- Piloted (Act.Pilot): the pilot swims (Util.WhaleDive), taps, and it leaps out of the ground; taps again, and it drops. Whoever stands where it comes out
--- is in its mouth for a moment (t:Take). Shows: Steer(where, yaw) it is theirs from now on; Track(where, yaw) every Tell seconds; Bump(where, how many);
+-- is in its mouth for a moment (t:Take). Shows: Steer(where, yaw) it is theirs from now on; Track(where, yaw, the most it could lie on) every Tell seconds; Bump(where, how many);
 --   Leap(the hole, yaw, seconds until it is out, where it would lie after each moment in the air: Util.WhaleDive.At); Gulp(the monsters, where each lands, seconds for each); Fall(where it will lie, yaw, seconds); Flop.
 local RS = game:GetService("ReplicatedStorage")
 local ActAim = require(RS.Shared.Util.ActAim)
@@ -189,6 +189,11 @@ function Pilot.Lands(t, x, z, yaw)
 	return lands
 end
 
+-- The most of them it could lie on just now, not on the castle.
+function Pilot.Best(t): number
+	return WhaleDive.Best(t:Seen(), t.A.Long / 2, t.A.Wide / 2, function(c, way) return clear(t, c, way) end)
+end
+
 -- Out it comes. Who stands there goes with it for a moment.
 local function leap(t, D, now)
 	local P = t.A.Pilot
@@ -224,7 +229,7 @@ local function drop(t, L, now, u)
 	local at = WhaleDive.At(P, L.Lands, u)
 	L.Mid = t:Ground(at.X, at.Z)
 	L.Fall, L.Down = u, now + P.Drop
-	L.Best = WhaleDive.Best(t:Seen(), A.Long / 2, A.Wide / 2)
+	L.Best = Pilot.Best(t)
 	t:Aim(L.Mid)
 	t:Show("Fall", L.Mid, L.Yaw, P.Drop)
 end
@@ -278,7 +283,7 @@ dive = function(t, D, now, dt)
 		t.At = t:Ground(D.X, D.Z)
 		if now >= D.Tell then
 			D.Tell = now + TELL
-			t:Show("Track", t.At, D.Yaw)
+			t:Show("Track", t.At, D.Yaw, Pilot.Best(t))
 		end
 		if now >= D.Bump then bump(t, D, now) end
 		local under = now - D.Since

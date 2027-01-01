@@ -54,9 +54,9 @@ local function trip(t, now, at)
 	t.Spent = now
 	local under = t:Near(at + UP, A.Radius)
 	table.sort(under, function(a, b) return flat(a.Position - at).Magnitude < flat(b.Position - at).Magnitude end)
-	local able = {}
+	local able, most = {}, math.max(math.floor(A.Lift / math.max(t._rate, 1) + 0.5), 1) -- (somebody on it: it comes oftener, and takes so many fewer each time)
 	for _, m in ipairs(under) do
-		if #able < A.Lift and not m.Data.IsBoss and m.Radius <= A.LiftSize then table.insert(able, m) end
+		if #able < most and not m.Data.IsBoss and m.Radius <= A.LiftSize then table.insert(able, m) end
 	end
 	local to = t.Wish and at or dropAt(t, at, able)
 	local secs = A.Up + 2 * A.Each + A.Fall

@@ -258,7 +258,8 @@ end
 -- perfect one, over so many hordes each. User, 2026-12-31: at most 2.25x, whatever it hits (5% more is luck).
 -- And what it holds and moves: Grit pays for all of it, so with a pilot they stand still and are moved as long as without one (HOLDS more is luck).
 local HORDES = { HornetHive = 6 } -- so many each where two are not enough (one hornet more or less early on, and it ends elsewhere); 2 for all others
-local HOLDS = 1.3
+-- One that holds nobody by itself and does with a pilot (the Land Whale's mouth): NEW of their time at most.
+local HOLDS, NEW = 1.3, 0.05
 -- seconds without a hit or a show while it is piloted (2.2): more for what is on its way over the lane the whole time
 local QUIET = { DragonEgg = 6 }
 local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
@@ -302,12 +303,12 @@ local function compare(id)
 		end
 		row(fine and got.Perfect >= got.Average, "%s", line)
 	end
-	if moved.Nobody > 0 or held.Nobody > 0 then
+	if moved.Nobody > 0 or held.Nobody > 0 or held.Perfect > 0 then
 		local line, own, fine = "held and moved:", held.Nobody / alive.Nobody, true
 		for _, how in ipairs({ "Nobody", "Idle", "Average", "Perfect" }) do
 			local x = held[how] / alive[how]
 			line ..= ("%s %s %.1f%% of their time, %.0f studs"):format(how == "Nobody" and "" or ";", how == "Nobody" and "by itself" or how:lower(), 100 * x, moved[how])
-			fine = fine and x <= math.max(own * HOLDS, own + 0.01)
+			fine = fine and x <= (own == 0 and NEW or math.max(own * HOLDS, own + 0.01))
 		end
 		row(fine, "%s", line)
 	end

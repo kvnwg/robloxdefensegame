@@ -1504,7 +1504,7 @@ function Brains.LandWhale(W, obj, how, rng)
 					local s = worth(D.X + e.X * P.Run, D.Z + e.Z * P.Run, a, P.Under) * (1 - 0.015 * i)
 					if s > bestS then best, bestS = a, s end
 				end
-				local most = P.Good * math.max(math.min(Dive.Best(list, long, wide), P.Full), 1)
+				local most = P.Good * math.max(math.min(Act.Pilot.Best(t), P.Full), 1)
 				if bestS < 0.75 * most then -- (not from here: on, until there is room to turn, and back to where they are)
 					local x, z = thick(list, 14)
 					local want = M.Yaw(W.V3(x - D.X, 0, z - D.Z))
@@ -1523,7 +1523,9 @@ function Brains.LandWhale(W, obj, how, rng)
 				local far = math.sqrt((x - D.X) ^ 2 + (z - D.Z) ^ 2)
 				local off = math.abs(M.Wrap(want - D.Yaw))
 				yaw = (far < 14 or far < 36 and off > 1.2 and under > 0.8) and D.Yaw or want + 0.3 * (rng:NextNumber() - 0.5)
-				if under > 0.5 and far > 14 and far < 58 and off < 0.35 then
+				local d = M.Dir(D.Yaw)
+				-- (the feet in its way light up: nobody leaps when hardly any do)
+				if under > 0.5 and far > 14 and far < 58 and off < 0.35 and worth(D.X + d.X * P.Run, D.Z + d.Z * P.Run, D.Yaw, P.Under) >= 0.3 * Act.Pilot.Best(t) then
 					waits = waits or now + 0.1 + 0.25 * rng:NextNumber()
 				end
 			end
