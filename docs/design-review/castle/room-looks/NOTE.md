@@ -27,6 +27,7 @@ In the references (`docs/reference-notes.md`, "Silhouette over detail") a thing 
 | `build-screen.jpg` | in the hand and on the cards, desktop and phone |
 | `kitchen.mp4`, `forge.mp4`, `windmill.mp4`, `water-spout.mp4`, `windmill-back.mp4` | the moves in a fight (desktop) |
 | `four.mp4`, `four-phone.mp4` | all four in one castle |
+| `eight-rooms.jpg` | beside the next four (Tar Kettle, Storm Spire, Observatory, Ice House), which still have their first models here |
 
 The films and pictures of these four in `../combos/` still show the first models.
 
