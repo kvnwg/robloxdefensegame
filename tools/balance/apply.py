@@ -3,15 +3,20 @@
   * Data/Worlds.lua       each world's Waves.HealthMult, HealthGrowthPerWave, BossHealthMult, FinalBossMult, the
                           late growth (LateGrowthFrom, LateGrowthPerWave) where the tuner fits one, and the CoopPreset Luck
   * Data/UpgradeTree.lua  the Roll Speed hex prices
-  * Data/GameConfig.lua   Combat.StructureDamageMult, with a castle (Castle.On) Castle.Tough.Base and Start
+  * Data/GameConfig.lua   Combat.StructureDamageMult
+With "castle", the numbers of the game with castles, which count only while GameConfig.Castle.On is true:
+  * Data/CastleNumbers.lua  monsters and co-op Luck of every world, dice prices (the whole file is written here)
+  * Data/GameConfig.lua     Castle.Tough.Base and Start
 
-    python3 tools/balance/apply.py     # reads out/tuned.json and out/report_extra.json (run tune.py, report.py first)
+    python3 tools/balance/apply.py            # reads out/tuned.json and out/report_extra.json (run tune.py, report.py first)
+    python3 tools/balance/apply.py castle     # reads out/tuned_castle.json and out/report_extra_castle.json
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import sys
 
 from model import HERE
 
@@ -144,6 +149,63 @@ def castle_tough(s, extra):
     return out
 
 
+CASTLE_NUMBERS = """-- CastleNumbers: what is different in the game with castles (GameConfig.Castle.On). Data.Worlds and Data.Dice put these over
+-- their own numbers while the switch is on; with it off nobody reads this. The monsters are fitted to somebody who builds a
+-- castle, which holds a wave off until its clock runs out. What a wall takes is GameConfig.Castle.Tough.
+-- Written by the balance model (python3 tools/balance/apply.py castle): don't change a number here, change a target
+-- (tools/balance/targets.json, Castle) and fit again. Waves: as in Data.Worlds. CoopLuck: CoopPreset.Luck, where it is another.
+-- Prices: the dice that cost something else.
+return {
+	Worlds = {
+%s
+	},
+	Prices = {
+%s
+	},
+}
+"""
+
+
+def castle_numbers(k, coop, dice_now, coop_now):
+    """Data/CastleNumbers.lua. dice_now, coop_now: what the dice cost and the co-op presets' Luck without castles."""
+    worlds_, prices = [], []
+    for wid, w in k["Worlds"].items():
+        late = f"LateGrowthFrom = {w['LateFrom']}, LateGrowthPerWave = {w['LateGrowth']:.4f}, " if w.get("LateFrom") and w.get("LateGrowth") else ""
+        luck = f", CoopLuck = {num(coop[wid])}" if float(num(coop[wid])) != coop_now[wid] else ""
+        worlds_.append(f"\t\t{wid} = {{ Waves = {{ HealthMult = {num(w['HealthMult'])}, HealthGrowthPerWave = {w['HealthGrowth']:.4f}, {late}"
+                       f"BossHealthMult = {num(w['BossHealthMult'])}, FinalBossMult = {num(w['FinalBossMult'])} }}{luck} }},")
+    for die, p in k["DicePrices"].items():
+        if float(p) != float(dice_now[die]):
+            prices.append(f"\t\t{die} = {price(p)},")
+    return CASTLE_NUMBERS % ("\n".join(worlds_), "\n".join(prices))
+
+
+def dice_prices(s):
+    return {m[1]: float(m[2]) for m in re.finditer(r'\{ Id = "(\w+)",[^\n]*? Price = ([0-9e+.]+),', s)}
+
+
+def coop_lucks(s):
+    out = {}
+    for m in re.finditer(r'\n\t\tId = "(\w+)", Name =', s):
+        out[m[1]] = float(re.compile(r"CoopPreset = \{ Luck = ([0-9e+.]+)").search(s, m.end())[1])
+    return out
+
+
+def main_castle():
+    k = json.load(open(os.path.join(HERE, "out", "tuned_castle.json"), encoding="utf-8"))["knobs"]
+    extra = json.load(open(os.path.join(HERE, "out", "report_extra_castle.json"), encoding="utf-8"))
+    path = os.path.join(DATA, "CastleNumbers.lua")
+    old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    data = {name: open(os.path.join(DATA, name + ".lua"), encoding="utf-8").read() for name in ("Dice", "Worlds")}
+    new = castle_numbers(k, extra["CoopPresetLuck"], dice_prices(data["Dice"]), coop_lucks(data["Worlds"]))
+    changed = ["CastleNumbers"] if new != old else []
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new)
+    if edit(os.path.join(DATA, "GameConfig.lua"), lambda s: castle_tough(s, extra)):
+        changed.append("GameConfig (Castle.Tough)")
+    print("updated:", ", ".join(changed) or "nothing")
+
+
 def final_boss_mult(s, x, hits):
     return combat_line(s, "FinalBossDamageTakenMult", x, "the last boss (wave WavesToClear) deals this fraction of its "
                        f"Damage to players instead: {hits} hits kill you with no Health upgrades, in every world "
@@ -165,8 +227,6 @@ def main():
     if extra.get("StructureDamageMult") and edit(os.path.join(DATA, "GameConfig.lua"),
                                                  lambda s: structure_mult(s, extra["StructureDamageMult"])):
         changed.append("GameConfig")
-    if extra.get("CastleToughBase") and edit(os.path.join(DATA, "GameConfig.lua"), lambda s: castle_tough(s, extra)):
-        changed.append("GameConfig (castle)")
     if extra.get("FinalBossDamageTakenMult") and edit(os.path.join(DATA, "GameConfig.lua"),
                                                       lambda s: final_boss_mult(s, extra["FinalBossDamageTakenMult"],
                                                                                 extra.get("FinalBossHits", 2))):
@@ -175,4 +235,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main_castle() if "castle" in sys.argv[1:] else main()

@@ -58,7 +58,8 @@ Screen.Open()
 C.Step(0.4)
 
 ---------------------------------------------------------------- how tough it is, before anything was rolled
-check("no roll yet: 150 and how one gets more", text("From") == "ROLL STRUCTURES FOR MORE" and C.Find("Tough").Number.Text == "150", tostring(text("From")) .. " " .. tostring(C.Find("Tough") and C.Find("Tough").Number.Text))
+local start = W.Shared("Data", "GameConfig").Castle.Tough.Start
+check("no roll yet: what one starts with and how one gets more", text("From") == "ROLL STRUCTURES FOR MORE" and C.Find("Tough").Number.Text == tostring(start), tostring(text("From")) .. " " .. tostring(C.Find("Tough") and C.Find("Tough").Number.Text))
 check("the last card says what lies on the other side, nothing there yet", C.Find("Flip").Label.Text == "ROLLED" and C.Find("Flip").Badge.Visible == false and C.Find("Flip"):FindFirstChild("Glyph") ~= nil)
 
 ---------------------------------------------------------------- the other side, empty
@@ -76,7 +77,7 @@ C.Step(0.3)
 check("a rolled room isn't on the shelf, it makes the castle tougher", C.Find("Flip").Badge.Visible == false)
 local tough = C.RunState:GetAttribute("CastleTough")
 C.Step(2)
-check("between waves it counts at once: the number climbs to it", tough > 150 and C.Find("Tough").Number.Text ~= "150", C.Find("Tough").Number.Text)
+check("between waves it counts at once: the number climbs to it", tough > start and C.Find("Tough").Number.Text ~= tostring(start), C.Find("Tough").Number.Text)
 check("and says what it is", text("From") == "BEST ROLL: " .. string.upper(room.Name) and C.Find("Tier").Text == "RARE" and C.Find("Tile"):FindFirstChild("Stage") ~= nil, text("From"))
 check("with ticks", #W.Sounds > 5)
 wave(true)

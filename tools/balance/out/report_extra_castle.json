@@ -1,0 +1,14 @@
+{
+ "CoopPresetLuck": {
+  "Grasslands": 250000.0,
+  "Desert": 600000000,
+  "Snow": 1000000000000,
+  "Swamp": 15000000000000,
+  "Volcano": 400000000000000,
+  "OceanIslands": 6000000000000000,
+  "HauntedForest": 3000000000000000000,
+  "SkyRealm": 7.5e+19
+ },
+ "CastleToughBase": 170.0,
+ "CastleToughStart": 260.0
+}

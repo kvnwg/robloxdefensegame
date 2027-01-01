@@ -16,7 +16,8 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `first_run.py` | A new player's first Grasslands run with every roll, mutation, trait and night rolled: which Commons they see, when they buy which die, where the run ends. `--start`, `--die`, `--hex`, `--coins`, `--odds` and `--waves` try other numbers. |
 | `tune.py` | Changes the tunable numbers until the reference player hits the targets in `targets.json`. Writes `out/tuned.json`. |
 | `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale, the last boss's hit on you and the co-op presets (`out/report_extra.json`). |
-| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`; with castles on `Castle.Tough` `Base` and `Start`. |
+| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. `apply.py castle` writes what is different with castles: `Data/CastleNumbers.lua` and `Castle.Tough` `Base` and `Start`. |
+| `apply_tests.py` | Checks the castle numbers in `src/` against the fit, and that the game with the switch off is the one in `out/data.json`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
 | `roll_share.py` | What share of rolls lands on turrets and on each structure Kind at a given Luck. Run it before adding items: every new structure dilutes turret rolls. |
 | `act_share.luau`, `act_share.py` | Measure what each new turret gets done of its DPS, with the game's own code, and write `measured/act_share.json` ("New turrets" below). |
@@ -52,6 +53,30 @@ lune run tools/balance/dump_data.luau > tools/balance/out/data.json
 ```bash
 lune run tools/balance/spot_check.luau
 ```
+
+**The game with castles** (`GameConfig.Castle.On`) has monsters, dice and a wall's toughness of its own, in `Data/CastleNumbers.lua` and `Castle.Tough`; `Data.Worlds` and `Data.Dice` put them over their numbers only while the switch is on. It is fitted beside the other one (`out/tuned_castle.json`, `REPORT-CASTLE.md`), with the extra targets in `targets.json` `Castle`. Fit the game without castles first:
+
+```bash
+lune run tools/balance/dump_data.luau new castle combos > tools/balance/out/castle_data.json
+```
+
+```bash
+BALANCE_DATA=tools/balance/out/castle_data.json python3 tools/balance/tune.py 8
+```
+
+```bash
+BALANCE_DATA=tools/balance/out/castle_data.json python3 tools/balance/report.py tools/balance/out/data.json
+```
+
+```bash
+python3 tools/balance/apply.py castle
+```
+
+```bash
+python3 tools/balance/apply_tests.py
+```
+
+(`out/castle_data.json` isn't kept in git.) While the switch is on, write `out/data.json` with `dump_data.luau nocastle nocombos`.
 
 The tuner takes about 20 minutes, the report about 5. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-31, with the new turrets: 0.82, 3.33, 6.96, 14.34, 27.40 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
 
@@ -126,9 +151,10 @@ With the switch on the model counts a castle; `dump_data.luau castle` or `nocast
 - **More monsters get there.** On late waves `Horde.Rush` sends the groups faster until 30 of them stand at the walls, so more of the wave comes inside its 60 seconds than at the normal pace. The model adds `Castle.Rush` (0.5) x `MaxAlive` to them: 1.16 times on wave 60, 1.3 on wave 99.
 - **Bosses** break in sooner than the clock runs out: they are under fire for `Castle.Boss` (40) seconds instead of 27, the last one for `Castle.LastBoss` (60; measured with its health as it was and with three times as much). What they call and heal meanwhile has to be killed within the whole wave.
 - **How well that fits.** Measured need over the model's: 0.95 to 1.1 on seven of ten waves; on Grasslands 75 and 100 and on Snow 90 the model asks for 20 to 50% more than the bench did, on none for much less.
-- **Nobody knows the button yet on wave 1.** In Grasslands the model's player only gets `Learn.From` (50%) of that on wave 1, more with every wave and all of it from wave `Learn.Full` (20) on, and the first waves are fitted to that (`Early`). So who builds at once has an easier start, and who never builds isn't dead on wave 2: their first run ends at the wave-20 boss.
+- **Nobody knows the button yet on wave 1.** In Grasslands the model's player only gets `Learn.From` (50%) of that on wave 1, more with every wave and all of it from wave `Learn.Full` (20) on, and the first waves are fitted to that (`Early`). The bench agrees: with nothing rolled yet (a wall takes 25 hits) a castle is worth about half as much on wave 1, later more. The targets (`targets.json` `Castle.Early`) are chosen with real dice (`first_run.py --castle <use>`) so that somebody halfway between the model's castle and one half as good loses at the wave-10 boss about as often as a new player does in the game without castles. Who never builds mostly loses there (`REPORT-CASTLE.md` section 1).
+- **Two prices.** Waves last longer behind a castle, and more rolls come with them, so the first two groups of dice would come at other hours: `Castle.PriceLevels` lowers the second one (Amethyst to Platinum), `Castle.KeepPrices` keeps the others as they are in the game without castles, so that the shop is the same with both.
 - **Late growth may be slower.** A castle buys early waves, which spawn in less time than it holds, far more than late ones. So the tuner may let Grasslands' monsters grow less a wave after wave 25 than before it (`fit_late`).
-- **Shape.** A ring of walls with a gate, a compact keep, two long walls with a tower between them and a castle thrown together at random need the same defence within 15% on almost every wave, and within 8% on average over ten waves (the table is in `REPORT.md`, the numbers in `measured/castle_waves.json`). No rule was added for it: it is the clock that ends the wave, and it is the same for all. What does count is one place to get into, a room, a gate or a tower: long walls without any need 40% more defence on wave 49, when two sides are open and archers and flyers come.
+- **Shape.** A ring of walls with a gate, a compact keep, two long walls with a tower between them and a castle thrown together at random need the same defence within 15% on almost every wave, and within 10% of the middle on average over fifteen waves (the table is in `REPORT-CASTLE.md`, the numbers in `measured/castle_waves.json`). No rule was added for it: it is the clock that ends the wave, and it is the same for all. What does count is one place to get into, a room, a gate or a tower: long walls without any need 40% more defence on wave 49, when two sides are open and archers and flyers come. And a roof: on wave 15 only flyers come (SWARM), and a ring or long walls need about twice the defence that rooms do. Both can be seen and guessed.
 - **How much a wall takes** (`Castle.Tough`): like a turret's DPS it grows with the odds ^ 0.45 and steps up x 5 at Legendary, as monsters are fitted to the turrets. Then a wall takes about the same number of hits at wave 5, 30 and 90 for one who goes on rolling better structures (four in five waves within x 1.5 of the middle), and far fewer on old ones. `report.py` sets `Base` so that the middle is `WallHits` (1,200): the first part falls 25 to 45 seconds after the first hit. Because the clock ends the wave, a third of that toughness (400 hits) holds a wave just as well; then the first part goes after about 10 seconds. At 100 hits, the walls of structures one rolled 25 waves ago, a castle comes down: on wave 49 a ring loses 10 of 36 parts and needs 15% more defence, a keep loses nearly all and needs 70% more.
 
 ```bash
@@ -139,7 +165,9 @@ lune run tools/balance/castle_wave.luau Grasslands 49 ring,keep,line,sprawl hits
 
 ### Combos (since 2027-01-01, `GameConfig.Combos`)
 
-Monsters aren't fitted to combos. `combos.py` plays the waves the reference player only just holds with a few hundred players' rolls: who places their strongest turrets has a combo working in one game out of eight or so, and it is worth 1 to 3% of their damage. Somebody who picks the team for it gets 4 to 10% on average and 24% at best, because the turret that brings the fire or the cold is often not one of their strongest and takes a slot. The purse caps what one turret gets out of it: 1.3 times with one combo, 1.6 with two (`combo_bench.luau` measures pairs).
+Monsters aren't fitted to combos. `combos.py` plays the waves the reference player only just holds with a few hundred players' rolls and all eight special rooms. Who places their strongest turrets and puts rooms anywhere has something working in two games out of three, worth 1 to 5% of the whole defence; who picks the team and the rooms for it gets about 1.28 times as much, 1.37 at best. That moves the walls by up to five waves and skips no rebirth (the table at the end of `REPORT-CASTLE.md` section 5). The purse caps what one turret gets out of it: 1.3 times with one combo, 1.6 with more, whatever one builds.
+
+The factors in `combos.py` are for a team on one horde, where one turret's extra damage is partly another one's kill: fitted to the four castles of `tools/turrets/castle_bench.luau` (`python3 tools/balance/combos.py --check` with the castle data: at most 0.11 above what was measured, on one of them 0.01 below). `tools/turrets/combo_bench.luau` measures a pair or a room by itself, which is more. Measure the castles again when a room, a coat or the purse changes.
 
 ## 3. The monsters
 

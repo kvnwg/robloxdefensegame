@@ -80,5 +80,11 @@
   "PriceLevels": {
     "0": 56000,
     "1": 1800000
+  },
+  "_Castle": "What is different for the game with castles (GameConfig.Castle.On; its numbers are in Data/CastleNumbers.lua and only count while the switch is on). Early: a new player who builds as the model's does (calibration Castle.Learn) is pressed less on wave 1 and by the first boss than without castles, because not everybody does: half of them getting everything out of their castle and half getting half out of it together lose at the wave-10 boss as often as new players do without castles (first_run.py --castle 1 and 0.5). PriceLevels: waves last longer behind a castle, so the second group of dice (Amethyst to Platinum) is a third cheaper; at today's prices the 3rd, 4th and 5th rebirth would come after 8.0, 15.4 and 29.6 hours instead of 7, 14 and 28. KeepPrices: groups whose dice cost the same with and without castles.",
+  "Castle": {
+    "Early": {"1": {"UpTo": 25, "Load": {"1": 0.2, "24": 0.4}, "BossLoad": {"10": 0.45}}},
+    "PriceLevels": {"0": 56000, "1": 1200000},
+    "KeepPrices": [2, 3, 4, 5]
   }
 }

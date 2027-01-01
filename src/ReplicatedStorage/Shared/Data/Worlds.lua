@@ -784,4 +784,13 @@ end
 Worlds.ById = {}
 for _, w in ipairs(Worlds.List) do Worlds.ById[w.Id] = w end
 
+-- The game with castles has monsters of its own (Data.CastleNumbers; balance model)
+if require(script.Parent:WaitForChild("GameConfig")).Castle.On then
+	for id, n in pairs(require(script.Parent:WaitForChild("CastleNumbers")).Worlds) do
+		local w = Worlds.ById[id]
+		for key, value in pairs(n.Waves) do w.Waves[key] = value end
+		w.CoopPreset.Luck = n.CoopLuck or w.CoopPreset.Luck
+	end
+end
+
 return Worlds

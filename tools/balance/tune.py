@@ -17,6 +17,8 @@ How:
      are corrected by how much stronger or weaker the simulated player was than assumed, and the curve is refit.
 
     python3 tools/balance/tune.py [rounds]     # writes out/tuned.json
+With a dump of the game with castles (dump_data.luau new castle > x.json; BALANCE_DATA=x.json) it fits that game and writes
+out/tuned_castle.json: monsters only, the dice keep the prices they have (targets Castle).
 """
 from __future__ import annotations
 
@@ -27,13 +29,12 @@ import os
 import sys
 import time
 
-from model import HERE, GameData, load_calibration, load_json, wave_needs
+from model import HERE, GameData, load_calibration, load_json, out_json, wave_needs
 from sim import Policy, Profile, Sim, hours
 import tune_lib
 from apply import written
 
 TARGETS_JSON = os.path.join(HERE, "targets.json")
-TUNED_JSON = os.path.join(HERE, "out", "tuned.json")
 
 
 def log(*a):
@@ -95,6 +96,7 @@ class Knobs:
         self.bridge = targets.get("StarterBridge", True)
         step = targets.get("DiceStep") or {}
         self.step_min, self.step_max = float(step.get("Min", 1.5)), float(step.get("Max", 8))
+        self.keep_prices = set(targets.get("KeepPrices") or [])  # groups whose dice cost what the data says (targets Castle)
         # Roll Speed hexes at the proposed prices (tune_lib.roll_speed_proposal), so the tuned journey uses them
         self.roll_speed = tune_lib.roll_speed_proposal(gd)[1]
 
@@ -140,12 +142,14 @@ class Knobs:
                 else:
                     p = self.level(r) * (L / base) ** self.slope
                 out[i] = max(p, prev * self.step_min)  # never cheaper than the die before
+                if r in self.keep_prices:
+                    out[i] = float(self.gd.dice[i]["Price"])
                 prev = out[i]
         # the whole ladder in shop order: each die lo..hi times the one before (the starter dice keep their price)
         lo, hi = self.step_min, self.step_max
         prev = 0.0
         for i in sorted(range(len(out)), key=lambda i: (self.gd.dice[i].get("Order", i), i)):
-            if i in self.starter:
+            if i in self.starter or self.gates[i] in self.keep_prices:
                 prev = max(prev, out[i])
                 continue
             p = out[i]
@@ -212,6 +216,9 @@ class Tuner:
     def __init__(self, targets=None, cal=None):
         self.gd = GameData()
         self.t = targets or load_json(TARGETS_JSON)
+        self.tuned_json = out_json("tuned", self.gd)
+        if (self.gd.gc.get("Castle") or {}).get("On"):
+            self.t = dict(self.t, **{k: v for k, v in (self.t.get("Castle") or {}).items() if not k.startswith("_")})
         self.cal = cal or load_calibration()
         self.k = Knobs(self.gd, self.t)
         self.defence = Sim(self.gd, self.cal).defence  # shared: roll and defence caches don't depend on the knobs
@@ -552,9 +559,10 @@ class Tuner:
         for r, target in enumerate(self.t["RebirthHours"]):
             if r not in self.k.groups:
                 break
-            if target is None:  # no hour target: keep the group's level, just play the cycle
+            if target is None or r in self.k.keep_prices:  # no hour target: keep the group's level, just play the cycle
                 h, snap = self.cycle_time(r, start, self.last_hours() * 3)
-                log(f"  rebirth {r + 1}: price level {self.k.scale[r]:.3g} (fixed) -> {h:.2f} h")
+                log(f"  rebirth {r + 1}: " + ("the data's prices" if r in self.k.keep_prices else f"price level {self.k.scale[r]:.3g} (fixed)")
+                    + f" -> {h:.2f} h" + (f" (target {target} h)" if target else ""))
                 if snap is None:
                     log("  (stopped: that rebirth never comes)")
                     break
@@ -705,23 +713,23 @@ class Tuner:
             # 2026-12-17 only the walls counted, and a round could stop with a rebirth 20% late)
             late = max([abs(math.log(times[i] / h)) for i, h in enumerate(self.t["RebirthHours"])
                         if h is not None and i < len(times)] + [0])
-            if off <= 6 and late <= math.log(1.12) and rnd > 0 and len(times) >= len(self.t["RebirthHours"]):
+            if off <= 6 and (late <= math.log(1.12) or self.k.keep_prices) and rnd > 0 and len(times) >= len(self.t["RebirthHours"]):
                 break
             self.correct(walls, first_loss)
         out = self.save(history, t0)
-        log(f"wrote {TUNED_JSON} in {time.time() - t0:.0f} s")
+        log(f"wrote {self.tuned_json} in {time.time() - t0:.0f} s")
         return out
 
     def save(self, history, t0):
         """Writes the knobs of the best round, rounded as apply.py writes them into the game, (and every round's
-        results) to out/tuned.json."""
+        results) to out/tuned.json (with castles out/tuned_castle.json)."""
         best = min(history, key=lambda h: self.miss(h)) if history else None
         knobs = copy.deepcopy(best["knobs"] if best else self.k.dump())
         knobs["Worlds"] = {wid: written(w) for wid, w in knobs["Worlds"].items()}  # as apply.py writes them
         out = {"targets": self.t, "knobs": knobs, "best_round": best and best["round"],
                "history": history, "seconds": time.time() - t0}
-        os.makedirs(os.path.dirname(TUNED_JSON), exist_ok=True)
-        with open(TUNED_JSON, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(self.tuned_json), exist_ok=True)
+        with open(self.tuned_json, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)
         return out
 

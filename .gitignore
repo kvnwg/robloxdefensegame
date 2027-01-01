@@ -5,3 +5,6 @@ __pycache__/
 
 # Builder working copies (git worktrees made by background agents); never commit them
 .claude/worktrees/
+
+# The balance model's data with the castle switch on (written again for every fit)
+tools/balance/out/castle_data.json

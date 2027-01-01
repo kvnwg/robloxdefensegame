@@ -5,13 +5,16 @@ docs/design-review/castle/COMBOS.md; MODEL.md "Combos"). Many players' rolls on 
               a special room among them serves whoever happens to stand beside it
   planned     makes the best team of turrets and special rooms out of the same bag
 
-  python3 tools/balance/combos.py      (with the switches as out/data.json has them; special rooms need both)
+  python3 tools/balance/combos.py [--check]      (with the switches as the data has them (BALANCE_DATA); special rooms need both)
 """
 import math
 import random
 
-# times as strong: a pair (combo_bench.luau: 1.15 to 1.34), a special room (1.13 to 1.28), two of them together (1.46 to 1.58)
-PAIR, ROOM, TWO = 1.27, 1.2, 1.5
+# times as strong, in a team on one horde. By itself (combo_bench.luau) another turret's coat is worth 1.15 to 1.34, a special room 1.13 to
+# 1.31, its coat 1.22 to 1.31 for a turret whose monsters all come through it, two together 1.32 to 1.58, three 1.50 to 1.61 (the purse
+# gives no more than 1.6). Six turrets at one horde take each other's monsters, and not all of them shoot at what stands before that wall:
+# with these the four castles of castle_bench.luau come out at or a little above what it measures (--check).
+PAIR, ROOM, COAT, TWO, THREE = 1.18, 1.18, 1.1, 1.33, 1.53
 
 
 class Fits:
@@ -31,6 +34,8 @@ class Fits:
                 off.add("Burning")
             if c["Lightning"].get(tid):
                 off.add("Wet")
+            if c["Brings"].get(tid) == "Burning":  # (its fire lights the tar)
+                off.add("Tarred")
             self.off[tid], self.goes[tid] = off, set(t.get("Goes") or ())
         on = (gd.gc.get("Castle") or {}).get("On") and gd.gc.get("Combos")
         self.rooms = {k: r for k, r in c["Rooms"].items() if on and r.get("Built")}
@@ -39,8 +44,12 @@ class Fits:
         self.tiers = [r["Id"] for r in gd.raw["rarities"]]
 
     def pairs(self, tid, ids):
-        """How many of its coats somebody else in ids brings."""
-        return sum(any(self.brings.get(o) == coat and o != tid for o in ids) for coat in self.off.get(tid, ()))
+        """Its coats that somebody else in ids brings."""
+        return {coat for coat in self.off.get(tid, ()) if any(self.brings.get(o) == coat and o != tid for o in ids)}
+
+    def coats(self, tid, pairs, coats):
+        """How many of its coats only special rooms bring (coats = those they bring)."""
+        return len((self.off.get(tid, set()) & coats) - pairs)
 
     def room(self, item):
         """(kind, how many it serves) of a structure, None if it isn't a room one can build."""
@@ -51,38 +60,51 @@ class Fits:
         return kind, max(n for frm, n in self.serves if tier >= frm)
 
 
-def worth(pairs, rooms):
-    return 1.0 if pairs + rooms == 0 else TWO if pairs + rooms > 1 else PAIR if pairs else ROOM
+def worth(pairs, rooms, coats=0):
+    n = pairs + rooms + coats
+    return (1.0, PAIR if pairs else ROOM if rooms else COAT, TWO, THREE)[min(n, 3)]
 
 
-def total(team, fits, served=None):
-    """team: [(id, dps)]; served: [the kinds of room that serve it]: what it does all together."""
-    ids = [tid for tid, _ in team]
-    return sum(dps * worth(fits.pairs(tid, ids), len(served[i]) if served else 0) for i, (tid, dps) in enumerate(team))
+def total(team, fits, served=None, coats=()):
+    """team: [(id, dps)]; served: [the kinds of room that serve it]; coats: those of the coat rooms: what it does all together."""
+    ids, out = [tid for tid, _ in team], 0.0
+    for i, (tid, dps) in enumerate(team):
+        pairs = fits.pairs(tid, ids)
+        out += dps * worth(len(pairs), len(served[i]) if served else 0, fits.coats(tid, pairs, set(coats)))
+    return out
 
 
 def with_rooms(team, fits, rooms, slots):
     """The best special rooms for a team, one after the other. rooms = [(kind, serves)] one has."""
     ids = [tid for tid, _ in team]
+    served, coats = [set() for _ in team], set()
     pairs = [fits.pairs(tid, ids) for tid in ids]
-    served = [set() for _ in team]
     left = list(rooms)
+
+    def now(i, more=0, coat=None):
+        return worth(len(pairs[i]), len(served[i]) + more, fits.coats(ids[i], pairs[i], coats | {coat}))
     for _ in range(slots):
         best = None
         for r in {x for x in left}:
             kind, n = r
-            want = fits.rooms[kind].get("Goes")
-            gains = sorted(((dps * (worth(pairs[i], len(served[i]) + 1) - worth(pairs[i], len(served[i]))), i) for i, (tid, dps) in enumerate(team)
-                            if want in fits.goes.get(tid, ()) and kind not in served[i]), reverse=True)[:n]
+            want, coat = fits.rooms[kind].get("Goes"), fits.rooms[kind].get("Coat")
+            if coat:
+                gains = [] if coat in coats else [(dps * (now(i, 0, coat) - now(i)), i) for i, (_, dps) in enumerate(team)]
+            else:
+                gains = sorted(((dps * (now(i, 1) - now(i)), i) for i, (tid, dps) in enumerate(team)
+                                if want in fits.goes.get(tid, ()) and kind not in served[i]), reverse=True)[:n]
             gain = sum(g for g, _ in gains)
             if gain > 0 and (best is None or gain > best[0]):
                 best = (gain, r, [i for _, i in gains])
         if not best:
             break
         left.remove(best[1])
-        for i in best[2]:
-            served[i].add(best[1][0])
-    return total(team, fits, served)
+        if fits.rooms[best[1][0]].get("Coat"):
+            coats.add(fits.rooms[best[1][0]]["Coat"])
+        else:
+            for i in best[2]:
+                served[i].add(best[1][0])
+    return total(team, fits, served, coats)
 
 
 def planned(have, rooms, fits, turrets, slots):
@@ -90,6 +112,7 @@ def planned(have, rooms, fits, turrets, slots):
     top = with_rooms([(tid, v) for v, tid in have[:turrets]], fits, rooms, slots)
     coats = sorted(set(fits.brings.values()))
     room_goes = {fits.rooms[k].get("Goes") for k, _ in rooms}
+    room_coats = {fits.rooms[k].get("Coat") for k, _ in rooms}
     for mask in range(1 << len(coats)):
         want = [c for i, c in enumerate(coats) if mask >> i & 1]
         team = []
@@ -100,7 +123,7 @@ def planned(have, rooms, fits, turrets, slots):
 
         def value(e):
             pairs = sum(c in fits.off.get(e[1], ()) and fits.brings.get(e[1]) != c for c in want)
-            return -e[0] * worth(pairs, len(room_goes & fits.goes.get(e[1], set())))
+            return -e[0] * worth(pairs, len(room_goes & fits.goes.get(e[1], set())), len(room_coats & fits.off.get(e[1], set()) - set(want)))
         rest = list(team)
         for v, tid in sorted(have, key=value):
             if len(team) >= turrets:
@@ -150,13 +173,16 @@ def chance(outs, structures, fits, turrets, slots, rolls, value, n=300, seed=1):
                         rooms.append(r)
                     if len(placed) < slots:
                         placed.append(r)
-        served = [set() for _ in best]
+        served, coats = [set() for _ in best], set()
         for r in placed:
-            if r and fits.rooms[r[0]].get("Goes"):
+            if r and fits.rooms[r[0]].get("Coat"):
+                if rnd.random() < 0.5:  # (it looks the way they come from in half of the castles)
+                    coats.add(fits.rooms[r[0]]["Coat"])
+            elif r:
                 for i in rnd.sample(range(len(best)), min(r[1], len(best))):
                     if fits.rooms[r[0]]["Goes"] in fits.goes.get(best[i][0], ()):
                         served[i].add(r[0])
-        luck = total(best, fits, served) / plain
+        luck = total(best, fits, served, coats) / plain
         plan = planned(have, rooms, fits, turrets, slots) / plain
         for i, x in enumerate((luck, max(plan, luck), luck > 1, plan > 1)):
             sums[i] += x
@@ -202,8 +228,26 @@ def by_turrets(waves):
     return out
 
 
+def check(gd):
+    """The four castles of castle_bench.luau, as the numbers above have them and as measured (COMBOS.md part 7)."""
+    fits = Fits(gd)
+    for name, got, team, rooms in (
+            ("The High Crag", 1.22, "RockGoat LogRoller TheFisherman GiantCat MoonWinch FrogKing", {"Kitchen": (1, 3, 4), "IceHouse": ()}),
+            ("The Hot Gate", 1.20, "GiantToaster PopcornPot PartyCake DragonEgg TubeMan BabyVolcano", {"TarKettle": (), "Forge": (2, 4), "Windmill": (2, 5)}),
+            ("The Storm Yard", 1.12, "GiantToaster GiantBathtub PinballCannon GhostTrain WeatherJar FlyingSaucer", {"StormSpire": (1, 3, 6), "WaterSpout": ()}),
+            ("Everything at once", 1.50, "RockGoat PopcornPot GhostTrain DragonEgg GenieLamp StarBear",
+             {"Kitchen": (1, 4, 6), "Forge": (1, 2, 3), "Windmill": (2,), "StormSpire": (3, 5), "Observatory": (5, 6), "WaterSpout": (), "IceHouse": (), "TarKettle": ()})):
+        team = [(t, 1.0) for t in team.split()]
+        served = [{k for k, who in rooms.items() if i + 1 in who} for i in range(len(team))]
+        coats = {gd.raw["combos"]["Rooms"][k].get("Coat") for k in rooms} - {None}
+        print(f"{name}: x{total(team, fits, served, coats) / len(team):.2f}, measured x{got:.2f}", [round(total([t], fits, [served[i]], coats), 2) for i, t in enumerate(team)])
+
+
 def main():
+    import sys
     from model import GameData
+    if "--check" in sys.argv:
+        return check(GameData())
     from sim import Policy, Sim, hours
     waves = journey(Sim(GameData(), policy=Policy(max_hours=60, max_rebirths=6)))
     for w in waves:

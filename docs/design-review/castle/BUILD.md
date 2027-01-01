@@ -270,8 +270,9 @@ N"), x 5 (`Rare`) when it is Legendary or rarer, `Start` before the first; a bet
   about 1,000 hits of a monster in the first runs and 100 to 400 later on, whatever one rolled.
 - **The balance step is done** (`tools/balance`, `docs/design-review/balance/MODEL.md` "Castles"): the model counts a castle by the time it buys,
   not by the health of its parts. It sets `Base` and `Start` so that a wall takes about 1,200 hits on a wave one only just holds, all game: its
-  first part falls 25 to 45 s after the first hit on it. With `Castle.On` go tougher monsters, dearer dice and those two numbers, all in one
-  commit; without them castles make the game too easy.
+  first part falls 25 to 45 s after the first hit on it. Castles would make the game too easy with today's monsters, so `Castle.On` brings
+  its own: tougher early Grasslands, bigger last bosses and four cheaper dice, in `Data/CastleNumbers.lua` (written by the balance model,
+  read only while the switch is on; `docs/design-review/balance/REPORT-CASTLE.md` says what one notices).
 
 
 **8. Where monsters go** (`Util.CastleNav`, `Services.CastleHunt`; numbers `Castle.Nav`; tests `nav_tests.luau`, `hunt_tests.luau`,

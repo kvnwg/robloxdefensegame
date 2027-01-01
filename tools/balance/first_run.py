@@ -10,7 +10,10 @@ AUTO WAVE). Waves, Coins and loads are the model's. Three players:
   hoards   never buys anything
   python3 tools/balance/first_run.py [runs] [--data out/data.json] [--start Wooden] [--coins 300]
                                      [--die Stone=500] [--hex Luck=400] [--odds TubeMan=4] [--waves HealthMult=0.6]
---start, --coins, --die, --hex, --odds and --waves try other numbers than the data's. Read-only. report.py uses play()."""
+                                     [--castle 0.5]
+--start, --coins, --die, --hex, --odds and --waves try other numbers than the data's. In a dump of the game with castles
+(--data) they all build one, as calibration "Castle" has it (Learn: bit by bit); --castle is the share of that they get
+out of it, 0 = never builds. Read-only. report.py uses play()."""
 from __future__ import annotations
 
 import os
@@ -21,7 +24,7 @@ from collections import Counter
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from model import HERE, GameData, load_json, turret_output, wave_needs  # noqa: E402
+from model import HERE, GameData, load_calibration, load_json, turret_output, wave_needs  # noqa: E402
 from sim import Policy, Sim  # noqa: E402
 
 WORLD = 1
@@ -90,6 +93,7 @@ class FirstRun:
         bag, seen, log = [], Counter(), {"buys": [], "first": None, "pulls": []}
         t, due = 0.0, 0.0
         pilot = 1 + s.cal["Pilot"]["Share"] * (s.cal["Pilot"]["Mult"] - 1)
+        use = s.cal["Castle"]["Use"]
 
         def roll(rolls, w):
             n = int(self.np.binomial(rolls, q0))
@@ -144,6 +148,8 @@ class FirstRun:
                 end = w - 1
                 t += live
                 break
+            if th["castle"]:  # behind a castle one fights on until the clock runs out (sim.py)
+                live = max(live, min(1, load) * (th["castle"]["Hold"] * use + 5))
             t += live
             spawned = min(th["total"], th["per_sec"] * rush * th["max_seconds"])
             cm = s.coin_mult(p)
@@ -220,7 +226,10 @@ def main():
     for x in opt("--waves"):
         k, v = x.split("=")
         gd.world(WORLD)["Waves"][k] = float(v)
-    s = Sim(gd, policy=Policy())
+    cal = load_calibration()
+    if opt("--castle"):
+        cal["Castle"] = dict(cal["Castle"], Use=float(opt("--castle")[0]))
+    s = Sim(gd, cal, policy=Policy())
     if opt("--start"):
         s.start_die = next(i for i, d in enumerate(gd.dice) if d["Id"] == opt("--start")[0])
     coins = float(opt("--coins")[0]) if opt("--coins") else load_json(os.path.join(HERE, "targets.json")).get("StartCoins", 300)
