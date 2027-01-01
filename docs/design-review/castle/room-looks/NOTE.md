@@ -86,6 +86,8 @@ looks after itself, and only the one in the way stays bare. Lightning that turne
 - With a storey on top the Ice House is a cupboard with a penguin again, the Observatory and the Storm Spire show small ones on the wall.
 - Under a pointed roof the dome stands behind the roof, so from before one sees half of it.
 - The crows are lost before a dark banner from 60 studs; the skull carries the Tar Kettle.
+- The giant pot costs room for turrets: in the Kitchen a corner of 7 x 7 studs of its roof (18 x 18) takes none, with the small chimney it was 4 x 4. The Observatory's
+  corner grew by one cube, the others' stayed as they were. Held there, a turret is red; everywhere else on the roof it stands as before.
 
 ## What it costs
 
