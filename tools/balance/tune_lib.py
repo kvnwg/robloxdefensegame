@@ -14,8 +14,9 @@ def hold(sim, world, wave, luck, turrets, rolls=None, dmg_mult=1.0, rate_mult=1.
     th = th_model.wave(wave)
     if scale is not None:
         th_model.scale = old
-    if rolls is None:  # the First Round Buff, then rolls while waves are fought (D3; about 65 s a wave with its break)
-        rolls = (sim.pre_wave_rolls(roll_s) + wave * sim.live_seconds(65) / roll_s) / sim.defence[world].rm.rolls_per_item
+    if rolls is None:  # the First Round Buff, then rolls while waves are fought (D3; about 65 s a wave with its break, longer behind a castle)
+        each = th["castle"]["Hold"] if th["castle"] else 65
+        rolls = (sim.pre_wave_rolls(roll_s) + wave * sim.live_seconds(each) / roll_s) / sim.defence[world].rm.rolls_per_item
     lo = Loadout(luck=luck, rolls=rolls, turrets=turrets, dmg_mult=dmg_mult, rate_mult=rate_mult, mutation_mult=mut)
     horde, boss = sim.defence[world].best(lo, th["avg_hp"], th["boss_hp"] or None, th["shield"], th["boss_shield"],
                                           th["crowd"], th["pile"])

@@ -86,18 +86,18 @@ The same for all of them:
 | Pinball Cannon | Two flippers at the foot of your wall, one for each hand. A line shows where the ball goes; five flips in a row and there are three balls (built) |
 | Party Cake | Hand out party hats: hold and sweep over them, one each. Let go: a rocket for every hat (built) |
 | Dice Thrower | Shake it, throw it, and push the die over with a big hand until a good side is on top; a six goes off at once (built) |
-| Wanted Poster | Find the wanted one hiding in the crowd and shoot first |
-| Genie Lamp | Rub the lamp, then choose one of three wishes |
-| Giant Bathtub | Ride the rubber duck down the flood. Hop to squash |
-| Shrink Lamp | Focus the light: wide for many, narrow to make a big one tiny |
-| Grave Digger | Walk about as him: shovel who comes near and dig up the grave you want |
-| Castle Giant | Your two buttons are its two fists. Both at once: it grabs |
-| Ghost Train | You drive it. The track goes where you steer. Hold to go faster |
-| Snow Globe | Hold it upside down, shake it, and put it back down hard |
-| Two Doors | Carry the exit door around while they walk in. High up in the air works best |
-| Haunted Organ | Slide over the keys: low notes are big slow ghosts, high notes small fast ones |
-| Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd |
-| Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon |
+| Wanted Poster | Somebody in the crowd puts on a black hat and a red mask. Find the bandit and shoot first (built) |
+| Genie Lamp | Rub the lamp to and fro, then pick one of three wishes: fist, anvils or golden genies. The one you took last sleeps (built) |
+| Giant Bathtub | Tip the tub and you are the duck on the wave: slide along its crest and hop onto heads, up to four times (built) |
+| Shrink Lamp | Press in the middle of them, pull a ring of light open until it just fits, let go (built) |
+| Grave Digger | Walk about as him: a press swings the shovel once round. Green light comes out of the graves; dig there and the dead fight for you (built) |
+| Castle Giant | Your two buttons are its two fists: left, right, left, right, then both at once for a clap (built) |
+| Ghost Train | Snake: drive round them, and when the track closes on itself everybody inside is haunted. Hold to go faster (built) |
+| Snow Globe | It comes down over them upside down. Shake it any way you like, let go: bang. Five shakes make a snowstorm (built) |
+| Two Doors | One door hangs in the sky over your pointer, a press opens the other as a trapdoor under it: they fall round and round, faster and faster. Pull the sky door away and it rains monsters (built) |
+| Haunted Organ | Slide over the keys: low notes are big slow ghosts, high notes small fast ones (built) |
+| Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd (built) |
+| Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon (built) |
 | Chess Master | Your move: pick a piece, pick a square |
 | Rewind Clock | Turn the giant hands yourself: forwards they mow the lane, backwards the monsters walk back |
 | Weather Jar | Swipe for wind, tap for lightning, hold for hail |

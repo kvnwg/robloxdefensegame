@@ -16,6 +16,7 @@ local function near(a, b) return math.abs(a - b) <= 1e-6 * math.max(1, math.abs(
 check(State.SizeAt(0) == 12 and State.SizeAt(1) == 12 and State.SizeAt(2) == 13 and State.SizeAt(24) == 24, "size: 12, +1 every 2 waves")
 check(State.SizeAt(96) == 60 and State.SizeAt(99) == 60 and State.SizeAt(-3) == 12, "size: 60 at the end")
 check(State.ToughOf(1e6) > State.ToughOf(1e3) and near(State.ToughOf(1e6, 3), 3 * State.ToughOf(1e6)), "a rarer or a mutated structure is tougher")
+check(near(State.ToughOf(1e6) / State.ToughOf(1e3), 1e3 ^ C.Tough.Exponent) and near(State.ToughOf(2e6) / State.ToughOf(1e6), 2 ^ C.Tough.Exponent * C.Tough.Rare), "and from Legendary on by one step more, as turrets")
 
 do
 	local st = State.New(0)

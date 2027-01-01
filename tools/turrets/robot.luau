@@ -965,6 +965,189 @@ function Brains.DiscoBall(W, obj, how, rng)
 	end
 end
 
+-- runs over the keys: on to the one with the most on it that has rested, and with all pipes lit over the whole keyboard in one go. Average: slower
+-- hands, looks up too seldom, doesn't always see that the pipes are lit
+-- (swings the storm through them to the next thing; an average hand is late, a bit off, and now and then forgets what it wanted there)
+function Brains.TornadoJar(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local look, gx, gz, X, Z = 0, 0, 0, nil, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, F, list = t.A.Pilot, t.Storm, t:Seen()
+		if not X then X, Z = t.Front.X * 14, t.Front.Z * 14 end
+		if #list == 0 then return nil end
+		if now >= look then
+			look = now + (perfect and 0.06 or 0.42 + 0.3 * rng:NextNumber())
+			local bx, bz = thick(list, 8)
+			bx, bz = bx - t.Foot.X, bz - t.Foot.Z
+			local x, z = F and F.X or X, F and F.Z or Z
+			gx, gz = bx, bz
+			if F and F.Thing and (perfect or rng:NextNumber() > 0.12) then
+				-- (right through the thick of them, if that is on the way)
+				local dx, dz = F.Thing.X - x, F.Thing.Z - z
+				local far = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+				local on = ((bx - x) * dx + (bz - z) * dz) / far
+				if not (perfect and on > 7 and on < far - 5) then gx, gz = F.Thing.X + dx / far * 5, F.Thing.Z + dz / far * 5 end
+			elseif perfect or F and F.Full then
+				local dx, dz = bx - x, bz - z
+				local far = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+				gx, gz = bx + dx / far * 6, bz + dz / far * 6
+			end
+			if not perfect then gx, gz = gx + (rng:NextNumber() - 0.5) * 7, gz + (rng:NextNumber() - 0.5) * 7 end
+		end
+		local dx, dz = gx - X, gz - Z
+		local far = math.sqrt(dx * dx + dz * dz)
+		local go = math.min((perfect and 90 or 55) * dt / math.max(far, 1e-3), 1)
+		X, Z = X + dx * go, Z + dz * go
+		return { X = X + 0.5 * math.sin(now * 3), Y = Z + 0.5 * math.cos(now * 3) }
+	end
+end
+
+-- the egg: leans against the way it goes over; the dragon: turns to the thick of them, breathes over them, on out and round again
+function Brains.DragonEgg(W, obj, how, rng)
+	local M, Moves = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local L, kick, seen, down, tap = { A = 0, V = 0 }, 0, {}, nil, 0
+	local F, want, look, blow, air, off, dry = nil, 0, 0, false, 9, 0, 0
+	local function egg(t, now, dt, k)
+		local E = t.A.Pilot.Egg
+		if k then -- (the real one tips: lean against that)
+			if k.My.Down then return { X = 0, Y = 0, Down = false } end
+			return { X = perfect and 1.2 * math.sin(now * 1.3) or 5 * math.sin(now * 1.7), Y = 0, Down = not perfect and now % 1.9 < 0.15 }
+		end
+		if down then
+			if now >= down then down, L.A, L.V, kick = nil, 0, 0, now + E.Kicks[1] end
+			return { X = L.A * E.Studs, Y = 0, Down = false }
+		end
+		-- (what it sees is a moment old)
+		table.insert(seen, { now, L.A, L.V })
+		local late = perfect and 0.1 or 0.3
+		while #seen > 1 and seen[2][1] <= now - late do table.remove(seen, 1) end
+		local a, v = seen[1][2], seen[1][3]
+		local hand = -(perfect and 9 * a + 4.5 * v or 6.5 * a + 2.6 * v) / E.Hand * dt
+		if not perfect then hand *= 0.6 + 0.8 * rng:NextNumber() end
+		Moves.Balance(L, hand, dt, E)
+		if now >= kick then
+			kick = now + E.Kicks[1] + (E.Kicks[2] - E.Kicks[1]) * rng:NextNumber()
+			L.V += (E.Kick[1] + (E.Kick[2] - E.Kick[1]) * rng:NextNumber()) * (rng:NextNumber() < 0.5 and -1 or 1)
+		end
+		if math.abs(L.A) >= E.Over then
+			L.A = math.sign(L.A) * E.Over * 1.03
+			down = now + E.Up
+		end
+		if not perfect and tap < now then tap = now + 1.4 + 2 * rng:NextNumber() end
+		-- (a hand is never quite still)
+		return { X = L.A * E.Studs + 0.3 * math.sin(now * 9), Y = 0, Down = not perfect and tap - now < 0.15 }
+	end
+	return function(now, dt, k)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local list = t:Seen()
+		if t.Form == 0 or k and k.My.Egg then
+			if #list == 0 then return nil end
+			return egg(t, now, dt, k)
+		end
+		local R, f = t.A.Pilot.Ride, t.A.Forms[t.Form]
+		local K = t.K
+		if #list == 0 then
+			F = nil
+			return nil
+		end
+		local sx, sz = K and K.At and K.At.X - t.Foot.X or 0, K and K.At and K.At.Z - t.Foot.Z or 0
+		if not F then
+			F = { X = sx, Z = sz, Yaw = M.Yaw(t.Front), Turn = 0 }
+			want = F.Yaw
+		elseif (F.X - sx) ^ 2 + (F.Z - sz) ^ 2 > 36 and K then
+			F.X, F.Z, F.Yaw = sx, sz, M.Yaw(K.Dir)
+		end
+		if k and k.My.F then F, air = table.clone(k.My.F), k.My.Air end
+		local dir = M.Dir(F.Yaw)
+		local reach, near = Moves.Dive(F, blow, f.Size, k and 0 or dt, R), R.Near[1] + R.Near[2] * f.Size
+		local breath = f.Long / R.Air
+		if now >= look then
+			look = now + (perfect and 0.05 or 0.3 + 0.3 * rng:NextNumber())
+			local bx, bz = thick(list, f.Wide)
+			local dx, dz = bx - t.Foot.X - F.X, bz - t.Foot.Z - F.Z
+			local far = math.sqrt(dx * dx + dz * dz)
+			-- (too near to turn to them: on out first)
+			if far > near + 5 or far > 4 and math.abs(M.Wrap(math.atan2(-dx, -dz) - F.Yaw)) < 0.5 then
+				want = math.atan2(-dx, -dz)
+				if not perfect then want += (rng:NextNumber() - 0.5) * 0.45 end
+			end
+			-- how many lie under its fire now, and a little farther on
+			local n = 0
+			for _, m in ipairs(list) do
+				local x, z = m.Position.X - t.Foot.X - F.X, m.Position.Z - t.Foot.Z - F.Z
+				local on, by = x * dir.X + z * dir.Z, math.abs(x * dir.Z - z * dir.X)
+				if by < f.Wide / 2 + m.Radius and on > near and on < reach + (blow and 14 or 6) then n += 1 end
+			end
+			if n > 0 then dry = now end
+			local ripe = air > breath * (perfect and 0.8 or 0.55)
+			if not blow and ripe and n >= math.min(3, #list) then
+				blow = true
+			elseif blow and (now - dry > (perfect and 0.1 or 0.6) or air <= 0) then
+				blow = false
+			end
+		end
+		air = blow and math.max(air - dt, 0) or math.min(air + R.Refill * dt, breath)
+		Moves.Fly(F, want, dt, blow and R.Swoop or R.Speed, R, t.Range)
+		dir = M.Dir(want)
+		return { X = F.X, Y = F.Z, Down = blow, Yaw = want }
+	end
+end
+
+function Brains.HauntedOrgan(W, obj, how, rng)
+	local M, Moves = W.req("ReplicatedStorage/Shared/Util/PilotMath"), W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local f, goal, yaw, wantYaw, look, wait, sweep = 3.5, 3.5, nil, nil, 0, 0, nil
+	local rested = {}
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P = t.A.Pilot
+		local E, k = P.Edges, t.Range / t.A.Range
+		if now >= look then
+			look = now + (perfect and 0.12 or 0.7)
+			local list = t:Seen()
+			local far = {}
+			for _, m in ipairs(list) do if (m.Position.X - t.Foot.X) ^ 2 + (m.Position.Z - t.Foot.Z) ^ 2 > 144 then table.insert(far, m) end end
+			local bx, bz = thick(far, 9)
+			if not bx then return nil end
+			wantYaw = M.Yaw(W.V3(bx - t.Foot.X, 0, bz - t.Foot.Z)) + (perfect and 0 or 0.16 * (rng:NextNumber() - 0.5))
+			yaw = yaw or wantYaw
+			if not sweep and now >= wait then
+				if t.Desk and t.Desk.Air >= P.Pipes and (perfect or rng:NextNumber() < 0.5) then
+					sweep = { f > 3.5 and 6.9 or 0.1, f > 3.5 and 0.1 or 6.9 }
+				else
+					local best, most = nil, 0
+					for i = 1, 7 do
+						local n = #Moves.OnSlab(list, t.Foot.X, t.Foot.Z, wantYaw, E[i] * k, E[i + 1] * k, P.Half[1] + (P.Half[2] - P.Half[1]) * (i - 1) / 6)
+						n *= (now - (rested[i] or -9) >= P.Fresh and 1 or perfect and 0.1 or 0.3) * (1 - 0.05 * math.abs(i - 0.5 - f)) * (perfect and 1 or 0.6 + 0.8 * rng:NextNumber())
+						if n > most then best, most = i, n end
+					end
+					if best and not perfect and rng:NextNumber() < 0.35 then best = math.clamp(best + (rng:NextNumber() < 0.5 and -1 or 1), 1, 7) end
+					goal = best and best - 0.5 or f
+					wait = now + (perfect and 0.1 or 0.45)
+				end
+			end
+		end
+		if not yaw then return nil end
+		yaw = M.Turn(yaw, wantYaw, (perfect and 4 or 2) * dt)
+		if sweep then goal = sweep[1] end
+		f += math.sign(goal - f) * math.min((perfect and 17 or 10) * dt, math.abs(goal - f))
+		if sweep and math.abs(f - goal) < 0.05 then
+			table.remove(sweep, 1)
+			if #sweep == 0 then sweep = nil end
+		end
+		local i = math.clamp(math.floor(f) + 1, 1, 7)
+		rested[i] = now
+		local far = (E[i] + (E[i + 1] - E[i]) * (f - i + 1)) * k
+		local d = M.Dir(yaw)
+		return { X = d.X * far, Y = d.Z * far }
+	end
+end
+
 -- looks where they are thickest, hands over the eyes, and looks again as soon as somebody there turns round (or a little too early, or too late)
 function Brains.GardenGnomes(W, obj, how, rng)
 	local perfect = how == "Perfect"

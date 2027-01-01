@@ -870,23 +870,25 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## Parts 22 to 27: one sync for all of them (rewritten 2026-12-31; this replaces every older note on which commit to take)
-Part 21 is done. The parts below are all in `src/` and need each other's newest scripts, so put them into Studio **together, in one go**, not part
-by part. If your start message says "Parts 21 to 24", "21 to 25" or names other commits (`a3e9ae0`, `28051cf`, `98322db`, `15cd0a8`, `e4a07d7`, `7e1fa6d`, `d5c8be4`), this section goes before it.
-1. **First bring Studio's own changes home:** export and run `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes
-   into `src/` and gets committed. Nothing of yours may be overwritten.
-2. **Take `src/` as it is at commit `5daa2a0`**, plus what the PC itself changed after it. `git diff --name-status 306f74a^ 5daa2a0 -- src` is the full
-   list: every changed script and every new one. If you already took `15cd0a8`, take the rest: `git diff --name-status 15cd0a8 5daa2a0 -- src`. Take nothing
-   the cloud session pushed later, unless a part here names it.
-3. New plain **Folders** (not scripts): `Shared.Turrets`, `Shared.TurretModels`, `Shared.Furniture`, `Services.Acts`, `Controllers.CastleCubes`,
-   `Controllers.TurretFx`, `Controllers.TurretShows`. The remotes `TurretShow`, `LookAt` and `ManRide` are made by the server.
-4. Do it with the game stopped, then run `verify_export.py` again: no difference left except what step 2 leaves out. Half of it makes the game
-   wait for ever while it loads.
-5. Start the game: it loads with no error and no "infinite yield", a wave runs, the old turrets shoot. Only then go through the parts' checks, in this order:
-   22, 24, 25, 27, 26. If it doesn't load, say so and fix that first.
-6. **`GameConfig.NewTurrets` stays false**: the old turrets keep rolling; new ones only come from ADMIN > ITEMS.
-7. **Part 23 is now Part 26** (bigger rooms, furniture): skip 23.
-8. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done.
+## START HERE, Parts 22 to 52: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
+Part 21 is done; nothing after it is in Studio yet. Everything up to Part 52 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
+your start message (it says "Parts 22 to 27", and that `NewTurrets` stays false: both are out of date) and before every commit range and every "`NewTurrets` stays false" in a part below. The ranges are only
+there to look up what a part changed.
+1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
+   and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
+2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
+3. **Take `src/` as it is at commit `d12d30c`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 400 EXTRA (new scripts) and 68 MISMATCH (changed ones);
+   nothing is deleted. Take nothing newer unless a part here names it.
+4. New plain **Folders** (not scripts): `Shared.Furniture`, `Shared.TurretModels`, `Shared.Turrets`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.CastleRoomFx`, `Controllers.TurretFx`, `Controllers.TurretPilots`,
+   `Controllers.TurretShows`. The remotes are made by the server.
+5. Do it with the game stopped, compile every script before you put it in, then run `verify_export.py` again: 0 problems. Half of it makes the game wait for ever while it loads. Write the new manifest, commit, push.
+6. **The switches as they are in the file, and as they stay saved:** `NewTurrets = true` (the 54 new turrets replace the old ones), `Castle.On = false`, `Castle.Plain = false`, `Combos = false`. Turn the castle and the combos on only
+   for their checks, and off again.
+7. Start the game: it loads with no error and no "infinite yield", a wave runs, new turrets roll and fight, CONTINUE on the old checkpoint works. If not, say so and fix that first.
+8. **Then the checks, in this order** (what the user will notice first comes first): 43 with 52 (the new turrets roll, new players start on the Wooden die, two fresh runs), 29 (one side, the gamble), 22 (turrets on walls), 24, 25, 27, 28, 30, 32, 45 (the turrets), 31, 34, 38, 40, 42, 46,
+   49, 51 (riding them), 36 (frame times). Then bake once, in Edit mode: `tools/castle/bake_looks.luau` until "all baked" (625 looks) and `tools/castle/bake_furniture.luau` as Part 26 says, and save the place. Then 26, 33, 44, 39 with 47, 35, 37, 50 (the
+   castle), 41, 48 (the combos and the rooms).
+9. Part 23 is now Part 26: skip 23. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done. A broken thing you can't fix in 20 minutes: write it down with the error and go on.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
 FIXES line: "please remove all boring structures like the barrells and lamps and jump pads". What went and why: D39 in
@@ -1120,6 +1122,27 @@ FIXES lines "i want theem to be made of voxels and actualyl crumble as they are 
 FIXES line "the structures don't work togther  and neither do the turrets...". **Sync:** after Parts 41, 43, 44 and 47, `git diff --name-status 1a86441 c9bbb43 -- src`. New: `Shared/Data/CastleRooms`, `Shared/Util/` CastleStyle, RoomRules,
 RoomModels; `Services/CastleRooms`; `Controllers/` CastleLinks, CastleRoomsController and the folder `CastleRoomFx`. What is saved keeps `Castle.On = false` and `GameConfig.Combos = false`.
 **Check:** TESTING "The castle's special rooms", desktop and phone, day and night, real screenshots into `castle/combos/`, at least two critique rounds; frame times into `STUDIO.md`.
+
+## Part 49: piloting nine Mythics and Divines (added 2027-01-01, after Part 48)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** after Part 46, `git diff --name-status 3a66e35 5550b1b -- src`. New scripts: `Controllers/TurretPilots/` WantedPoster, GenieLamp, GiantBathtub, ShrinkLamp, GhostTrain,
+GraveDigger, CastleGiant, SnowGlobe, TwoDoors. The camera of all the older ways changes too.
+**Check:** TESTING "Piloting nine Mythics and Divines", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 50: the castle's LOOK button (added 2027-01-01, after Part 49)
+FIXES lines "but what i also want to give the players is freedom. where they can build their unique looking castles as well", "i want it to feel like a gaem where u can actualyl build a sick looking castle...". **Sync:** after Parts 37, 47 and 48,
+`git diff --name-status 5550b1b 67c5f50 -- src`. New: `Shared/Data/CastleTrims`, `Shared/Util/` CastleTrim, CastleLook; `Controllers/CastleLookUI`. Then `tools/castle/bake_looks.luau` until "all baked" (625 looks) and save the place. What is
+saved keeps `Castle.On = false`.
+**Check:** TESTING "The castle's LOOK button", real screenshots into `docs/design-review/castle/look-button/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 51: piloting the Haunted Organ, the Tornado Jar and the Dragon Egg (added 2027-01-01, after Part 50)
+FIXES line "for 2 u give them the ability to pilot a turret that buffs it". **Sync:** after Part 49, `git diff --name-status 58dc26f 6bb7564 -- src`. New: `Controllers/TurretPilots/` HauntedOrgan, TornadoJar, DragonEgg. `ManningController` changes: a show can take the pilot's body along.
+**Check:** TESTING "Piloting the organ, the tornado and the dragon", real screenshots into `docs/design-review/piloting/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 52: new players start on the Wooden die (added 2027-01-01, after Part 51; check it together with Part 43)
+FIXES line "i thinik u just gotta decrease their starting luck buddy". It replaces the Iron start of Part 18. **Sync:** `git diff --name-status f987356~1 f987356 -- src` (10 files) and, with them, `GameConfig` and `Util/CastleState` as they
+are at `d12d30c` (castle toughness, no effect while `Castle.On` is false).
+**Check:** TESTING "Starting dice (Wooden)" and the health numbers in "Harder Grasslands waves 1-25" and "Grasslands climb"; screenshots of the Dice tab, the admin die card and the Rebirth tab, desktop and phone. The two fresh runs of Part 43:
+one that buys between waves and one that doesn't; the last wave of each into `STUDIO.md`. Don't change a balance number from it.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

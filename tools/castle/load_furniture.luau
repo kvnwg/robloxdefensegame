@@ -21,7 +21,9 @@ function M.load() -- -> Util.CastleFurniture, Data.CastleFurniture, Data.CastleP
 		return cache[path]
 	end
 	function node(path, parent)
-		return { Path = path, Parent = parent, WaitForChild = function(self, name) return node(self.Path .. "/" .. name, self) end }
+		return setmetatable({ Path = path, WaitForChild = function(self, name) return node(self.Path .. "/" .. name, self) end }, {
+			__index = function(self, name) return name == "Parent" and parent or name ~= "Parent" and node(self.Path .. "/" .. name, self) or nil end, -- (Shared.Data too)
+		})
 	end
 	local shared = node(ROOT)
 	local function get(folder, name) return run(shared:WaitForChild(folder):WaitForChild(name)) end

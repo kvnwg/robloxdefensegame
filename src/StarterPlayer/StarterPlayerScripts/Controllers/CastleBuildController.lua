@@ -15,8 +15,8 @@
 --   Special rooms (Util.RoomRules: Kitchen, Forge ...) lie there too, but are parts of the castle: in your hand they click on like any other, lines of
 --   cubes run to what they will work with (CastleLinks). No room for one more: pointed at a plain part of yours of the same shape, they move
 --   in there. TAKE DOWN brings one back into the bag.
---   LOOK: a strip of the styles you have (four are everybody's, every structure you ever rolled is one more) and the two roofs. New parts
---   wear the last one picked. Looks never change strength.
+--   LOOK (CastleLookUI): its walls, what is on top, its colours, the sign on its banners; for this part, its row, all of its kind or
+--   everything (Util.CastleLook). Also in a fight. New parts wear what was picked last. Looks never change strength.
 --   SAVED (9): three saved castles. An empty card saves what stands, a full one takes the whole castle in your hand: green goes up now, white
 --   when the castle has grown, red can't. R turns it by a quarter, a click (BUILD IT, the tick) puts it up part by part, asked twice when something
 --   has to come down for it; SAVE (X) writes over it. A run with nothing built yet opens with the last one in your hand.
@@ -28,7 +28,7 @@
 --
 -- PUBLIC: On() -> is this how one builds now?   IsOpen(), Open(shape?), Close(), Toggle()   and what the keys do (also for the tests):
 --   Hold(shape or nil), Turn(by?), Floor(by), Press(), Release(), Place(), Undo(back), Take(), Act(name), Aim(viewport point or nil),
---   Side("Parts", "Rolled" or "Saved"), Item(key), Room(bag entry): a special room into your hand, opens the screen; Wear({ Style, Roof }), View(above?), Slot(i), PutUp(), Save()
+--   Side("Parts", "Rolled" or "Saved"), Item(key), Room(bag entry): a special room into your hand, opens the screen; Wear({ Style, Top, Paint, Flag, Sign }: one or more), Reach(), View(above?), Slot(i), PutUp(), Save()
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -54,6 +54,8 @@ local Tough = require(Util:WaitForChild("CastleTough"))
 local Rooms = require(Util:WaitForChild("RoomRules"))
 local RoomModels = require(Util:WaitForChild("RoomModels"))
 local Style = require(Util:WaitForChild("CastleStyle"))
+local Trim = require(Util:WaitForChild("CastleTrim"))
+local Look = require(Util:WaitForChild("CastleLook"))
 local ROOMS = require(Shared.Data:WaitForChild("CastleRooms"))
 local SideRules = require(Util:WaitForChild("SideRules"))
 local View = require(Util:WaitForChild("CastleView"))
@@ -76,7 +78,8 @@ local Controller = {}
 local ui = nil
 local S = nil -- while the screen is open: { Shape, Turn, Floor, Look, Sel, Carry, Hover, From (pressed here), Aim, ... }
 local lastShape, lastTurn = "Wall", 0
-local look = { Style = B.Styles[1], Roof = B.Roofs[1] } -- what new parts look like
+local look = { Style = B.Styles[1], Roof = B.Roofs[1] } -- what new parts look like (Util.CastleLook.New)
+local reach = "One" -- how far a look goes
 local above = true -- how one likes to build between waves
 local lastView, lastCount = nil, 0 -- where the camera was over this castle, and how many parts it had
 local closed = 0 -- when the screen was closed
@@ -365,7 +368,8 @@ local function evaluate(force)
 		opts.Level, opts.Cache = S.Floor, S.From and S.Cache or {}
 		row, turn = Preview.Line(st, S.Shape, { from.X, from.Y, from.Z }, { pos.X, pos.Y, pos.Z }, S.Turn, opts)
 		list = {}
-		for i, p in ipairs(row) do list[i] = { To = { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn, Style = look.Style, Roof = look.Roof } } end
+		for i, p in ipairs(row) do list[i] = { To = { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn } } end
+		for _, e in ipairs(list) do e.To.Style, e.To.Roof, e.To.Trim = Look.New(look, e.To.Shape) end
 	end
 	local room = S.Room
 	if room then list[1].To.Style, list[1].To.Room = room.Item.Id, room.Text end
@@ -399,7 +403,7 @@ local function evaluate(force)
 		local id = ok[keys[i]]
 		-- (where it can't go it still looks like itself)
 		local from = carry and st.Plan.Parts[list[i].Id] or list[i].To
-		local part = R.Ok and id and setmetatable({ Id = id }, { __index = R.Parts[id] }) or setmetatable({ Style = from.Style, Roof = from.Roof, Room = from.Room }, { __index = p })
+		local part = R.Ok and id and setmetatable({ Id = id }, { __index = R.Parts[id] }) or setmetatable({ Style = from.Style, Roof = from.Roof, Trim = from.Trim, Room = from.Room }, { __index = p })
 		draw[i] = { Part = part, Ok = id ~= nil }
 		if id then table.insert(send, list[i]) end
 	end
@@ -458,7 +462,7 @@ local function thud(part, i)
 	end
 end
 
-local function wire(p) return { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn, Style = p.Style, Roof = p.Roof, Uid = p.Room and S.Room and S.Room.Entry.Uid or nil } end
+local function wire(p) return { Shape = p.Shape, X = p.X, Z = p.Z, Level = p.Level, Turn = p.Turn, Style = p.Style, Roof = p.Roof, Trim = p.Trim, Uid = p.Room and S.Room and S.Room.Entry.Uid or nil } end
 
 local function nope(why)
 	ui.Nope()
@@ -958,6 +962,7 @@ local function mayTouch(id) -- else it says why
 	return true
 end
 
+local clear
 local function takeDown(id)
 	if not mayTouch(id) then return end
 	local set = riders(id)
@@ -1040,14 +1045,17 @@ function Controller.Act(name)
 	local id = S and S.Sel
 	if not id or not Mirror.State().Plan.Parts[id] then return end
 	if name == "Take" then return takeDown(id) end
+	if name == "Look" then
+		if not S.Looks and not Mirror.Mine(id) then return nope(SAY.Yours) end
+		S.Looks, S.Pointed = not S.Looks, nil
+		if S.Looks and S.Doors then return Controller.Act("Doors") end
+		S.Asked = false
+		if S.Looks then clear(id) else ui.Looks(nil) end
+		return
+	end
 	if not mayTouch(id) then return end
 	if name == "Move" then
 		pick(id)
-	elseif name == "Look" then
-		S.Looks = not S.Looks
-		if S.Looks and S.Doors then return Controller.Act("Doors") end
-		S.Asked = false
-		if not S.Looks then ui.Looks(nil) end
 	elseif name == "Doors" then
 		S.Doors = not S.Doors
 		if S.Doors then
@@ -1083,25 +1091,61 @@ function Controller.Act(name)
 	end
 end
 
--- a look for the part that is chosen, and for what you build from now on
-local function owned()
+-- a look for the part that is chosen, as far as it reaches, and for what you build from now on
+local function found()
 	local d = require(script.Parent.ProfileController).Get()
-	return Style.Owned(type(d.Index) == "table" and d.Index.Items or nil)
+	return type(d.Index) == "table" and d.Index.Items or nil
 end
-function Controller.Wear(to) -- { Style? , Roof? }
+local function reached(id) -- how far it goes from this part: Util.CastleLook.Reaches, which of them
+	local list = Look.Reaches(Mirror.State().Plan, id, Mirror.Mine)
+	local at = 1
+	for i, e in ipairs(list) do if e.Reach == reach then at = i end end
+	return list, at
+end
+function Controller.Wear(change)
 	local id = S and S.Sel
-	local p = id and Mirror.State().Plan.Parts[id]
-	if not p or not mayTouch(id) then return end
-	look = { Style = to.Style or look.Style, Roof = to.Roof or look.Roof }
-	local new = table.clone(p)
-	new.Style, new.Roof = to.Style or p.Style, to.Roof or p.Roof
-	if new.Style == p.Style and new.Roof == p.Roof then return end
+	local st = Mirror.State()
+	local p = id and st.Plan.Parts[id]
+	if not p then return end
+	if not Mirror.Mine(id) then return nope(SAY.Yours) end
+	local all, at = reached(id)
+	local list = Look.Change(st.Plan, id, all[at].Reach, change, Mirror.Mine, st.Fight)
+	if #list == 0 and st.Fight and change.Top then return nope(SAY.Fight) end
+	look = Look.Learn(look, change)
 	sfx("AssembleLock", { Volume = 0.45, Speed = 1.25 })
-	local token = Mirror.Expect({ { Id = id, To = new } })
-	ask("Look", { Id = id, Style = new.Style, Roof = new.Roof }, function(ok, message)
+	if #list == 0 then return end
+	local to = {}
+	for i, e in ipairs(list) do
+		local new = table.clone(st.Plan.Parts[e.Id])
+		new.Style, new.Roof, new.Trim = e.Style, e.Roof, e.Trim or ""
+		to[i] = { Id = e.Id, To = new }
+	end
+	local token = Mirror.Expect(to)
+	ask("Look", { Id = id, Reach = all[at].Reach, Style = change.Style, Top = change.Top, Paint = change.Paint, Flag = change.Flag, Sign = change.Sign }, function(ok, message)
 		Mirror.Settle(token, ok)
 		if not ok then nope(message) end
 	end)
+end
+function clear(id) -- from above: the part comes out from under the strip of looks
+	local v, m = Camera.Now(), Mirror.Model(id)
+	if not v or not m or not m.PrimaryPart then return end
+	local cam, at = workspace.CurrentCamera, m.PrimaryPart.Position
+	local p, V = toScreen(at), BUILD.Looks.Clear
+	local size = cam.ViewportSize
+	if p.Y < size.Y * V.Low and p.X > size.X * V.Side and p.X < size.X * (1 - V.Side) then return end
+	local back = (cam.CFrame.Position - at) * Vector3.new(1, 0, 1)
+	local to = at + (back.Magnitude > 1 and back.Unit or Vector3.zero) * v.Zoom * V.Up
+	v = table.clone(v)
+	v.X, v.Z = to.X, to.Z
+	Camera.Go(v)
+end
+function Controller.Reach() -- the next one there is from here
+	local id = S and S.Sel
+	if not id or not Mirror.State().Plan.Parts[id] then return end
+	local list, at = reached(id)
+	reach = list[at % #list + 1].Reach
+	sfx("UIClick")
+	S.Asked, S.Pointed = false, nil
 end
 
 function Controller.Take()
@@ -1119,7 +1163,7 @@ end
 
 function Controller.Undo(isBack)
 	if not S then return end
-	if Mirror.State().Fight then return nope(SAY.Fight) end
+	if Mirror.State().Fight and not player:GetAttribute(isBack and "CastleUndoLook" or "CastleRedoLook") then return nope(SAY.Fight) end
 	if (player:GetAttribute(isBack and "CastleUndo" or "CastleRedo") or 0) == 0 then return end
 	choose(nil)
 	sfx("BuildClose", { Volume = 0.35, Speed = isBack and 0.9 or 1.15 })
@@ -1276,6 +1320,15 @@ end
 
 ---------------------------------------------------------------- EVERY FRAME
 
+local function near(ids) -- their models, the nearest to the camera first
+	local eye, list = workspace.CurrentCamera.CFrame.Position, {}
+	for _, id in ipairs(ids) do
+		local m = Mirror.Model(id)
+		if m and m.PrimaryPart then table.insert(list, m) end
+	end
+	table.sort(list, function(a, b) return (a.PrimaryPart.Position - eye).Magnitude < (b.PrimaryPart.Position - eye).Magnitude end)
+	return list
+end
 local function hover()
 	if S.Down then
 		-- pulled away with the button down: it comes along
@@ -1296,7 +1349,12 @@ local function hover()
 	if id ~= S.Hover or S.Pointed ~= S.Sel then
 		S.Hover, S.Pointed = id, S.Sel
 		local list = {}
-		if S.Sel then table.insert(list, Mirror.Model(S.Sel)) end
+		if S.Sel and S.Looks and Mirror.State().Plan.Parts[S.Sel] then -- (all that the look goes to)
+			local all, at = reached(S.Sel)
+			list = near(all[at].Ids)
+		elseif S.Sel then
+			table.insert(list, Mirror.Model(S.Sel))
+		end
 		if id and id ~= S.Sel then table.insert(list, Mirror.Model(id)) end
 		Ghost.Point(list)
 	end
@@ -1306,7 +1364,7 @@ local function chosen() -- the buttons of the part that is chosen
 	local st = Mirror.State()
 	if S.Sel and not st.Plan.Parts[S.Sel] then choose(nil) end
 	local id = S.Sel
-	local key = id and ("%d:%d:%s:%s:%s"):format(id, Mirror.Version(), tostring(S.Doors), tostring(S.Sure ~= nil), tostring(S.Looks))
+	local key = id and ("%d:%d:%s:%s:%s:%s"):format(id, Mirror.Version(), tostring(S.Doors), tostring(S.Sure ~= nil), tostring(S.Looks), tostring(st.Fight))
 	if key == S.Asked then return end
 	S.Asked = key
 	if not id then
@@ -1321,8 +1379,14 @@ local function chosen() -- the buttons of the part that is chosen
 	ui.Act({ Count = 1 + #Graph.With(st.Plan, id), Shape = p.Shape, Sure = S.Sure ~= nil, Doors = S.Doors, Looks = S.Looks, Fight = st.Fight,
 		Item = room, Mutation = mutation, Room = room and table.concat({ Rooms.Label(room) }, " \u{2022} ") })
 	Links.Parts("Castle", st.Plan, { [id] = true })
-	if S.Looks and st.Fight then S.Looks = nil end
-	ui.Looks(S.Looks and { Shape = p.Shape, Style = p.Style, Roof = p.Roof, Styles = owned() } or nil)
+	if S.Looks then
+		local all, at = reached(id)
+		local have, e = found(), all[at]
+		ui.Looks({ Id = id, Shape = p.Shape, Style = p.Style or B.Styles[1], Roof = p.Roof, Trim = p.Trim, Styles = Style.Owned(have), Tops = Trim.Tops(have), Signs = Trim.Signs(have),
+			Reach = { Reach = e.Reach, Name = Look.Name(p.Shape, e.Reach), Count = #e.Ids, Many = #all > 1 }, Fight = st.Fight })
+	else
+		ui.Looks(nil)
+	end
 	if S.Doors then
 		job("Doors", function()
 			if not Mirror.Ways(pause) then
@@ -1422,7 +1486,11 @@ local function step(dt)
 			return list
 		end)
 	elseif not d then
-		Hands.Mine(R and S.Key or "", function() return R and R.Row end)
+		Hands.Mine(R and S.Key or "", function()
+			local list = {}
+			for i, e in ipairs(R and R.Draw or {}) do list[i] = e.Part end
+			return list
+		end)
 	else
 		Hands.Mine("", function() end)
 	end
@@ -1446,10 +1514,10 @@ local function step(dt)
 		ui.Size(left, after, total, rolled and SAY.SlotsLeft or SAY.PartsLeft)
 	end
 	local a, b = player:GetAttribute("CastleUndo") or 0, player:GetAttribute("CastleRedo") or 0
-	local past = a .. "/" .. b .. tostring(st.Fight)
+	local past = a .. "/" .. b .. tostring(st.Fight) .. tostring(player:GetAttribute("CastleUndoLook")) .. tostring(player:GetAttribute("CastleRedoLook"))
 	if past ~= S.PastSig then
 		S.PastSig = past
-		ui.Past(a > 0 and not st.Fight, b > 0 and not st.Fight)
+		ui.Past(a > 0 and (not st.Fight or player:GetAttribute("CastleUndoLook")), b > 0 and (not st.Fight or player:GetAttribute("CastleRedoLook")))
 	end
 	local top = topFloor()
 	local fl = tostring(S.Floor) .. "/" .. top
@@ -1747,7 +1815,7 @@ function Controller:Start()
 	ui = require(script.Parent.CastleBuildUI).Create({
 		Shape = Controller.Pick, Turn = Controller.Turn, Undo = function() Controller.Undo(true) end, Redo = function() Controller.Undo(false) end,
 		Done = Controller.Close, Floor = Controller.Floor, Place = Controller.Place, Act = Controller.Act, Grip = onGrip, Mark = Controller.Mark,
-		View = function() Controller.View() end, Over = over, Slot = Controller.Slot, Save = function() Controller.Save() end, Item = Controller.Item, Wear = Controller.Wear, Look = not GameConfig.Castle.Plain or nil, Page = function() ui.Page() end,
+		View = function() Controller.View() end, Over = over, Slot = Controller.Slot, Save = function() Controller.Save() end, Item = Controller.Item, Wear = Controller.Wear, Reach = Controller.Reach, Look = not GameConfig.Castle.Plain or nil, Page = function() ui.Page() end,
 		Sell = function()
 			Controller.Close()
 			require(script.Parent.InventoryController).Toggle("Structure")

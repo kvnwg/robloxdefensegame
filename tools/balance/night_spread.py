@@ -10,8 +10,8 @@ Wave lengths come from the model (the Rush included) x a random 0.6 to 1.4. It p
 
   python3 tools/balance/night_spread.py [runs]
 
-Read-only: it writes nothing. report.py uses spread() for its night bullet (docs/design-review/balance/MODEL.md
-section 8)."""
+Read-only: it writes nothing. This is the average bag on random clocks; first_run.py rolls the dice too, which spreads
+the ends far more, and the report uses that one (docs/design-review/balance/MODEL.md section 8)."""
 from __future__ import annotations
 
 import copy

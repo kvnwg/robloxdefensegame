@@ -1,13 +1,16 @@
 -- CastleSketch: a castle part in a few plain boxes that look like the real one (Util.CastleShapes) from a little way off: the part in
 -- your hand and the one that drops in (Controllers.CastleGhost.Draw), and the little pictures (the shelf, saved designs). Plain
 -- maths, no Instances.
---   Of(shape, style, cuts?, most?) -> { { Kind = "Solid" | "Wedge", CFrame, Size, Color } }   in the space of the part's cells
+--   Of(shape, style, cuts?, most?, trim?) -> { { Kind = "Solid" | "Wedge", CFrame, Size, Color } }   in the space of the part's cells
 --       (Util.CastleBody.Cells), what matters most first and at most `most` of them (default 40; 12 are enough for a castle in a
---       small picture). cuts = CastleWays' Cuts of the part (doorways, hatches, battlements, Pointed)
+--       small picture). cuts = CastleWays' Cuts of the part (doorways, hatches, battlements, Pointed) and Room = a special
+--       room, without a flag; trim = what it wears besides its walls, as a part keeps it (Util.CastleTrim)
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local Body = require(script.Parent:WaitForChild("CastleBody"))
 local Style = require(script.Parent:WaitForChild("CastleStyle"))
+local Trim = require(script.Parent:WaitForChild("CastleTrim"))
+local Dyes = require(Shared.Data:WaitForChild("CastleTrims")).Dyes
 local B, CUBE = Data.Build, Data.Cube
 local ROWS = B.Rows
 
@@ -30,10 +33,37 @@ local function toneOf(style: string)
 	end
 	return tones[style]
 end
+-- the same in the colours it wears
+local worn = {}
+local function tonesOf(style: string, wear)
+	local key = style .. wear.Paint .. "|" .. wear.Flag
+	if not worn[key] then
+		local T, paint, flag = table.clone(toneOf(style)), Dyes[wear.Paint], Dyes[wear.Flag]
+		if wear.Paint ~= wear.Own.Paint then
+			T.Roof, T.RoofDark = paint.Roof[1], paint.Roof[2]
+			T.Edge = wear.Own.GoldEdge and T.Edge or paint.Edge[1]
+		end
+		T.Cloth, T.ClothTrim = flag.Cloth[1], flag.Mark[1]
+		worn[key] = T
+	end
+	return worn[key]
+end
 
-function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?)
+-- one tooth in six cells of battlements: { from, to, how high, its colour }
+local TEETH = {
+	Square = { 1, 5, 3, "Cap" }, Steps = { 1.4, 4.6, 3.2, "Cap" }, Stakes = { 0.6, 5.4, 2.4, "Cap" }, Balls = { 2.2, 3.8, 3, "Gold" }, Horns = { 2, 4, 4.2, "Cap" },
+}
+-- how high a roof is, `a` cells in from its edge (n = to its point)
+local function rise(form: string, a: number, n: number): number
+	if form == "Dome" then return (n + 1) * math.sqrt(1 - ((n + 1 - min(a + 1, n + 1)) / (n + 1)) ^ 2) end
+	return form == "Spire" and a + 1.2 * a * a / max(n - 1, 1) or a
+end
+
+function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?, wears: string?)
 	local S = B.Shapes[shape]
-	local T = toneOf(Style.Drawn(style))
+	local wear = Trim.Of(style, wears)
+	local T = tonesOf(Style.Drawn(style), wear)
+	local banners = wear.Full and wear.Sign ~= nil
 	local w, d = S.Cells[1], S.Cells[3]
 	local body, crown, trim, fine = {}, {}, {}, {}
 	-- a box from cell x0, y0, z0 to x1, y1, z1 (the part's corner = 0)
@@ -76,20 +106,31 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 		local high = ROWS
 		if round then
 			eight(crown, T.Edge, w / 2 + 1.4, ROWS, ROWS + 1.7)
-			for k, l in ipairs({ { 21, 11.8 }, { 25, 8.6 }, { 29, 5.9 }, { 32.5, 3.9 }, { 35, 2 } }) do
+			local steps = wear.Roof == "Dome" and { { 20.5, 11.8 }, { 24.5, 10.6 }, { 27.5, 8.4 }, { 29.6, 5.2 } }
+				or wear.Roof == "Spire" and { { 20, 11.6 }, { 24, 8.8 }, { 30, 6.4 }, { 37, 4.2 }, { 44, 2.2 } }
+				or { { 21, 11.8 }, { 25, 8.6 }, { 29, 5.9 }, { 32.5, 3.9 }, { 35, 2 } }
+			for k, l in ipairs(steps) do
 				eight(crown, k % 2 == 1 and T.Roof or T.RoofDark, l[2], high + (k == 1 and 1.7 or 0), l[1], k > 2)
 				high = l[1]
 			end
 		else
 			box(crown, T.Edge, -1.6, ROWS, -1.6, w + 1.6, ROWS + 1.6, d + 1.6)
 			high += 1.6
-			for a = 0, min(w, d) / 2 - 1.5, 2 do
-				box(crown, a % 4 == 0 and T.Roof or T.RoofDark, a, high, a, w - a, high + 2, d - a)
-				high += 2
+			local n = min(w, d) / 2 - 1.5
+			local foot = high
+			for a = 0, n, 2 do
+				local top = foot + max(rise(wear.Roof, min(a + 2, n + 0.5), n), high - foot + 0.5)
+				box(crown, a % 4 == 0 and T.Roof or T.RoofDark, a, high, a, w - a, top, d - a)
+				high = top
 			end
 		end
 		box(crown, T.Gold, w / 2 - (gate and 6 or 0.9), high, d / 2 - 0.9, w / 2 + (gate and 6 or 0.9), high + (gate and 0.8 or 2.4), d / 2 + 0.9)
+		if banners then -- a pennant on its point
+			box(crown, T.Dark, w / 2 - 0.3, high, d / 2 - 0.3, w / 2 + 0.3, high + 8, d / 2 + 0.3)
+			box(crown, T.Cloth, w / 2 + 0.3, high + 4.5, d / 2 - 0.25, w / 2 + 7, high + 8, d / 2 + 0.25)
+		end
 	elseif round then -- two teeth on each of its eight sides, where there are battlements
+		local tooth = TEETH[wear.Teeth]
 		for k = 0, 15 do
 			local turn = k // 2 * pi / 4
 			local at = CFrame.Angles(0, turn, 0) * Vector3.new((k % 2 * 2 - 1) * 2.7, 0, w / 2 - 0.6)
@@ -100,10 +141,12 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 			end
 			if there then
 				local x, z = at.X + w / 2, at.Z + d / 2
-				box(crown, T.Cap, x - 1.7, ROWS, z - 0.6, x + 1.7, ROWS + 3, z + 0.6, turn)
+				local half = (tooth[2] - tooth[1]) * 0.42
+				box(crown, T[tooth[4]], x - half, ROWS, z - 0.6, x + half, ROWS + tooth[3], z + 0.6, turn)
 			end
 		end
 	else
+		local tooth = TEETH[wear.Teeth]
 		for _, t in ipairs(rails) do -- a low wall with teeth on it, in the same steps as the real one
 			local long = t.Size.X > t.Size.Z
 			local n = max(t.Size.X, t.Size.Z) / CUBE
@@ -125,7 +168,7 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 				local lead = (n - floor(n / 6) * 6) / 2
 				for k = 0, floor(n / 6) - 1 do
 					local u = lead + k * 6
-					piece(crown, T.Cap, u + 1, u + 5, 1, 3, 0.02)
+					piece(crown, T[tooth[4]], u + tooth[1], u + tooth[2], 1, tooth[3], 0.02)
 				end
 			elseif n > 2 then
 				piece(trim, T.Merlon, 0, n, 0, 2, -0.1)
@@ -164,6 +207,26 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 		elseif s == 4 then box(list, color, -e, y0, u0, 0.5, y1, u1)
 		else box(list, color, w - 0.5, y0, u0, w + e, y1, u1) end
 	end
+	if banners and round then -- one on each of its slanting sides, one on both sides of a wall
+		for k = 0, 3 do
+			local turn = pi / 4 + k * pi / 2
+			for _, b in ipairs({ { 4, 2, 12, 0.12, T.Cloth }, { 2, 5, 9, 0.24, T.ClothTrim } }) do
+				trim[#trim + 1] = {
+					Kind = "Solid", Color = b[5], Size = Vector3.new(b[1] * 2, b[3] - b[2], 0.6) * CUBE,
+					CFrame = CFrame.Angles(0, turn, 0) * CFrame.new(0, (b[2] + b[3] - ROWS) / 2 * CUBE, -(w / 2 + b[4]) * CUBE),
+				}
+			end
+		end
+	elseif banners and S.Body == "Solid" and not gate then
+		for _, s in ipairs({ 1, 3 }) do
+			onSide(s, w / 2 - 4, w / 2 + 4, 2, 12, 0.24, T.Cloth, crown)
+			onSide(s, w / 2 - 2, w / 2 + 2, 5, 9, 0.36, T.ClothTrim, crown)
+		end
+	elseif banners and hollow and not pointed and #rails > 0 and not (cuts and (cuts.Room or cuts.Covered and next(cuts.Covered))) then -- a flag
+		box(crown, T.Dark, w - 2, ROWS, d - 2, w - 1.4, ROWS + 15, d - 1.4)
+		box(crown, T.Cloth, w - 12, ROWS + 6, d - 2, w - 2, ROWS + 15, d - 1.5)
+		box(crown, T.ClothTrim, w - 9, ROWS + 8.5, d - 2.2, w - 5, ROWS + 12.5, d - 1.3)
+	end
 	if hollow or round then
 		for s = 1, 4 do
 			local n = (s == 1 or s == 3) and w or d
@@ -198,9 +261,10 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 			for s = 1, 3, 2 do -- its crest, on both sides
 				local z = s == 1 and -0.05 or d - 1.15
 				for k, half in ipairs({ 6, 3.6 }) do box(crown, T.Merlon, w / 2 - half, ROWS + 3 * k - 3, z, w / 2 + half, ROWS + 3 * k, z + 1.2) end
-				onSide(s, w / 2 - 1.2, w / 2 + 1.2, ROWS + 1.5, ROWS + 7.4, 0.2, T.Gold, crown)
+				if wear.Sign then onSide(s, w / 2 - 2.6, w / 2 + 2.6, ROWS + 1, ROWS + 6.4, 0.16, T.Cloth, crown) end
+				onSide(s, w / 2 - 1.2, w / 2 + 1.2, ROWS + 1.8, ROWS + 5.6, 0.28, wear.Sign and T.ClothTrim or T.Gold, crown)
 			end
-			for _, x in ipairs({ 1.5, w - 1.5 }) do
+			for _, x in ipairs(wear.Sign and { 1.5, w - 1.5 } or {}) do
 				box(trim, T.Dark, x - 0.3, ROWS, d / 2 - 0.3, x + 0.3, ROWS + 13, d / 2 + 0.3)
 				box(trim, T.Cloth, x < w / 2 and x or x - 5, ROWS + 8.5, d / 2 - 0.2, x < w / 2 and x + 5 or x, ROWS + 12.5, d / 2 + 0.2)
 			end

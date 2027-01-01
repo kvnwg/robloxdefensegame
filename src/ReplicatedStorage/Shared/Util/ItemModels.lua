@@ -1523,7 +1523,7 @@ local function buildCastleRoom(item, model, kind, R)
 			end
 		end
 	end
-	draw(require(Util:WaitForChild("CastleSketch")).Of(R.Shape, item.Id, {}))
+	draw(require(Util:WaitForChild("CastleSketch")).Of(R.Shape, item.Id, { Room = true }))
 	draw(RoomModels.Boxes(kind, RoomModels.Picture(kind, serves)))
 end
 

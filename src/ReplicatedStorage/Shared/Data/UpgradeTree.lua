@@ -25,11 +25,13 @@ UpgradeTree.List = {
 	-- 3x stronger since 2026-12-17 (user: "luck upgrades should be 3x stronger"): +60% ... +360% a hex, x17.5 Luck with all
 	-- ten (was +20% ... +120%, x6.5). Legacy.PerLevel tripled with them, so old saves still convert to the same hexes.
 	-- The balance model reads these values (tools/balance, D20): re-run it after a change here.
+	-- Luck I costs more than the 300 Coins a new player has (150 until 2027-01-01), so the First Round Buff is rolled at
+	-- x1 Luck, where the Common turrets come up (Data.Dice.Start).
 	{ Id = "Luck", Name = "Luck", Icon = "Luck", Kind = "Pct", Stat = "Luck",
 		Description = "More Luck on every roll",
 		Legacy = { PerLevel = 0.60 },
 		Hexes = {
-			{ Q = 1, R = -1,  Value = 0.60, Cost = 150 },
+			{ Q = 1, R = -1,  Value = 0.60, Cost = 400 },
 			{ Q = 1, R = -2,  Value = 0.60, Cost = 800 },
 			{ Q = 2, R = -3,  Value = 0.90, Cost = 4000 },
 			{ Q = 2, R = -4,  Value = 0.90, Cost = 20000 },
@@ -44,7 +46,7 @@ UpgradeTree.List = {
 		Description = "Faster rolls", MinMultiplier = 0.3,
 		Legacy = { PerLevel = 0.08, Cap = 0.7 },
 		Hexes = {
-			{ Q = 1, R = 0,  Value = 0.08, Cost = 30 },
+			{ Q = 1, R = 0,  Value = 0.08, Cost = 80 },
 			{ Q = 2, R = -1, Value = 0.08, Cost = 300 },
 			{ Q = 3, R = -1, Value = 0.10, Cost = 2000 },
 			{ Q = 4, R = -2, Value = 0.10, Cost = 12000 },

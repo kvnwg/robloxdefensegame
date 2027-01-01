@@ -614,3 +614,74 @@ they have gone the whole toy box is tipped out where you point.
 - **Every way:** a press counts where you pointed when you pressed, also when the next move came in the same frame (`PilotService`).
 - **Dice Thrower and Pinball Cannon**, after the two branches came together: the picture that fills itself tilted away from the die while it lay there (off the screen a third of the
   time). -> The die's own camera says so now (`k.Far = nil`, as the Human Cannonball does), and both have a camera of their own on phones (`Camera.Small`).
+
+# The big ones: organ, tornado, dragon
+Films as above. Before they were built, each was compared with the ways that are done, so that no two feel the same:
+
+| | Too close to | So it became |
+|---|---|---|
+| Haunted Organ, "play its keys" | Disco Ball (tap on the beat), Jack-in-the-Box (your hand is the tune) | No button, no beat, nothing to turn: the lane is the keyboard, where your hand is is the note |
+| Tornado Jar, "swing the storm about" | Hornet Hive (the swarm is your cursor), Snowball (steer it, burst it) | It is heavy: it swings out past your hand, no button. And it is a slalom: what it wants lies on the far side of the crowd, so the way there goes through them |
+| Dragon Egg, "sit on it, then ride it" | Ghost Train (drive it in loops, hold = steam), Snowball | The egg is a balance game, which nobody else has. The dragon is seen from behind and never stands still: hold = down low and fire, for one breath |
+
+| `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Haunted Organ | 0.97 | 1.42 / 1.43 / 1.43 | 2.06 / 2.00 / 2.06 | 2.18 / 2.14 / 2.12 |
+| Tornado Jar | 1.2 | 1.52 / 1.50 / 1.51 | 1.91 / 1.99 / 2.03 | 2.06 / 2.12 / 2.06 |
+| Dragon Egg, the egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
+| Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.52 | 2.01 / 1.90 / 1.94 | 2.13 / 2.05 / 2.04 |
+| Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.51 / 1.51 | 1.83 / 1.96 / 1.97 | 2.00 / 2.10 / 2.08 |
+
+## Haunted Organ: the lane is its keyboard
+Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
+your hand goes: far away the low notes, big slow ghosts; at the gate the high ones, small and quick; left and right turns the whole keyboard. Every key you
+come over plays at once, a quick sweep plays them all. A key that rested and has a crowd on it is a good note and lights a pipe. All seven lit: gold
+waves run over the keys, sweep over the whole keyboard in one go, GLISSANDO!, and the chorus rides down the stave. Nobody on a key: a sour note, and its
+ghost looks round, embarrassed.
+- **Round 1:** the gloves were pale lumps, the front edges of the keys grey on white, and the camera so far off that the crowd was small. -> Gloves with
+  fingers and gold cuffs that press the keys down, in the blue of the organ's own; each key's edge and top take the colour of its pipe once it is lit; a longer lens.
+- **Round 2:** on a phone the far keys lay behind the wave card, and the organ and all of the lane stood in the left half of the picture. -> It looks past
+  the organ on its other side: the lane runs through the middle, the organ's back stands behind the gauge, where nothing is to be seen.
+- Who sweeps about without looking plays well over half of it, too: a good note counts by the square of how many stand on the key (the most there are on any
+  rested key are a full one), and sour ones cost more than they did.
+
+## Tornado Jar: a slalom with a heavy storm
+You swing the storm by a long rope: it comes after your hand, past it and back. A campfire, a heap of snow, a stack of logs or a cow pops up, always on
+the other side of the crowd from where the storm is; what it picks up whirls along in it, for everybody to see. With three of them in it it glows gold:
+INTO THEM!, and in the thick of them everything flies out again, WHOOOSH!. The cow lands on her feet.
+- What it picks up is for show and for that one saved-up hit. It burns, soaks and slows nobody, so monsters are held no longer than without a pilot
+  (0.8 to 1.0% of the time, 0.9% by itself), and combos stay what they are. The gust comes no oftener than by itself and pays from Grit.
+- It goes over walls, and up over the building its jar stands on, like the storm nobody steers.
+- **Round 1:** a solid grey cone hid the crowd it stood in, the camera stood behind it, the things lay behind it, the ring was pale yellow on grass. ->
+  For its pilot the rings are see-through and a little smaller (others see it solid), the camera stands high beside the jar and stays with the crowd,
+  the things come left and right in turn.
+- **Round 2:** arrow and ring still too pale, words too long to read in passing. -> Orange, thicker; "INTO THEM!"; the picture doesn't turn round any more when
+  the crowd stands at the foot of the wall.
+- **Round 3 (phone):** wall and jar hid the monsters at the foot, the words lay under a menu tile. -> The camera swings farther to the side once they are at the
+  wall, the words stand top right.
+- The first numbers told average hands from perfect ones hardly at all: there counts now how quickly you fetch a thing, too.
+
+## Dragon Egg: sit on it, then ride it
+As long as it is an egg you sit on top of it, and somebody in there kicks. It tips, you lean against it. Kept in the middle it glows from red to orange, and the
+spit is TOASTY!; too far over: WHOOPS!, a somersault, and up you get again. 18 warm seconds in a wave and that wave counts twice: it hatches sooner, under you.
+From then on you ride it, however small it is: your hand turns it, it never stands still, and as long as you hold it goes down low and burns a strip along its
+way, until it is out of breath (HIC!). BARBECUE! x21.
+- **Your body rides along**, on your screen and on everybody else's: the show says where you sit (`s.Rider`), `ManningController` puts you there. To the server you
+  stand beside the turret as ever, so getting off, safety and gold stay as they are.
+- **Round 1:** the egg stood in the middle of the picture in front of the crowd, nobody sat on it; the dragon was seen steeply from above with its fire
+  under its own tail. -> Camera higher and off to the side for the egg; you sit on it; the whole egg takes the colour of how warm it is.
+- **Round 2:** the ring of its fire lay on the dragon's neck, and once past the crowd you flew over empty grass and didn't know where they were. -> The fire
+  comes down farther ahead, nearer when it dives, the camera looks farther on, and two chevrons beside its head say where they are.
+- **Round 3:** a robot hand that turned a little too far at the edge of the reach pulled it outwards for ever, while the dragon wanted home the other way
+  round. -> It comes home the way you are turning already, and your hand is never more than about a quarter turn ahead of it. The chevrons pointed inwards. On a phone the
+  dragon hid behind the gauge: there the picture sits higher. The egg's sparks were flat orange patches close by: now red-hot lumps with a glowing heart.
+- Films: `dragon-egg-*` (average hands), `dragon-ride-*` (16 waves old, good hands).
+- A spit that was only half warm said nothing: it says WARM! now.
+
+**Filmed again with the views that fill the picture by themselves:** these three keep cameras of their own (a keyboard as long as the lane, a storm that swings
+past both edges, a dragon that is never where the turret is). On a phone all three reached under the gauge, though: the nearest key, the storm at the foot of the
+wall, the dragon's rider. They look a little lower there now (the organ's on a desktop, too: its nearest key lay behind the gauge); the storm's view does so while the crowd is far out or the storm is nearer to the jar than they are,
+or its top was cut off once they stood at the wall. Over ten games its foot is under the gauge for 0 to 3% of the time.
+
+Sounds that need a listen (all of them from `Data.Audio`, some at another speed): `OrganNote` and `OrganReed` (keys), `JarCow`, `JarTake`, `JarGust`, `RevealPop`
+(storm), `DragonCrack` fast (a kick) and slow (a fall), `DragonSpit` fast (your button on the egg), `DragonFire` for a whole breath.

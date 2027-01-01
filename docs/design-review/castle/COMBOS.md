@@ -350,8 +350,9 @@ half a second before the gust, the lions fill their cheeks. Over the heads: a po
 Inside each has furniture of its own: a kitchen, a forge, the mill's workshop, the spout's bath.
 
 **Looks.** Every part of the castle can wear any look one has: four for everybody, and one more for each of the 55 ever rolled. The LOOK button shows
-them, the rarest first, with the roof beside it. A look never changes strength. The next new part wears the look picked last. Until the 55 are
-drawn each shows the nearest of the four; drawing one means adding it to `Data.CastleParts` `Styles` under its item id, nothing else changes.
+them, the rarest first. A look never changes strength. The next new part wears the look picked last. Each of the 55 is the walls of the nearest of the four
+with a roof, battlements, colours and a sign of its own (`Data.CastleTrims` Outfits; `BUILD.md` Part G "LOOK"). Walls of its own for one means adding it to
+`Data.CastleParts` `Styles` under its item id, nothing else changes.
 
 **What the 55 are now.** The last four kinds of room aren't built: with both switches on these structures still count for the toughness, as today.
 
