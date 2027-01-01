@@ -169,6 +169,7 @@ end
 
 function Show.Step(s, _, now)
 	local g = s.Groups
+	if not s.Wears and s.State.Colour then wear(s, s.State.Colour) end -- (you came later)
 	-- each eye looks somewhere else, with a jerk
 	for i, name in ipairs({ "EyeL", "EyeR" }) do
 		local t = now * (0.9 + 0.35 * i) + i * 7

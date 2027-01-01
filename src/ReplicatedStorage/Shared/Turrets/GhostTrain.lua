@@ -29,5 +29,30 @@ return {
 		Ghosts = 3,            -- at once
 		GhostSpeed = 42, GhostMin = 0.55, GhostMost = 1.7, -- studs a second; seconds at least and at most
 		GhostRadius = 5.5,     -- studs round one as it goes off
+		-- piloted (Data.Piloting): drive it. It lays its track as it goes, on and on; draw loops round them with it. Nothing stops it then, it is a
+		-- ghost train
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "DRIVE ROUND THEM", Button = "FULL STEAM", Hold = true }, -- (the pointer: where the train is)
+			Crowd = 1,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 4.2, Y = 0, Z = 0.8 },
+			Speed = 30, Fast = 46, -- studs a second; and with full steam (it turns wider)
+			Steam = 60, Brake = 45, -- studs a second it gains and loses in a second
+			Tight = 6,            -- studs from the middle of the tightest bend to the track, at Speed
+			Bend = 14,            -- studs before the end of its reach it begins to come round
+			Lay = 2, Track = 96,  -- studs from point to point of its track, and how much of it stays
+			Skip = 22, Close = 2.4, Small = 125, -- a loop: not with the last studs of track; how near it must come to the track; square studs at least
+			Wide = 8, Again = 1.4, -- studs it takes along the track, and seconds until it runs over the same one again
+			Run = 0.05, Loop = 0.8, -- of what it has saved up: for each it runs over; for all inside a loop together
+			Most = 7,             -- seconds it saves up at most
+			Dizzy = 3.5,          -- seconds until somebody in a loop counts again for how good it was
+			Full = 14, Fits = 0.85, Poor = 0.1, -- so many new ones in one loop are as good as it gets; of the most there are to have in one: as good as it gets; worst
+			Wagons = { 3, 8 }, PerWagon = 7, -- so many at first and at most; run over so many for one more
+			Size = 0.72,          -- of the train that comes by itself
+			Halt = 1.6,           -- seconds after your hand stops it brakes
+			Rein = 9,             -- studs you can pull your hand ahead of it
+			Score = { Loop = 0.4, Empty = 0.15 },
+			Glide = { 24, 30 },   -- studs your hand goes for a radian: across, and away from you
+			Camera = { Back = 21, Up = 44, Ahead = -3, Fov = 58, Follow = 6, Low = -89, High = 89 },
+		},
 	},
 }

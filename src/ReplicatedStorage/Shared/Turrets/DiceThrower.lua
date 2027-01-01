@@ -52,7 +52,8 @@ return {
 			Strict = 2, Score = 0.4, -- how good: the number, 1 to 6, to that power; how much a throw counts
 			Glide = { 34, 46 },
 			Camera = { Back = 7, Up = 14, Side = -6.5, Low = -89, High = 89, Fov = 52, Turn = 1.6, Loose = 11, See = 0.95,
-				Die = { Back = 15, Up = 15, Fov = 46, Over = 3.2, In = 0.75, Soft = 7, Leave = 10 } }, -- while it lies there: from so far off, looking so far over it (the card), that much of the way there; you point farther off than Leave: back
+				Die = { Back = 15, Up = 15, Fov = 46, Over = 3.2, In = 0.75, Soft = 7, Leave = 10 }, -- while it lies there: from so far off, looking so far over it (the card), that much of the way there; you point farther off than Leave: back
+				Small = { Die = { Back = 16, Up = 16, Fov = 46, Over = 2.2, In = 0.75, Soft = 7, Leave = 10 } } },
 		},
 	},
 }

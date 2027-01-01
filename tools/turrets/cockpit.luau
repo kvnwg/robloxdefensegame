@@ -132,13 +132,20 @@ function Cockpit.Open(W, o)
 	pg.Name = "PlayerGui"
 	W.PlayerGui = pg
 	-- the roll bar at the foot of the screen: only where it is counts
-	local bar = W.Shared("Data", "RollPresentation").Bar
-	local k = math.clamp(math.min(size.Y / 640, size.X / 1000), 0.72, 1)
 	local roll, b = W.New("ScreenGui"), W.New("Frame")
 	roll.Name, roll.IgnoreGuiInset, roll.Parent = "RollUI", true, pg
-	b.Name, b.AnchorPoint, b.Position = "Bar", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -bar.BottomOffset * k)
-	b.Size, b.BackgroundTransparency = UDim2.fromOffset(bar.Width * k, (bar.BandHeight + bar.ChipHeight + 8) * k), 1
+	b.Name, b.AnchorPoint, b.BackgroundTransparency = "Bar", Vector2.new(0.5, 1), 1
 	b.Parent = roll
+	Cockpit.Screen(W, size)
+end
+
+-- another screen (Vector2, pixels): the camera's picture and the roll bar on it
+function Cockpit.Screen(W, size)
+	W.Camera.ViewportSize = size
+	local bar, b = W.Shared("Data", "RollPresentation").Bar, W.PlayerGui:FindFirstChild("RollUI"):FindFirstChild("Bar")
+	local k = math.clamp(math.min(size.Y / 640, size.X / 1000), 0.72, 1)
+	b.Position = UDim2.new(0.5, 0, 1, -bar.BottomOffset * k)
+	b.Size = UDim2.fromOffset(bar.Width * k, (bar.BandHeight + bar.ChipHeight + 8) * k)
 end
 
 -- the player's body, and ManningController with what it needs of Roblox and of the other scripts
@@ -350,6 +357,7 @@ function Cockpit.On(W, R, how, o)
 		if P.Body then P.Body() end
 		late += dt
 		if late < (o.Wait or 0.5) then return end -- (a moment to look round)
+		R.S.Nose = k.S.Snake and k.S.Snake.Own and not k.S.Snake.Ends and k.S.Snake or nil -- (Ghost Train: where the train is, is the client's word)
 		local h = think(R.S.Clock(), dt)
 		if not h then return end
 		local px = o.Touch and cam.Touch or cam.Mouse
@@ -364,6 +372,14 @@ function Cockpit.On(W, R, how, o)
 			local gx, gz, look = h.X - k.Glide.X, h.Y - k.Glide.Z, PilotMath.Dir(k.Glide.Look)
 			dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
 			dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
+		elseif k.P.Rein then -- (a hand that pulls, seen from above)
+			local my = k.My
+			if my.Aim and h.Go then
+				local to, look = PilotMath.Dir(h.Go) * k.P.Rein, PilotMath.Dir(my.Look)
+				local gx, gz = to.X - my.Aim.X, to.Z - my.Aim.Z
+				dx = (gx * -look.Z + gz * look.X) / k.P.Glide[1] / px * ease
+				dy = -(gx * look.X + gz * look.Z) / k.P.Glide[2] / (px * cam.Pitch) * ease
+			else dx = 3 end
 		elseif k.P.Pointer == "Yaw" then
 			dx = PilotMath.Wrap(k.Yaw - h.X) / px * ease
 		elseif k.P.Pointer == "Point" then

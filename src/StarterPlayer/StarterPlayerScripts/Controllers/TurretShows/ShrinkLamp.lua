@@ -2,16 +2,20 @@
 -- rings that run inwards, always. Whoever it catches goes down to the size of a mouse with a pop (TurretFx.Tiny scales them) and
 -- scurries on; the lamp gives a nod each time. Run over one: squeak, and it is flat for a moment. No monsters: the light goes out and
 -- it nods off, and the little one in the jam jar hops anyway.
--- From the act (Services.Acts.ShrinkLamp): state Spot; Shrink, Squeak (listed there).
+-- From the act (Services.Acts.ShrinkLamp): states Spot, Wide; Shrink, Squeak, Zap (listed there).
+-- Piloted: the light is a ring somebody pulls open round them (state Wide; the pilot's own, s.Hoop = { At, R, Good (0 to 1), Pull (it is being pulled),
+-- To (the hand) }, is there at once). It turns gold when it fits, and at the ZAP it snaps shut on them. Nobody in it: the lamp shakes its head.
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local UP = Vector3.yAxis
 
 local LIME, PALE, HOT = Color3.fromHex("7fe84a"), Color3.fromHex("e4ffb0"), Color3.fromHex("fbffe8")
 local ACID = Color3.fromHex("c4ff2e")    -- the light itself: it has to show on grass, sand and snow
 local YELLOW = Color3.fromHex("ffd23a")
+local GOLD = Color3.fromHex("ffcf33")    -- the ring that fits
 local DARK = Color3.fromHex("6f8f74")    -- the bulb when it is off
 local RINGS, INWARD = 3, 1.3             -- rings on the ground; seconds one takes from the rim to the middle
 local SLEEP = -46                        -- degrees the shade hangs when it is off
+local SHUT, NO = 0.3, 0.75               -- seconds the ring takes to snap shut; to shake its head
 
 local Show = { On = {}, OnSet = {}, Props = {} }
 
@@ -56,6 +60,37 @@ function Show.On.Shrink(s, list)
 	if #list >= 4 then s:Shake(0.35, 0.2) end
 end
 
+-- the pilot lets go: the ring snaps shut on them
+function Show.Flat(s, list) -- those that were tiny already
+	for i, m in ipairs(list or {}) do
+		local root = m.Parent and m.PrimaryPart
+		if root then
+			local p = s:Ground(root.Position.X, root.Position.Z)
+			s:Later(0.1 + (i - 1) * 0.05, function() Show.On.Squeak(s, m, p) end)
+		end
+	end
+end
+function Show.On.Zap(s, at, r, n, good, _, list)
+	Show.Flat(s, list)
+	s.ZapAt, s.ZapR, s.ZapGood, s.ZapN = at, r, good, n
+	if n == 0 then
+		s:Play("No", NO, function() end)
+		s:Sound("ShrinkClick", at, { Speed = 0.7 })
+	end
+	s:Play("Snap", SHUT, function() end)
+	s:Sound("ShrinkZap", at, { Speed = good >= 1 and 0.75 or 0.6 })
+	s:Ring(at, r * 1.15, 0.2, good >= 1 and GOLD or HOT, 1)
+	local big = n > 0 and good >= 1
+	for i = 1, big and 10 or n > 0 and 5 or 2 do
+		local a = i * 2.4
+		s:Spark(at + V3(math.cos(a), 0, sin(a)) * r * 0.8 + UP, 2, big and GOLD or LIME, 2)
+	end
+	if big then
+		s:Burst(at + UP, { GOLD, PALE, LIME }, 10, { Speed = 16, Up = 1.7, Size = 0.6, Life = 0.7 })
+		s:Shake(0.6, 0.25)
+	end
+end
+
 function Show.On.Squeak(s, m, at)
 	s:Sound("ShrinkSqueak", at)
 	s:Burst(at + UP * 0.6, { PALE, YELLOW }, 5, { Speed = 8, Up = 1.6, Size = 0.4, Life = 0.4 })
@@ -68,14 +103,22 @@ function Show.Step(s, dt, now)
 	local g, f = s.Groups, s.Scale
 	local on = s.State.Spot ~= nil
 	s.Dim = math.clamp(s.Dim + (on and dt or -dt) / 0.25, 0, 1)
+	local lens = s.Hoop or on and s.State.Wide and { At = s.State.Spot, R = s.State.Wide, Good = 0, Pull = s.State.Wide > s.A.Pilot.Dim }
+	local snap = s.Plays.Snap
+	local shut = snap and (now - snap.T0) / snap.D or 1
 	-- the light glides as the server's does
-	if on then
+	if lens then
+		s.Dim = 1
+		s.Lit = s.Hoop and lens.At or s.Lit:Lerp(lens.At, math.min(dt * 14, 1))
+		s.Open = s.Hoop and lens.R or (s.Open or lens.R) + (lens.R - (s.Open or lens.R)) * math.min(dt * 14, 1)
+	elseif on then
 		local d = s.State.Spot - s.Lit
 		local far = d.Magnitude
 		s.Lit = far < 0.05 and s.State.Spot or s.Lit + d / far * math.min(far, s.A.Fly * 1.15 * dt)
 	end
 	local zap = s.Plays.Zap
 	local z = zap and 1 - (now - zap.T0) / zap.D or 0
+	if snap then z = math.max(z, 1 - shut) end
 	local jolt = z > 0 and sin((1 - z) * 16) * z or 0
 
 	-- the arms: it breathes on its springs, stretches after a far crowd, ducks when it zaps, sags when it is off
@@ -91,14 +134,39 @@ function Show.Step(s, dt, now)
 	else
 		s:Put("Shade", nil)
 	end
-	g.Shade.CF = ANG(rad(SLEEP * (1 - s.Dim) + 4 * sin(now * 1.2)), 0, 0)
+	local no = s.Plays.No
+	local nope = no and 1 - (now - no.T0) / no.D or 0
+	g.Shade.CF = ANG(rad(SLEEP * (1 - s.Dim) + 4 * sin(now * 1.2) - 26 * math.min(nope * 3, 1)), rad(34) * sin(now * 22) * math.min(nope * 2, 1), 0)
 
 	-- the little one in the jar
 	local hop = math.max(sin(now * 5.2), 0) * (sin(now * 0.9) > -0.3 and 1 or 0)
 	g.Jam.CF = CF(0, 0.22 * f * hop, 0) * ANG(0, rad(40) * sin(now * 0.7), 0)
 
 	-- the light
-	if s.Lit and s.Dim > 0 then
+	if lens and s.Lit then
+		local bulb = s:Point("Shade", 0.1, 5.95 - 1.55, 0.05 - 1.9)
+		local at, r, good = s.Lit, s.Open, lens.Good >= 1
+		local colour = good and GOLD or ACID
+		if snap then
+			at, r, good = s.ZapAt, s.ZapR * (1 - shut) ^ 1.6, s.ZapGood >= 1
+			colour = good and GOLD or HOT
+		end
+		local edge = 0.35 + 0.02 * r + (good and 0.3 or 0)
+		s:Beam("Cone", bulb, at + UP * 0.3, 2.6 * f, r * 2, colour, snap and 0.35 or lens.Pull and 0.68 or 0.8)
+		s:Beam("Core", bulb, at + UP * 0.3, 1.2 * f, r * (snap and 1.4 or 0.7), HOT, snap and 0.3 or 0.82)
+		s:Spot("Light", at, r, colour, snap and 0.15 or lens.Pull and 0.55 or 0.4)
+		s:Spot("Zap", at + UP * 0.2, r + edge, good and GOLD or HOT, 0, math.max(r - edge, 0))
+		for i = 1, RINGS do
+			local u = (now / INWARD + i / RINGS) % 1
+			local o = r * u
+			if lens.Pull and not snap then -- (it runs outwards while it is pulled open)
+				s:Spot("Ring" .. i, at + UP * 0.05 * i, o, PALE, 0.45 + 0.5 * math.abs(u - 0.5) * 2, math.max(o - 0.4, 0))
+			else
+				s:Spot("Ring" .. i)
+			end
+		end
+	elseif s.Lit and s.Dim > 0 then
+		s.Open = nil
 		local bulb = s:Point("Shade", 0.1, 5.95 - 1.55, 0.05 - 1.9) -- (its mouth, tipped down as it is built)
 		local r = s.A.Light * (0.35 + 0.65 * s.Dim) * (1 - 0.12 * z)
 		local t = math.floor((0.7 - 0.25 * z) * 20) / 20

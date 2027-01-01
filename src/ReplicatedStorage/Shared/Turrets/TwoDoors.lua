@@ -28,5 +28,33 @@ return {
 		Bites = 0.45,          -- of its damage at the carpet, the rest where they land
 		Splash = 9,            -- studs round where they land
 		Back = 22,             -- studs back down the lane they go, when there is no crowd farther out
+		-- piloted (Data.Piloting): the blue door hangs in the sky over your pointer, and a press opens the red one as a trapdoor in the grass there. In at the
+		-- bottom, out at the top: as long as one is over the other they fall round and round, faster and faster. Then pull the blue one away over the others
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "2ND DOOR", Button = "TRAPDOOR" },
+			Crowd = 1.19,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 4.2, Y = 0, Z = 1 },
+			High = 19,            -- studs over the grass the blue door hangs
+			Fly = 140, Soft = 5,  -- studs a second it follows your pointer; softly over the last studs
+			Wide = 6.5,           -- studs round the middle of the trapdoor that fall in
+			Eats = 9,             -- at most so many of them (as their Grit allows)
+			Drop = 0.18,          -- seconds until they are through
+			Laps = { 0.5, 0.4, 0.32, 0.27, 0.24 }, -- seconds each fall takes; the last one always goes to the ground
+			Over = 5.5,           -- the blue door may be so many studs beside the trapdoor
+			Pull = 28,            -- studs from the trapdoor the blue door can be pulled away while somebody falls (about as far as their Grit goes)
+			Good = 3,             -- so many times round is as good as it gets
+			Loop = 0.4,           -- the share of its time that goes into the falls; the rest is for the end of it
+			Next = 0.4,           -- seconds until the next trapdoor (a press before that is kept)
+			Full = 14,            -- monsters they land on that are as many as anybody could ask for
+			Score = { Rain = 0.3, Miss = 0.1 },
+			Tell = 0.16,          -- seconds between two places of the blue door for everybody else
+			Glide = { 44, 60 },   -- studs for a radian of your hand
+			Word = { X = 0.5, Y = 0.3 },
+			Near = 17,            -- studs from its foot the doors stay away from their own castle
+			-- (High0 = studs over the grass it looks at)
+			Camera = { Back = 42, Up = 25, High0 = 4, Follow = 6, Turn = 1.6, Low = -89, High = 89, Fov = 64,
+				Past = 20, -- (so many studs beside its own castle, when that would be in the way)
+				Small = { Back = 47, Up = 28, High0 = 2 } },
+		},
 	},
 }

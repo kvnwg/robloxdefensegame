@@ -1,6 +1,8 @@
 -- Genie Lamp: the genie never stands still, and over his head floats what this wave's wish is: a fist, an anvil or a little
 -- golden you. He raises an arm and a fist of smoke as wide as the lane comes down out of the sky; or he snaps his fingers and it
 -- rains anvils; or three golden players run out and whirl their swords while he claps over the heads of the rest.
+-- Piloted he is a tiny thing in his lamp until it is rubbed; with every stroke he shoots up, at the end bigger than ever, and three wishes hang
+-- in front of him (the last one sleeps, in a nightcap). His pilot's client sets RubTo, Pick and Rag itself (Controllers.TurretPilots.GenieLamp).
 -- From the act (Services.Acts.GenieLamp): state Wish; Fist, Hit, Anvil, Clang, You, Whirl, Poof, Clap (listed there).
 local Walkers = require(script.Parent.Parent.TurretFx.Walkers)
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
@@ -23,7 +25,7 @@ local ARMS = { { "ArmL", "ForeL", -1 }, { "ArmR", "ForeR", 1 } }
 
 local Show = { On = {}, OnSet = {}, Props = {} }
 
-function Show.Props.Fist(k) -- a punch straight down: knuckles below, the fingers curled up in front, a cuff, a wrist of smoke
+local function fist(k) -- a punch straight down: knuckles below, the fingers curled up in front, a cuff
 	k:Box(nil, "Palm", 0, 3.4, -0.3, 9, 4.8, 5.4, PLUM) -- (dark, between the fingers: that makes it a hand from every side)
 	k:Box(nil, "FistBack", 0, 5.1, 1.7, 9.8, 4, 3.8, ROSE)
 	for i = 0, 3 do
@@ -34,6 +36,10 @@ function Show.Props.Fist(k) -- a punch straight down: knuckles below, the finger
 	k:Box(nil, "Thumb", 1.2, 5.9, -4.7, 6.8, 2.1, 2, BLUSH, { rz = -14 })
 	k:Box(nil, "Cuff", 0, 7.9, 0.6, 8.8, 1.9, 6.6, GOLD)
 	k:Box(nil, "Stone", 0, 7.9, 4, 1.7, 1.7, 0.8, k.C.Red, { rz = 45 })
+end
+Show.Props.Knuckles = fist
+function Show.Props.Fist(k) -- and a wrist of smoke
+	fist(k)
 	for i, a in ipairs(ARM) do -- (it bends one way only and gets thinner and thinner: an arm, not a pile)
 		k:Box(nil, "Arm", a[1], a[2], 0.6, a[3], a[4], a[3] * 0.85, ROSE:Lerp(PALE, (i - 1) / 4), { rz = a[5], transp = a[6] })
 	end
@@ -70,6 +76,21 @@ function Show.Props.Palm(k) -- an open hand of smoke, its palm to +X, its finger
 	k:Box(nil, "Smoke", -0.55, -0.4, 0, 1.3, 1.2, 2.2, PALE)
 end
 
+function Show.Props.Rag(k) -- what the lamp is polished with
+	k:Box(nil, "Cloth", 0, 0, 0, 2, 1.1, 0.34, Color3.fromHex("eef3ff"))
+	k:Box(nil, "Stripe", 0.55, 0, 0, 0.3, 1.12, 0.36, Color3.fromHex("3f8fe0"))
+	k:Box(nil, "Stripe", -0.55, 0, 0, 0.3, 1.12, 0.36, Color3.fromHex("3f8fe0"))
+	k:Box(nil, "Cloth", 0.2, -0.7, 0.1, 1.5, 0.5, 0.3, Color3.fromHex("d6e0f5"), { rx = 20 })
+end
+function Show.Props.Nightcap(k)
+	local BLUE, BLUE2 = Color3.fromHex("3a6fd0"), Color3.fromHex("5a8fea")
+	k:Box(nil, "Hem", 0, 0.2, 0, 2.3, 0.5, 2.3, k.C.White)
+	k:Box(nil, "Cap", 0, 0.9, 0, 1.9, 1, 1.9, BLUE)
+	k:Box(nil, "Cap", 0.45, 1.6, 0, 1.3, 0.9, 1.3, BLUE2, { rz = -28 })
+	k:Box(nil, "Cap", 1.2, 1.75, 0, 1, 0.6, 0.8, BLUE, { rz = -70 })
+	k:Ball(nil, "Bobble", 1.65, 1.15, 0, 0.8, k.C.White)
+end
+
 local function puff(s, at, n, size)
 	s:Dust(at, n, BLUSH, size)
 	s:Dust(at, math.ceil(n / 2), PALE, size * 0.8)
@@ -97,6 +118,124 @@ function Show.Setup(s)
 		return CF(0, 0.3 * math.abs(step), 0) * ANG(rad(-9), 0, 0)
 	end })
 	if s.State.Wish then hold(s, s.State.Wish) end
+end
+
+---------------------------------------------------------------- piloted: out of the lamp, and three wishes
+local TINY, HUGE = 0.22, 1.25          -- how big he is in his lamp, and out of it
+local THREE = { "Fist", "Anvils", "You" }
+local OFFER = { Fist = 0.23, Anvils = 0.52, You = 0.54 } -- how big they hang there
+local WIDE, HIGH, FRONT, ASIDE = 4.8, 4.6, 6, 7.8 -- where: apart, up, in front of him, to his right (model units)
+
+function Show.OnSet.Rub(s, v)
+	if s.Pilot and v ~= nil then return end -- (they know it sooner)
+	if v and v > (s.RubTo or 0) then s.RubAt = s.At end
+	s.RubTo = v
+end
+function Show.On.Offer(s, asleep) s.Sleeps = asleep end
+
+-- the pilot has wished (or he picked one himself): it flies up into the sky
+function Show.On.Granted(s, i)
+	local a = s.Three and s.Three[i]
+	s:Play("Snap", 0.4, function() end)
+	s:Sound("GenieWish")
+	if not a or not a.CF then return end
+	s.Three[i] = false
+	local from, size = a.CF, a.Size
+	s:Spark(from.Position, 10, GOLD, 2)
+	s:Play("Off" .. i, 0.35, function(k)
+		a.CF = CF(UP * 30 * k * k) * from * ANG(0, k * 14, 0)
+		a.Size = size * (1 + 0.5 * k)
+	end, function(st) st:Free(a) end)
+end
+
+-- three golden ones leap out of the lamp, land and whirl round
+function Show.On.Trio(s, spots, fly)
+	local P = s.A.Pilot
+	local from = s:Point("Head", 0, 3, -1)
+	puff(s, from, 6, 2.4)
+	s:Sound("GeniePoof", from)
+	local all = P.Whirls * P.Whirl
+	s.Trio = (s.Trio or 0) % 2 + 1
+	for i, at in ipairs(spots) do
+		local a = s:Actor("You", 1.15 / s.Scale)
+		if a then
+			s.Falling[a] = true
+			local dir = V3(at.X - from.X, 0, at.Z - from.Z)
+			local face = CFrame.lookAt(Vector3.zero, dir.Magnitude > 0.1 and dir or V3(0, 0, -1))
+			local hits = 0
+			s:Play("Trio" .. s.Trio .. i, fly + all + 0.25, function(k, st)
+				local t = k * (fly + all + 0.25)
+				local u = math.min(t / fly, 1)
+				a.Size = 1.15 * (0.4 + 0.6 * u)
+				if t < fly then
+					a.CF = CF(from:Lerp(at, u) + UP * 11 * sin(u * math.pi)) * face * ANG(-u * math.pi * 2, 0, 0)
+				elseif t < fly + all then
+					local v = t - fly
+					a.CF = CF(at + UP * (0.4 + 0.5 * math.abs(sin(v * 9)))) * ANG(rad(9), 0, 0) * ANG(0, -v * 24 % (math.pi * 2), 0)
+					local n = math.floor(v / P.Whirl) + 1
+					if n > hits then
+						hits = n
+						st:Ring(at + UP * 1.9, P.Wishes[3].Radius * 1.05, 0.32, GOLD, 3)
+						st:Burst(at + UP * 1.5, { GOLD, PALE }, 6, { Speed = 14, Up = 1.8, Size = 0.6, Life = 0.45, Spread = 3 })
+						if i == 1 or n == 1 then st:Sound("GenieWhirl", at) end
+						st:Shake(0.25, 0.12, at)
+					end
+				else
+					a.Size = 1.15 * math.max(1 - (t - fly - all) / 0.25, 0.03)
+				end
+			end, function(st)
+				st:Free(a)
+				st.Falling[a] = nil
+				puff(st, at + UP * 2, 5, 2.2)
+			end)
+		end
+	end
+end
+
+-- a limb of his, as big as the rest and still where it belongs
+local function limb(group, size: number, pose: CFrame)
+	local rel = group.Rel
+	group.Size = size
+	group.CF = CF(rel:VectorToObjectSpace(rel.Position * (size - 1))) * pose
+end
+
+local function offer(s, dt, now)
+	local f, open = s.Scale, (s.RubTo or 0) >= 1
+	s.Open = math.clamp((s.Open or 0) + (open and dt / 0.22 or -dt / 0.12), 0, 1)
+	if s.Open <= 0 then
+		if s.Three then
+			for _, a in ipairs(s.Three) do if a then s:Free(a) end end
+			s:Free(s.Cap)
+			s.Three, s.Cap = nil, nil
+		end
+		return
+	end
+	if not s.Three then
+		s.Three = {}
+		for i, key in ipairs(THREE) do s.Three[i] = s:Actor(key == "Fist" and "Knuckles" or PROP[key], 1) or false end
+		s.Cap, s.Sizes = s:Actor("Nightcap", 1), { 1, 1, 1 }
+	end
+	local front = s.Groups.Head.World
+	local back = 1 + 0.4 * sin(s.Open * math.pi)
+	for i, key in ipairs(THREE) do
+		local a = s.Three[i]
+		local asleep = i == s.Sleeps
+		local want = asleep and 0.62 or i == s.Pick and 1.4 or 0.95
+		s.Sizes[i] += (want - s.Sizes[i]) * math.min(dt * 16, 1)
+		local size = s.Sizes[i] * s.Open * back
+		local bob = asleep and 0.15 * sin(now * 1.6) or 0.3 * sin(now * 3 + i)
+		local at = front * V3(((i - 2) * WIDE + ASIDE) * f * s.Open, (HIGH - (i == 2 and 0 or 0.9) - (asleep and 1 or 0) + bob) * f, -FRONT * f)
+		local turn = front.Rotation
+		if a then
+			a.Size = math.max(OFFER[key] * f * size, 0.02)
+			a.CF = CF(at) * turn * (asleep and ANG(rad(10) * sin(now * 1.6), 0, rad(24)) or ANG(0, i == s.Pick and now * 3 or 0.5 * sin(now * 1.4 + i), rad(6) * sin(now * 2 + i)))
+		end
+		if asleep and s.Cap then
+			s.Cap.Size = math.max(0.62 * f * size, 0.02)
+			s.Cap.CF = CF(at) * turn * ANG(0, 0, rad(24)) * CF(0, (key == "You" and 3.6 or 2.5) * f * size, 0)
+		end
+	end
+	if not (s.Sleeps and s.Sleeps > 0) and s.Cap then s.Cap.CF = nil end
 end
 
 function Show.OnSet.Wish(s, wish)
@@ -261,9 +400,23 @@ function Show.Step(s, dt, now)
 	-- he hangs over his lamp like a balloon on a string
 	local laugh = since(s, "Laugh", now)
 	local shake = laugh and sin(now * 34) * (1 - laugh) or 0
+	-- (piloted: how far he is out of his lamp; he shoots up a bit too far with every stroke)
+	local big = s.RubTo and TINY + (HUGE - TINY) * s.RubTo or 1
+	s.Tall = s.Tall or 1
+	if s.RubTo or math.abs(s.Tall - 1) > 0.01 then
+		s.Grew = ((s.Grew or 0) + (big - s.Tall) * 260 * dt) * math.exp(-14 * dt)
+		if big < s.Tall and s.RubTo == 0 then s.Grew = -4.5 end
+		s.Tall = math.clamp(s.Tall + s.Grew * math.min(dt, 0.04), TINY * 0.8, HUGE * 1.2)
+		if s.RubTo == 0 and s.Tall < TINY then s.Tall, s.Grew = TINY, 0 end
+	else
+		s.Tall, s.Grew = 1, 0
+	end
+	local tall = s.Tall
+	offer(s, dt, now)
+	g.Genie.Size, g.Tail.Size = tall, 0.5 + 0.5 * tall
 	g.Genie.CF = CF(0.16 * f * sin(now * 1.3), (0.2 * sin(now * 2.1) + 0.1 * shake) * f, 0) * ANG(rad(4) * sin(now * 2.1 + 1) + rad(laugh and 9 * (1 - laugh) or 0), rad(5) * sin(now * 0.9), rad(3) * sin(now * 1.3))
 	g.Tail.CF = ANG(rad(4) * sin(now * 2.1), rad(10) * sin(now * 1.7), rad(6) * sin(now * 1.3 + 0.6))
-	g.Face.CF = ANG(rad(laugh and 16 * sin(math.min(laugh * 3, 1) * math.pi / 2) * (1 - laugh) or 3 * sin(now * 1.9)), rad(7) * sin(now * 0.7), rad(3) * sin(now * 1.6))
+	limb(g.Face, tall, ANG(rad(laugh and 16 * sin(math.min(laugh * 3, 1) * math.pi / 2) * (1 - laugh) or 3 * sin(now * 1.9)), rad(7) * sin(now * 0.7), rad(3) * sin(now * 1.6)))
 	-- the lid dances on what is left in the lamp
 	local rattle = sin(now * 1.1) > 0.55 and 1 or 0
 	g.Lid.CF = CF(0, (0.05 + 0.05 * sin(now * 31)) * rattle * f, 0) * ANG(rad(4) * rattle * sin(now * 27), 0, rad(4) * rattle * sin(now * 23))
@@ -282,6 +435,8 @@ function Show.Step(s, dt, now)
 			up = raise and (raise < 0.75 and 175 or 175 - 118 * ((raise - 0.75) / 0.25)) or 57
 		elseif snap and i == 1 then
 			up, open = 150 + 14 * sin(snap * math.pi), 1
+		elseif (s.RubTo or 0) >= 1 then -- there they are: take your pick
+			up, open, wide = 62 + 8 * sin(now * 3 + i), 1, 48
 		end
 		local p = s["Arm" .. i] or { 0, 0, 0 }
 		s["Arm" .. i] = p
@@ -289,13 +444,28 @@ function Show.Step(s, dt, now)
 		p[1] += (up - p[1]) * ease
 		p[2] += (open - p[2]) * ease
 		p[3] += (wide - p[3]) * math.min(dt * 40, 1)
-		g[arm[1]].CF = ANG(rad(p[1]), 0, 0) * ANG(0, 0, rad(p[3]) * side)
-		g[arm[2]].CF = ANG(0, 0, rad(84) * p[2] * side)
+		limb(g[arm[1]], tall, ANG(rad(p[1]), 0, 0) * ANG(0, 0, rad(p[3]) * side))
+		limb(g[arm[2]], tall, ANG(0, 0, rad(84) * p[2] * side))
+	end
+
+	-- the cloth on the lamp
+	if s.RubTo and s.RubTo < 1 then
+		s.Cloth = s.Cloth or s:Actor("Rag", 1)
+		local x = s.Rag or (now - (s.RubAt or 0) < 0.4 and sin(now * 24) or 0)
+		if s.Cloth then
+			s.Cloth.Size = f
+			s.Cloth.CF = CFrame.new(s:Point("Head", 0.2 + x * 1.3, 1.9, 2 - 0.35 * x * x)) * s.Groups.Head.World.Rotation * ANG(rad(-12), rad(-24) * x, rad(-14) * x)
+		end
+	elseif s.Cloth then
+		s:Free(s.Cloth)
+		s.Cloth = nil
 	end
 
 	-- what the wish is
 	local a = s.Mine
-	if a then
+	if a and s.RubTo then
+		a.CF = nil
+	elseif a then
 		local k = math.clamp((now - s.MineAt) / 0.3, 0, 1)
 		local size = MINE[s.MineIs] * f * k * (1 + 0.5 * sin(k * math.pi))
 		a.Size = math.max(size, 0.02)
@@ -305,6 +475,9 @@ end
 
 function Show.Cleanup(s)
 	s:Free(s.Mine)
+	s:Free(s.Cloth)
+	s:Free(s.Cap)
+	for _, a in ipairs(s.Three or {}) do if a then s:Free(a) end end
 	for a in pairs(s.Falling) do s:Free(a) end
 end
 
