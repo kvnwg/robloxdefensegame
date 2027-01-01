@@ -139,7 +139,7 @@ C.Bag()
 C.W.Camera.CameraType = roblox.Enum.CameraType.Scriptable
 C.Look(V3(34, 48, 60), V3(0, 4, 4))
 B.Begin(S.bags[C.Me].Inventory[#S.bags[C.Me].Inventory])
-C.Point(V3(-4, 12.1, 22))
+C.Point(V3(2, 12.1, 17)) -- (beside the pot: it has the corner behind to itself)
 C.Step(0.8)
 shot("turret")
 print(#C.Refused, C.Refused[1] and C.Refused[1].Why)

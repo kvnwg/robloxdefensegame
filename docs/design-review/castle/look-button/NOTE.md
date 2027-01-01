@@ -50,7 +50,7 @@ goes under its name; what one is choosing (wall, top, banner) is free. A rolled 
 cross turned upside down; the marble walls' pink tiles clashed with every roof but the pink one. *Now* a storey with another one on it hangs half as many; the sword has a
 broad blade, a hilt and a knob; the tiles are grey.
 **Round 2.** White cloth on marble is hard to see: that is a player's choice, the strip shows it. The small banners beside a window had a plus that became a
-white cross on red. *Now* a long diamond. **Still weaker than the rest:** a look from a rolled structure is one of the four walls with other trimmings; the 55 have no stonework of their own. A square
+white cross on red. *Now* a long diamond. **Still weaker than the rest:** a look from a rolled structure is one of the four walls with other trimmings; of the 55 only three have stonework of their own (`../stonework/NOTE.md`). A square
 dome is flat on top from close by.
 **Special rooms.** A Kitchen, Forge, Windmill or Water Spout that wears a sign had a flagpole beside its chimney or sails. *Now* none has one, and no banner hangs
 behind its hatch, its fire or a lion's head (`special-rooms.jpg`); the other banners and the colours stay. How the four rooms themselves look: `../room-looks/NOTE.md`.

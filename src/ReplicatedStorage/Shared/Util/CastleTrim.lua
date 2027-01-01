@@ -5,7 +5,7 @@
 --   Set(style, text, { Top, Paint, Flag, Sign }) -> text or nil      with these changed ("" = the look's own again)
 --   Clean(text) -> text or nil                     what a saved text is worth now
 --   Of(style, text) -> what it is drawn with: { Teeth, Roof = names of Data Tops, Paint, Flag = dyes, Sign = name or nil (no banners),
---       Full = the player chose it (or wears a rolled look): banners wherever there is room, Own = what the baked looks have }
+--       Full = the player chose it (or wears a rolled look without stonework of its own): banners wherever there is room, Own = what the baked looks have }
 --   SignName(sign) -> what the screen calls it (its picture: Data.CastleTrims Art)
 --   Free(top), Free(sign)      is it everybody's?      May(found, text) -> may that player wear it?
 --   Allowed(found, text) -> text or nil            only what of it that player may wear
@@ -45,7 +45,7 @@ function CastleTrim.Clean(text: any): string? return write(CastleTrim.Read(text)
 
 -- what a look has by itself
 local function base(style: string?)
-	local own = Data.Own[Style.Drawn(style)]
+	local own = Data.Own[Style.Near(style)]
 	return own, style and Data.Outfits[style] or nil
 end
 
@@ -76,7 +76,7 @@ function CastleTrim.Of(style: string?, text: string?)
 		Roof = top and top.Kind == "Roof" and t.Top or o.Roof or own.Roof,
 		Paint = t.Paint or o.Paint, Flag = t.Flag or o.Flag,
 		Sign = sign ~= CastleTrim.None and sign or nil,
-		Full = t.Flag ~= nil or t.Sign ~= nil or outfit ~= nil, Own = own,
+		Full = t.Flag ~= nil or t.Sign ~= nil or outfit ~= nil and Style.Drawn(style) ~= style, Own = own,
 	}
 	drawn[key] = r
 	return r

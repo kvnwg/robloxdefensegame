@@ -493,11 +493,14 @@ Plan, critique, cost and pictures: `castle/look-button/NOTE.md` (`three-castles.
 - **On the screen:** choose a part, LOOK: WALLS, TOP (battlements or a roof, and its colour), FLAG (sign and colour of banners), and one button for how far a tap reaches: this part, its row, all of its kind, everything.
 - **Who has what:** everybody the 4 materials, 4 battlements, the pointed roof, 10 colours, 8 signs. Each of the 55 rolled structures ever rolled (Index, no new save field) brings its outfit and a sign of its own; horns, dome and
   spire come with the first outfit that has them. Nothing is for sale.
+- **Stonework of their own** (b502e60, `castle/stonework/NOTE.md`) for three rolled structures: Dragonbone Barricade (dark earth with skulls and ribs, FANGS), Magma Rampart (black rock with glowing cracks, BROKEN ROCK), Starwheel Hall (night blue with brass
+  cogs and clock faces, COG TEETH). Each brings its battlements for any part. `Data.CastleParts.Styles` with `Like` = the material it is nearest to (`CastleStyle.Near`): floors, roofs, grates and furniture are that one's, so there are
+  no new baked looks (still 625); its walls are merged on the player's machine while playing. No fourth one before Studio has shown what that costs. Pictures: `tools/castle/stone_shots.luau`.
 - **Code:** `Data.CastleTrims`, `Util.CastleTrim` (a part's choice as a short text, attribute `Trim`; `W` in a saved castle), `Util.CastleLook`, `Controllers.CastleLookUI`, `CastleService:Look`, `CastleState.Wear`. In a fight all but
   swapping a roof and battlements (one walks there).
 - **Drawing:** banners and flags are looks of their own, a roof in another colour is merged once on the player's machine (a whole Summit in other colours about 0.27 s, an estimate). 625 baked looks, `Bake.Version` 81220.
 - **Tests:** `tools/castle/look_tests.luau`, `room_screen_tests`, `cube_tests` ("dressed" castles), `controller_sim` 56 to 59.
-- **Known:** the 55 have no stonework of their own, each is one of the four walls with other trimmings; a square dome is flat on top from close by; white cloth on marble is hard to see.
+- **Known:** but for three the 55 have no stonework of their own, each is one of the four walls with other trimmings; a square dome is flat on top from close by; white cloth on marble is hard to see.
 
 ### Castle step 3: all eight shapes in cubes (2026-12-31, in `src/`, not in Studio yet; behind `Castle.On = false`; `Castle.Plain` is false since 1f42745; D39)
 Plan `castle/BUILD.md` Part H, critique and pictures `castle/looks/NOTE.md`. Wall, slanted wall, gate, room, round and square tower, bridge, stairs in stone, timber, sandstone and marble, with battlements, pointed
@@ -620,6 +623,9 @@ egg and ride the dragon once it has hatched. A show can take the pilot's body al
   sets `k.Far = nil`; `k.Round` and `k.Also` name what must stay in the picture; `Camera.Small` in a turret's `Act.Pilot` is its phone camera (read it through `PilotAim.Cam`).
 - **A press counts where you pointed when you pressed** (`PilotService`), also when the pointer moved in the same frame.
 - **Server:** `t:Unhold(m, s)` lets go early and the hold time that wasn't used goes back to the monster's Grit (`Grit.Back`); `t:Settle(m, to)` decides where a taken monster will come out (paid at once).
+**Rewind Clock, Weather Jar, Pop-Up Book** (0d3bdc8, `NOTE.md`): the clock has no button (right mows and saves time, left walks everybody back to be struck again); the jar is one cloud with three tempers (hold, tap, swipe); the book has
+  no button either: letters as tall as houses stand in the crowd like dominoes (`PilotMoves` Swipe, Clock, Letters, Poke, Topple; `TurretFx/PopUpLetters`). `PilotService`: only presses count against the message limit and a press that was
+  taken always gets its "up", so the button can't stay held. Weather Jar set to Wind, Snow or Thunder stays a little under the best pay (perfect 1.83 to 1.98x).
 
 ### Piloting: Pinball Cannon, Party Cake, Dice Thrower (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Two flippers and a ball you keep alive (five flips in a row = three balls); a stack of party hats, one per head, a rocket per hat when you let go; a die as big as a hut you shake, throw and push over with a big glove

@@ -87,6 +87,7 @@ return {
 		Most = 7, Wide = 11, Card = 0.86, Gap = 8, Apart = 5, -- pictures at once (the rest on the next page), other cards; a card, of one of the shelf; pixels over the tabs; between cards and brush
 		Fit = 0.94, -- how much of a card its picture fills
 		Clear = { Low = 0.55, Side = 0.12, Up = 0.2 }, -- lower on the screen than that (or nearer a side) the camera goes to the part; how far over the middle it then is (of the distance)
+		Light = { 0.52, 0.36 }, -- battlements drawn in small squares: teeth and wall are at least so light (0 to 1), whatever the stone
 		Tint = 0.42, -- how much of its tier's colour the stage of a rolled one has
 	},
 	-- the third side of the shelf: the saved castles, three wide cards, each with a picture of its own parts
@@ -134,6 +135,9 @@ return {
 		TopSteps = { "..#.....#..", ".###...###.", "#####.#####", "#####.#####", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
 		TopBalls = { ".#...#...#.", "###.###.###", ".#...#...#.", "###########", ".#.#.#.#.#.", ".#.#.#.#.#.", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
 		TopHorns = { "#..#...#..#", "####...####", "####...####", "####...####", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopFangs = { "....#......", "...##......", "..##.....#.", ".###....##.", "####...###.", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopRocks = { "..#.....#..", ".##.#...##.", "###.##.###.", "###########", "ooooooooooo", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
+		TopCogs = { ".##..##..##", ".##..##..##", "###########", "###########", "ooooooooooo", "ooooooooooo", "ooooooooooo" },
 		TopCone = { ".....#.....", "....###....", "...#####...", "..#######..", ".#########.", "###########", "..ooooooo..", "..ooooooo..", "..ooooooo.." },
 		TopDome = { ".....#.....", "...#####...", "..#######..", ".#########.", ".#########.", "..#######..", "..ooooooo..", "..ooooooo..", "..ooooooo.." },
 		TopSpire = { ".....#.....", "....###....", "....###....", "...#####...", "...#####...", "..#######..", "..#######..", ".#########.", "..ooooooo..", "..ooooooo.." },

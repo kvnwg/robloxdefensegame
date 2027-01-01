@@ -513,6 +513,10 @@ from), `CastleMasonry` (the stonework), `CastleLay` (laying stones), `CastleSeam
 **After any change of a look:** `lune run tools/castle/looks_tests.luau` says which number belongs in `Data.CastleParts.Bake.Version`; then bake again in Studio (625 looks, only the changed ones
 are made anew). Until then the game sees that the baked looks are old, says so in the Output and merges on the player's machine instead.
 
+**Stonework of a rolled structure** (2027-01-01, `stonework/NOTE.md`): Dragonbone Barricade, Magma Rampart and Starwheel Hall have a wall and battlements of their own
+(`Data.CastleParts.Styles[<item id>] = like(<material>, { colours })`, a `Body` in `CastleMasonry`, a form in `CastleMasonry.teeth`). They are not in the bake: each player's machine
+merges them. No more of them until Studio has shown how long that takes. The other 52 are one of the four materials with their own top, colours and sign.
+
 **One castle, not boxes side by side.** A side that a neighbour touches gets no window, no corner stones and no battlements there; the joint is flat. Two
 doorways that overlap become one wide one. A walled-up doorway keeps its frame, with rough stones in it. A bridge gets arches where it hangs on something
 and legs where it lies on something. Eaves stop where a neighbour stands. No two colours ever lie in one plane (that would flicker).
