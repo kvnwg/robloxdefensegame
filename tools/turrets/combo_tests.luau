@@ -392,6 +392,11 @@ do
 		for _, s in pairs(c.By) do by += s end
 		for _, s in pairs(c.With) do with += s end
 		ok(by >= c.Extra - 1e-3 and with >= c.Extra - 1e-3, "who gets the credit: %.2f and %.2f of %.2f", by, with, c.Extra)
+		local stat, done = t.Obj.RunStat, 0
+		for id, d in pairs(stat.With or {}) do done += d end
+		local says = c.Extra / (c.Own * pilot + c.Extra) -- (what comes on top isn't made stronger by a pilot)
+		local share = done / stat.Damage / says
+		ok(done < stat.Damage and share > 0.9 and share < 1.1, "Run Stats: %.1f%% of it done together, the purse says %.1f%%", done / stat.Damage * 100, says * 100)
 		clean(W, "purse")
 	end
 	-- with a pilot the extra is as strong as without
@@ -585,7 +590,22 @@ do
 	steps(W, 0.2)
 	ok(W.Hit[b] and W.Hit[b] > S.Spend and c.Extra <= 1 + 0.6 * c.Own + 1e-6, "wet: %.2f out of a purse of 1, %.2f spent", W.Hit[b] or 0, c.Extra)
 	ok((c.By.StormSpire or 0) > 0 and (c.By.Bolt or 0) > 0, "and each of the two gets what is its own")
+	ok(near((t.Obj.RunStat.With or {}).StormSpire, (W.Hit[a] or 0) * t.Dps + W.Hit[b] * t.Dps, 1), "Run Stats: all of it was done with the spire")
 	clean(W, "storm spire")
+
+	-- Kitchen: what it gave is done with it, whatever hit that goes into, and no more than that
+	W, t = world()
+	a = stand(W, 0, -20)
+	steps(W, 0.3)
+	serve(W, t, "Kitchen")
+	c = full(W, t)
+	W.Combos.Feed(t, "BarnFortress")
+	local got = t._snack
+	t._purse = 0
+	for _ = 1, 6 do t:Hurt(a, 0.7) end
+	local with = t.Obj.RunStat.With or {}
+	ok(got > 0.5 and near(with.BarnFortress, got * t._rate * t.Dps, got * t.Dps * 0.02) and with.BarnFortress <= t.Obj.RunStat.Damage + 1e-6, "Run Stats: a snack of %.2f s is %.2f s of damage with the kitchen", got, (with.BarnFortress or 0) / t.Dps)
+	clean(W, "kitchen")
 
 	-- Observatory: the rim of a blast
 	W, t = world()
@@ -630,6 +650,91 @@ do
 	W.Acts:Coat({ a }, "Wet", 5, "StoneKeep")
 	ok(W.Combos.CoatOf(a) == "Wet" and not a.BurnUntil, "and water puts it out")
 	clean(W, "tar and ice")
+end
+
+section("Run Stats")
+do
+	local W = H.World({ Wave = 25, GameConfig = { Combos = true }, Player = V3(0, 3, 60) })
+	local never = { Connect = function() return { Disconnect = function() end } end }
+	rawset(W.Player, "CharacterAdded", never)
+	rawset(W.Player, "Character", nil)
+	rawset(W.RunState.Parent.Parent.Players, "PlayerAdded", never)
+	W.Stub("RunPlayerService", { Get = function() return nil end })
+	W.Stub("Stats", { On = function() end })
+	local Place = W.req("ServerScriptService/Services/PlacementService")
+	Place.OnAdded, Place.OnRemoved = Place.OnAdded or function() end, Place.OnRemoved or function() end
+	W.req("ServerScriptService/Services/LuckService").GetLuck = function() return 5 end
+	W.req("ServerScriptService/Services/LuckService").BoostMult = function() return 1 end
+	W.StartTurrets()
+	local RS = W.req("ServerScriptService/Services/RunStatsService")
+	local a, b = W.Turret1("TornadoJar", { X = 0, Z = 0 }), W.Turret1("GiantToaster", { X = 8, Z = 0 })
+	local owner = a.Owner
+	a.Entry, b.Entry = { Uid = "a" }, { Uid = "b" }
+	RS:Reset()
+	local snap = RS:Get(owner)
+	ok(snap ~= nil and snap.Pair == nil and a.Model:GetAttribute("DealtWith") == nil, "nothing together yet")
+	a.RunStat.Damage, a.RunStat.With = 1000, { GiantToaster = 260, MarbleFortress = 90 }
+	b.RunStat.Damage, b.RunStat.With = 400, { TornadoJar = 30.4, Gone = 9999 }
+	W.Step(1)
+	RS.Sync()
+	ok(a.Model:GetAttribute("DealtWith") == "GiantToaster|260", "the one it did the most with: %s", tostring(a.Model:GetAttribute("DealtWith")))
+	ok(b.Model:GetAttribute("DealtWith") == "TornadoJar|30", "whole numbers, and nobody the game doesn't know: %s", tostring(b.Model:GetAttribute("DealtWith")))
+	local pair = RS:Get(owner).Pair
+	ok(pair and pair.ItemId == "TornadoJar" and pair.With == "GiantToaster" and pair.Damage == 260, "the best pair")
+	RS:Reset()
+	ok(RS:Get(owner).Pair == nil and a.Model:GetAttribute("DealtWith") == nil, "a new run starts from nothing")
+end
+
+section("the little pictures on the cards")
+do
+	local W = H.World({ GameConfig = { Combos = true } })
+	local G, D = W.req("ReplicatedStorage/Shared/Data/GameConfig"), W.req("ReplicatedStorage/Shared/Data/Combos")
+	local Rooms, Glyphs = W.req("ReplicatedStorage/Shared/Data/CastleRooms"), W.req("ReplicatedStorage/Shared/Data/CastleBuild").Glyphs
+	local Rules = W.req("ReplicatedStorage/Shared/Util/RoomRules")
+	G.Castle.On = true
+	for _, sign in ipairs(D.Signs.Order) do
+		local g, w = Glyphs[sign], D.Signs[sign]
+		ok(g ~= nil and #g <= 8 and w ~= nil and w.Gives ~= nil and w.Takes ~= nil, "%s has a picture and words", sign)
+		for _, row in ipairs(g or {}) do ok(#row == 8, "%s: every row is 8 wide", sign) end
+		ok((Rooms.Rooms[sign] and Rooms.Rooms[sign].Color or D.CoatColours[sign]) ~= nil, "%s has a colour", sign)
+	end
+	local function of(id)
+		local gives, takes, n = {}, {}, 0
+		for _, s in ipairs(Rules.Signs(id)) do
+			n += 1
+			if s.Gives then gives[s.Sign] = true else takes[s.Sign] = true end
+		end
+		return gives, takes, n
+	end
+	local has, most, none = 0, 0, {}
+	for id, it in pairs(W.Catalog.ById) do
+		if D.Turrets[id] then
+			local gives, takes, n = of(id)
+			has += 1
+			most = math.max(most, n)
+			if n == 0 then table.insert(none, id) end
+			ok((D.Brings[id] == nil) or gives[D.Brings[id]] == true, "%s shows what it brings", id)
+			for kind, R in pairs(Rooms.Rooms) do
+				if R.Goes then ok((takes[kind] == true) == (Rules.Fits(kind, id) == true), "%s and a %s", id, kind) end
+			end
+		elseif Rooms.Items[id] then
+			local gives, takes, n = of(id)
+			local kind = Rules.Of(id)
+			ok(n == 1 and next(takes) == nil and gives[Rooms.Rooms[kind].Coat or kind] == true, "%s shows what it is", id)
+		end
+	end
+	ok(has >= 50 and most <= 5, "at most five on a card: %d", most)
+	ok(#none <= 1, "only the one that copies others has none: %s", table.concat(none, " "))
+	for _, p in ipairs({ { "GiantToaster", "TubeMan", "Burning" }, { "SnowballRoller", "LogRoller", "Frosted" }, { "GiantBathtub", "WeatherJar", "Wet" } }) do
+		local gives, _, _ = of(p[1])
+		local _, takes = of(p[2])
+		ok(gives[p[3]] and takes[p[3]], "%s and %s show the same one", p[1], p[2])
+	end
+	G.Castle.On = false
+	local _, takes = of("RockGoat")
+	ok(not takes.Kitchen and takes.Frosted, "no castle: no rooms on the cards")
+	G.Combos = false
+	ok(#Rules.Signs("RockGoat") == 0 and #Rules.Signs("GiantToaster") == 0, "switched off: none")
 end
 
 if not quick then
@@ -682,8 +787,12 @@ if not quick then
 			local c = t._copy and t._copy._combo or t._combo
 			if on and c then
 				ok(c.Extra <= 0.5 + 0.6 * c.Own + 1e-6, "%s: %.2f extra on %.2f", id, c.Extra, c.Own)
+				local stat, done = t.Obj.RunStat, 0
+				for _, d in pairs(stat.With or {}) do done += d end
+				ok(done > 0 and done <= stat.Damage * 0.62, "%s: %.0f%% of its damage together with others", id, done / stat.Damage * 100)
 			elseif not on then
 				ok(extra == 0 and not c, "%s: extra with the switch off", id)
+				ok(t.Obj.RunStat.With == nil, "%s: done together with the switch off", id)
 				for _, m in ipairs(list) do ok(m.Coat == nil and m.CoatBy == nil and m.Model:GetAttribute("Coat") == nil, "%s: a coat with the switch off", id) end
 			end
 		end
