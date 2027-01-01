@@ -668,9 +668,11 @@ local function linked(s, cf, on, swapped)
 	local gone, list = { [tostring(swapped)] = true }, {}
 	for _, m in ipairs(s.Ignore or {}) do gone[tostring(m:GetAttribute("PlacedId"))] = true end
 	for _, t in ipairs(Links.Turrets()) do if not gone[t.Id] then table.insert(list, t) end end
-	table.insert(list, { Id = "hand", Item = s.Item.Id, On = on, At = cf.Position, High = ItemModels.Size(s.Item).Y / 2, Model = s.Ghost.Model,
+	local size = ItemModels.Size(s.Item)
+	table.insert(list, { Id = "hand", Item = s.Item.Id, On = on, At = cf.Position, High = size.Y / 2, Half = not on and math.max(size.X, size.Z) / 2 or nil, Model = s.Ghost.Model,
 		Range = ItemStats.Compute(s.Item, s.Entry.Mutation, s.Entry.Trait).Range })
-	Links.Show("Turret", { Links = RoomRules.Links(ix, list, {}, { hand = true }), Parts = ix })
+	local links = RoomRules.Links(ix, list, {}, { hand = true })
+	Links.Show("Turret", { Links = links, Parts = ix, Wants = RoomRules.Wants(ix, list, {}, { hand = true }, links) })
 end
 
 -- Decide where the item would go for the current target point. Sets s.Spec / s.Valid / s.Reason.

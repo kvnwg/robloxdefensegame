@@ -524,18 +524,26 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
 - **Code:** `Shared.Data.Combos` (every number, what each of the 54 is and does), `Services.Combos`, calls in `TurretActs` (`t:FireAt`, `t:Cooked`, `opts.Extra`), `TurretFx.Coats`, `TurretFx.SetOffs`, `EnemyHitReactController.Coat`.
 - **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
 - **Not measured:** what cubes on 300 walking monsters cost in Roblox.
-- **Next:** Storm Spire, Ice House, Tar Kettle, Observatory, the best pair in Run Stats (Kitchen, Forge, Windmill and Water Spout are built: next entry).
+- **On the cards** (ce7101b): `Controllers.ComboSigns`: the same little picture on two bag cards means they work together (filled: brings it, hollow: can use it, bright: you own a partner). A placed turret's card: "260K of it with ..." (model attribute `DealtWith`). Run Stats: BEST PAIR (`Pair`). Nothing of it shows while `Combos` is false.
 
-### The castle's special rooms: Kitchen, Forge, Windmill, Water Spout (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
-The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, four built; the other four kinds still only count for the castle's toughness. Table of the 55, rules, numbers: `castle/COMBOS.md` part 11;
-pictures and films `castle/combos/` (`rooms.jpg`, `four.mp4`, `rooms-build.jpg`).
-- **What they do:** the Kitchen feeds a turret every 8 s (its next go hits harder and comes twice), the Forge makes what its turrets throw red hot, the Windmill blows light things up again, the Water Spout wets whoever is near.
+### The castle's eight special rooms (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
+The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, all built. Table of the 55, rules, numbers: `castle/COMBOS.md` parts 11 and 12;
+pictures and films `castle/combos/` (`rooms.jpg`, `rooms2.jpg`, `eight.mp4`, `rooms-build.jpg`, `rooms2-build.jpg`).
+- **What they do:** the Kitchen feeds a turret every 8 s (its next go hits harder and comes twice), the Forge makes what its turrets throw red hot, the Windmill blows light things up again, the Water Spout wets whoever is near,
+  the Storm Spire charges a turret so that its next hit jumps on as lightning, the Observatory widens what comes from the sky, the Ice House frosts and the Tar Kettle tars who stands before it (tar on a fire flares up).
   They serve turrets on them or on a part joined to them (2 to 4 by tier). A room takes a structure slot, comes out of the bag and goes back into it; on a plain part of the same shape it makes that one the room.
-- **Strength** (bench): one room 1.13 to 1.28x for a turret, two rooms or a room and a pair 1.46 to 1.58x. Rooms hold and move no monster; a fed turret has more goes, each paid from Grit.
+- **Strength** (bench): one room 1.13 to 1.31x for a turret, two or three together 1.32 to 1.6x; more than 1.6x is an error in the bench and the tests. Three castles with three rooms each: 1.12 to 1.22x; all eight rooms 1.50x
+  (`tools/turrets/castle_bench.luau`). Bosses at wave 90 stand no longer with rooms than without. Rooms hold and move no monster; a fed turret has more goes, each paid from Grit.
 - **Code:** `Data.CastleRooms`, `Util.RoomRules`, `Util.RoomModels` (cook, bellows, sails, lions: loose from the walls), `Services.CastleRooms`, `Services.Combos`; clients `CastleRoomsController`, `CastleRoomFx`, `CastleLinks` (lines of cubes
   to the turrets a room would serve).
-- **Looks:** the LOOK button's entry. A special room wears its rolled structure's outfit until the player picks another.
-- **Tests:** `tools/castle/room_tests.luau`, `room_screen_tests.luau`. Not measured: what coats on walking monsters and four rooms at once cost in Roblox.
+- **Looks:** the LOOK button's entry. A special room wears its rolled structure's outfit until the player picks another. Since f2b6723 Kitchen, Forge, Windmill and Water Spout carry one big sign on the roof (soup pot, glowing chimney,
+  sails, tank with a duck), known from 60 studs on a phone; awning and sails take the banner's colour (`RoomModels.Dye`); review `castle/room-looks/NOTE.md`, test `tools/castle/room_looks_tests.luau`. Since 4fd71fd the other four too: Storm Spire (angry cloud, bolt, ball), Observatory (stepped purple dome, telescope), Ice House (crown of ice shards, penguin), Tar Kettle (skull pot, crows).
+- **First run walked through** (38b32a4, `castle/COMBOS.md` part 14; both switches on, on the game's own server code): RECALL ALL brings the special rooms back and leaves plain ones (`CastleService:RoomsBack`), SELL UNUSED counts standing
+  rooms, with no slot left a room in the hand swaps with one of the same shape (`RoomRules.Swapped`), a turret on the ground within 3 studs is served too (`Data.CastleRooms.Beside`), what would work together gets an edge in the
+  room's colour (`RoomRules.Wants`), traits and mutations on rooms say "castle toughness" (`CastleTough.Says`), loading tips for the castle (`UI.CastleTips`, `ComboTip`). Three castles with 7 or 8 rooms: 1.34 to 1.38x.
+  Tests: `tools/castle/first_run_tests.luau` (on `whole_run.luau`), `panel_tests.luau`.
+- **Loose cubes** (a4cbabe, `CastleCubesController`, `CastleCubes.Draw`): a damaged part's loose cubes were sometimes never merged again (up to 1,075 parts at rest in the test castle; now about 800).
+- **Tests:** `tools/castle/room_tests.luau`, `room_screen_tests.luau`. Rooms share the turrets' effects budget (`TurretFx.Director` guests) and take turns. Not measured: what coats on walking monsters and eight rooms at once cost in Roblox.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).

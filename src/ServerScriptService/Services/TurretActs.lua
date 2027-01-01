@@ -331,7 +331,7 @@ local function strike(t, m, secs, opts)
 	local mult = 1
 	local kind = opts and opts.Kind and KINDS[opts.Kind]
 	if kind then
-		if kind.Soaked and os.clock() < (m.SoakUntil or 0) then mult = combos and Combos.Bolt(t, m, secs, cap - secs) or kind.Soaked end
+		if kind.Soaked and os.clock() < (m.SoakUntil or 0) then mult = combos and Combos.Bolt(t, m, secs, cap - secs, extra) or kind.Soaked end
 		if kind.PutsOut then t:_putOut(m) end
 	end
 	local real = math.min(secs * mult, cap)
@@ -340,7 +340,10 @@ local function strike(t, m, secs, opts)
 		Single = opts and opts.Single or nil, Taker = t.Obj }
 	local unit = t.Dps * (boss and t._boss or 1) / (extra and t._boost or 1)
 	if real * unit <= 0 then return cut, false, 0 end
+	local rec = combos and t.Obj.RunStat
+	local had = rec and rec.Damage
 	local killed, over = Kit.Hit(t.Obj, m, real * unit, source)
+	if rec then Combos.Book(t, rec.Damage - had, real, extra) end
 	t._hitAt = os.clock()
 	if t._man then
 		t._hits += 1
@@ -468,8 +471,9 @@ end
 -- Everything within r studs of a point, `seconds` of DPS in all. Returns how many it hit and how many died.
 function T:Blast(point: Vector3, r: number, seconds: number, opts): (number, number)
 	local o = opts and table.clone(opts) or {}
-	o.From = o.From or point
-	return self:Share(self:Near(point, r * (self.Obj.Stats.Blast or 1)), seconds, o) -- (Blast: the trait Explosive)
+	r *= self.Obj.Stats.Blast or 1 -- (the trait Explosive)
+	o.From, o.At, o.R = o.From or point, point, r -- (At, R: how far it goes, for Services.Combos)
+	return self:Share(self:Near(point, r), seconds, o)
 end
 
 -- Where a straight shot from its eye to a point ends (D38): at the first structure in the way, else at the point.
@@ -533,6 +537,7 @@ function T:Burn(m, seconds: number, over: number, opts): boolean
 	end
 	rec.Left += need * f
 	rec.F = f
+	if extra then rec.Who = self._combo.Who or rec.Who end -- (with whom it is)
 	rec.Ends = math.max(rec.Ends, now + math.clamp(over, BURN.Min, BURN.Max))
 	m.BurnUntil = math.max(m.BurnUntil or 0, rec.Ends)
 	m.Model:SetAttribute("BurnUntil", workspace:GetServerTimeNow() + m.BurnUntil - now)
@@ -590,7 +595,7 @@ local function burnTick(now)
 				local ticks = math.max(1, math.floor((rec.Ends - now) / BURN.Tick + 0.5))
 				local s = rec.Left / ticks
 				rec.Left -= s
-				strike(t, m, s, rec.Extra and EXTRA or TICK)
+				if rec.Extra then Combos.As(t, rec.Who, strike, t, m, s, EXTRA) else strike(t, m, s, TICK) end
 				if rec.Left <= 1e-6 then by[key] = nil end
 			end
 		end
@@ -1058,9 +1063,23 @@ local function wave()
 	end
 end
 
--- Soaks a monster without a turret (a castle's Water Spout: Services.CastleRooms). by = the item id it is put down to
-function TurretActs:Wet(m, seconds: number, by: string)
-	T.Soak({ Item = { Id = by }, _putOut = T._putOut }, m, seconds)
+-- Puts a coat on monsters without a turret (a castle's Water Spout, Ice House, Tar Kettle: Services.CastleRooms). by = the item id it is put
+-- down to. Tar on a fire: it goes up in flames, in the name of whoever lit it.
+function TurretActs:Coat(list, kind: string, seconds: number, by: string)
+	local who, lit = { Item = { Id = by }, _putOut = T._putOut }, {}
+	for _, m in ipairs(list) do
+		local t = nil
+		for _, rec in pairs(kind == "Tarred" and burning[m] or {}) do t = t or live[rec.T.Obj] and rec.T end
+		if kind == "Wet" then
+			T.Soak(who, m, seconds)
+		elseif t and alive(m) then
+			lit[t] = true
+			Combos.Poured(t, m, by)
+		else
+			Combos.Coat(who, m, kind, seconds)
+		end
+	end
+	for t in pairs(lit) do Combos.Done(t) end
 end
 
 -- The t of a placed turret (other services, the tests).

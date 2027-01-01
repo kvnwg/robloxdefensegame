@@ -1524,7 +1524,7 @@ local function buildCastleRoom(item, model, kind, R)
 		end
 	end
 	draw(require(Util:WaitForChild("CastleSketch")).Of(R.Shape, item.Id, { Room = true }))
-	draw(RoomModels.Boxes(kind, RoomModels.Picture(kind, serves)))
+	draw(RoomModels.Boxes(kind, RoomModels.Picture(kind, serves, item.Id)))
 end
 
 -- Returns a Model (not parented) centered on the origin, or nil for unknown categories.

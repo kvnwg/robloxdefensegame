@@ -198,6 +198,13 @@ UI.Tips = {
 	"Auto Roll is free: tap AUTO by the roll bar to pause or resume it.",
 	"You roll while a wave is fought. Before wave 1, the First Round Buff gives you a stack of rolls.",
 }
+-- with the castle on (GameConfig.Castle.On) these stand in their place; ComboTip is one more with GameConfig.Combos
+UI.CastleTips = {
+	[5] = "Bells and spiked rings pull enemies away from you. Use them to buy time.",
+	[6] = "Walls, gates, rooms, towers and bridges are free: build your own castle. Turrets go on top of it and on its sides.",
+	[10] = "Each world has its own weather. Wait out a storm inside a room of your castle.",
+}
+UI.ComboTip = "Some rooms you roll work with turrets: a Kitchen feeds the goat beside it, a Forge makes heavy things red hot."
 
 -- Photo mode (PhotoModeController, Luxury pass 6): a PHOTO button shows after a Legendary or rarer pull
 -- (and in Settings). Photo mode hides all UI, freezes the character and gives a free orbit camera.
@@ -633,7 +640,7 @@ UI.Bag = {
 	-- health, a big number in the bottom-left under a small caption; it shrinks (down to MinSize) only when a very
 	-- long number doesn't fit beside PLACE
 	Stat = { Size = 19, MinSize = 13, UnitSize = 10, UnitColor = Color3.fromHex("C9D1E2") },
-	TierSize = 12, RoleSize = 11,                          -- the rarity line under the name: tier (its colours) · role
+	TierSize = 12, RoleSize = 11, RoleMinSize = 8,         -- the rarity line under the name: tier (its colours) · role; a long one shrinks
 	Stage = 92,                                            -- px, height of the picture area
 	StageTop = 0.38, StageBottom = 0.8,                    -- tier colour darkened this much at the stage's top / bottom
 	StageGlow = 0.55,                                      -- soft light behind the model (0 = none)

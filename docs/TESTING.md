@@ -1636,7 +1636,7 @@ Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.N
 4. 300 monsters, half of them coated: frame time and part count, desktop, phone and Performance, with the switch on and off. This is the number we need first.
 5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
 
-### The castle's special rooms (2027-01-01, D39; brief Part 48)
+### The castle's special rooms (2027-01-01, D39; brief Parts 48 and 53 to 56)
 Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test only: `Castle.On = true` and `GameConfig.Combos = true`, both back afterwards. Solo run.
 1. ADMIN > ITEMS: Timber Shack (Kitchen), Clay Brick Wall (Forge), Log Hut (Windmill), Stone Keep (Water Spout), Rock Goat, Log Roller, Popcorn Pot, Paint Popper. Each structure's card names its room.
 2. Place a turret on a wall, hold the Kitchen beside it: a line of cubes runs to the turret and both glow. Place it.
@@ -1644,7 +1644,18 @@ Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test onl
 4. Let a room be destroyed: its loose things fall off and its effect stops; when the wave ends it stands again.
 5. Take a room down: it is in the bag (also with a full bag). Undo: it stands again. Sell it, then undo: no second one appears.
 6. Save at a checkpoint and CONTINUE: the rooms are there. Both switches off and CONTINUE: they are old structures in the bag.
-7. On a phone, and with all four rooms and four turrets at work: can you follow the fight; frame time in the script profiler.
+7. The other four (ADMIN > ITEMS: Watchtower Post = Storm Spire, Aurora Deck = Observatory, Scaffold Deck = Ice House, Iron Gate Barricade = Tar Kettle), each beside a turret it serves: the next hit jumps on as lightning; the
+   circle from the sky is wider; monsters before the Ice House frost over; tar on the ground, and a spark sets it on fire.
+8. All eight rooms and eight turrets in one fight, desktop and phone: can you follow it, or is it too much? Frame time in the script profiler, also with Performance on.
+9. Bag: the Kitchen and the Rock Goat show the same picture, bright; alone it is dark. Do you get it without words? No text runs out of a card ("Common · Burning Toast").
+10. After a wave click a turret: "... of it with" and the partner's picture, the buttons don't move. Run Stats: BEST PAIR. Both switches off: no pictures, no such line, no BEST PAIR.
+11. From 60 studs, also from behind, desktop and phone: can you tell all eight rooms apart (`castle/room-looks/eight-rooms.jpg`)? LOOK > FLAG another colour: awning and sails follow. Damage a castle for a few waves: the
+   number of parts at rest goes back to about what it was.
+12. Kitchen in the hand, a goat across the yard: the goat has a yellow edge; beside it, a line of cubes. The same with the goat in the hand. Desktop and phone: clear without words?
+13. A goat on the grass right against the Kitchen is fed; a few steps away it isn't.
+14. All slots taken, another Kitchen in the bag: it comes into the hand, is red on the grass, green over the old Kitchen. Place it: they swap. Undo.
+15. STRUCTURES > RECALL ALL between waves: the special rooms are in the bag, plain ones stand there, the turrets stay up. SELL UNUSED counts the rooms that stand.
+16. A whole first run as a new player (ADMIN > PROGRESS > set as new player) up to wave 10, then the lobby and a second run.
 
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
 With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.

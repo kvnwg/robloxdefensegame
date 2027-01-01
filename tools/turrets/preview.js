@@ -190,7 +190,7 @@ if (['one', 'front', 'back', 'side'].includes(VIEW)) {
     for (const [n, cf, s, c, t] of fr.parts) { // part number, place, size, colour, transparency
       const m = meshes[n], p = f.parts[n]; m.visible = t < .99;
       m.matrix.copy(M4(cf)).multiply(I.makeScale(s[0], s[1], s[2]));
-      if (c !== p.c || Math.abs(t - p.t) > .01) m.material = material({ ...p, c, t: Math.round(t * 20) / 20 });
+      m.material = material({ ...p, c, t: Math.round(t * 20) / 20 }); // (always: one that had another colour goes back to its first one)
     }
   };
   if (!f.frames[0].cam) look(S.cam, S.at, S.fov || 40); light(...(S.light || [0, 4, -10, 34]));

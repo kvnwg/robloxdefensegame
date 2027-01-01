@@ -27,7 +27,80 @@ local SCENES = {
 		Turrets = { { "RockGoat", 2, 0, 0 } },
 		View = { cam = { 24, 16, -40 }, at = { 0, 6, -8 }, fov = 46 },
 	},
-	-- all four in one small castle
+	StormSpire = {
+		Parts = { { "TowerSquare", -3, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "Wall", 3, 1, 0, 0, "Stone" }, { "Wall", -11, 1, 0, 0, "Stone" } },
+		Turrets = { { "JunkCannon", 2, 0, 0 }, { "GiantToaster", 3, 0, 0 } },
+		View = { cam = { 25, 19, -46 }, at = { 0, 12, -6 }, fov = 50 },
+	},
+	Observatory = {
+		Parts = { { "TowerSquare", -7, 0, 0, 0, "Marble", nil, "AuroraDeck" }, { "Room", -1, 0, 0, 0, "Marble" }, { "Wall", -15, 1, 0, 0, "Marble" } },
+		Turrets = { { "GenieLamp", 2, 0, 0 } },
+		View = { cam = { 58, 27, -50 }, at = { -2, 5, -19 }, fov = 50 },
+	},
+	IceHouse = {
+		Parts = { { "TowerRound", -4, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "Wall", 4, 3, 0, 0, "Stone" }, { "Wall", -12, 3, 0, 0, "Stone" } },
+		Turrets = { { "LogRoller", 2, 0, 0 } },
+		View = { cam = { 20, 15, -41 }, at = { 0, 5.5, -9 }, fov = 46 },
+	},
+	TarKettle = {
+		Parts = { { "Gate", -4, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "Wall", 4, 1, 0, 0, "Stone" }, { "Wall", -12, 1, 0, 0, "Stone" } },
+		Turrets = { { "GiantToaster", 2, 0, 0 } },
+		View = { cam = { 20, 15, -38 }, at = { 0, 7, -8 }, fov = 46 },
+	},
+	-- all eight in one castle: what shows when everything happens at once
+	Eight = {
+		Even = true, -- (all its turrets as strong as the first)
+		Parts = {
+			{ "Gate", -4, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "TowerSquare", 4, -1, 0, 0, "Stone", nil, "StoneKeep" }, { "TowerSquare", -10, -1, 0, 0, "Stone", nil, "StormglassKeep" },
+			{ "Room", 10, 0, 0, 0, "Stone", nil, "ClayBrickWall" }, { "Room", -18, 0, 0, 0, "Stone", nil, "MarbleFortress" }, { "TowerRound", 18, 0, 0, 0, "Stone" },
+			{ "TowerRound", 18, 0, 1, 0, "Stone", "Pointed", "LogHut" }, { "TowerRound", -26, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "TowerSquare", -17, 2, 1, 0, "Stone", nil, "AuroraDeck" },
+		},
+		Turrets = { { "GiantToaster", 1, -4, 0 }, { "LogRoller", 4, -3, -4 }, { "ChickenCoop", 1, 5, 0 }, { "PaintPopper", 6, 4, -4 }, { "JunkCannon", 3, 2.5, -2.5 }, { "GenieLamp", 9, -3, -3 } },
+		View = { cam = { 38, 34, -82 }, at = { -1, 11, -8 }, fov = 50 },
+	},
+	-- a doorway in front and a storey on top: less room for what one knows them by
+	Tight = {
+		Parts = {
+			{ "Room", -12, 0, 0, 0, "Stone", nil, "TimberShack" }, { "Room", -12, 0, 1, 0, "Stone" }, { "Room", -4, 0, 0, 0, "Stone", nil, "ClayBrickWall" }, { "Room", -4, 0, 1, 0, "Stone" },
+			{ "TowerSquare", 4, 0, 0, 0, "Stone", nil, "StoneKeep" }, { "TowerSquare", 4, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	Tight2 = {
+		Parts = {
+			{ "TowerSquare", -18, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "TowerSquare", -18, 0, 1, 0, "Stone" }, { "TowerSquare", -12, 0, 0, 0, "Stone", nil, "AuroraDeck" }, { "TowerSquare", -12, 0, 1, 0, "Stone" },
+			{ "TowerRound", -6, 0, 0, 0, "Stone", nil, "IceBlockFort" }, { "TowerRound", -6, 0, 1, 0, "Stone" }, { "Gate", 2, 0, 0, 0, "Stone", nil, "DragonboneBarricade" }, { "Room", 2, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	Roofs2 = {
+		Parts = {
+			{ "TowerSquare", -18, 0, 0, 0, "Sandstone", "Pointed", "StormglassKeep" }, { "TowerSquare", -12, 0, 0, 0, "Marble", "Pointed", "AuroraDeck" }, { "TowerRound", -6, 0, 0, 0, "Timber", "Pointed", "IceBlockFort" },
+			{ "Gate", 2, 0, 0, 0, "Stone", "Pointed", "DragonboneBarricade" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	-- two mills with the castle against their backs: one under a roof, one with battlements
+	Mills = {
+		Parts = {
+			{ "TowerRound", -12, 0, 0, 0, "Stone", "Pointed", "LogHut" }, { "Room", -12, 8, 0, 0, "Stone" }, { "TowerRound", 4, 0, 0, 0, "Stone", nil, "LogHut" }, { "Room", 4, 8, 0, 0, "Stone" },
+			{ "Room", -4, 0, 0, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 26, 22, 62 }, at = { 0, 9, 8 }, fov = 46 },
+	},
+	-- under pointed roofs
+	Roofs = {
+		Parts = {
+			{ "Room", -12, 0, 0, 0, "Timber", "Pointed", "TimberShack" }, { "Room", -4, 0, 0, 0, "Stone", "Pointed", "ClayBrickWall" }, { "TowerSquare", 4, 0, 0, 0, "Sandstone", "Pointed", "StoneKeep" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	-- the first four in one small castle
 	Four = {
 		Parts = {
 			{ "TowerSquare", -3, 0, 0, 0, "Marble", nil, "StoneKeep" }, { "Room", 3, 0, 0, 0, "Marble", nil, "MarbleFortress" }, { "Room", -11, 0, 0, 0, "Marble", nil, "ClayBrickWall" },
@@ -44,7 +117,7 @@ return function(R, name)
 	CUBE = R.Data.Cube
 	local STEP, ROWS = R.Build.Step, R.Build.Rows
 	local ix = R.Graph.Index({})
-	local S = { Index = ix, Parts = {}, Boxes = {}, Turrets = {}, Solid = {}, View = spec.View }
+	local S = { Index = ix, Parts = {}, Boxes = {}, Turrets = {}, Solid = {}, View = spec.View, Even = spec.Even }
 	for i, p in ipairs(spec.Parts) do
 		local part = { Id = i, Shape = p[1], X = p[2], Z = p[3], Level = p[4], Turn = p[5], Style = p[6], Roof = p[7], Seed = i * 7, Room = p[8] and p[8] .. "|||10" or nil }
 		local ok, why = R.Join.Check(ix, part, { Radius = R.Config.BuildRadius })
@@ -87,8 +160,7 @@ return function(R, name)
 				if cuts.Covered and cuts.Covered[R.Grid.Key(cx / STEP, cz / STEP)] then table.insert(free, { cx, cz, cx + STEP, cz + STEP }) end
 			end
 		end
-		if p.Roof == "Pointed" then table.insert(free, { 0, 0, cells[1], cells[3] }) end
-		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room)))), {}
+		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room))), cuts.Covered ~= nil and next(cuts.Covered) ~= nil), {}
 		for i, s in ipairs(spots) do out[i] = s.Side .. ":" .. s.U end
 		return table.concat(out, ";"), R.RoomModels.Corner(kind, free, load[p.Id] or {})
 	end

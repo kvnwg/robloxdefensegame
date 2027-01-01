@@ -870,14 +870,14 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## START HERE, Parts 22 to 52: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
-Part 21 is done; nothing after it is in Studio yet. Everything up to Part 52 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
+## START HERE, Parts 22 to 56: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
+Part 21 is done; nothing after it is in Studio yet. Everything up to Part 56 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
 your start message (it says "Parts 22 to 27", and that `NewTurrets` stays false: both are out of date) and before every commit range and every "`NewTurrets` stays false" in a part below. The ranges are only
 there to look up what a part changed.
 1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
    and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
 2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
-3. **Take `src/` as it is at commit `d12d30c`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 400 EXTRA (new scripts) and 68 MISMATCH (changed ones);
+3. **Take `src/` as it is at commit `4fd71fd`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 401 EXTRA (new scripts) and 72 MISMATCH (changed ones);
    nothing is deleted. Take nothing newer unless a part here names it.
 4. New plain **Folders** (not scripts): `Shared.Furniture`, `Shared.TurretModels`, `Shared.Turrets`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.CastleRoomFx`, `Controllers.TurretFx`, `Controllers.TurretPilots`,
    `Controllers.TurretShows`. The remotes are made by the server.
@@ -887,7 +887,7 @@ there to look up what a part changed.
 7. Start the game: it loads with no error and no "infinite yield", a wave runs, new turrets roll and fight, CONTINUE on the old checkpoint works. If not, say so and fix that first.
 8. **Then the checks, in this order** (what the user will notice first comes first): 43 with 52 (the new turrets roll, new players start on the Wooden die, two fresh runs), 29 (one side, the gamble), 22 (turrets on walls), 24, 25, 27, 28, 30, 32, 45 (the turrets), 31, 34, 38, 40, 42, 46,
    49, 51 (riding them), 36 (frame times). Then bake once, in Edit mode: `tools/castle/bake_looks.luau` until "all baked" (625 looks) and `tools/castle/bake_furniture.luau` as Part 26 says, and save the place. Then 26, 33, 44, 39 with 47, 35, 37, 50 (the
-   castle), 41, 48 (the combos and the rooms).
+   castle), 41, 48, 53 to 56 (the combos and the rooms).
 9. Part 23 is now Part 26: skip 23. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done. A broken thing you can't fix in 20 minutes: write it down with the error and go on.
 
 ## Part 21: boring structures removed, ready to sync (added 2026-12-31)
@@ -1143,6 +1143,24 @@ FIXES line "i thinik u just gotta decrease their starting luck buddy". It replac
 are at `d12d30c` (castle toughness, no effect while `Castle.On` is false).
 **Check:** TESTING "Starting dice (Wooden)" and the health numbers in "Harder Grasslands waves 1-25" and "Grasslands climb"; screenshots of the Dice tab, the admin die card and the Rebirth tab, desktop and phone. The two fresh runs of Part 43:
 one that buys between waves and one that doesn't; the last wave of each into `STUDIO.md`. Don't change a balance number from it.
+
+## Part 53: the other four special rooms, pictures on the cards, the best pair (added 2027-01-01, after Part 52)
+FIXES line "the structures don't work togther  and neither do the turrets...". **Sync:** after Part 48, `git diff --name-status 3511bd5 ce7101b -- src`. New: `Controllers/ComboSigns`. The bag, the turret card and Run Stats change too, so
+look at them once with both switches off: they must look as before. What is saved keeps `Castle.On = false` and `GameConfig.Combos = false`.
+**Check:** TESTING "The castle's special rooms" steps 7 to 10, desktop and phone, day and night, real screenshots into `castle/combos/`, at least two critique rounds; frame times into `STUDIO.md`.
+
+## Part 54: the first four rooms known from afar, loose cubes merged again (added 2027-01-01, after Part 53)
+FIXES line "i want it to feel like a gaem where u can actualyl build a sick looking castle...". **Sync:** after Part 53, `git diff --name-status ce7101b f2b6723 -- src` (6 scripts, no new bake).
+**Check:** TESTING "The castle's special rooms" step 11, real screenshots into `castle/room-looks/`, desktop and phone, day and night, at least two critique rounds.
+
+## Part 55: a first run with the castle, seven faults fixed (added 2027-01-01, after Part 54)
+FIXES lines "the structures don't work togther...", "i want it to feel like a gaem where u can actualyl build a sick looking castle...", "...freedom". **Sync:** after Part 54, `git diff --name-status f2b6723 38b32a4 -- src` (15 scripts,
+`ReplicatedFirst.LoadingScreen` and `UIKit` among them).
+**Check:** TESTING "The castle's special rooms" steps 12 to 16, both switches on for the test only; then once with both off: the loading screen, the bag, the turret card and RECALL ALL as before.
+
+## Part 56: Storm Spire, Observatory, Ice House and Tar Kettle known from afar (added 2027-01-01, after Part 55)
+FIXES lines as Part 54. **Sync:** after Part 55, `git diff --name-status 38b32a4 4fd71fd -- src` (`RoomModels`, `CastleRoomsController`; no new bake).
+**Check:** TESTING "The castle's special rooms" step 11 with all eight rooms, real screenshots into `castle/room-looks/`, desktop and phone, day and night; the frame time with all eight moving.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
