@@ -3126,7 +3126,7 @@ if table.find(WAYS, "SnowGlobe") then
 	table.clear(got)
 	button(true, 0, -40)
 	steps(W, 0.1)
-	ok(#all("Grab") == 1 and up() >= 8, "over them: they fall up (%d)", up())
+	ok(#all("Grab") == 1 and up() >= 5 and up() <= 8, "over them: those in the middle fall up, a third at most (%d of 24)", up())
 	local mob = 0
 	for _, m in ipairs(list) do if m.Held then mob = math.max(mob, m.HoldUntil - W.Clock()) end end
 	ok((boss.Held and boss.HoldUntil - W.Clock() or 0) < mob - 0.4, "a boss comes down much sooner (%.2f s, the others %.2f)", boss.Held and boss.HoldUntil - W.Clock() or 0, mob)

@@ -25,9 +25,10 @@ return {
 		-- piloted (Data.Piloting): you hold it. Put the globe over them, shake it as hard as you can, and bang it down again
 		Pilot = {
 			Pointer = "Point", Keys = { Move = "AIM", Button = "GRAB", Hold = true }, Shake = "SHAKE!",
-			Crowd = 1.02,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Crowd = 1.05,         -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
 			Seat = { X = 4.6, Y = 0, Z = 1 },
 			Up = 1.5,             -- seconds they are up in it at most (as their Grit allows); then it goes down by itself
+			Lift = 0.3, LiftLeast = 3, -- the share of those under it that falls up (those in the middle; so many at least): the others get the same hits from the snow
 			Least = 0.32,         -- seconds it takes to come down over them and turn over: nobody can bang it down before that
 			Fall = 0.26,          -- seconds the bang takes
 			Next = 0.4,           -- seconds until it can be put over somebody again (a press before that is kept)
@@ -35,7 +36,7 @@ return {
 			Shakes = 5,           -- so many and it is a real snowstorm in there
 			Sway = 5,             -- studs the globe goes along with your hand at most
 			Rattle = 0.45,        -- the share of its time that goes into the shaking; the rest is for the bang
-			Full = 14,            -- monsters under it that are as many as anybody could ask for
+			Sharp = 2.5,          -- it counts how many of the thickest place's are under it: half of them is this power of a half
 			Score = { Slam = 0.3, Miss = 0.12 },
 			Tell = 0.1,           -- seconds between two pointers for everybody else
 			Glide = { 44, 60 },   -- studs for a radian of your hand

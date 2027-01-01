@@ -30,7 +30,7 @@ local function shake(t, now, m, aim)
 	t:Aim(aim)
 	local at = t:Ground(aim.X, aim.Z)
 	t.Next, t.Busy = now + A.ShakeEvery, now + A.Warn + A.Up
-	local shot = t:Shot(t:Budget(A.ShakeEvery) * A.ShakeShare)
+	local shot = t:Shot(t:Budget(A.ShakeEvery * t._rate) * A.ShakeShare) -- (however fast it is, it turns over no oftener, so that it holds nobody longer: each is worth more)
 	t:Show("Shake", at, A.Warn, A.Up)
 	t:Later(A.Warn, function()
 		local list = t:Near(at + V3(0, 1, 0), A.Radius)
@@ -80,8 +80,11 @@ local function grab(t, p, now)
 	t.Hand, t.Want = G, nil
 	t:Aim(at)
 	t:Show("Grab", at)
-	for _, m in ipairs(under(t, at)) do
-		if t:Hold(m, "Globe", P.Up + P.Fall) > 0 then table.insert(G.Up, m) end
+	-- (it is put over them three times as often as it turns the lane over by itself: only those in the middle fall up, so that they are held no longer for it)
+	local list = under(t, at)
+	table.sort(list, function(a, b) return (a.Position - at).Magnitude < (b.Position - at).Magnitude end)
+	for i = 1, math.min(#list, math.max(math.ceil(#list * P.Lift), P.LiftLeast)) do
+		if t:Hold(list[i], "Globe", P.Up + P.Fall) > 0 then table.insert(G.Up, list[i]) end
 	end
 end
 
@@ -90,7 +93,7 @@ local function most(t)
 	local points = {}
 	for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
 	local _, n = PilotMoves.Spots(points, t.A.Radius, 1)
-	return math.clamp(n, 1, t.A.Pilot.Full)
+	return math.max(n, 1)
 end
 
 local function bang(t, p, now)
@@ -99,7 +102,8 @@ local function bang(t, p, now)
 	for _, m in ipairs(G.Up) do if m.Health > 0 then t:Unhold(m, P.Fall) end end
 	local n = 0
 	for _, m in ipairs(under(t, G.At)) do if (m.Position - G.At).Magnitude <= A.Radius + 1 then n += 1 end end
-	local good = math.min(n / most(t), 1) * (0.3 + 0.7 * math.min(G.Shakes / P.Shakes, 1))
+	-- (how many of those it could have had, and how well it was shaken; half of them is no half good job)
+	local good = math.min(n / most(t), 1) ^ P.Sharp * (0.1 + 0.9 * math.min(G.Shakes / P.Shakes, 1))
 	t:Show("Bang", G.At, n, G.Shakes, math.round(good * 100) / 100)
 	local shot = t:Shot(t:Budget(p:Due(t) + G.Save))
 	t:Later(P.Fall, function()

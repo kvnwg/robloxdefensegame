@@ -16,7 +16,7 @@ local Way = { On = {} }
 function Way.Start(k)
 	local dir = PilotMath.Dir(k.Yaw)
 	k.Glide = { X = dir.X * 30, Z = dir.Z * 30, Look = k.Yaw, Far = 0 }
-	k.My = { Ready = 0, Row = 0, Shakes = 0, In = 0 }
+	k.My = { Ready = 0, Row = 0, Shakes = 0, In = 0, LookAt = 0, Most = 0 }
 end
 
 local function grab(k)
@@ -121,7 +121,15 @@ function Way.Step(k, dt)
 		-- where it would come down, and how many are there
 		local n = k:Count(k.Spot, k.A.Radius)
 		k:Aim(k.Spot)
-		if my.In < 0.6 then s:Spot("Under", k.Spot, 17, n >= P.Full * 0.7 and GOLD or WHITE, 0.2, 16) end
+		if k.Now >= my.LookAt then -- (gold: as good a place as any)
+			my.LookAt = k.Now + 0.4
+			local points = {}
+			for _, m in ipairs(k:Monsters()) do
+				if Vector3.new(m.Position.X - k.Foot.X, 0, m.Position.Z - k.Foot.Z).Magnitude <= k.Range then table.insert(points, m.Position) end
+			end
+			_, my.Most = PilotMoves.Spots(points, k.A.Radius, 1)
+		end
+		if my.In < 0.6 then s:Spot("Under", k.Spot, 17, n > 0 and n >= my.Most * 0.8 and GOLD or WHITE, 0.2, 16) end
 	end
 	-- the picture goes with your hand, seen from the castle. While you hold it: lower, right in front of the glass, and it stands still
 	local at = my.At or k.Spot
