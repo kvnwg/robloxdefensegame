@@ -12,6 +12,9 @@ local Rarities = require(ReplicatedStorage.Shared.Data.Rarities)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
 local ItemPicture = require(script.Parent.ItemPicture)
+local ComboSigns = require(script.Parent.ComboSigns)
+local Combos = require(ReplicatedStorage.Shared.Data.Combos)
+local GameConfig = require(ReplicatedStorage.Shared.Data.GameConfig)
 local BuildController = require(script.Parent.BuildController)
 
 -- Item panel: the bag's items of one kind, opened by the roll bar's TURRETS or STRUCTURES button
@@ -209,7 +212,8 @@ function InventoryController:Start()
 	-- turret cards are a row taller than structure cards: the quirk tag (makeCard)
 	local function cellFor(kind)
 		local c = (kind == "Turret" and BAG.TurretCard) or BAG.Card or Vector2.new(150, 168)
-		return UDim2.fromOffset(c.X, c.Y)
+		local row = kind == "Turret" and GameConfig.Combos and Combos.Signs.Row or 0 -- (what it works with: Controllers.ComboSigns)
+		return UDim2.fromOffset(c.X, c.Y + row)
 	end
 	-- the cards sit in a frame of their own with a UIScale: on a short screen (a phone held sideways) the grid is
 	-- shorter than a card, so the cards shrink just enough for one whole card to show (fitCards below; 1 elsewhere).
@@ -259,6 +263,7 @@ function InventoryController:Start()
 		end,
 	})
 	local refreshRecall -- set below
+	local lightSigns -- set below
 
 	-- Bottom bar (2026-12-19): Sell selected | Sell unused | Recall all side by side on the 8 px grid, Data.UI.Bag
 	-- BottomBar shares of the width. A panel narrower than TwoRowsBelow (a phone held upright, a tiny window) puts Sell
@@ -429,6 +434,7 @@ function InventoryController:Start()
 			refreshRerolls()
 		end
 		if refreshRecall then refreshRecall() end
+		if lightSigns then lightSigns() end
 	end
 
 	local function sorted()
@@ -544,7 +550,7 @@ function InventoryController:Start()
 			end
 		end
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
-			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. (role and ("\n" .. role) or "") .. "\nTap to select for selling")
+			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. (role and ("\n" .. role) or ComboSigns.Text(it.Id)) .. "\nTap to select for selling")
 
 		-- the item's picture on a stage in its tier's colour
 		local high = BAG.Stage or 92
@@ -596,7 +602,7 @@ function InventoryController:Start()
 			Name = "TierLine", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, top + 22),
 			Size = UDim2.new(1, -12, 0, 16), ClipsDescendants = true, ZIndex = 2,
 		}, card)
-		UIKit.new("UIListLayout", {
+		local tierList = UIKit.new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
 		}, tierRow)
@@ -614,6 +620,18 @@ function InventoryController:Start()
 		})
 		roleL.TextScaled = false
 		roleL.TextSize = BAG.RoleSize or 11
+		-- ("Uncommon · Water Spout" is wider than the card: the line shrinks until it fits)
+		local function fitLine()
+			local wide = tierList.AbsoluteContentSize
+			if wide and wide.X > tierRow.AbsoluteSize.X and roleL.TextSize > (BAG.RoleMinSize or 8) then
+				roleL.TextSize -= 1
+				tierL.TextSize = math.min(tierL.TextSize, roleL.TextSize + 1)
+			end
+		end
+		if GameConfig.Combos then -- (the rooms' names are the long ones)
+			tierList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() task.defer(fitLine) end)
+			task.defer(fitLine)
+		end
 		-- turrets: the quirk tag on a row of its own under the rarity line (user request 2026-12-19, "turrets should
 		-- say their quriks, like splash damage, vs electric"): the main quirk in its colour, the crowd factor the
 		-- rankings count in white, as on the turret hotbar
@@ -644,8 +662,15 @@ function InventoryController:Start()
 				}, pill)
 			end
 		end
+		-- what it works together with: a row of little pictures on a turret's card, one on the picture of a room
+		if it.Category == "Turret" then
+			rec.Signs = ComboSigns.Row(card, it.Id, { Position = UDim2.fromOffset(0, top + 38 + 22) })
+		else
+			rec.Signs = ComboSigns.Badge(stage, it.Id, { Position = UDim2.fromOffset(6, mutText and 26 or 6) })
+		end
 		local placeable = it.Category == "Turret" or it.Category == "Structure" and not CastleTough.Replaced(it)
 		local stat, unit = ItemStat.Of(it, e.Mutation, e.Trait)
+		if stat and RoomRules.Of(it.Id) and it.Category ~= "Turret" then unit = string.match(unit, "^%a+") end -- ("TURRETS": the rest doesn't fit beside PLACE)
 		if stat then
 			-- a small caption (DPS / HEALTH) over a big number
 			local cap = UIKit.label(card, {
@@ -699,6 +724,15 @@ function InventoryController:Start()
 			refreshBottom()
 		end)
 		return rec
+	end
+
+	-- the little pictures light up once you own something that goes with them, in the bag or placed
+	function lightSigns()
+		if not GameConfig.Combos then return end
+		local have = ComboSigns.Have(items, player)
+		for _, rec in pairs(cardsByUid) do
+			if rec.Signs then rec.Signs.Light(have) end
+		end
 	end
 
 	local function rebuild()

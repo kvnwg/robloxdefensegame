@@ -162,6 +162,24 @@ Combos.Lightning = { WeatherJar = true }
 Combos.SetBy = { Burning = { "Wind", "Food", "Throws" }, Wet = { "Lightning", "Frosted" }, Frosted = { "Heavy" }, Tarred = { "Burning" } }
 Combos.CoatColours = { Burning = Color3.fromRGB(255, 128, 36), Wet = Color3.fromRGB(70, 170, 255), Frosted = Color3.fromRGB(190, 240, 255), Tarred = Color3.fromRGB(120, 92, 74) }
 
+-- The little pictures on the cards of the bag (Util.RoomRules Signs, Controllers.ComboSigns): the same one on two cards = those two work
+-- together. Filled = it brings that, hollow = it can use it; bright once you own one of the other kind. Pictures: Data.CastleBuild
+-- Glyphs; colours: of the room (Data.CastleRooms) or the coat. Gives, Takes = what the card's tooltip says.
+Combos.Signs = {
+	Order = { "Kitchen", "Forge", "Windmill", "StormSpire", "Observatory", "Burning", "Wet", "Frosted", "Tarred" },
+	Size = 20, Gap = 7, Row = 24, Big = 28, -- px: one, between two, the row of them on a turret's card, the one on a room's picture
+	Dim = 0.68, -- how far its colours go into the dark while nothing you own goes with it
+	Kitchen = { Gives = "Feeds hungry turrets", Takes = "A Kitchen feeds it" },
+	Forge = { Gives = "Makes heavy things red hot", Takes = "A Forge makes it red hot" },
+	Windmill = { Gives = "Blows light things on", Takes = "A Windmill blows it on" },
+	StormSpire = { Gives = "Charges metal turrets", Takes = "A Storm Spire charges it" },
+	Observatory = { Gives = "Widens what comes from the sky", Takes = "An Observatory widens it" },
+	Burning = { Gives = "Sets monsters on fire", Takes = "Does more to burning monsters" },
+	Wet = { Gives = "Soaks monsters", Takes = "Does more to wet monsters" },
+	Frosted = { Gives = "Frosts monsters", Takes = "Does more to frosted monsters" },
+	Tarred = { Gives = "Tars monsters", Takes = "Does more to tarred monsters" },
+}
+
 ---------------------------------------------------------------- how it looks (Controllers.TurretFx.Coats, SetOffs)
 local function rgb(r: number, g: number, b: number) return Color3.fromRGB(r, g, b) end
 local SNOW, ICE, DEEP = rgb(246, 251, 255), rgb(178, 224, 255), rgb(92, 176, 246)

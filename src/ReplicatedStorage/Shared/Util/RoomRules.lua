@@ -16,6 +16,7 @@
 --   Wets(ix, part) -> { { Side, CFrame, Size } }  coat rooms: where it goes, a box in front of each side it uses, on the ground
 --   Pairs(a, b) -> { { From = 1 or 2, Coat } }    what two turrets (item ids) or a coat room (room id) do together: who brings
 --       the coat (From) that the other one sets off
+--   Signs(item id) -> { { Sign, Gives = true or nil } }   the little pictures on its card (Data.Combos Signs): what it brings, what it can use
 --   Links(ix or nil, turrets, parts, mine) -> { { From, To = { Part = id } or { Turret = turret }, Color, Far } }     what works with what, the
 --       nearest first, for what is in your hand: parts = { [part id] = true }, mine = { [turret id] = true }; turrets as Work has them, with
 --       Range; ix = the castle with what is in your hand (nil: only turrets). Always from the giver to the taker
@@ -219,6 +220,23 @@ function RoomRules.Pairs(a: string, b: string)
 	local x, y = brings(a), brings(b)
 	if x and setsOff(b, x) then table.insert(out, { From = 1, Coat = x }) end
 	if y and setsOff(a, y) then table.insert(out, { From = 2, Coat = y }) end
+	return out
+end
+
+function RoomRules.Signs(id: string)
+	local out = {}
+	if not GameConfig.Combos then return out end
+	local kind = RoomRules.Of(id)
+	local brought = (kind or Combos.Turrets[id]) and brings(kind or id)
+	for _, sign in ipairs(Combos.Signs.Order) do
+		if sign == (brought or kind) then
+			table.insert(out, { Sign = sign, Gives = true })
+		elseif Data.Rooms[sign] then
+			if RoomRules.On() and Data.Rooms[sign].Built and RoomRules.Fits(sign, id) then table.insert(out, { Sign = sign }) end
+		elseif setsOff(id, sign) then
+			table.insert(out, { Sign = sign })
+		end
+	end
 	return out
 end
 
