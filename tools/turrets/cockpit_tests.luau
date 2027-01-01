@@ -96,8 +96,16 @@ local LOOK = {
 		local three, i = k.S.Three, k.S.Pick
 		return three and i and three[i] and three[i].CF and k.S.Open >= 1 and three[i].CF.Position or k.S:Point("Head", 0, 3, 0)
 	end,
+	BossOnALeash = function(k) local D = k.S.Dog return D and D.Own and not D.Out and not D.Jump and D.At + Vector3.new(0, 6, 0) end,
 	CastleGiant = function(k) local M = k.S.Arms return M and M.Own and M.At + Vector3.new(0, 3, 0) end,
 	GraveDigger = function(k) local M = k.S.Man return M and M.Own and not M.Leap and M.At + Vector3.new(0, 5, 0) end,
+	ChessMaster = function(k) -- (the man in your hand)
+		for _, m in ipairs(k.S.Men) do if m.Lift and m.Lift.At then return m.Lift.At + Vector3.new(0, 4, 0) end end
+		return nil
+	end,
+	Playtime = function(k) local e = k.S.Game return e and e.Kind == "Hand" and e.Mode ~= "Up" and e.Pos + Vector3.new(0, 2, 0) or nil end, -- (the toy in its hand)
+	InstantReplay = function(k) local c = k.S.Cam return c and not (k.My.Wrap and k.Now < k.My.Wrap + 0.3) and c.To + Vector3.new(0, 2, 0) or nil end, -- (the middle of the picture)
+	MoonWinch = function(k) local B = k.S.Ball return B and B.Own and not B.From and B.At + Vector3.new(0, 2, 0) end, -- (where it lands)
 	GhostTrain = function(k) local S = k.S.Snake return S and S.Own and k.Now > S.Born + 0.9 and S.At + Vector3.new(0, 3, 0) end,
 	SnowGlobe = function(k) return k.My.At and k.My.At + Vector3.new(0, 14, 0) or nil end, -- (while you hold it)
 	TwoDoors = function(k) -- (the one in the grass; then where they come down)
@@ -143,7 +151,7 @@ for _, id in ipairs(WAYS) do
 	ok(G.Buffs.Manning and G.Buffs.Manning.Text == "1.5x", "the buff tray says 1.5x (%s)", tostring(G.Buffs.Manning and G.Buffs.Manning.Text))
 	run(0.6)
 	ok((cam.CFrame.Position - own.Position).Magnitude > 3, "the camera is the pilot's")
-	ok(R.Model.PrimaryPart.LocalTransparencyModifier == 0 and named("PilotUI") ~= nil, "you see the turret and the pilot's screen")
+	ok(R.Model.PrimaryPart.LocalTransparencyModifier == (R.Item.Act.Pilot.Ghost or 0) and named("PilotUI") ~= nil, "you see the turret (or through it: Ghost) and the pilot's screen")
 	local wall
 	for _, m in ipairs(W.Workspace.Placed:GetChildren()) do if m:GetAttribute("PlacedId") == "Wall1" then wall = m.PrimaryPart end end
 	ok(wall.LocalTransparencyModifier > 0.5, "the wall it stands on is see-through")
@@ -193,7 +201,7 @@ for _, id in ipairs(WAYS) do
 	G.Off(R)
 	run(1.2)
 	ok((cam.CFrame.Position - (G.Root.CFrame.Position + Vector3.new(0, 6.5, 12))).Magnitude < 0.1 and cam.FieldOfView == 70, "your own camera is back")
-	ok(wall.LocalTransparencyModifier == 0, "the wall is solid again")
+	ok(wall.LocalTransparencyModifier == 0 and R.Model.PrimaryPart.LocalTransparencyModifier == 0, "the wall is solid again, and so is the turret")
 	ok(UIS.MouseBehavior == Enum.MouseBehavior.Default and UIS.MouseIconEnabled ~= false and G.Jumps, "mouse and jumping too")
 	ok(next(G.Binds) == nil and G.Buffs.Manning == nil, "no key and no buff left")
 	ok(me.CameraMode == Enum.CameraMode.Classic and me.CameraMaxZoomDistance == 128 and me.CameraMinZoomDistance == 0.5, "zoom as before")
@@ -275,7 +283,7 @@ for _, id in ipairs(WAYS) do
 		local R, run = start(id)
 		run(1)
 		local P = Cockpit.On(W, R, how, { Touch = touch, Seed = SEED })
-		local words, worst, buried, frames, hidden, where1 = #P.Words, 0, 0, 0, {}, {}
+		local words, worst, away, buried, frames, hidden, where1 = #P.Words, 0, 0, 0, 0, {}, {}
 		best[how] = 0
 		run(id == "HungryChest" and 18 or 12, function() -- (it leads them in first)
 			P.Step(DT)
@@ -284,6 +292,8 @@ for _, id in ipairs(WAYS) do
 			-- the snowball you steer against the server's
 			local mine, its = k.Ball, R.Act.Steered
 			if mine and its and mine.No == its.No and W.Now > its.From + 0.4 then worst = math.max(worst, math.sqrt((mine.X - its.X) ^ 2 + (mine.Z - its.Z) ^ 2)) end
+			local dog, its = k.S.Dog, R.Act.Dog
+			if dog and its and dog.Own and not dog.Out and W.Now > its.From + 0.4 then away = math.max(away, math.sqrt((dog.X - its.X) ^ 2 + (dog.Z - its.Z) ^ 2)) end
 			if W.Camera.CFrame.Position.Y < 0.5 then buried += 1 end
 			if touch and k.Playing and not k.From then -- (not while the camera flies to its next place)
 				frames += 1
@@ -319,6 +329,7 @@ for _, id in ipairs(WAYS) do
 		for _, m in ipairs(P.Buffs) do most = math.max(most, m) end
 		ok(most <= 2.25 + 1e-6, "%s: never over 2.25x (%.3f)", how, most)
 		ok(worst < 4, "%s: the ball is where the server has it (%.1f studs)", how, worst)
+		ok(away < 12, "%s: the boss is where the server has it (%.1f studs)", how, away)
 		ok(not touch or frames > 300, "%d frames of it on a phone", frames)
 		for what, n in pairs(hidden) do ok(n / frames < 0.05, "on a phone: %s %.0f%% of the time (%s)", what, 100 * n / frames, where1[what] or "") end
 		ok(buried == 0, "%s: the camera stays above ground", how)

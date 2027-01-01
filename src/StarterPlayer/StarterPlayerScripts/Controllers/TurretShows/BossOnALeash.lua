@@ -6,6 +6,7 @@
 -- From the act (Services.Acts.BossOnALeash): Sic, Clang, Round, Home, Big, Roar, Slam, Shake; state Boss (listed there).
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
 local hex = Color3.fromHex
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local UP, PI = Vector3.yAxis, math.pi
 local GOLD, STEEL, WHITE, HOT = hex("f0b545"), hex("8c96ab"), hex("ffffff"), hex("ffd65c")
 local TAUT = hex("ffb52e")
@@ -13,6 +14,8 @@ local DUST, EARTH, BLUE, COLLAR = hex("e6d7b4"), hex("8a6a45"), hex("5f86ff"), h
 local OUT = 1.5       -- how big it is out there (1 on its roof)
 local STRIDE = 15     -- studs a stride
 local LINK = 3        -- studs a link of the chain
+local BALL = 4.6      -- studs its ball is wide
+local RED, CREAM = hex("ff4438"), hex("fff4dc")
 local BACK = 0.5      -- seconds it runs home, and
 local UPON = 0.32     -- it is in the air up to its roof
 
@@ -25,6 +28,12 @@ function Show.Props.Collar(k) -- (for a neck 1 stud round its middle)
 		if i % 2 == 0 then k:Box(nil, "Stud", x * 1.12, 0, z * 1.12, 0.24, 0.24, 0.3, GOLD, { ry = turn, rz = 45 }) end
 	end, 22.5)
 	k:Disc(nil, "Tag", 0, -0.34, -1.2, 0.5, 0.14, GOLD, { axis = "Z" })
+end
+
+function Show.Props.Ball(k) -- (1 stud wide)
+	k:Ball(nil, "Ball", 0, 0, 0, 1, RED)
+	k:Disc(nil, "Band", 0, 0, 0, 1.03, 0.2, CREAM, { axis = "X" })
+	k:Disc(nil, "Dot", 0, 0, 0, 0.4, 1.04, BLUE, { axis = "X" })
 end
 
 local function ease(k) return k * k * (3 - 2 * k) end
@@ -72,6 +81,7 @@ end
 ---------------------------------------------------------------- what it does
 local function go(s, kind: string, o)
 	o.Kind, o.T0 = kind, s.At
+	if s.Dog and kind ~= "Free" then return o end -- (somebody is it now: what it was about to do goes on without it)
 	o.From = s.Where and s.Where.Position or seat(s).Position
 	s.Do = o
 	return o
@@ -152,13 +162,12 @@ function Show.On.Roar(s)
 	for i = 0, 2 do s:Later(0.1 * i, function() s:Ring(at, 34 + 8 * i, 0.4, i == 1 and GOLD or WHITE, 1.2) end) end
 end
 
-function Show.On.Slam(s, at)
-	local A = s.A
-	s.Do.Slam = s.At
+-- the ground jumps, ring by ring
+local function quake(s, at, rings)
 	s:Sound("PetSlam", at)
 	s:Shake(1, 0.5, at)
-	for i, r in ipairs(A.Slam) do
-		s:Later(A.RingFor * (i - 1), function()
+	for i, r in ipairs(rings) do
+		s:Later(s.A.RingFor * (i - 1), function()
 			s:Ring(at, r, 0.32, ({ WHITE, HOT, GOLD })[i], 3.6 - 0.6 * i)
 			-- the ground jumps, ring by ring
 			for n = 0, 5 do
@@ -173,10 +182,161 @@ function Show.On.Slam(s, at)
 		s:Dust(at + V3(sin(a) * 13, 1.5, cos(a) * 13), 1, DUST, 5.5)
 	end
 	s:Burst(at + UP, { EARTH, hex("6fb552") }, 10, { Speed = 30, Up = 2.6, Size = 2, Life = 1, Ground = at.Y })
+end
+
+function Show.On.Slam(s, at)
+	if not s.Dog then s.Do.Slam = s.At end
+	quake(s, at, s.A.Slam)
 	s:Later(0.4, function() s:Sound("PetShrink", at) end)
 end
 
 function Show.On.Home(s) go(s, "Back", {}) end
+
+---------------------------------------------------------------- somebody is it
+-- s.Dog = { X, Z, VX, VZ, At, Yaw, Far (studs run), Size, Row (catches), Own (this client moves it: TurretPilots.BossOnALeash), Out = { From, T0, D },
+--   Ball = { From, To, T0, D }, Jump = { T0, D, High }, Big = { T0, Size, Slam }, Lost = { T0, At }, A = its ball }
+local function drop(s)
+	local D = s.Dog
+	if not D then return end
+	s:Free(D.A)
+	s:Spot("Land")
+	s:Spot("Shade")
+	s.Dog = nil
+end
+
+-- down from its roof to `at`, or home (nil)
+function Show.Out(s, at, secs, own)
+	if not at then
+		if not s.Dog then return end
+		drop(s)
+		go(s, "Back", {})
+		return
+	end
+	drop(s)
+	local from = s.Where and s.Where.Position or seat(s).Position
+	local d = flat(at - from)
+	s.Dog = { X = at.X, Z = at.Z, VX = 0, VZ = 0, At = at, Yaw = d.Magnitude > 0.5 and math.atan2(-d.X, -d.Z) or 0, Far = 0, Size = OUT, Row = 0, Own = own, Rest = 0,
+		Out = { From = from, T0 = s.At, D = math.max(secs or 0, 0.01) }, A = s:Actor("Ball", BALL / s.Scale) }
+	go(s, "Free", {})
+	s:Sound("PetBark", from)
+	s:Sound("PetRattle", s:Point(nil, -1.42, 1.4, -1.4))
+	local D = s.Dog
+	s:Later(D.Out.D, function()
+		if s.Dog ~= D then return end
+		s:Sound("PetThud", at, { Volume = 0.5 })
+		s:Dust(at + UP, 6, DUST, 3)
+		s:Ring(at, 10, 0.3, DUST, 1.6)
+		s:Shake(0.4, 0.2, at)
+	end)
+end
+function Show.On.Out(s, at, secs) Show.Out(s, at, secs) end
+
+function Show.On.Throw(s, to, secs)
+	local D = s.Dog
+	if not D then return end
+	D.Ball, D.Lost, D.Toss = { From = D.Mouth or D.At + UP * 8, To = to, T0 = s.At, D = secs }, nil, s.At
+	s:Sound("PetWhoosh", D.At, { Speed = 1.3 })
+end
+
+-- it jumps for the ball: it has it after `up` seconds, and is down again after `d`
+local function jump(s, high, up, d)
+	local D = s.Dog
+	D.Jump = { T0 = s.At, Up = up, D = d, High = high }
+	s:Sound("PetWhoosh", D.At)
+	s:Dust(D.At + UP, 3, DUST, 2.4)
+end
+
+function Show.On.Catch(s, at, kind)
+	local D, P = s.Dog, s.A.Pilot
+	if not D then return end
+	D.Ball, D.Lost = nil, nil
+	s:Sound("TubSqueak", D.Mouth or at, { Speed = 1.5 })
+	s:Spark(D.Mouth or at + UP * 9, 5, HOT, 2)
+	if kind < P.Row then
+		if not D.Jump then jump(s, 5, 0.02, P.Bound) end
+		D.Row = math.max(D.Row, kind)
+		return
+	end
+	-- up it goes, as big as it ever was
+	local W = P.True.Wait
+	D.Row = 0
+	D.Jump = { T0 = s.At - 0.06, Up = W * 0.45, D = W + 0.06, High = 24 }
+	D.Big = { T0 = s.At, Size = trueSize(s.P) }
+	s:Sound("PetGrow", at, { Speed = 0.8 })
+	s:Sound("PetRoar", at + UP * 14)
+	s:Shake(0.5, W, at)
+	s:Ring(at, 14, 0.3, HOT, 2)
+	s:Lens(W + P.True.After + 0.5, { Grey = -0.1, Tint = hex("bdb4ff"), Contrast = 0.2, Dark = 0.05,
+		Tag = { Name = string.upper(s.P and s.P.Name or "BOSS"), Sub = "GOOD BOSS", Of = at } })
+end
+
+function Show.On.Thump(s, at, kind, n)
+	local D, P = s.Dog, s.A.Pilot
+	if kind >= P.Row then
+		if D and D.Big then D.Big.Slam = s.At end
+		quake(s, at, P.True.Rings)
+		return
+	end
+	local r = P.Slam[kind + 1]
+	s:Sound("PetThud", at, { Speed = 1.15 - 0.15 * kind })
+	s:Shake(0.35 + 0.2 * kind, 0.25, at)
+	s:Ring(at, r, 0.32, n > 0 and HOT or DUST, 2.4)
+	s:Ring(at, r * 0.6, 0.38, WHITE, 1.4)
+	s:Dust(at + UP, 5 + 2 * kind, DUST, 3.5)
+	s:Burst(at + UP, { EARTH, hex("6fb552"), HOT }, 7 + 4 * kind, { Speed = 22 + 3 * kind, Up = 1.9, Size = 0.9, Life = 0.8, Ground = at.Y })
+end
+
+function Show.On.Miss(s, at)
+	local D = s.Dog
+	if not D then return end
+	D.Ball, D.Lost = nil, { T0 = s.At, At = at }
+	s:Sound("TubSqueak", at, { Speed = 0.9 })
+	s:Ring(at, 6, 0.3, CREAM, 1.2)
+	s:Dust(at + UP, 2, DUST, 2)
+	s:Later(0.3, function() s:Sound("TubSqueak", at, { Speed = 1.15, Volume = 0.4 }) end)
+end
+
+-- where its ball is: in its mouth, in the air, or hopping home
+local function ball(s, p, head, now)
+	local D, P, a = s.Dog, s.A.Pilot, s.Dog.A
+	local look = flat(s.Where.LookVector)
+	look = look.Magnitude > 0.1 and look.Unit or V3(0, 0, -1)
+	local g = p.Girth
+	D.Mouth = head.Position + look * (g * (p.Belly and 1.05 or 1.5) + BALL * 0.45) + UP * (p.Belly and g * 0.6 or g * 0.35)
+	if not a then return end
+	local B, L = D.Ball, D.Lost
+	local at, turn = D.Mouth, 0
+	if B then
+		local k = (now - B.T0) / B.D
+		local top = B.To + UP * (9 + 2 * D.Row)
+		local long = flat(B.To - B.From).Magnitude
+		at = B.From:Lerp(top, math.min(k, 1)) + UP * (4 * (8 + 0.12 * long) * k * (1 - k)) -- (never out of its pilot's picture)
+		if k > 1 then at = V3(top.X, math.max(at.Y, B.To.Y + BALL / 2), top.Z) end
+		turn = now * 13
+		-- the ring closes on where it comes down: gold once it will be there
+		local r = P.Catch + 7 * math.max(1 - k, 0)
+		local there = flat(D.At - B.To).Magnitude <= P.Catch
+		s:Spot("Land", B.To, r, there and HOT or WHITE, 0.1, r - 1.1)
+		s:Spot("Shade", B.To, 1.4 + 1.6 * math.clamp(k, 0, 1), RED, 0.25)
+		if not D.Jump and now >= B.T0 + B.D - 0.17 and there then jump(s, 7, 0.17, 0.17 + P.Bound) end
+	else
+		s:Spot("Land")
+		s:Spot("Shade")
+		if L then
+			-- two small hops, and one right back into its mouth
+			local t = (now - L.T0) / P.Back
+			if t >= 1 then D.Lost = nil
+			elseif t < 0.4 then at = L.At + UP * (BALL / 2 + 5 * math.abs(sin(t / 0.4 * PI)))
+			else
+				local k = (t - 0.4) / 0.6
+				at = (L.At + UP * BALL / 2):Lerp(D.Mouth, k) + UP * 9 * 4 * k * (1 - k)
+			end
+			turn = now * 9
+		end
+	end
+	a.CF, a.Size = facing(at, look) * ANG(-turn, 0, 0), BALL * (1 + 0.1 * (p.Size - OUT))
+end
+
 
 -- the dust out of its fur, as a wet dog does it
 function Show.On.Shake(s)
@@ -324,6 +484,84 @@ function POSE.Big(s, p, o, t)
 	return ground * CF(sin(k * 9) * 5 * (1 - k) * k * 4, 4 * sin(PI * k), 0) * ANG(0, rad(540) * k, rad(20) * sin(k * 20) * (1 - k))
 end
 
+-- somebody is it: where they (or the server) say
+function POSE.Free(s, p, o, t)
+	local D, P, dt, now = s.Dog, s.A.Pilot, s.Dt or 0, s.At
+	p.Limp, p.Sit, p.Paws, p.Turn, p.Wag, s.Lag = 0, 0, 0, 0, 0.5, 0
+	local L = D.Out
+	if L then
+		local k = math.min((now - L.T0) / L.D, 1)
+		p.Size = 1 + (OUT - 1) * ease(k)
+		p.Go, p.Run, p.Nod = 0.9 * math.min(4 * k, 1), 0.24, 0
+		s.Tight = 0
+		if k >= 1 then D.Out = nil end
+		return CF(L.From:Lerp(D.At, k) + UP * 24 * k * (1 - k)) * ANG(0, D.Yaw, 0) * ANG(rad(24 - 52 * k), 0, 0)
+	end
+	if not D.Own then
+		local to = s.State.Dog
+		if typeof(to) == "Vector3" then D.VX, D.VZ = PilotMoves.Follow(D, to.X, to.Z, dt, P.Speed * 1.4, 7) end
+		D.At = s:Ground(D.X, D.Z)
+	end
+	local fast = math.sqrt(D.VX * D.VX + D.VZ * D.VZ)
+	D.Far += fast * dt
+	if fast > 3 then
+		local off = (math.atan2(-D.VX, -D.VZ) - D.Yaw + PI) % (2 * PI) - PI
+		D.Yaw += off * (1 - math.exp(-11 * dt))
+		D.Lean = (D.Lean or 0) + (math.clamp(off * 0.6, -0.35, 0.35) - (D.Lean or 0)) * (1 - math.exp(-9 * dt))
+		D.Rest = 0
+	else
+		D.Rest += dt
+		D.Lean = (D.Lean or 0) * math.exp(-9 * dt)
+	end
+	-- how big: every catch a good bit, and the last one all the way
+	local want = P.Size[D.Row + 1] or OUT
+	local B = D.Big
+	if B then
+		local after = B.Slam and now - B.Slam or 0
+		want = B.Size
+		if after > P.True.After or now - B.T0 > 2 then
+			D.Big, B = nil, nil
+			s:Sound("PetShrink", D.At)
+			s:Dust(D.At + UP * 6, 5, WHITE, 3)
+		end
+	end
+	D.Size += (want - D.Size) * (1 - math.exp(-(B and 12 or 8) * dt))
+	p.Size = D.Size
+	local cf = CF(D.At) * ANG(0, D.Yaw, 0) * ANG(0, 0, D.Lean or 0)
+	local J = D.Jump
+	s.Tight = math.clamp((flat(D.At - s:Floor(0, 0)).Magnitude - s.A.Chain + 9) / 5, 0, 1)
+	p.Nod = D.Toss and now - D.Toss < 0.3 and 0.7 * sin((now - D.Toss) / 0.3 * PI) or 0.06
+	if J then
+		local k = now - J.T0
+		if k >= J.D then
+			D.Jump = nil
+			D.Squash = now
+		else
+			-- up to the ball, and down on its belly
+			local up = k < J.Up and sin(k / J.Up * PI / 2) or 1 - ((k - J.Up) / (J.D - J.Up)) ^ 2
+			p.Go, p.Run, p.Paws, p.Nod = 0.9, 0.24, 0.5, k < J.Up and 0.45 or -0.1
+			return cf * CF(0, J.High * up, 0) * ANG(rad(k < J.Up and 22 or -8), 0, 0)
+		end
+	end
+	if fast > 2 then
+		cf = cf * bound(p, D.Far)
+		p.Go = math.min(fast / 26, 1)
+		-- it ploughs the grass up
+		if fast > 20 and now >= (s.Plough or 0) then
+			s.Plough = now + 0.1
+			s:Dust(D.At + UP, 1, DUST, 2.6)
+			s:Burst(D.At + UP, { EARTH, hex("6fb552") }, 2, { Speed = 13, Up = 2, Size = 0.6, Life = 0.5, Ground = D.At.Y })
+		end
+	else
+		p.Go = 0
+		p.Sit = math.clamp((D.Rest - 0.5) / 0.25, 0, 1)
+		p.Wag = 1
+	end
+	local q = D.Squash and now - D.Squash or 9
+	if q < 0.25 then cf = cf * CF(0, -0.8 * (1 - q / 0.25), 0) end
+	return cf
+end
+
 function POSE.Back(s, p, o, t)
 	local home = seat(s)
 	local d = flat(o.From - home.Position)
@@ -387,8 +625,10 @@ local function chain(s, from, to, now)
 	return pts
 end
 
-function Show.Step(s, _, now)
+function Show.Step(s, dt, now)
 	setPet(s)
+	s.Dt = dt
+	if not s.Dog and typeof(s.State.Dog) == "Vector3" then Show.Out(s, s.State.Dog, 0.01) end -- (came to see it later: it is out there already)
 	local p = s.P
 	-- the doghouse is jerked along when the chain is out
 	local j = s.Clang and now - s.Clang or 9
@@ -406,8 +646,9 @@ function Show.Step(s, _, now)
 	s.Lag = 0
 	local cf = POSE[o.Kind](s, p, o, now - o.T0)
 	p.CF, s.Where = cf, cf
-	local neck = p:Solve()
+	local neck, head = p:Solve()
 	local g = p.Girth
+	if s.Dog then ball(s, p, head, now) end
 	-- the collar: round a neck that goes forward, or up
 	local collar = neck * ((p.Upright or not p.Hip) and CF(0, (p.Belly and 0 or p.Hip and -0.05 or -0.45) * g, 0) or ANG(rad(-62), 0, 0) * CF(0, 0.1 * g, 0))
 	s.Collar.CF, s.Collar.Size = collar, g
@@ -436,6 +677,6 @@ function Show.Step(s, _, now)
 	end
 end
 
-function Show.Cleanup(s) s.Trail = nil end
+function Show.Cleanup(s) s.Trail, s.Dog = nil, nil end
 
 return Show

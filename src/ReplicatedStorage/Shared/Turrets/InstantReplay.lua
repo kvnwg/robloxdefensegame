@@ -27,5 +27,26 @@ return {
 		Few = 4,                      -- at least so many run (into a boss that is alone, too)
 		Lead = 0.75, Next = 0.09,     -- seconds till the first one crashes, and until the next
 		Crash = 8,                    -- studs round it that feel it
+		-- Piloting (docs/design-review/piloting/PLAN.md): you are behind the camera. Hold: it films; whoever stays in the picture for a moment is on film. Let go: cut,
+		-- and they are run over by themselves. Three good takes and it is a wrap: THE END falls out of the sky, letter by letter
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "PAN", Button = "FILM", Hold = true }, Cut = "CUT!",
+			Crowd = 1.23, Ghost = 0.8, Seat = { X = 3.2, Y = 0, Z = 2.4 }, Word = { X = 0.5, Y = 0.25 },
+			Frame = 12, Speed = 110, Soft = 7, Near = 8, -- studs: the picture, its middle out; how fast it pans, over how many studs it slows down; no nearer to its foot
+			Roll = 2.4, Least = 0.4, Clap = 0.15,        -- seconds of film on a reel; a take is never shorter; seconds to the next reel
+			Still = 0.3,  Tick = 0.05,                   -- seconds somebody has to be in the picture to be on film; how often it looks
+			Good = 0.62, Best = 0.95, Full = 30, Spots = 3, -- a good take, and as good as it gets: so much of what Spots pictures would show; who counts at most
+			Lead = 0.55, Next = 0.045, Echoes = 10, Rest = 0.3, -- seconds till the first one runs into itself, and the next; how many of them; the share everybody on film gets
+			Takes = 3, Save = 0.4, Most = 6,             -- good takes to a wrap; the share of a take that is kept for it (seconds of its DPS at most)
+			-- THE END: seconds after the last cut, seconds the letters fall, from one to the next; studs from one to the next, studs round each of END that feel it;
+			-- seconds later THE lands on top, and how far that is felt
+			The = { Wait = 0.75, Fall = 0.5, Next = 0.08, Wide = 11, Radius = 9, Top = 0.42, Round = 21, Share = 0.55 },
+			Score = { Take = 0.3, Poor = 0.18 },
+			Glide = { 78, 90 },
+			-- (a camera crane: behind and over the middle of the picture, which lies so many degrees over the middle of the screen; Zoom: closer while it films)
+			Camera = { Back = 31, Up = 35, Raise = 4, Loose = 10, Turn = 1.6, Low = -89, High = 89, Fov = 58, Zoom = 6, Small = { Raise = 9, Fov = 62 },
+				The = { Back = 46, Up = 50, Look = 17 } }, -- (for THE END it goes back and up, over the turret's head; the middle of the picture is so many studs over the ground then)
+
+		},
 	},
 }

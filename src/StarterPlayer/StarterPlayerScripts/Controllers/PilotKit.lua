@@ -370,6 +370,8 @@ function Kit:_through()
 end
 
 -- something between the camera and what it looks at: it goes up over it (and only when that doesn't help, nearer)
+-- (looked from a little over it: what lies on the grass is not hidden by the grass it lies on)
+local LIFT = Vector3.new(0, 2, 0)
 function Kit:_clear(cf: CFrame, focus: Vector3, now: number, dt: number): CFrame
 	local off = cf.Position - focus
 	local far = off.Magnitude
@@ -384,20 +386,27 @@ function Kit:_clear(cf: CFrame, focus: Vector3, now: number, dt: number): CFrame
 	if now >= self.LookAt then
 		self.LookAt = now + 0.08
 		self:_through()
-		self.RaiseTo = CAM.RaiseSteps
+		self.RaiseTo, self.Shut = CAM.RaiseSteps, true
 		for i = 0, CAM.RaiseSteps do
-			if not workspace:Raycast(focus, up(i), rayParams) then
-				self.RaiseTo = i
+			if not workspace:Raycast(focus + LIFT, up(i) - LIFT, rayParams) then
+				self.RaiseTo, self.Shut = i, false
 				break
 			end
 		end
 	end
 	self.Raise += (self.RaiseTo - self.Raise) * (self.RaiseNow and 1 or math.min(dt * CAM.RaiseSpeed, 1))
-	self.RaiseNow = false
-	if self.Raise < 0.01 and self.RaiseTo == 0 then return cf end
+	if self.Raise < 0.01 and self.RaiseTo == 0 then
+		self.RaiseNow, self.Nearer = false, 1
+		return cf
+	end
 	local way = up(self.Raise)
-	local hit = workspace:Raycast(focus, way, rayParams)
-	if hit then way = way.Unit * math.max(hit.Distance - CAM.Wall, 1.5) end
+	local hit = workspace:Raycast(focus + LIFT, way - LIFT, rayParams)
+	-- (nearer: softly, and not while it is still on its way up over it: it would drop onto what you play with and climb out again)
+	local want = hit and self.Shut and math.clamp((hit.Distance - CAM.Wall) / way.Magnitude, 1.5 / way.Magnitude, 1) or 1
+	local was = self.Nearer or 1
+	self.Nearer = self.RaiseNow and want or was + (want - was) * math.min(dt * CAM.RaiseSpeed, 1)
+	self.RaiseNow = false
+	way *= self.Nearer
 	-- (from higher up it looks nearer, so what it is about stays in the middle)
 	local at = cf.Position + cf.LookVector * far * 1.3
 	return CFrame.lookAt(focus + way, at:Lerp(focus, 0.7 * self.Raise / CAM.RaiseSteps))
@@ -492,6 +501,13 @@ local function step(dt: number)
 	PilotHud.Follow()
 end
 
+-- a turret that stands in front of what it plays with (Act.Pilot.Ghost) is see-through for its pilot, as the building under it is
+local function ghost(model, a: number)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = a end
+	end
+end
+
 ---------------------------------------------------------------- on and off (ManningController)
 -- its way, nil when it is aimed in first person like the old ones
 function PilotKit.WayOf(item)
@@ -537,6 +553,7 @@ function PilotKit.On(c, item, way, o)
 		local fn = way.On and way.On[name]
 		return fn ~= nil and safe(k, "On " .. name, fn, k, ...) == true
 	end
+	if k.P.Ghost then ghost(k.Model, k.P.Ghost) end
 	safe(k, "Start", way.Start, k)
 	PilotHud.Show(k.P, o.Jump)
 	RunService:BindToRenderStep("Pilot", Enum.RenderPriority.Camera.Value + 2, step)
@@ -553,6 +570,7 @@ function PilotKit.Off()
 	if k.Two then bindTwo(false) end
 	safe(k, "Stop", k.Way.Stop, k)
 	if k.S then k.S.Pilot = nil end
+	if k.P.Ghost then ghost(k.Model, 0) end
 	PilotHud.Hide()
 	UIS.MouseBehavior = Enum.MouseBehavior.Default
 	UIS.MouseIconEnabled = k.Icon ~= false

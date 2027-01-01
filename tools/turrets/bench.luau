@@ -254,7 +254,7 @@ end
 local HORDES = { HornetHive = 6 } -- so many each where two are not enough (one hornet more or less early on, and it ends elsewhere); 2 for all others
 local HOLDS = 1.3
 -- seconds without a hit or a show while it is piloted (2.2): more for what is on its way over the lane the whole time
-local QUIET = { DragonEgg = 6 }
+local QUIET = { DragonEgg = 6, InstantReplay = 2.5 } -- (the camera is filming then: what is on film lies in the picture, not on a monster)
 local LIMITS = { Idle = { 1.4, 1.6 }, Average = { 1.72, 2.12 }, Perfect = { 1.95, 2.25 * 1.05 } }
 -- The hive, hands off, depends on how high it stands: over 18 hordes each 1.40x on the ground, 1.49x at 8 studs, 1.56x at 24 (with somebody on it, it
 -- grows slower than by itself: Act.Pilot.Hatch, set so that the three together are 1.5x). So on the ground it is a little less than its gauge says.

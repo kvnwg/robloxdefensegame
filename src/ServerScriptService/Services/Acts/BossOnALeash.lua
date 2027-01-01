@@ -6,6 +6,7 @@
 --   second); Big(where, seconds till it slams); Roar(); Slam(where); Home() it goes back to its roof; Shake()
 --   it shakes the dust out.  State Boss = the EnemyId.
 local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local BossPets = require(script.Parent.Parent.BossPets)
 local V3 = Vector3.new
 local BossOnALeash = {}
@@ -148,6 +149,195 @@ function BossOnALeash.Act(t)
 	t.Beat += 1
 	if t.Beat % 3 == 0 then return big(t, m, aim) end
 	return charge(t, aim)
+end
+
+---------------------------------------------------------------- somebody is the boss
+-- t.Dog = { X, Z, VX, VZ, At, From (from when on it runs), Row (catches), Shot (what it has saved up), Hit = { [monster] = until when }, Busy (till then it
+--   can't run), Ball = { At, T1, Far, New = { [monster] = true }, N (how many since it was thrown) }, Want (a press that waits for the ball) }
+-- State Dog = where it is. Shows: Out(where it lands (nil: home), seconds); Throw(where the ball comes down, seconds); Catch(where, 0 too near / 1 to 3 the how
+--   manieth); Thump(where, the same, how many since the throw); Miss(where).
+local Pilot = {}
+BossOnALeash.Pilot = Pilot
+local UP = V3(0, 2, 0)
+local function off(a, b): number return math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2) end
+
+local function reach(t, p): Vector3
+	local to, far = p:Spot(t), t.A.Chain - t.A.Pilot.Slack
+	local d = V3(to.X - t.Foot.X, 0, to.Z - t.Foot.Z)
+	if d.Magnitude > far then d = d.Unit * far end
+	return t:Ground(t.Foot.X + d.X, t.Foot.Z + d.Z)
+end
+
+function Pilot.Start(t, p)
+	look(t)
+	local A, P, to = t.A, t.A.Pilot, p:Spot(t)
+	local d = V3(to.X - t.Foot.X, 0, to.Z - t.Foot.Z)
+	d = d.Magnitude > 1 and d.Unit or t.Front
+	local at = t:Ground(t.Foot.X + d.X * A.Lands, t.Foot.Z + d.Z * A.Lands)
+	local D = { X = at.X, Z = at.Z, VX = 0, VZ = 0, At = at, From = os.clock() + P.Leap, Row = 0, Hit = {}, Busy = 0, Tell = 0, Trips = 0 }
+	D.Shot = t:Shot(t:Budget(p:Due(t)))
+	D.Shot.Of = A.Full
+	t.Dog = D
+	t:Set("Dog", at)
+	t:Show("Out", at, P.Leap)
+end
+function Pilot.Rest(t)
+	local D = t.Dog
+	t.Dog = nil
+	t:Set("Dog", nil)
+	t:Show("Out")
+	t.Next = math.max(t.Next or 0, os.clock() + 1)
+	if D then t:Done(D.Shot) end
+end
+
+local function note(D, m)
+	local B = D.Ball
+	if B and not B.New[m] then
+		B.New[m] = true
+		B.N += 1
+	end
+end
+
+-- outwards, from its Grit
+local function knock(t, at, list, by)
+	for _, m in ipairs(list) do
+		if m.Health > 0 and not m.Data.IsBoss then
+			local d = V3(m.Ground.X - at.X, 0, m.Ground.Z - at.Z)
+			t:Move(m, m.Ground + (d.Magnitude > 0.1 and d.Unit or t.Front) * by[1], by[2], by[3])
+		end
+	end
+end
+
+local function throw(t, p, now)
+	local D, P = t.Dog, t.A.Pilot
+	local to = reach(t, p)
+	local far = off(to, D.At)
+	local secs = P.Fly[1] + P.Fly[2] * far
+	D.Want = nil
+	D.Ball = { At = to, T1 = now + secs, Far = far, New = {}, N = 0 }
+	t:Show("Throw", to, secs)
+end
+
+-- how good it was: who it got since the throw, against who there is in the thickest places
+local function score(t, p, D, B, near)
+	local P, points, boss = t.A.Pilot, {}, false
+	for m in pairs(B.New) do boss = boss or m.Data.IsBoss == true end
+	for _, m in ipairs(t:Seen()) do
+		if off(m.Position, t.Foot) < t.A.Chain then table.insert(points, m.Position) end
+	end
+	if #points == 0 then return end
+	local _, sum = PilotMoves.Spots(points, P.Around, P.Spots)
+	p:Score(boss and 1 or math.min(B.N / math.clamp(sum, 1, P.Full) / P.Good, 1), near and P.Score.Near or P.Score.Catch)
+end
+
+local function land(t, p, D, B, kind)
+	local P, shot = t.A.Pilot, D.Shot
+	local at = D.At
+	if kind < P.Row then
+		local r = P.Slam[kind + 1]
+		local list = t:Near(at + UP, r)
+		D.Ball = B
+		for _, m in ipairs(list) do note(D, m) end
+		D.Ball = nil
+		t:Share(list, shot.Left * P.Share, { Shot = shot, From = at })
+		knock(t, at, list, P.Knock)
+	else
+		local T = P.True
+		D.Ball = B
+		for _, m in ipairs(t:Near(at + UP, T.Rings[2])) do note(D, m) end
+		D.Ball = nil
+		-- (all it has saved up; what comes in from now on is for the next ones)
+		local all = shot.Left
+		t:Done(shot)
+		local big = t:Shot(all)
+		big.Of = shot.Of
+		for i, r in ipairs(T.Rings) do
+			t:Later(t.A.RingFor * (i - 1), function()
+				local list = t:Near(at + UP, r)
+				t:Share(list, i == 3 and big.Left or big.Total * 0.3, { Shot = big, From = at })
+				if i == 2 then knock(t, at, list, P.Knock) elseif i == 3 then t:Done(big) end
+			end)
+		end
+	end
+	t:Show("Thump", at, kind, B.N)
+	score(t, p, D, B, kind == 0)
+end
+
+local function down(t, p, now)
+	local D, P = t.Dog, t.A.Pilot
+	local B = D.Ball
+	D.Ball = nil
+	if off(D.At, B.At) > P.Catch then
+		D.Gone = now + P.Back
+		t:Show("Miss", B.At)
+		t:Blast(B.At + UP, 6, D.Shot.Left * 0.15, { Shot = D.Shot })
+		if #t:Seen() > 0 then p:Score(0, P.Score.Miss) end
+		return
+	end
+	local kind = 0
+	if B.Far >= P.Far then
+		D.Row += 1
+		kind = D.Row
+	end
+	local wait = P.Bound
+	if kind >= P.Row then
+		D.Row, wait = 0, P.True.Wait
+		D.Busy = now + wait + P.True.After
+	end
+	D.Gone = now + wait
+	t:Show("Catch", D.At, kind)
+	t:Later(wait, function() if t.Dog == D then land(t, p, D, B, kind) end end)
+end
+
+function Pilot.Press(t, p, now)
+	local D = t.Dog
+	if not D then return end
+	if now >= D.From and not D.Ball and now >= (D.Gone or 0) and now >= D.Busy then throw(t, p, now) else D.Want = now end
+end
+
+function Pilot.Step(t, p, now, dt)
+	local D, A = t.Dog, t.A
+	local P = A.Pilot
+	if not D or now < D.From then return end
+	if D.Shot.Left < P.Most * t._rate then t:Feed(D.Shot, dt * t._rate) end
+	p.PaidAt = now
+	if now >= D.Busy then
+		local was, to = D.At, reach(t, p)
+		PilotMoves.Walk(D, to.X, to.Z, dt, P, function(x, z, dx, dz, max)
+			local at, n = t:Bounce(V3(x, D.At.Y + 1, z), V3(dx, 0, dz), max, P.Body, true)
+			if not at then return nil end
+			return math.sqrt((at.X - x) ^ 2 + (at.Z - z) ^ 2), n.X, n.Z
+		end)
+		D.At = t:Ground(D.X, D.Z)
+		t:Aim(D.At)
+		-- whoever is in its way
+		if D.VX * D.VX + D.VZ * D.VZ > 64 then
+			local n = 0
+			for _, m in ipairs(t:Along(was + UP, D.At + UP, P.Wide[D.Row + 1])) do
+				if now >= (D.Hit[m] or 0) then
+					D.Hit[m] = now + P.Again
+					note(D, m)
+					t:Hurt(m, D.Shot.Left * P.Run * (m.Data.IsBoss and 3 or 1), { Shot = D.Shot, From = was })
+					if now >= D.Trips and n < P.Trip and m.Health > 0 and not m.Data.IsBoss then
+						local side = V3(-D.VZ, 0, D.VX).Unit
+						if side:Dot(m.Ground - D.At) < 0 then side = -side end
+						if t:Move(m, m.Ground + side * P.TripBy[1], P.TripBy[2], P.TripBy[3], { Flip = true }) > 0 then n += 1 end
+					end
+				end
+			end
+			if n > 0 then D.Trips = now + P.Trips end
+		end
+	else
+		D.VX, D.VZ = 0, 0
+	end
+	if D.Ball and now >= D.Ball.T1 then down(t, p, now)
+	elseif D.Want and not D.Ball and now >= (D.Gone or 0) and now >= D.Busy then
+		if now - D.Want < 0.6 then throw(t, p, now) else D.Want = nil end
+	end
+	if now >= D.Tell then
+		D.Tell = now + P.Tell
+		t:Set("Dog", V3(math.round(D.At.X * 10) / 10, math.round(D.At.Y * 10) / 10, math.round(D.At.Z * 10) / 10))
+	end
 end
 
 return BossOnALeash
