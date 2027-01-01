@@ -58,6 +58,32 @@ local SCENES = {
 		Turrets = { { "GiantToaster", 1, -4, 0 }, { "LogRoller", 4, -3, -4 }, { "ChickenCoop", 1, 5, 0 }, { "PaintPopper", 6, 4, -4 }, { "JunkCannon", 3, 2.5, -2.5 }, { "GenieLamp", 9, -3, -3 } },
 		View = { cam = { 38, 34, -82 }, at = { -1, 11, -8 }, fov = 50 },
 	},
+	-- a doorway in front and a storey on top: less room for what one knows them by
+	Tight = {
+		Parts = {
+			{ "Room", -12, 0, 0, 0, "Stone", nil, "TimberShack" }, { "Room", -12, 0, 1, 0, "Stone" }, { "Room", -4, 0, 0, 0, "Stone", nil, "ClayBrickWall" }, { "Room", -4, 0, 1, 0, "Stone" },
+			{ "TowerSquare", 4, 0, 0, 0, "Stone", nil, "StoneKeep" }, { "TowerSquare", 4, 0, 1, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
+	-- two mills with the castle against their backs: one under a roof, one with battlements
+	Mills = {
+		Parts = {
+			{ "TowerRound", -12, 0, 0, 0, "Stone", "Pointed", "LogHut" }, { "Room", -12, 8, 0, 0, "Stone" }, { "TowerRound", 4, 0, 0, 0, "Stone", nil, "LogHut" }, { "Room", 4, 8, 0, 0, "Stone" },
+			{ "Room", -4, 0, 0, 0, "Stone" },
+		},
+		Turrets = {},
+		View = { cam = { 26, 22, 62 }, at = { 0, 9, 8 }, fov = 46 },
+	},
+	-- under pointed roofs
+	Roofs = {
+		Parts = {
+			{ "Room", -12, 0, 0, 0, "Timber", "Pointed", "TimberShack" }, { "Room", -4, 0, 0, 0, "Stone", "Pointed", "ClayBrickWall" }, { "TowerSquare", 4, 0, 0, 0, "Sandstone", "Pointed", "StoneKeep" },
+		},
+		Turrets = {},
+		View = { cam = { 20, 16, -50 }, at = { 0, 10, 0 }, fov = 50 },
+	},
 	-- the first four in one small castle
 	Four = {
 		Parts = {
@@ -118,8 +144,7 @@ return function(R, name)
 				if cuts.Covered and cuts.Covered[R.Grid.Key(cx / STEP, cz / STEP)] then table.insert(free, { cx, cz, cx + STEP, cz + STEP }) end
 			end
 		end
-		if p.Roof == "Pointed" then table.insert(free, { 0, 0, cells[1], cells[3] }) end
-		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room)))), {}
+		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room))), cuts.Covered ~= nil and next(cuts.Covered) ~= nil), {}
 		for i, s in ipairs(spots) do out[i] = s.Side .. ":" .. s.U end
 		return table.concat(out, ";"), R.RoomModels.Corner(kind, free, load[p.Id] or {})
 	end

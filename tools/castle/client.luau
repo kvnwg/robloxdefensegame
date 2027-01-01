@@ -491,7 +491,7 @@ function C.Shot()
 		if kind then
 			local spots = {}
 			for side, u in string.gmatch(m:GetAttribute("RoomSpots") or "", "(%d+):([%d%.%-]+)") do table.insert(spots, { Side = tonumber(side), U = tonumber(u) }) end
-			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
+			for _, b in ipairs(W.Shared("Util", "RoomModels").Boxes(kind, { Dye = W.Shared("Util", "RoomModels").Dye(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim")), Spots = spots, Corner = m:GetAttribute("RoomTop") or 0, Serves = #spots, Snacks = {} })) do table.insert(list, b) end
 		end
 		local see = m.PrimaryPart.LocalTransparencyModifier
 		for _, b in ipairs(see < 0.99 and list or {}) do

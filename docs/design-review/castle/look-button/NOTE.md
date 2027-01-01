@@ -53,7 +53,7 @@ broad blade, a hilt and a knob; the tiles are grey.
 white cross on red. *Now* a long diamond. **Still weaker than the rest:** a look from a rolled structure is one of the four walls with other trimmings; the 55 have no stonework of their own. A square
 dome is flat on top from close by.
 **Special rooms.** A Kitchen, Forge, Windmill or Water Spout that wears a sign had a flagpole beside its chimney or sails. *Now* none has one, and no banner hangs
-behind its hatch, its fire or a lion's head (`special-rooms.jpg`); the other banners and the colours stay. How the four rooms themselves look is the next job.
+behind its hatch, its fire or a lion's head (`special-rooms.jpg`); the other banners and the colours stay. How the four rooms themselves look: `../room-looks/NOTE.md`.
 
 **Found by the tests on the way** (castles that wear everything, `cube_tests`): tiles of steep roofs and domes shimmered where two lay on top of each other; a flag's mast stood in the
 corner post of a railing; the end of a dome's pennant hung too far out and dropped first. All three fixed.
