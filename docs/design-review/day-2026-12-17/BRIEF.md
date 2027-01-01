@@ -870,14 +870,14 @@ and PhysicsStepTimeMs is not higher; if it is higher, raise `Fx.MonsterWalk.FarD
 going past 5 at 30 fps) and measure again before anything else), and step 10's seven clips. Save the clips (or quick
 frames) and a NOTE.md with the old and new numbers in `docs/design-review/monster-walk/`. Then the user's verdict.
 
-## START HERE, Parts 22 to 62: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
-Part 21 is done; nothing after it is in Studio yet. Everything up to Part 62 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
+## START HERE, Parts 22 to 63: one sync for everything (rewritten 2027-01-01; replaces every "Sync" line in those parts)
+Part 21 is done; nothing after it is in Studio yet. Everything up to Part 63 is finished and tested outside Studio, and the scripts need each other's newest version, so put it all in **in one go**. This goes before
 your start message (it says "Parts 22 to 27", and that `NewTurrets` stays false: both are out of date) and before every commit range and every "`NewTurrets` stays false" in a part below. The ranges are only
 there to look up what a part changed.
 1. **Save the place under a second name first** (File > Save to File As, or ask the user), and make the old save of TESTING "The switch from the old turrets to the new ones" step 1: a checkpoint with old turrets standing (on the ground
    and on a roof). If saves don't outlive a playtest, copy that checkpoint's table out and put it back into the save from the command bar after the sync.
 2. **Bring Studio's own changes home:** export, `python tools/verify_export.py`; anything changed in Studio that isn't in git yet goes into `src/` and gets committed. Nothing of yours may be overwritten.
-3. **Take `src/` as it is at commit `3e09e6a`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 412 EXTRA (new scripts) and 72 MISMATCH (changed ones);
+3. **Take `src/` as it is at commit `0794fbd`**, plus what the PC itself changed after it. With the manifest of Part 21 `verify_export.py` lists exactly what is missing: 412 EXTRA (new scripts) and 74 MISMATCH (changed ones);
    nothing is deleted. Take nothing newer unless a part here names it.
 4. New plain **Folders** (not scripts): `Shared.Furniture`, `Shared.TurretModels`, `Shared.Turrets`, `Services.Acts`, `Controllers.CastleCubes`, `Controllers.CastleRoomFx`, `Controllers.TurretFx`, `Controllers.TurretPilots`,
    `Controllers.TurretShows`. The remotes are made by the server.
@@ -885,7 +885,7 @@ there to look up what a part changed.
 6. **The switches as they are in the file, and as they stay saved:** `NewTurrets = true` (the 54 new turrets replace the old ones), `Castle.On = false`, `Castle.Plain = false`, `Combos = false`. Turn the castle and the combos on only
    for their checks, and off again.
 7. Start the game: it loads with no error and no "infinite yield", a wave runs, new turrets roll and fight, CONTINUE on the old checkpoint works. If not, say so and fix that first.
-8. **Then the checks, in this order** (what the user will notice first comes first): 43 with 52 (the new turrets roll, new players start on the Wooden die, two fresh runs), 29 (one side, the gamble), 22 (turrets on walls), 24, 25, 27, 28, 30, 32, 45 (the turrets), 31, 34, 38, 40, 42, 46,
+8. **Then the checks, in this order** (what the user will notice first comes first): 43 with 52 and 63 (the new turrets roll, new players start on the Wooden die, two fresh runs), 29 (one side, the gamble), 22 (turrets on walls), 24, 25, 27, 28, 30, 32, 45 (the turrets), 31, 34, 38, 40, 42, 46,
    49, 51, 58, 60 (riding them), 36 (frame times). Then bake once, in Edit mode: `tools/castle/bake_looks.luau` until "all baked" (625 looks) and `tools/castle/bake_furniture.luau` as Part 26 says, and save the place. Then 26, 33, 44, 39 with 47, 35, 37, 50 (the
    castle), 41, 48, 53 to 57, 61 (the combos and the rooms), 59 (special walls), 62 (the castle's balance).
 9. Part 23 is now Part 26: skip 23. Commit and push after every part, so that nothing is lost if the PC goes off, and write in `STUDIO.md` which part is done. A broken thing you can't fix in 20 minutes: write it down with the error and go on.
@@ -1187,7 +1187,11 @@ FIXES line "the structures don't work togther  and neither do the turrets". **Sy
 
 ## Part 62: the castle's balance (added 2027-01-01, after Part 61)
 FIXES lines "i want it to feel like a gaem where u can actualyl build a sick looking castle" and "please bal;ance accordingly". **Sync:** `git diff --name-status 6483f16 3e09e6a -- src`: `Data.CastleNumbers` (new), `Data.Dice`, `Data.Worlds`, `Data.GameConfig`.
-**Check:** TESTING "The castle's balance", with the switch on for the test only. Step 2 (monsters nobody can hit) matters most: the castle stays off until that is solved.
+**Check:** TESTING "The castle's balance", with the switch on for the test only. Step 2 (waves lost to the clock) matters most: the castle stays off until waves 5 to 10 are fair for a new player.
+
+## Part 63: the first special wave comes at wave 15 (added 2027-01-01, after Part 62)
+FIXES line "i thinik u just gotta decrease their starting luck buddy". **Sync:** `git diff --name-status 9ceb7f6 0794fbd -- src` (7 scripts; the others: the Tornado Jar loses a coat of its own, with Combos on only; `Placement.Sight.Alert`, off).
+**Check:** with Part 52's two fresh runs: wave 5 is a normal wave (no second line on its banner, no tag on the wave card), wave 15 is a SWARM. Write down the wave each run ended at.
 
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.

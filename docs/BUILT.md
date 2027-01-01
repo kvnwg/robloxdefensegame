@@ -541,8 +541,11 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
   Combos are a bonus: x1.04 by chance, x1.28 planned, x1.37 at best; monsters aren't tougher for them.
 - **Played on the real server code** (`tools/balance/first_run_real.luau`, `castle_player.luau`; `first_run_check.py` rates the same turrets in the model): the model is right about damage, too kind about a new player's first 10 waves (monsters destroy
   turrets on the grass and kill a player who stands still).
-- **Known:** in a low castle of rooms 12 of 16 runs lost a wave to the clock because the last monsters stood at the foot of a wall or inside a room, where no turret sees them (D38). Solve before the castle goes on. Today's game: a player with no
-  turrets who runs round for 90 s without a kill gets the rest of the wave removed (`Run.StuckSeconds`).
+- **Known, before the switch:** with a castle a new player who buys nothing loses more first runs than without one: 20 of 24 by wave 10 with a ring and the turrets by the gate, 15 of 16 to the clock in a low castle of rooms (22 of 40 without a
+  castle). Their turrets are too weak for waves 9 and 10 or already destroyed; 61% of the monsters left stood in plain sight, only 8% behind a wall. Letting turrets see through walls in the last 30 s saved no run
+  (`GameConfig.Placement.Sight.Alert`, built, off, castle only).
+- **Known, today's game:** a player with no turrets who runs round for 90 s without a kill gets the rest of the wave removed (`Run.StuckSeconds`).
+- **First wave twist on wave 15** (`Data.WaveTwists` `From`; 0794fbd): lost by wave 5 / 10 on the real server code, a player who buys nothing and runs round the turrets: 8% / 55%; with a twist on wave 5 30% / 69%; on the old Iron start 10% / 40%.
 
 ### The castle's eight special rooms (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
 The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, all built. Table of the 55, rules, numbers: `castle/COMBOS.md` parts 11 and 12;
