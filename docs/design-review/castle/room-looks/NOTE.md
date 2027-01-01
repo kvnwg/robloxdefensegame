@@ -9,7 +9,7 @@ scripts, **not in Studio**. Nobody has seen it in the game yet.
 ## Plan
 
 Before, a special room was a castle room with small things on it: from 60 studs only the mill could be told apart, and from behind none of them.
-The references (`docs/reference-notes.md`) do it with one big thing in one strong colour that breaks the outline. So:
+In the references (`docs/reference-notes.md`, "Silhouette over detail") a thing is known by its shape at a distance, with flat colour and little detail. So:
 
 1. **One sign each on the roof**, seen from every side, each another colour and outline: red soup pot, black chimney that glows, sails, blue and white tank with a duck.
 2. **One face each on the wall** it works from, near: the cook under an awning, the furnace with a mouth, the lion on blue tiles.
