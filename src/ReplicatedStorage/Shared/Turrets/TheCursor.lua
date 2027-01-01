@@ -37,5 +37,35 @@ return {
 		Hang = 0.45,               -- seconds it all stands there after the last one
 		EveryHang = 2.9,           -- (seconds that act takes)
 		Fall = 0.34, Next = 0.09,  -- seconds one takes to fall over, and until the next follows
+		-- piloted: it is your own mouse. Hold and pull a box open round them, let go: they hang under the pointer; over to the bin with them (Util.CursorBox)
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "POINT", Button = "PULL A BOX", Hold = true },
+			Crowd = 1.13,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 4.4, Y = 0, Z = 1.2 },
+			Word = { X = 0.5, Y = 0.34 },
+			Least = 4,             -- studs: a box smaller than that is only a click
+			Pick = 0.4,            -- of what it has to spend: who is in the box when you let go
+			Carry = 2.4,           -- seconds they hang there at most (as their Grit allows); then they slip off
+			Fall = 0.3,            -- seconds that takes
+			Bin = { 30, 27, 24, 34 }, -- studs beside the box the bin stands (the first that is on open ground), on the side with more room
+			Mouth = 10,            -- so near over it with them, and they drop in
+			Slam = 0.34, Burp = 0.32, -- seconds from then until the lid slams, and from that until they climb out again
+			Crush = 0.75,          -- of what is left: those in the bin; the rest goes round it
+			Round = 22,            -- studs round the bin that feel the slam
+			Good = 0.75, Full = 26, -- as good as it gets: so much of the best box there is, or so many
+			Gold = 0.85,           -- so good is good: after three good ones the computer has had enough
+			Row = 3,
+			Crash = 0.75,          -- seconds the blue screen takes to fall
+			Wider = 1.25,          -- so many times as big as your box it is
+			Keep = 6,              -- seconds of its DPS in one box at most
+			Score = 0.5,           -- how much a box counts...
+			Binned = 0.6,          -- ...and so much of that only when they are in the bin
+			Tell = 0.16,           -- seconds between two messages where the pointer is, for everybody else
+			Glide = { 44, 60 },    -- studs the pointer goes for a radian of your hand: across, and away from you
+			Near = 12,             -- studs from its foot the pointer stays away from its own castle
+			Loose = 26,            -- degrees the pointer wanders off the middle of the picture before that turns after it
+			-- (Back and Up = studs from its foot; Out = it looks at least and at most so far out, More = and so much farther than the pointer; Turn = how quickly it comes along)
+			Camera = { Back = 5, Up = 27, Out = { 13, 72 }, More = 1.06, Turn = 2, Low = -89, High = 89, Fov = 62, Small = { Up = 26 } },
+		},
 	},
 }

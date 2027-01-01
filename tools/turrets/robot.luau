@@ -1625,6 +1625,101 @@ function Brains.FlyingSaucer(W, obj, how, rng)
 	end
 end
 
+-- pulls a box open round the thickest of them, and carries them to the bin. Average: its box is beside them by a few studs, and smaller than it could be
+function Brains.TheCursor(W, obj, how, rng)
+	local Box = W.req("ReplicatedStorage/Shared/Util/CursorBox")
+	local perfect = how == "Perfect"
+	local x, z, down, goal, waits, size = nil, 0, false, nil, 0, 1
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local A, P, H, list = t.A, t.A.Pilot, t.Hand, t:Seen()
+		if #list == 0 and not (H and (H.Load or H.Box)) then return nil end
+		if not x then x, z = t.Front.X * 40, t.Front.Z * 40 end
+		if not H then
+			x += rng:NextNumber() - 0.5
+			return { X = x, Y = z, Down = false }
+		end
+		local speed = perfect and 150 or 85
+		if H.Load then
+			down, goal = false, { X = H.Load.Bin.X - t.Foot.X, Z = H.Load.Bin.Z - t.Foot.Z }
+		elseif H.Box then
+			local d = goal and (goal.X - x) ^ 2 + (goal.Z - z) ^ 2 or 0
+			if d < 1 then down = false end
+		elseif down then -- (the button is on its way)
+		elseif now >= waits and now >= H.Busy then
+			-- the best place for the box: round one of them
+			local best, at, way0 = 0, nil, nil
+			for i = 1, #list, math.max(#list // 20, 1) do
+				local p = list[i].Position
+				local dx, dz = p.X - t.Foot.X, p.Z - t.Foot.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d > 1 then
+					local b = { Mid = p, Way = { X = dx / d, Z = dz / d }, Side = { X = -dz / d, Z = dx / d }, W = A.Wide, D = A.Deep }
+					local n = #Box.In(list, b)
+					if n > best then best, at, way0 = n, p, b end
+				end
+			end
+			if at then
+				local off = perfect and 1 or 7
+				size = perfect and 1 or 0.55 + 0.35 * rng:NextNumber()
+				local hw, hd = A.Wide / 2 * size, A.Deep / 2 * size
+				local ox, oz = at.X - t.Foot.X + off * (rng:NextNumber() - 0.5), at.Z - t.Foot.Z + off * (rng:NextNumber() - 0.5)
+				local s = way0.Side
+				local w = way0.Way
+				local a = { X = ox - s.X * hw + w.X * hd, Z = oz - s.Z * hw + w.Z * hd }
+				goal = a
+				if (a.X - x) ^ 2 + (a.Z - z) ^ 2 < (perfect and 2 or 9) then
+					down = true
+					goal = { X = ox + s.X * hw - w.X * hd, Z = oz + s.Z * hw - w.Z * hd }
+				end
+			end
+		end
+		if goal then
+			local dx, dz = goal.X - x, goal.Z - z
+			local far = math.sqrt(dx * dx + dz * dz)
+			local go = math.min(math.min(speed, far * (perfect and 12 or 6) + 4) * dt, far)
+			if far > 1e-3 then x, z = x + dx / far * go, z + dz / far * go end
+		end
+		if not H.Box and not H.Load and not down and goal == nil then waits = now + 0.1 end
+		return { X = x, Y = z, Down = down }
+	end
+end
+
+-- turns the sky until it looks like a bear, and presses. Average: lets go a few degrees off it
+function Brains.StarBear(W, obj, how, rng)
+	local Sky = W.req("ReplicatedStorage/Shared/Util/StarTurn")
+	local perfect = how == "Perfect"
+	local x, z, no, goAt, near, pressAt = 0, 0, nil, 0, 0, nil
+	return function(now, dt)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		dt = dt or 1 / 30
+		local S = t.Sky
+		if #t:Seen() == 0 and not (S and no == S.No) then return nil end
+		if not S then
+			x += 0.3 * (rng:NextNumber() - 0.5)
+			return { X = x, Y = z, Down = false }
+		end
+		if S.No ~= no then
+			no, pressAt = S.No, nil
+			goAt = math.max(now, S.Up) + (perfect and 0.12 or 0.35)
+			local a = rng:NextNumber() * 2 * math.pi
+			local off = perfect and 1.2 or 2.5 + 7 * rng:NextNumber()
+			near = { U = S.U + off * math.cos(a), V = S.V + off * math.sin(a) }
+		end
+		if now >= goAt then
+			local dx, dz = near.U * Sky.Stud - x, -near.V * Sky.Stud - z
+			local far = math.sqrt(dx * dx + dz * dz)
+			-- (the last bit slowly)
+			local go = math.min(math.min((perfect and 130 or 70) * Sky.Stud, far * (perfect and 9 or 4) + 1) * dt, far)
+			if far > 0.05 then x, z = x + dx / far * go, z + dz / far * go elseif not pressAt then pressAt = now + (perfect and 0.05 or 0.3 * rng:NextNumber()) end
+		end
+		return { X = x, Y = z, Down = pressAt ~= nil and now >= pressAt and now < pressAt + 0.1 }
+	end
+end
+
 function Brains.LandWhale(W, obj, how, rng)
 	local M = W.req("ReplicatedStorage/Shared/Util/PilotMath")
 	local Dive = W.req("ReplicatedStorage/Shared/Util/WhaleDive")
