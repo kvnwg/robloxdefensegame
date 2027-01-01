@@ -539,7 +539,7 @@ local function sling(s, dt, now)
 	if K.Moon then
 		local p = g.MoonWas:Lerp(g.Moon, k * k * (3 - 2 * k))
 		K.Moon.CF = CF(p + UP * (6.5 + 0.5 * sin(now * 1.7))) * CFrame.lookAt(V3(), out).Rotation * ANG(rad(24), 0, rad(8) * sin(now))
-		K.Moon.Size = 0.7
+		K.Moon.Size = 0.72 * s.Scale
 		K.Moon.Groups.Hoop.CF = ANG(rad(20), now * 1.3, 0)
 	end
 	local o = s.Trip
