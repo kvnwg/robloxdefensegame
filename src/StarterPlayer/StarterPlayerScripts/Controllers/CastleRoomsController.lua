@@ -38,8 +38,8 @@ local connection = nil
 --   Boxes = { { P, Off, Size, Color, Food? } }, Was }
 
 ---------------------------------------------------------------- the things
-local HIGH = { Sails = true, Axle = true, Fan = true, Niche = true, Lion = true, Jaw = true, Cheeks = true, Beams = true, Pot = true, Tar = true, Crow = true, Penguin = true, Wing = true }
-local ONTOP = { Chimney = true, Spoon = true, Smoke = true, Sparks = true, Tank = true, Water = true, Duck = true, Mast = true, Coil = true, Ball = true, Cloud = true, Drum = true, Dome = true, Scope = true }
+local HIGH = { Sails = true, Axle = true, Fan = true, Niche = true, Lion = true, Jaw = true, Cheeks = true, Beams = true, Pot = true, Tar = true, Crow = true, Penguin = true, Wing = true, Block = true }
+local ONTOP = { Chimney = true, Spoon = true, Smoke = true, Sparks = true, Tank = true, Water = true, Duck = true, Mast = true, Coil = true, Ball = true, Cloud = true, Drum = true, Dome = true, Scope = true, Crown = true }
 
 local function drop(rec)
 	for _, g in pairs(rec.G or {}) do
