@@ -8,8 +8,8 @@ before is marked *(is there)*.
 
 Three rules carry all of it:
 1. **Look at it and you can guess it.** An animal gets fed by the Kitchen, metal takes the lightning, wet and cold makes ice.
-2. **Things touch, no layout.** A room works for turrets that stand on it, on its sides, or on a part joined to it. No distances to
-   learn, no fixed plan to copy.
+2. **Things touch, no layout.** A room works for turrets that stand on it, on its sides, on a part joined to it, or on the ground right up
+   against it. No distances to learn, no fixed plan to copy.
 3. **A combo is an extra hit you can see,** never a silent %, paid from a small purse of its own with a hard top (part 6). No combo
    holds, slows or moves anybody: only Grit does that, as today.
 
@@ -241,9 +241,10 @@ every turret with the same DPS, against the same horde with and without combos):
 | Everything at once: one of each of the eight rooms | 1.50 | 1.41 / 0.94 |
 
 The combos of the best of the three are worth 9% more than those of the least (aim: 10 at most). Without a combo the three do 0.86 to 1.03 of their DPS, and that difference is the turrets',
-not the castle's. All eight rooms at once do more, because every turret gets two combos then, but never over 1.6, and they take eight structure slots: a player starts with three, has six from wave
-76 on, and eight with four rebirths. Not measured yet: the three castles with six to eight rooms of their own kind (they should come to the same 1.5), and "no combos, just pretty" against real
-waves (that is the balance model's: `tools/balance/combos.py`).
+not the castle's. **Late, with seven or eight rooms of their own kind** (`-big`): Crag 1.35, Gate 1.38, Yard 1.34, so 3% apart. "Everything at once" also has eight rooms and comes to 1.50, 9%
+more than the best of the three and 12% more than the least: its six turrets were picked so that each has two rooms, while a volcano and a Weather Jar in the others have one or none. So what counts is that every turret has two
+things that go with it, not one certain castle. Never over 1.6, and eight structure slots are wave 76 with four rebirths (a player starts with three, has six from wave 76 on).
+Not measured here: "no combos, just pretty" against real waves (that is the balance model's: `tools/balance/combos.py`).
 
 ## 8. What is thin
 
@@ -342,11 +343,12 @@ as it was: a Marble Fortress is the old fortress on its card, in the bag and on 
 
 **What a player does.** Rolls a Marble Fortress: the reveal and the card say KITCHEN and show one. PLACE opens the castle's build screen with it in the
 hand. Lines of cubes run from it to the turrets it would feed, both ends glow. It joins, opens, crumbles and stands again like any part, and it takes a
-structure slot. With no spot left for another part, point at a plain room of yours: it becomes the Kitchen. Take it down and it's in the bag again.
+structure slot. With no spot left for another part, point at a plain room of yours: it becomes the Kitchen. With no slot left, point at a special room of the same shape: the two swap.
+Take it down and it's in the bag again.
 
 | Room | Numbers |
 |---|---|
-| Whom they serve | turrets on them, on their sides, or on a part joined to them; Common to Rare 2 of them, Epic to Mythic 3, Divine and up 4, nearest first (Water Spout: so many of its outer sides). Two Kitchens at one turret count once |
+| Whom they serve | turrets on them, on their sides, on a part joined to them, or on the ground right up against them (`Beside`, 3 studs); Common to Rare 2 of them, Epic to Mythic 3, Divine and up 4, nearest first (Water Spout: so many of its outer sides). Two Kitchens at one turret count once |
 | Kitchen | a snack every 8 s for each; its next go hits harder and comes twice. Nobody eats without a monster to shoot at |
 | Forge | what the turret hits with glows, and 0.32 of the hit burns on over 3 s; snow from there is warm water |
 | Windmill | what came down light is blown up again and comes down 10 studs farther out, for 0.2 of what it did; at most every 1.6 s |
@@ -390,8 +392,8 @@ Inside each has furniture of its own: a kitchen, a forge, the mill's workshop, t
 them, the rarest first. A look never changes strength. The next new part wears the look picked last. Each of the 55 is the walls of the nearest of the four
 with a roof, battlements, colours and a sign of its own (`Data.CastleTrims` Outfits; `BUILD.md` Part G "LOOK"). Walls of its own for one means adding it to
 `Data.CastleParts` `Styles` under its item id, nothing else changes.
-The first four rooms are known from afar by one big thing on their roof (soup pot, glowing chimney, sails, tank with a duck), and their awning and sails
-have the colour of the banners: `room-looks/NOTE.md`, with pictures and films.
+Every room is known from afar by one big thing on its roof (soup pot, glowing chimney, sails, tank with a duck, thundercloud, violet dome, a crown of ice
+with a penguin) or, the Tar Kettle, by the skull on its pot and two crows. Awning and sails have the colour of the banners: `room-looks/NOTE.md`, with pictures and films.
 
 **What the 55 are now.**
 
@@ -552,3 +554,30 @@ First round of criticism: every picture was dark (they were lit before the panel
 under PLACE; the star looked like a plus, the drop like a ball. Second round (phone): the frames touched each other, and thin lines ran through the pictures at a phone's
 scale: the blocks they are made of overlap now. Still weak: on a phone the pictures are about 20 px, their words only come by holding the card; whether a new
 player gets "same picture = goes together" without a word, only somebody who plays can tell.
+
+## 14. A new player's first run, walked through (2027-01-01)
+
+Both switches on, Wooden die, 300 Coins, 12 parts, toughness 150, one side open. `tools/castle/first_run_tests.luau` plays it on the game's own server code
+(`tools/castle/whole_run.luau`: rolling, bag, placing, castle, rooms, turrets, monsters, checkpoints, lobby): the 20 free rolls, the first Kitchen and goat, a wave
+with a part that breaks, RECALL ALL, a checkpoint at wave 25, a lost jump, game over, the lobby, a second run, CONTINUE in a fresh server, a checkpoint from before
+there were castles, two players, and each of the 99 structures put up once. `tools/castle/panel_tests.luau` reads the STRUCTURES panel.
+
+| What went wrong | Now |
+|---|---|
+| A goat on the grass, his nose against the Kitchen, got nothing: only what stood on the castle counted | right up against it on the ground counts too (rule 2) |
+| A Kitchen in the hand and the goats across the yard: nothing showed that they belong together | who is hungry has an edge in the Kitchen's colour, however far off; and the other way round, with a goat in the hand, the Kitchen that has a place free (`RoomRules.Wants`; picture `combos/hungry.jpg`) |
+| All slots taken, a better Kitchen rolled: "take one back first", and how? | it comes into the hand and takes the place of a room of the same shape; the old one goes into the bag |
+| RECALL ALL: "Recall all 2", and the Kitchen stayed (or "None placed") | it brings the special rooms back too, plain ones stand in their place, the turrets on them stay up; one step to take back |
+| SELL UNUSED didn't count the rooms that stand, so it kept too many | it does |
+| A Kitchen's trait said "+30% health", and a golden one nothing | "+30% castle toughness", "x2 castle toughness": that is all they do there |
+| Loading tips spoke of walls that pull monsters and of fortress rooms | with the castle on they say what is true of it |
+
+**Looked at and right:** nothing of a run stays behind in the lobby or the next run; CONTINUE gives the same castle, turrets, toughness and size; old rooms and walls come out of an old
+checkpoint into the bag, their turrets too; after a lost jump the castle stands whole and keeps its size; each player of two has their own slots, undo and RECALL ALL, and one player's Kitchen
+feeds the other's goat. Parts and rooms count for the "Place 10 structures" quest (read, not played).
+
+**For somebody to decide** (nothing was changed):
+- A full bag throws out the weakest item, and that is the Kitchen (Common) before any Uncommon. The bag is full by wave 2 or 3. A new one comes soon (81% in 20 rolls), so this may stay.
+- A click on the castle outside the build screen does nothing, a click on a turret or a bell opens its card. It could open the build screen with that part chosen; on a phone that would happen by accident in a fight.
+
+**Not in reach of the simulators:** sound, how it feels, touch on a real phone, streaming, Highlights, real saving and teleports, day, night and weather.

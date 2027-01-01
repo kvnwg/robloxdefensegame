@@ -9,6 +9,7 @@ local rgb = Color3.fromRGB
 return {
 	-- How many turrets one serves (coat rooms: how many of its outer sides), by its rarity: { from this tier on, so many }
 	Serves = { { 1, 2 }, { 4, 3 }, { 7, 4 } },
+	Beside = 3, -- a turret on the ground counts too when it stands right up against the room: studs between the two at most (0: never)
 
 	-- Name, Role = what it does in a few words (cards), Unit = what the number on its card counts. Shape = the castle part it is (Data.CastleParts.Build). Theme = how it is furnished
 	-- (Data.CastleFurniture). Goes = the turrets it serves (Data.Combos Turrets Goes), Coat = it puts that coat on monsters instead.
@@ -109,6 +110,7 @@ return {
 		Speed = 9,               -- studs a second they run along
 		Rise = 4,                -- how much the line bows up, plus Bow of its length
 		Bow = 0.12,
+		Wants = 4,               -- so many of what would take it in, but isn't touched, have an edge round them
 		Most = 6, MostCubes = 90, MostCubesTouch = 50, -- lines, cubes at once
 		Near = 0.16, Seconds = 0.22, -- a cube grows and shrinks over this share of the way; seconds until a new line has come out of its giver
 		Fill = 0.72,             -- how see-through the glow over both ends is (the line round them isn't)

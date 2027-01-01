@@ -109,6 +109,12 @@ C.Point(V3(-40, 0, -30))
 C.Step(0.4)
 n = Links.Count()
 check("far off: no line", n == 0, n)
+local function edges() -- what would take it in has an edge round it, no fill
+	local k = 0
+	for _, h in ipairs(W.Workspace:GetDescendants()) do if h.ClassName == "Highlight" and h.Name == "Glow" and h.Enabled and h.FillTransparency == 1 then k += 1 end end
+	return k
+end
+check("but an edge round the two that are hungry", edges() == 2, edges())
 C.Point(V3(9, 0, -17))
 C.Step(0.4)
 if touch then C.Press("Tick") else C.Click() end
@@ -212,7 +218,7 @@ check("sold while in the hand: the hand is empty", Screen.IsOpen() and text("Sha
 ---------------------------------------------------------------- a turret in the hand
 Screen.Close()
 C.Step(0.5)
-check("closed: no line, no glow", Links.Count() == 0)
+check("closed: no line, no glow", Links.Count() == 0 and edges() == 0, edges())
 S.CS:Clear() S.PS:ClearAll() S.flush() C.Step(0.3)
 C.Give(nil, nil, { Id = "TimberShack" })
 local kitchen = build("Room", -4, -4, 0, { Uid = S.bags[C.Me].Inventory[1].Uid })
@@ -226,12 +232,16 @@ C.Point(V3(-3, 12.1, -3)) -- (not on the chimney)
 C.Step(0.5)
 n = Links.Count()
 check("hens over a kitchen: a line from it to them", n == 1, n)
+C.Point(V3(13, 0, 0))
+C.Step(0.5)
+check("on the ground right beside it: a line too", Links.Count() == 1 and edges() == 0, Links.Count() .. " " .. edges())
 C.Point(V3(50, 0, -20))
 C.Step(0.5)
 check("on the grass: none", Links.Count() == 0)
+check("but an edge round the kitchen", edges() == 1, edges())
 B.Stop()
 C.Step(0.3)
-check("put away: none", Links.Count() == 0)
+check("put away: none", Links.Count() == 0 and edges() == 0, edges())
 -- a pointed roof makes way for it
 do
 	local tower = build("Room", 20, 4, 0, { Roof = "Pointed" })
@@ -265,6 +275,52 @@ do
 	C.Step(0.5)
 	check("it stands there", stands == 1, stands)
 	check("and the roof stays off", roof() == false)
+end
+---------------------------------------------------------------- no slot left: a better one takes the place of one that stands
+do
+	S.CS:Clear() S.PS:ClearAll() S.flush()
+	S.bags[C.Me].Inventory = {}
+	C.Bag()
+	local stands = {}
+	for i, id in ipairs({ "TimberShack", "ClayBrickWall", "StoneKeep" }) do
+		C.Give(nil, nil, { Id = id })
+		stands[i] = build(i == 3 and "TowerSquare" or "Room", i * 12 - 28, 0, 0, { Uid = S.bags[C.Me].Inventory[1].Uid, Style = id })
+	end
+	C.Bag()
+	C.Step(0.3)
+	S.CS:State().Size = 30
+	S.State:SetAttribute("CastleSize", 30)
+	C.Step(0.3)
+	check("three stand, no slot left", C.Me:GetAttribute("StructuresPlaced") == 3 and #S.bags[C.Me].Inventory == 0)
+	C.Give(nil, nil, { Id = "BarnFortress" })
+	C.Give(nil, nil, { Id = "LogHut" })
+	Screen.Open()
+	C.Step(0.3)
+	Screen.Side("Rolled")
+	C.Step(0.2)
+	C.Look(V3(10, 60, -70), V3(0, 4, 8))
+	check("a windmill: no tower like it stands, so it stays on the shelf", not card("LOG HUT"))
+	check("a better kitchen comes into the hand all the same", card("BARN FORTRESS"))
+	local function of(id) local m = C.Mirror.Model(id).PrimaryPart return m.Position end
+	C.Point(V3(50, 0, -20))
+	C.Step(3)
+	check("on the grass it can't stand, and it says why", ghosts("Good") == 0 and ghosts("Bad") > 0 and string.find(C.Words() or "", "point at the one", 1, true) ~= nil, C.Words())
+	C.Point(of(stands[3]) + V3(0, 6.1, 0))
+	C.Step(0.4)
+	check("nor on a tower", ghosts("Good") == 0, C.Words())
+	C.Point(of(stands[1]) + V3(3, 6.1, -3))
+	C.Step(0.4)
+	check("over the small kitchen it is green", ghosts("Good") > 0 and ghosts("Bad") == 0, C.Words())
+	local before = #C.Refused
+	if touch then C.Press("Tick") else C.Click() end
+	C.Step(0.6)
+	check("swapped: the big one stands there in its own look", #C.Refused == before and Rooms.Read(plan()[stands[1]].Room).Id == "BarnFortress" and plan()[stands[1]].Style == "BarnFortress", C.Refused[#C.Refused] and C.Refused[#C.Refused].Why or plan()[stands[1]].Style)
+	check("the small one is in the bag, still three stand", bag("TimberShack") == 1 and bag("BarnFortress") == 0 and C.Me:GetAttribute("StructuresPlaced") == 3)
+	Screen.Undo(true)
+	C.Step(0.6)
+	check("and back", Rooms.Read(plan()[stands[1]].Room).Id == "TimberShack" and plan()[stands[1]].Style == "TimberShack" and bag("BarnFortress") == 1 and bag("TimberShack") == 0, plan()[stands[1]].Style)
+	Screen.Close()
+	C.Step(0.4)
 end
 local left = 0
 for _, p in ipairs(W.Workspace:FindFirstChild("CastleLinks") and W.Workspace.CastleLinks:GetChildren() or {}) do left += 1 end

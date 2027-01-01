@@ -63,8 +63,8 @@ end
 check("the sails cover all of their side, the small one none", #(M.Over("LogHut", "1:0;3:0.5") or {}) == 1 and #(M.Over("LogHut", "1:0;3:0") or {}) == 2)
 
 ---------------------------------------------------------------- what moves with what
-for _, kind in ipairs({ "Kitchen", "Forge", "Windmill", "WaterSpout" }) do
-	for _, ctx in ipairs({ M.Picture(kind, 4), { Spots = { { Side = 1, U = 0 }, { Side = 3, U = 0.5 } }, Corner = 0, Serves = 2 } }) do
+for _, kind in ipairs(R.RoomData.Order) do
+	for _, ctx in ipairs({ M.Picture(kind, 4), { Spots = { { Side = 1, U = 0 }, { Side = 3, U = kind == "Windmill" and 0.5 or 0 } }, Corner = 0, Serves = 2 } }) do
 		local things, ids = M.Things(kind, ctx), {}
 		for _, g in ipairs(things) do
 			check(kind .. " has one " .. g.Id, not ids[g.Id])
@@ -110,6 +110,65 @@ for _, kind in ipairs({ "Kitchen", "Forge", "Windmill", "WaterSpout" }) do
 			end
 		end
 	end
+end
+
+---------------------------------------------------------------- what stands on the roof of the last four
+do
+	local function corner(kind, free, load) return M.Corner(kind, free or {}, load or {}) end
+	local cells = R.Build.Shapes.TowerRound.Cells
+	check("the ice grows all round an open roof", corner("IceHouse") == 15 and M.Rect("IceHouse", 15) == nil)
+	check("a hatch in the middle doesn't mind it", corner("IceHouse", { { 9, 9, 15, 15 } }) == 15)
+	check("nor a door that leads out onto the roof", corner("IceHouse", { { 18, 9, 24, 15 } }) == 15 and corner("IceHouse", { { 9, 18, 15, 24 } }) == 15)
+	check("none where a part stands on it", corner("IceHouse", { { 0, 0, cells[1], cells[3] } }) == 0)
+	-- each corner by itself, and the ice is where it says; the penguin is up there only with ice on both sides of it
+	for c = 1, 4 do
+		local free = { (c == 1 or c == 4) and 0 or 18, c <= 2 and 0 or 18 }
+		local left = corner("IceHouse", { { free[1], free[2], free[1] + 6, free[2] + 6 } })
+		check("a part over corner " .. c, left == 15 - 2 ^ (c - 1), left)
+		local seen, up = {}, false
+		for _, g in ipairs(M.Things("IceHouse", { Spots = { { Side = 1, U = 0 } }, Corner = left, Serves = 1 })) do
+			if g.Id == "Block" then up = true end
+			for _, b in ipairs(g.Id == "Crown" and g.Boxes or {}) do
+				local p = g.Frame * b.CFrame.Position
+				seen[p.Z < 0 and (p.X < 0 and 1 or 2) or (p.X > 0 and 3 or 4)] = true
+			end
+		end
+		check("no ice there", not seen[c] and seen[c % 4 + 1] and seen[(c + 1) % 4 + 1] and seen[(c + 2) % 4 + 1])
+		check("the penguin knows it", up == (c > 2))
+	end
+	-- what stands round the rim stays off the place turrets have (Inset), up to a turret's height
+	local reach = cells[1] / 2 * CUBE - R.Build.Shapes.TowerRound.Inset
+	local at, deep = M.Things("IceHouse", M.Picture("IceHouse", 1)), 0
+	for _, g in ipairs(at) do
+		if g.Id == "Crown" or g.Id == "Block" or g.Id == "Penguin" then
+			for _, b in ipairs(g.Boxes) do
+				for i = 0, 7 do
+					local p = (g.Frame * b.CFrame):PointToWorldSpace(V3((i % 2 - 0.5) * b.Size.X, (i // 2 % 2 - 0.5) * b.Size.Y, (i // 4 - 0.5) * b.Size.Z))
+					if p.Y > ROWS / 2 * CUBE + 0.2 then deep = math.max(deep, reach - math.sqrt(p.X ^ 2 + p.Z ^ 2)) end
+				end
+			end
+		end
+	end
+	check("the crown leaves the turrets their place", deep < 0.5, deep)
+	-- the dome sticks out a little, never as far as through a neighbour's wall
+	local square, out = R.Build.Shapes.TowerSquare.Cells, 0
+	for c = 1, 4 do
+		for _, g in ipairs(M.Things("Observatory", { Spots = {}, Corner = c, Serves = 1 })) do
+			if g.Id == "Drum" or g.Id == "Dome" then
+				for _, b in ipairs(g.Boxes) do
+					local p = g.Frame * b.CFrame.Position
+					out = math.max(out, math.abs(p.X) + b.Size.X / 2 - square[1] / 2 * CUBE, math.abs(p.Z) + b.Size.Z / 2 - square[3] / 2 * CUBE)
+				end
+			end
+		end
+	end
+	check("the dome stays out of the room next door", out < 2 * CUBE, out)
+	-- nobody is hit on the head by a kettle
+	local low = math.huge
+	for _, g in ipairs(M.Things("TarKettle", M.Picture("TarKettle", 1))) do
+		for _, b in ipairs(g.Boxes) do low = math.min(low, (g.Frame * b.CFrame.Position).Y - b.Size.Y / 2 + ROWS / 2 * CUBE) end
+	end
+	check("a player walks out under the kettle", low > 6.5, low)
 end
 
 ---------------------------------------------------------------- the colour of its cloth

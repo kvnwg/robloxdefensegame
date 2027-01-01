@@ -1,11 +1,11 @@
 -- CastleLinks: what works with what, seen before it is placed (helper, no Start; docs/design-review/castle/COMBOS.md part 11): from the ghost of
 -- a turret or a special room a line of small cubes runs to each thing it would work with, in the colour of the room or the coat, always
--- from the one that gives to the one that takes, and both glow. Out of touch: no line. No words. Which ones: Util.RoomRules Links;
+-- from the one that gives to the one that takes, and both glow. Out of touch: no line, only an edge round what would take it in (Wants). No words. Which ones: Util.RoomRules Links;
 -- numbers: Data.CastleRooms Links. Only on this player's screen.
 --   Turrets(moved?) -> { { Id, Item, On, At, Range, Model } }     the turrets that stand, as RoomRules wants them. moved = { [part id] = CFrame }: how
 --       far the part they hang on is being carried
---   Show(who, { Links, Parts, Wets? })     who = whose hand it is ("Castle", "Turret"); Links = RoomRules.Links; Parts = the castle they are in
---       (Util.CastleGraph); Wets = RoomRules.Wets of what is in your hand: that ground shimmers
+--   Show(who, { Links, Parts, Wants?, Wets? })     who = whose hand it is ("Castle", "Turret"); Links = RoomRules.Links; Parts = the castle they are in
+--       (Util.CastleGraph); Wants = RoomRules.Wants; Wets = RoomRules.Wets of what is in your hand: that ground shimmers
 --   Hide(who)      Count() -> lines, cubes (for the tests)
 --   Parts(who, ix, parts, moved?)     what is in your hand is these parts ({ [id] = true }) of the castle ix: the lines of its special rooms
 local Players = game:GetService("Players")
@@ -44,6 +44,7 @@ function CastleLinks.Turrets(moved)
 			if on and moved and moved[on] then at = moved[on] * at end
 			table.insert(list, {
 				Id = tostring(m:GetAttribute("PlacedId")), Item = m:GetAttribute("Copy") or item.Id, On = on, At = at, Model = m,
+				Half = m:GetAttribute("ManHost") == nil and math.max(m.PrimaryPart.Size.X, m.PrimaryPart.Size.Z) / 2 or nil,
 				High = m.PrimaryPart.Size.Y / 2, Range = ItemStats.Compute(item, m:GetAttribute("Mutation"), m:GetAttribute("Trait")).Range,
 			})
 		end
@@ -100,6 +101,14 @@ local function glow()
 			end
 		end
 	end
+	for _, h in pairs(hands) do
+		for _, w in ipairs(h.Wants or {}) do
+			if w.Model.Parent and not seen[w.Model] and #list < L.Most + 1 then
+				seen[w.Model] = true
+				table.insert(list, w)
+			end
+		end
+	end
 	Ghost.Glow(list)
 end
 
@@ -153,7 +162,7 @@ end
 
 function CastleLinks.Show(who, info)
 	local n = math.min(#info.Links, L.Most)
-	if n == 0 and #(info.Wets or {}) == 0 then return CastleLinks.Hide(who) end
+	if n == 0 and #(info.Wets or {}) == 0 and #(info.Wants or {}) == 0 then return CastleLinks.Hide(who) end
 	local h = hands[who] or { Lines = {}, Wets = {} }
 	hands[who] = h
 	local was = h.Lines
@@ -171,6 +180,11 @@ function CastleLinks.Show(who, info)
 		h.Lines[key] = line
 	end
 	for _, line in pairs(was) do for _, p in ipairs(line.Cubes) do give(p) end end
+	h.Wants = {}
+	for i = 1, math.min(#(info.Wants or {}), L.Wants) do
+		local m = modelOf(info.Wants[i])
+		if m then table.insert(h.Wants, { Model = m, Color = info.Wants[i].Color, Faint = true }) end
+	end
 	-- the ground a Water Spout would wet
 	for i, w in ipairs(info.Wets or {}) do
 		local p = h.Wets[i] or take(Vector3.one, w.Color, L.Ground, SMOOTH)
@@ -209,7 +223,9 @@ function CastleLinks.Parts(who, ix, parts, moved)
 			for _, w in ipairs(Rooms.Wets(ix, p)) do table.insert(wets, { CFrame = w.CFrame, Size = w.Size, Color = R.Pool or R.Color }) end
 		end
 	end
-	CastleLinks.Show(who, { Links = Rooms.Links(ix, CastleLinks.Turrets(moved), parts, {}), Parts = ix, Wets = wets })
+	local turrets = CastleLinks.Turrets(moved)
+	local links = Rooms.Links(ix, turrets, parts, {})
+	CastleLinks.Show(who, { Links = links, Parts = ix, Wants = Rooms.Wants(ix, turrets, parts, {}, links), Wets = wets })
 end
 
 return CastleLinks

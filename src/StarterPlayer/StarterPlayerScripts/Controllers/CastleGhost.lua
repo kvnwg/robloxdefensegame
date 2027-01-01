@@ -20,7 +20,8 @@
 --                       (teal), of those that close (red), a cross where one could expect a way and there is none (amber)
 --   Pegs(list?)         CastlePreview.Pegs: where turrets can hang
 --   Marks(list?)        { { CFrame, Size, Kind, Color } } frames as Ways draws them (the ways of a part you are changing)
---   Glow(list?)         { { Model, Color } }: what goes with what is in your hand (Controllers.CastleLinks), each in its colour
+--   Glow(list?)         { { Model, Color, Faint? } }: what goes with what is in your hand (Controllers.CastleLinks), each in its colour
+--                       (Faint: what would, if it stood there: only an edge round it)
 --   Point(models?)      the part under the pointer, white; Down(models?): what comes down, red
 --   Land(list, opts) -> landing      parts drop in: { { Part, Cuts, Loose? } }; opts.Ways = info: what shines once they are down;
 --                       opts.Real = function(i) -> its real model or nil (hidden until the drop is over). landing.Refuse():
@@ -570,7 +571,8 @@ function CastleGhost.Glow(list)
 	light("Glow", models, WHITE, LINKS.Fill)
 	for i, e in ipairs(list or {}) do
 		local h = over.Glow[i]
-		h.FillColor, h.OutlineColor = e.Color, e.Color:Lerp(WHITE, 0.5)
+		h.FillColor, h.OutlineColor = e.Color, e.Color:Lerp(WHITE, e.Faint and 0.15 or 0.5)
+		h.FillTransparency = e.Faint and 1 or LINKS.Fill
 	end
 end
 function CastleGhost.Down(models)

@@ -255,7 +255,9 @@ function InventoryController:Start()
 	local recallAll = UIKit.button(panel, {
 		Name = "RecallAll", Text = "Recall all", BackgroundColor3 = TK.Color.Neutral, Max = 16, Icon = "Bag",
 		Tooltip = function()
-			if filter == "Structure" then
+			if filter == "Structure" and CastleTough.On() then
+				return "Bring every structure you placed back to your bag. The castle stays: its special rooms become plain ones. Tap twice"
+			elseif filter == "Structure" then
 				return "Bring every structure you placed back to your bag (the top of each stack first if your bag is nearly"
 					.. " full). Turrets on them fall to the ground. Tap twice"
 			end
@@ -350,7 +352,11 @@ function InventoryController:Start()
 		local placedFolder = workspace:FindFirstChild("Placed")
 		if placedFolder then
 			for _, m in ipairs(placedFolder:GetChildren()) do
-				if m:GetAttribute("Owner") == player.UserId and m:GetAttribute("Category") == kind then
+				-- (a special room that stands in the castle took a slot too; the plain parts didn't)
+				local room, mutation, trait = RoomRules.Read(m:GetAttribute("Room"))
+				if room and kind == "Structure" and m:GetAttribute("Builder") == player.UserId then
+					table.insert(list, { S = strength(room, mutation, trait), Placed = true })
+				elseif m:GetAttribute("Owner") == player.UserId and m:GetAttribute("Category") == kind then
 					local it = ItemCatalog.Get(m:GetAttribute("ItemId") or "")
 					if it then
 						local s = strength(it, m:GetAttribute("Mutation"), m:GetAttribute("Trait"))
@@ -533,7 +539,7 @@ function InventoryController:Start()
 		UIKit.rarityFrame(card, it.Rarity, { Stroke = rst })
 		rst:SetAttribute("TierThickness", rst.Thickness)
 		UIKit.listIn(card, i)
-		local traitTip = UIKit.traitDescription(e.Trait, it)
+		local traitTip, mutTip = UIKit.traitDescription(e.Trait, it), UIKit.mutationDescription(e.Mutation, it)
 		local _, role = RoomRules.Label(it) -- (a special room of the castle: "Feeds hungry turrets")
 		-- a turret's quirks and why it ranks where it does (user request 2026-12-19, "turrets should say their quriks")
 		local quirkTip = ""
@@ -550,7 +556,7 @@ function InventoryController:Start()
 			end
 		end
 		UIKit.tooltip(card, it.Name .. " (" .. tostring(it.Rarity) .. ", " .. NumberFormat.Odds(it.Chance or 0) .. ")"
-			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. quirkTip .. (role and ("\n" .. role) or ComboSigns.Text(it.Id)) .. "\nTap to select for selling")
+			.. (traitTip and ("\nTrait: " .. traitTip) or "") .. (mutTip and ("\n" .. tostring(e.Mutation) .. ": " .. mutTip) or "") .. quirkTip .. (role and ("\n" .. role) or ComboSigns.Text(it.Id)) .. "\nTap to select for selling")
 
 		-- the item's picture on a stage in its tier's colour
 		local high = BAG.Stage or 92
