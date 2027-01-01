@@ -93,7 +93,10 @@ local function tierOf(tier): number -- 1 to 10
 	return table.find(Data.Tiers, tier) or 1
 end
 local function rankOf(tier): number return Data.RankOf[tierOf(tier)] end
-local function kitOf(style): string return Data.KitOf[style] or Data.DefaultKit end
+local function kitOf(style): string -- (a stonework of its own has what the material it is like has)
+	local own = style and Parts.Styles[style]
+	return Data.KitOf[own and own.Like or style] or Data.DefaultKit
+end
 
 local function shade(c, step: number)
 	if step == 0 then return c end

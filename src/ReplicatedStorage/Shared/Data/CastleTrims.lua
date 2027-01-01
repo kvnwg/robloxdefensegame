@@ -33,11 +33,14 @@ local Data = {
 		Steps = { Name = "STEPPED TEETH", Kind = "Teeth", Free = true },
 		Balls = { Name = "RAILING", Kind = "Teeth", Free = true },
 		Horns = { Name = "HORNS", Kind = "Teeth" },
+		Fangs = { Name = "FANGS", Kind = "Teeth" },
+		Rocks = { Name = "BROKEN ROCK", Kind = "Teeth" },
+		Cogs = { Name = "COG TEETH", Kind = "Teeth" },
 		Cone = { Name = "POINTED ROOF", Kind = "Roof", Free = true },
 		Dome = { Name = "DOME", Kind = "Roof" },
 		Spire = { Name = "SPIRE", Kind = "Roof" },
 	},
-	TopOrder = { "Square", "Stakes", "Steps", "Balls", "Horns", "Cone", "Dome", "Spire" },
+	TopOrder = { "Square", "Stakes", "Steps", "Balls", "Horns", "Fangs", "Rocks", "Cogs", "Cone", "Dome", "Spire" },
 
 	-- What the four materials wear when nothing else is chosen (these are the looks that are baked in Studio)
 	Own = {
@@ -82,7 +85,7 @@ Data.Outfits = {
 	ClayBrickWall = out("Red", "Orange", "BRICKS", "###.###/###.###/......./#.###.#/#.###.#/......./###.###", { Teeth = "Square" }),
 	GraniteKeep = out("Black", "Red", "ROOK", "##.#.##/#######/.#####./..###../..###../.#####./#######"),
 	CobaltBastion = out("Blue", "White", "SHIELD", "#######/#..#..#/#..#..#/#######/#..#..#/.#.#.#./..###..", { Roof = "Spire", Teeth = "Horns" }),
-	MagmaRampart = out("Red", "Black", "FLAME", "...#.../.#.##../.#####./#######/###.###/##...##/.#####.", { Teeth = "Horns" }),
+	MagmaRampart = out("Red", "Black", "FLAME", "...#.../.#.##../.#####./#######/###.###/##...##/.#####.", { Teeth = "Rocks" }),
 	CinderCitadel = out("Black", "Orange", "VOLCANO", "..#.#../...#.../......./..###../.##.##./.#####./#######", { Roof = "Spire", Teeth = "Horns" }),
 	PrismaticRampart = out("Teal", "White", "PRISM", "...#.../..#.#../..#.#../.#...#./.#...#./#.....#/#######", { Roof = "Spire" }),
 	StarforgedBulwark = out("Black", "Gold", "ANVIL", ".#.#.#./......./#######/.######/..###../..###../.#####.", { Roof = "Spire", Teeth = "Horns" }),
@@ -94,7 +97,7 @@ Data.Outfits = {
 	SkyCitadel = out("Blue", "White", "WINGS", "#..#..#/##.#.##/#######/.#####./..###../...#.../.......", { Roof = "Spire", Teeth = "Square" }),
 	CelestineBarricade = out("Teal", "Blue", "GEM", ".#####./#.#.#.#/#######/.#####./.#####./..###../...#...", { Teeth = "Steps" }),
 	CloudbreakPlatform = out("White", "Teal", "CLOUD", "......./...##../.#####./.######/#######/#######/.......", { Roof = "Dome" }),
-	StarwheelHall = out("Violet", "Gold", "WHEEL", ".#####./##.#.##/#..#..#/#######/#..#..#/##.#.##/.#####.", { Roof = "Dome", Teeth = "Balls" }),
+	StarwheelHall = out("Violet", "Gold", "WHEEL", ".#####./##.#.##/#..#..#/#######/#..#..#/##.#.##/.#####.", { Roof = "Dome", Teeth = "Cogs" }),
 
 	SandstoneBulwark = out("Orange", "Teal", "PYRAMID", "...#.../...#.../..###../..###../.#####./.#####./#######", { Roof = "Dome" }),
 	StoneKeep = out("Green", "Blue", "KEY", "..###../..#.#../..###../...#.../...##../...#.../...##..", { Teeth = "Horns" }),
@@ -128,7 +131,7 @@ Data.Outfits = {
 
 	IronGateBarricade = out("Orange", "Black", "GRATE", "#######/#.#.#.#/#######/#.#.#.#/#######/#.#.#.#/#.#.#.#", { Teeth = "Stakes" }),
 	ObsidianSpikeWall = out("Violet", "Red", "CROSSED SWORDS", "#.....#/.#...#./..#.#../...#.../.##.##./.#...#./#.....#", { Teeth = "Stakes" }),
-	DragonboneBarricade = out("Red", "Green", "HORNS", "#.....#/##...##/.#####./.#.#.#./.#####./..###../..#.#..", { Teeth = "Horns" }),
+	DragonboneBarricade = out("Red", "Green", "HORNS", "#.....#/##...##/.#####./.#.#.#./.#####./..###../..#.#..", { Teeth = "Fangs" }),
 	GravebondBarricade = out("Green", "White", "BONES", "##...##/###.###/..###../...#.../..###../###.###/##...##", { Teeth = "Horns" }),
 	ParadoxBarrier = out("Rose", "Gold", "ENDLESS", "......./.##.##./#..#..#/#..#..#/#..#..#/.##.##./.......", { Roof = "Dome", Teeth = "Steps" }),
 }

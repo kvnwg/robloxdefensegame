@@ -49,9 +49,10 @@ local function tonesOf(style: string, wear)
 	return worn[key]
 end
 
--- one tooth in six cells of battlements: { from, to, how high, its colour }
+-- one tooth in six cells of battlements: { from, to, how high, its colour, how high every other one is if not the same }
 local TEETH = {
-	Square = { 1, 5, 3, "Cap" }, Steps = { 1.4, 4.6, 3.2, "Cap" }, Stakes = { 0.6, 5.4, 2.4, "Cap" }, Balls = { 2.2, 3.8, 3, "Gold" }, Horns = { 2, 4, 4.2, "Cap" },
+	Square = { 1, 5, 3, "Cap" }, Steps = { 1.4, 4.6, 3.2, "Cap" }, Stakes = { 0.6, 5.4, 2.4, "Cap" }, Balls = { 2.2, 3.8, 3, "Gold" }, Horns = { 2, 4, 4.2, "Cap" }, 
+	Fangs = { 2, 4.2, 5.6, "Cap", 2.6 }, Rocks = { 0.8, 4, 4.8, "Merlon", 2.6 }, Cogs = { 1, 4, 4, "Merlon" },
 }
 -- how high a roof is, `a` cells in from its edge (n = to its point)
 local function rise(form: string, a: number, n: number): number
@@ -142,7 +143,7 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 			if there then
 				local x, z = at.X + w / 2, at.Z + d / 2
 				local half = (tooth[2] - tooth[1]) * 0.42
-				box(crown, T[tooth[4]], x - half, ROWS, z - 0.6, x + half, ROWS + tooth[3], z + 0.6, turn)
+				box(crown, T[tooth[4]], x - half, ROWS, z - 0.6, x + half, ROWS + (k % 2 == 1 and tooth[5] or tooth[3]), z + 0.6, turn)
 			end
 		end
 	else
@@ -168,7 +169,7 @@ function CastleSketch.Of(shape: string, style: string?, cuts: any, most: number?
 				local lead = (n - floor(n / 6) * 6) / 2
 				for k = 0, floor(n / 6) - 1 do
 					local u = lead + k * 6
-					piece(crown, T[tooth[4]], u + tooth[1], u + tooth[2], 1, tooth[3], 0.02)
+					piece(crown, T[tooth[4]], u + tooth[1], u + tooth[2], 1, k % 2 == 1 and tooth[5] or tooth[3], 0.02)
 				end
 			elseif n > 2 then
 				piece(trim, T.Merlon, 0, n, 0, 2, -0.1)

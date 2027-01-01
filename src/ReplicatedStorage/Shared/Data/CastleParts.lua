@@ -15,7 +15,7 @@ local DARK_WOOD = { rgb(112, 76, 43), rgb(100, 67, 37) }
 local IRON, IRON_POINT = { rgb(82, 82, 94), rgb(68, 68, 80) }, { rgb(166, 164, 172), rgb(150, 148, 158) } -- a gate's grate
 local PINE_LADDER, DARK_LADDER = { rgb(214, 158, 92), rgb(246, 212, 152) }, { rgb(104, 70, 40), rgb(238, 200, 136) }
 
-return {
+local Data = {
 	Tag = "CastlePart", -- CollectionService tag of a Model to draw; its PrimaryPart is the part's box
 	Cube = 0.75, -- studs
 	Variants = 2, -- looks of a room's side and of a slanted wall, per style (Seed picks them)
@@ -449,3 +449,29 @@ return {
 		},
 	},
 }
+
+-- Stonework of their own for rolled structures (Data.CastleRooms Items). Like = the material it is nearest to (the second word there): what
+-- isn't listed here is that one's, and so are floors, ceilings, ladders, grates and roofs (Util.CastleShapes), which cost no new looks then
+local function like(base: string, own)
+	for role, colors in pairs(Data.Styles[base]) do own[role] = own[role] or colors end
+	own.Like = base
+	return own
+end
+local BONE, BRASS = { rgb(240, 228, 200), rgb(228, 214, 182), rgb(247, 239, 218) }, { rgb(214, 158, 66), rgb(198, 142, 54), rgb(228, 176, 84) }
+-- bones of a dragon on dark earth
+Data.Styles.DragonboneBarricade = like("Sandstone", {
+	Wall = { rgb(104, 62, 60), rgb(92, 54, 54), rgb(114, 70, 66) }, Base = { rgb(84, 56, 58), rgb(74, 48, 52), rgb(94, 64, 64) },
+	Trim = BONE, Cream = BONE, Cap = BONE, Merlon = BONE, Band = { rgb(104, 62, 60), rgb(92, 54, 54) }, Slit = { rgb(46, 24, 32), rgb(40, 20, 28) },
+})
+-- black rock with fire in its cracks
+Data.Styles.MagmaRampart = like("Stone", {
+	Wall = { rgb(70, 62, 70), rgb(60, 53, 61), rgb(80, 71, 78), rgb(54, 48, 56) }, Base = { rgb(50, 44, 52), rgb(44, 39, 46), rgb(57, 50, 58) },
+	Trim = { rgb(96, 84, 90), rgb(86, 75, 82) }, Merlon = { rgb(62, 55, 63), rgb(72, 64, 71) }, Window = { rgb(255, 132, 36), rgb(255, 168, 56) },
+})
+-- a clock the size of a castle: night blue plates, brass wheels
+Data.Styles.StarwheelHall = like("Stone", {
+	Wall = { rgb(58, 68, 112), rgb(51, 60, 101), rgb(66, 77, 124) }, Base = { rgb(62, 58, 76), rgb(54, 51, 68), rgb(71, 66, 85) },
+	Trim = BRASS, Merlon = BRASS, Slit = { rgb(32, 34, 62), rgb(28, 30, 55) }, Window = { rgb(255, 214, 120), rgb(250, 198, 98) },
+})
+
+return Data
