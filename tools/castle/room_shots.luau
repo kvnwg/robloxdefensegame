@@ -73,6 +73,25 @@ hold("StoneKeep")
 C.Point(V3(44, 0, 0))
 C.Step(0.8)
 shot("spout")
+-- the other four, each with what it looks for
+local function clear() for _, o in pairs(table.clone(S.PS:GetAll())) do if o.Item.Category == "Turret" then S.PS:Remove(o, false) end end S.flush() end
+C.Screen.Hold(nil)
+clear()
+turret("JunkCannon", w1, 0)
+turret("GiantToaster", w2, 0)
+turret("GenieLamp", room, 0, 0)
+give("WatchtowerPost") give("AuroraDeck") give("IceBlockFort") give("IronGateBarricade")
+for _, e in ipairs({ { "WatchtowerPost", "spire", V3(6, 0, -18) }, { "AuroraDeck", "observatory", V3(17, 0, 18) }, { "IceBlockFort", "icehouse", V3(6, 0, -19) }, { "IronGateBarricade", "kettle", V3(-4, 0, -17) } }) do
+	hold(e[1])
+	C.Point(e[3])
+	C.Step(0.8)
+	shot(e[2])
+end
+C.Screen.Hold(nil)
+clear()
+turret("RockGoat", w1, 0)
+turret("ChickenCoop", w2, 0)
+turret("PopcornPot", right, 0, 0)
 -- nowhere for one more: the plain room behind becomes it
 S.State:SetAttribute("CastleSize", 5)
 S.CS:State().Size = 5

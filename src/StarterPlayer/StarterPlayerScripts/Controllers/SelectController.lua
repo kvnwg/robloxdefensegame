@@ -4,7 +4,8 @@
 -- A turret's card shows the damage it has dealt this run where its Range was (user request 2026-12-19; the range ring
 -- on the ground still shows its range): model attribute DamageDealt, written by RunStatsService (the same number as
 -- the turret's line in Run Stats, kept when it is moved or picked up and placed again), counting up while the card is
--- open.
+-- open. Under the stats: "260K of it with" and the picture of the turret or castle room it did the most together with
+-- (GameConfig.Combos; model attribute DealtWith = "<item id>|<damage>", RunStatsService).
 -- A turret's ring also shades its blind spots, the parts of its range behind walls it can't shoot through
 -- (Controllers.SightShade, D38).
 -- Your own things get MOVE (BuildController.BeginMove -> PlaceRequest { MoveId }), SELL (tap twice to confirm;
@@ -28,6 +29,7 @@ local NumberFormat = require(RS.Shared.Util.NumberFormat)
 local Traits = require(RS.Shared.Data.Traits)
 local UIKit = require(script.Parent.UIKit)
 local RarityText = require(script.Parent.RarityText)
+local RoomRules = require(RS.Shared.Util.RoomRules)
 local TurretTagController = require(script.Parent.TurretTagController)
 local BuildController = require(script.Parent.BuildController)
 local BuildGhost = require(script.Parent.BuildGhost)
@@ -39,6 +41,7 @@ local CLICK_MOVE = 10
 local CARD_W = 270
 local RING_SEGMENTS = 56
 local SELL_CONFIRM_SECONDS = 3
+local WITH = { Height = 48, Gap = 6, Picture = 46, Fit = 0.76 } -- the "260K of it with" row, px
 
 local RING_COLORS = {
 	Range = Color3.fromRGB(110, 200, 255),
@@ -85,6 +88,12 @@ end
 local function dealtText(n)
 	n = tonumber(n) or 0
 	return NumberFormat.Short(n < 1000 and math.floor(n + 0.5) or n) .. " dealt"
+end
+
+-- ... and how much of it together with the one it did the most with
+local function withText(n)
+	n = tonumber(n) or 0
+	return NumberFormat.Short(n < 1000 and math.floor(n + 0.5) or n) .. " of it with"
 end
 
 -- Range ring: translucent disc + neon edge, client-only parts.
@@ -201,6 +210,22 @@ function SelectController:Start()
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, grid)
 
+	-- with whom it did the most: its picture, "260K of it with" and its name
+	local withBox = UIKit.new("Frame", {
+		Name = "With", Size = UDim2.new(1, -24, 0, WITH.Height), BackgroundColor3 = UIKit.T.Color.Well, BorderSizePixel = 0, Visible = false,
+	}, panel)
+	UIKit.corner(withBox, 10)
+	UIKit.stroke(withBox, 2, UIKit.T.Color.Ink)
+	local withNumber = UIKit.label(withBox, {
+		Name = "Number", Text = "", Max = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
+		Position = UDim2.fromOffset(WITH.Picture + 12, 4), Size = UDim2.new(1, -(WITH.Picture + 18), 0, 19),
+	})
+	local withName = UIKit.label(withBox, {
+		Name = "Partner", Text = "", Max = 16, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4,
+		Position = UDim2.fromOffset(WITH.Picture + 12, 22), Size = UDim2.new(1, -(WITH.Picture + 18), 0, 20),
+	})
+	UIKit.tooltip(withBox, "The turret or castle room it has done the most damage together with")
+
 	local ownerLabel = UIKit.label(panel, {
 		Name = "Owner", Position = UDim2.new(0, 12, 1, -28), Size = UDim2.new(1, -24, 0, 20), Max = 15,
 		TextColor3 = UIKit.T.Color.TextDim, Visible = false,
@@ -247,6 +272,7 @@ function SelectController:Start()
 	local selected, conns, statLabels = nil, {}, {}
 	local sellArmedUntil = 0
 	local rainbowConn
+	local withId, withPicture, cardHigh = nil, nil, 0 -- (cardHigh = how high the card is without that row)
 
 	local function clearStats()
 		for _, l in pairs(statLabels) do
@@ -354,6 +380,32 @@ function SelectController:Start()
 		return rows * (high + 8)
 	end
 
+	-- the row under the stats; it comes while the card is open too (then the card grows upwards: the buttons stay where they are)
+	local function showWith(first)
+		local id, n = string.match(tostring(selected:GetAttribute("DealtWith") or ""), "^(.-)|(%d+)$")
+		local other = id and ItemCatalog.ById[id]
+		local new = first or id ~= withId
+		if other and (id ~= withId or not withPicture) then
+			if withPicture then withPicture:Destroy() end
+			withPicture = UIKit.modelIcon(withBox, other, {
+				Name = "Picture", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 5, 0.5, 0), Size = UDim2.fromOffset(WITH.Picture, WITH.Picture),
+				ZIndex = 4, Fit = WITH.Fit, Fallback = other.Category == "Structure" and "Structure" or "Turret",
+			})
+			withName.Text = RoomRules.Label(other) or other.Name
+			withName.TextColor3 = UIKit.tierColor(other.Rarity)
+			RarityText.Apply(withName, other.Rarity)
+			if withId and not first then UIKit.punch(withBox, 1.06, 0.25) end
+		end
+		withId = other and id or nil
+		if other then UIKit.numberTo(withNumber, tonumber(n) or 0, withText, { Instant = new }) end
+		if first or withBox.Visible ~= (other ~= nil) then
+			withBox.Visible = other ~= nil
+			local more = other and WITH.Height + WITH.Gap or 0
+			panel.Size = UDim2.new(0, CARD_W, 0, cardHigh + more)
+			panel.Position = UDim2.new(1, -12, 0.45, first and 0 or -more / 2 * uiScale.Scale)
+		end
+	end
+
 	local function sellText()
 		local v = selected and tonumber(selected:GetAttribute("SellValue")) or 0
 		if os.clock() < sellArmedUntil then
@@ -384,6 +436,7 @@ function SelectController:Start()
 			-- counts up to the server's number (it changes a few times a second while the turret fires); the first
 			-- call after selecting shows it at once
 			UIKit.numberTo(dealt, tonumber(selected:GetAttribute("DamageDealt")) or 0, dealtText)
+			showWith()
 		end
 		sell.Text = sellText()
 	end
@@ -507,8 +560,9 @@ function SelectController:Start()
 			local owner = Players:GetPlayerByUserId(model:GetAttribute("Owner") or 0)
 			ownerLabel.Text = "Placed by " .. (owner and owner.DisplayName or "another player")
 		end
-		local bottom = 126 + rows * 22 + (mine and 116 or 36) + showAsk(model, item, mine)
-		panel.Size = UDim2.new(0, CARD_W, 0, bottom)
+		cardHigh = 126 + rows * 22 + (mine and 116 or 36) + showAsk(model, item, mine)
+		withBox.Position = UDim2.fromOffset(12, 126 + rows * 22 + 2)
+		showWith(true)
 
 		-- highlight + ring
 		local hlColor = mine and UIKit.Yellow or Color3.fromRGB(140, 200, 255)
@@ -540,7 +594,7 @@ function SelectController:Start()
 		sellArmedUntil = 0
 		panel.Visible = true
 
-		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue", "DamageDealt", "DpsFactor" }) do
+		for _, attr in ipairs({ "Health", "MaxHealth", "Kills", "SellValue", "DamageDealt", "DealtWith", "DpsFactor" }) do
 			table.insert(conns, model:GetAttributeChangedSignal(attr):Connect(refresh))
 		end
 		table.insert(conns, model.AncestryChanged:Connect(function()

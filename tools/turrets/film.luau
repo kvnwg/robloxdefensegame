@@ -241,7 +241,8 @@ SCENES.Held = {
 
 ---------------------------------------------------------------- the camera takes it down
 local out, name = process.args[1], process.args[2]
--- "Castle:Kitchen" = a small castle with special rooms (tools/castle/rooms_scenes.luau: Kitchen, Forge, Windmill, WaterSpout, Four).
+-- "Castle:Kitchen" = a small castle with special rooms (tools/castle/rooms_scenes.luau: Kitchen, Forge, Windmill, WaterSpout, StormSpire, Observatory,
+-- IceHouse, TarKettle, Four, Eight).
 --   FALL="3=0.4,5=0,8=1" with it: at those seconds its first special room (or number ROOM of its parts) has that share of its health
 local home = name:match("^Castle:(%w+)$")
 home = home and require("../castle/rooms_scenes")(require("../castle/rules"), home)
@@ -362,6 +363,16 @@ if real then
 			end
 			print(string.format("%s at %.2f (%s)", process.env.SAY, t, table.concat(what, " ")))
 		end
+		for i, r in ipairs(process.env.SAY and R.Rooms or {}) do -- (and when a special room does its thing)
+			for _, name in ipairs({ "Cook", "Spit", "Strike", "LookAt", "Beat", "Blow" }) do
+				local v = r[1]:GetAttribute(name)
+				r.Was = r.Was or {}
+				if v ~= r.Was[name] then
+					r.Was[name] = v
+					print(string.format("room %d %s at %.2f (%s)", i, name, t, tostring(v)))
+				end
+			end
+		end
 		if #away > 0 then
 			local off = false
 			for _, a in ipairs(away) do off = off or t >= a[1] and t < a[2] end
@@ -383,7 +394,7 @@ else
 	onStep = scene.Setup()
 end
 
-local numbers, parts, frames = {}, {}, {}
+local numbers, parts, frames = {}, {}, {} -- numbers[part][its material]: a part that is used again can be of another one
 local function comps(cf) return { cf:GetComponents() } end
 local function shot()
 	local list = {}
@@ -391,11 +402,13 @@ local function shot()
 		if d:IsA("BasePart") and d.CFrame.Position.Y > -500 then
 			local t = 1 - (1 - d.Transparency) * (1 - d.LocalTransparencyModifier)
 			if t < 0.99 and d.Name ~= "Anchor" then
-				if not numbers[d] then
-					table.insert(parts, { k = d.ClassName == "Part" and d.Shape.Name or d.ClassName, cf = comps(d.CFrame), s = { 1, 1, 1 }, c = d.Color:ToHex(), m = d.Material.Name, t = 0, r = d.Reflectance })
-					numbers[d] = #parts - 1
+				local of, stuff = numbers[d] or {}, d.Material.Name
+				numbers[d] = of
+				if not of[stuff] then
+					table.insert(parts, { k = d.ClassName == "Part" and d.Shape.Name or d.ClassName, cf = comps(d.CFrame), s = { 1, 1, 1 }, c = d.Color:ToHex(), m = stuff, t = 0, r = d.Reflectance })
+					of[stuff] = #parts - 1
 				end
-				table.insert(list, { numbers[d], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t, d.Material.Name })
+				table.insert(list, { of[stuff], comps(d.CFrame), { d.Size.X, d.Size.Y, d.Size.Z }, d.Color:ToHex(), t })
 			end
 		end
 	end
@@ -444,16 +457,27 @@ local function shot()
 	table.insert(frames, frame)
 end
 
+-- COST=1: how many parts are moved a frame (from the third second on), all in all and by every turret and special room of a castle
 local start, n = W.Now, 1
+local cost = process.env.COST and {}
 while n <= #at do
 	onStep(W.Now - start, 1 / 60)
+	local before = W.Moved
 	W.Step(1 / 60)
+	if cost and W.Now - start > 3 then table.insert(cost, W.Moved - before) end
 	if W.Now - start >= at[n] then
 		shot()
 		n += 1
 	end
 end
 fs.writeFile(out, serde.encode("json", { turrets = {}, film = { scene = S, parts = parts, frames = frames, touch = phone } }))
+if cost then
+	table.sort(cost)
+	local all = 0
+	for _, c in ipairs(cost) do all += c end
+	print(string.format("moved a frame: %.0f on average, %d in the worst of a hundred, %d at most (budget %d)", all / #cost, cost[math.ceil(#cost * 0.99)], cost[#cost],
+		W.Shared("Data", "TurretShow").Budget[process.env.LOW and "Low" or phone and "Phone" or "Desktop"]))
+end
 local loud = {}
 for _, s in ipairs(W.Sounds) do loud[s.Name] = (loud[s.Name] or 0) + 1 end
 print(name, #frames .. " pictures", #parts .. " parts", #W.Warns .. " warnings", "sounds " .. serde.encode("json", loud))

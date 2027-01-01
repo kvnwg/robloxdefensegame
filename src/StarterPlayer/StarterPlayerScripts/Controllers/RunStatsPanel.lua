@@ -8,6 +8,8 @@
 --                 | the Coins this run paid you (and the gold still on the ground)
 --   STRONGEST     your turret with the most damage done this run: its 3D model on a stage in its tier colour, name,
 --                 damage and kills; the next two beside it (below it in narrow windows)
+--   BEST PAIR     the turret of yours and the turret or castle room that did the most damage together (GameConfig.Combos;
+--                 hidden until two have)
 --   tiles         kills, bosses, damage, rolls, deaths
 --   BEST PULL     your rarest roll of the run, with its own "1 in N" (at no Luck, as every roll shows its odds)
 -- Sizes and colours: Data.RunStats.Panel.
@@ -20,6 +22,7 @@ local PanelKit = require(script.Parent.PanelKit)
 local RarityText = require(script.Parent.RarityText)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local ItemCatalog = require(ReplicatedStorage.Shared.Util.ItemCatalog)
+local RoomRules = require(ReplicatedStorage.Shared.Util.RoomRules)
 local CFG = require(ReplicatedStorage.Shared.Data.RunStats)
 local UIData = require(ReplicatedStorage.Shared.Data.UI)
 
@@ -339,8 +342,33 @@ function RunStatsPanel.Build(gui, opts)
 		runnerLines[i] = { Frame = f, Rank = rank, Name = name, Stats = stats }
 	end
 
+	---------------------------------------------------------------- BEST PAIR
+	local pairRow = slot("BestPair", 4, P.PairHeight)
+	pairRow.Visible = false
+	local pairCard = card(pairRow, "Pair", P.PairColor)
+	local pairX = P.PairPicture * 2 + 42
+	local pairPlus = stroke(UIKit.label(pairCard, {
+		Name = "Plus", Text = "+", Max = 24, TextColor3 = P.PairColor, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 10 + P.PairPicture + 9, 0.5, 0), Size = UDim2.fromOffset(20, 28), ZIndex = 6,
+	}), 2)
+	caption(pairCard, "BEST PAIR", { Position = UDim2.fromOffset(pairX, 8), Size = UDim2.new(1, -(pairX + 160), 0, 14) })
+	local pairNames = {}
+	for i = 1, 2 do
+		pairNames[i] = stroke(UIKit.label(pairCard, {
+			Name = "Name" .. i, Text = "", Max = 17, TextXAlignment = LEFT, Position = UDim2.fromOffset(pairX, 23 + (i - 1) * 21),
+			Size = UDim2.new(1, -(pairX + 160), 0, 20), ZIndex = 4,
+		}), 2)
+	end
+	local pairValue = bigNumber(pairCard, P.PairColor, {
+		Name = "Together", Max = P.TurretText, Align = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10),
+		Size = UDim2.fromOffset(138, P.TurretText + 2),
+	})
+	caption(pairCard, "TOGETHER", { Align = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, P.TurretText + 15), Size = UDim2.fromOffset(138, 14) })
+	UIKit.tooltip(pairCard, "The two that did the most damage together this run")
+	local pairPictures, pairKeys = {}, {}
+
 	---------------------------------------------------------------- tiles
-	local tilesRow = slot("Tiles", 4, P.TileHeight)
+	local tilesRow = slot("Tiles", 5, P.TileHeight)
 	local tileGrid = UIKit.new("UIGridLayout", {
 		CellPadding = UDim2.fromOffset(P.Gap, P.Gap), SortOrder = Enum.SortOrder.LayoutOrder,
 		CellSize = UDim2.new(1 / 5, -math.ceil(P.Gap * 4 / 5), 0, P.TileHeight),
@@ -380,7 +408,7 @@ function RunStatsPanel.Build(gui, opts)
 	end
 
 	---------------------------------------------------------------- BEST PULL
-	local pullRow = slot("BestPull", 5, P.PullHeight)
+	local pullRow = slot("BestPull", 6, P.PullHeight)
 	local pull = card(pullRow, "Pull", P.PullColor)
 	UIKit.glossIcon(pull, "Roll", {
 		Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(44, 44),
@@ -511,6 +539,32 @@ function RunStatsPanel.Build(gui, opts)
 		oddsText.Text = NumberFormat.Odds(tonumber(best.Chance) or tonumber(item.Chance) or 1)
 	end
 
+	local function renderPair(pair)
+		local ids = pair and { pair.ItemId, pair.With } or {}
+		local there = ItemCatalog.Get(ids[1]) ~= nil and ItemCatalog.Get(ids[2]) ~= nil
+		if sizeLimit and P.MaxSize then sizeLimit.MaxSize = P.MaxSize + Vector2.new(0, there and P.PairHeight + P.Gap or 0) end
+		pairRow.Visible = there
+		if not there then return end
+		for i, id in ipairs(ids) do
+			local item = ItemCatalog.Get(id)
+			local mutation = i == 1 and pair.Mutation or nil
+			local key = id .. "|" .. tostring(mutation or "")
+			if pairKeys[i] ~= key then
+				pairKeys[i] = key
+				if pairPictures[i] then pairPictures[i]:Destroy() end
+				pairPictures[i] = UIKit.modelIcon(pairCard, id, {
+					Name = "Picture" .. i, Mutation = mutation, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10 + (i - 1) * (P.PairPicture + 18), 0.5, 0),
+					Size = UDim2.fromOffset(P.PairPicture, P.PairPicture), ZIndex = 4, Yaw = P.ModelYaw, Pitch = P.ModelPitch,
+					Fit = P.PairFit, Fallback = item.Category == "Structure" and "Structure" or "Turret",
+				})
+				pairNames[i].Text = RoomRules.Label(item) or item.Name
+				tierText(pairNames[i], item.Rarity)
+				if i == 2 and frame.Visible then UIKit.punch(pairPlus, 1.4, 0.3) end
+			end
+		end
+		UIKit.numberTo(pairValue, tonumber(pair.Damage) or 0, short)
+	end
+
 	local function clockText(secs)
 		secs = math.max(0, math.floor(secs))
 		local h, m, s = secs // 3600, (secs % 3600) // 60, secs % 60
@@ -564,6 +618,7 @@ function RunStatsPanel.Build(gui, opts)
 		setTile("Rolls", s.Rolls)
 		setTile("Deaths", s.Deaths)
 		renderPull(s.Best)
+		renderPair(s.Pair)
 		header.Text = headerText()
 	end
 
@@ -633,7 +688,7 @@ function RunStatsPanel.Build(gui, opts)
 		request()
 	end
 
-	local rows = { heroRow, turretRow, runnersRow, tilesRow, pullRow }
+	local rows = { heroRow, turretRow, runnersRow, pairRow, tilesRow, pullRow }
 	frame:GetPropertyChangedSignal("Visible"):Connect(function()
 		if not frame.Visible then return end
 		layout()

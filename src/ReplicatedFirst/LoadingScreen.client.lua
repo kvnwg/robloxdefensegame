@@ -344,6 +344,13 @@ task.spawn(function()
 			end
 			if type(UI.Tips) == "table" and #UI.Tips > 0 then
 				TIPS = UI.Tips
+				local cfgMod = data:WaitForChild("GameConfig", 5)
+				local has, GameConfig = pcall(require, cfgMod)
+				if has and GameConfig.Castle.On then -- (some tips are about what the castle takes the place of)
+					TIPS = table.clone(TIPS)
+					for i, tip in pairs(UI.CastleTips) do TIPS[i] = tip end
+					if GameConfig.Combos then table.insert(TIPS, UI.ComboTip) end
+				end
 			end
 			top.Face.Text, top.Extrude.Text = CFG.TitleTop, CFG.TitleTop
 			main.Face.Text, main.Extrude.Text = CFG.TitleMain, CFG.TitleMain

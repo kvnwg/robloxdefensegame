@@ -95,9 +95,9 @@ The same for all of them:
 | Ghost Train | Snake: drive round them, and when the track closes on itself everybody inside is haunted. Hold to go faster (built) |
 | Snow Globe | It comes down over them upside down. Shake it any way you like, let go: bang. Five shakes make a snowstorm (built) |
 | Two Doors | One door hangs in the sky over your pointer, a press opens the other as a trapdoor under it: they fall round and round, faster and faster. Pull the sky door away and it rains monsters (built) |
-| Haunted Organ | Slide over the keys: low notes are big slow ghosts, high notes small fast ones |
-| Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd |
-| Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon |
+| Haunted Organ | Slide over the keys: low notes are big slow ghosts, high notes small fast ones (built) |
+| Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd (built) |
+| Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon (built) |
 | Chess Master | Your move: pick a piece, pick a square |
 | Rewind Clock | Turn the giant hands yourself: forwards they mow the lane, backwards the monsters walk back |
 | Weather Jar | Swipe for wind, tap for lightning, hold for hail |

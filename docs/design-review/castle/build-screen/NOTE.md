@@ -202,6 +202,10 @@ A Kitchen is seen, not read: one with a goat beside it must be clear without a w
 - **Lines of cubes** run from the giver to the taker, in the room's colour, with a glow round both ends; out of touch there is none. The same with a
   turret in the hand, from the bag or the hotbar, on a castle and off it. The Water Spout shows the ground it wets.
 - **No spot left for another part:** point at a plain part of the same shape, it becomes the room.
+- **No slot left** (2027-01-01): a rolled room still comes into the hand when a special room of its shape stands. Point at that one and the two swap; anywhere else it is red
+  and says "No slot left: point at the one it takes the place of".
+- **An edge in the room's colour** (2027-01-01) round up to four turrets that would be served if the room stood at them, and round the room with a turret in the hand
+  (`../combos/hungry.jpg`). A line of cubes means it works, an edge that it could.
 - **LOOK** on a chosen part: a strip over the buttons with the looks you have (the four free ones, then the rarest you rolled, seven a page) and the two roofs. It
   changes at once; the next new part wears it too. It is there as soon as the castle is drawn in cubes (`Castle.Plain = false`).
 

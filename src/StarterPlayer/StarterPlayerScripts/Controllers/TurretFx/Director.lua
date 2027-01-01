@@ -8,6 +8,8 @@
 --   what flies or rolls (Pools) and the rings that run out are moved in every one, and a warning (s:Spot) is always drawn from the
 --   server's clock.
 --   A show keeps what it began with until its next one (or Budget.Wait seconds), and comes back up only after Budget.Calm seconds.
+-- A castle's special rooms (Controllers.CastleRoomsController) are guests: they pay from the same budget by the same rules, one that is in the
+-- middle of its action before one that only turns or smokes (Budget.Acts).
 -- Every stage has a Duty (Director.New): Own, Level, Rest (not posed in this frame), Coarse, Cubes (see Levels), Moved (parts, this frame),
 -- Live (one of its actors is close and in the picture).
 local Players = game:GetService("Players")
@@ -26,7 +28,8 @@ Duty.__index = Duty
 local player = Players.LocalPlayer
 local frame, acc = 0, 0
 local slow, beat = false, 1 / 60 -- (is this a client with few frames a second? the mean time of one)
-local all = {} -- (placed model -> stage, as TurretShowController has them)
+local all = {} -- (every stage and every guest)
+local guests = {}
 
 -- Those that are posed in every second or third frame take turns, so that no frame has them all: which turn is the emptiest?
 local TURNS = 6 -- (frames until it all starts again: 2 x 3)
@@ -72,6 +75,16 @@ function Director.New(model, item)
 	return d
 end
 
+-- g = { Hitbox, Shown, Plays (empty while it only stands there), Acc }: gets a Duty and is reckoned with from now on.
+function Director.Guest(g, model, item, own: boolean)
+	g.Guest, g.Duty = true, Director.New(model, item)
+	g.Duty.Own = own
+	guests[g] = true
+end
+function Director.Leave(g)
+	guests[g] = nil
+end
+
 -- One loose cube or puff of dust: does it get it? (Of ten, as many as its level says.)
 function Duty:Lets(): boolean
 	if self.Level == 0 then return true end
@@ -107,7 +120,7 @@ end
 local function rank(s, d): number
 	if d.Model:GetAttribute("MannedBy") == player.UserId then return math.huge end
 	local far = (s.Hitbox.Position - Kit.CamPos()).Magnitude
-	return (d.Own and 1e6 or 0) + (s.Shown and 1e4 or 0) - far * B.PerStud + d.Tier * B.PerTier
+	return (d.Own and 1e6 or 0) + (s.Shown and 1e4 or 0) - far * B.PerStud + d.Tier * B.PerTier + (s.Guest and (next(s.Plays) and B.Acts or -B.Acts) or 0)
 end
 
 local function decide(stages, now: number)
@@ -154,7 +167,10 @@ end
 -- Before anything is posed. stages: placed model -> stage.
 function Director.Frame(stages, dt: number, now: number)
 	frame += 1
-	all = stages
+	table.clear(all)
+	for _, s in pairs(stages) do table.insert(all, s) end
+	for g in pairs(guests) do table.insert(all, g) end
+	stages = all
 	beat += (math.min(dt, 0.2) - beat) * math.min(dt, 1)
 	local was = slow
 	slow = beat * B.SlowFps > (was and 0.85 or 1)

@@ -141,13 +141,24 @@ return {
 		Bag = { "...####...", "..##..##..", "..##..##..", ".########.", "##########", "##########", "##########", "##########", ".########." },
 		Save = { "....##....", "....##....", "....##....", ".########.", "..######..", "...####...", "....##....", "##......##", "##......##", "##########" },
 		Plus = { "...##...", "...##...", "...##...", "########", "########", "...##...", "...##...", "...##..." },
+		-- what works together (Controllers.ComboSigns): a castle's rooms, and what lies on a monster
+		Kitchen = { "..####..", "########", "########", "########", ".######.", "........", ".######.", ".######." },
+		Forge = { "..######", "########", ".#######", "...###..", "...###..", "..#####.", ".#######" },
+		Windmill = { ".###....", "..###..#", "...##.##", "...#####", "#####...", "##.##...", "#..###..", "....###." },
+		StormSpire = { "...####.", "..####..", ".####...", ".######.", "...###..", "..###...", "..##....", ".##....." },
+		Observatory = { "...##...", "...##...", "########", ".######.", "..####..", ".######.", "###..###", "#......#" },
+		Burning = { "....#...", "...##...", "..###.#.", ".######.", "########", "###..###", ".##..##.", "..####.." },
+		Wet = { "...##...", "...##...", "..####..", "..####..", ".######.", ".######.", ".######.", "..####.." },
+		Frosted = { "#..##..#", ".#.##.#.", "..####..", "########", "########", "..####..", ".#.##.#.", "#..##..#" },
+		Tarred = { "########", "########", "########", "##.###.#", "##.##..#", ".#.##...", "....#..." },
 		Castle = { "##.##.##", "##.##.##", "########", ".######.", ".######.", ".##..##.", ".##..##.", ".##..##." },
 	},
 	-- what is said (short; at the part it is about)
 	Say = {
 		Full = "Castle full: clear waves for more", -- (the long line of the server is for whoever has no number on the screen)
 		Fight = "Only between waves", Yours = "Someone else built that", Slow = "Try again",
-		Slots = "No slot left: take one back first", SlotsLeft = "SLOTS LEFT", PartsLeft = "PARTS LEFT", BagFull = "Your bag is full", -- (slots: the structure cap, GameConfig.Placement.Limits)
+		Slots = "No slot left: take one back first", Swap = "No slot left: point at the one it takes the place of",
+		SlotsLeft = "SLOTS LEFT", PartsLeft = "PARTS LEFT", BagFull = "Your bag is full", -- (slots: the structure cap, GameConfig.Placement.Limits)
 		-- saved castles
 		Parts = "%d PARTS", Some = "%d OF %d", Save = "SAVE", Empty = "EMPTY", SaveOver = "SAVE OVER?", Build = "BUILD IT", Stop = "STOP", Stands = "BUILT", Sure = "SURE?",
 		NoSave = "Build something first", More = "%d more as the castle grows", InWay = "%d in the way come down", Pick = "Pick the one to save over", SomeNo = "%d find no room here", NoRoom = "No room for it here",
