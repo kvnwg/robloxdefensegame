@@ -591,6 +591,14 @@ of corn, the hens lay along it, set the eggs off). 15 of 54 have their way now. 
 - **Phone check:** `cockpit_tests.luau` plays every way with a thumb on 844 x 390 and fails when what you play with lies under the menu tiles, the round button or GET OFF.
 - **Name traps** (a show field called `s.Big` stopped every turret show): the list at the end of `docs/design-review/piloting/PLAN.md`.
 
+### Piloting: nine Mythics and Divines (2027-01-01, in `src/`, not in Studio yet; D27, D40)
+Wanted Poster, Genie Lamp, Giant Bathtub, Shrink Lamp, Ghost Train, Grave Digger, Castle Giant, Snow Globe, Two Doors: one line each in `docs/DIRECTION.md`, pictures, critique and measured numbers in `docs/design-review/piloting/`.
+37 of 54 have their way now.
+- **The usual views fill the picture** (`Data.Piloting.Camera.Fill`): `Kit:Over`, `Kit:Lane`, `PilotAim.Look` and `Glide` tilt and zoom until the turret stands just over the gauge and the crowd reaches the top. A way with a camera of its own
+  sets `k.Far = nil`; `k.Round` and `k.Also` name what must stay in the picture; `Camera.Small` in a turret's `Act.Pilot` is its phone camera (read it through `PilotAim.Cam`).
+- **A press counts where you pointed when you pressed** (`PilotService`), also when the pointer moved in the same frame.
+- **Server:** `t:Unhold(m, s)` lets go early and the hold time that wasn't used goes back to the monster's Grit (`Grit.Back`); `t:Settle(m, to)` decides where a taken monster will come out (paid at once).
+
 ### Piloting: Pinball Cannon, Party Cake, Dice Thrower (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Two flippers and a ball you keep alive (five flips in a row = three balls); a stack of party hats, one per head, a rocket per hat when you let go; a die as big as a hut you shake, throw and push over with a big glove
 (at most three pushes, a six goes off at once; nothing staked, no odds shown). 28 of 54 have their way now.

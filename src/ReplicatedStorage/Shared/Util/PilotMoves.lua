@@ -22,6 +22,52 @@ function PilotMoves.Follow(s, x: number, z: number, dt: number, speed: number, s
 	return dx * k / dt, dz * k / dt
 end
 
+-- Somebody on foot, s = { X, Z, VX, VZ }: goes after the point x, z, never harder than its legs allow (P.Speed, Quick = how soon it has that speed, Soft =
+-- studs before the point where it slows down), along walls: hit(x, z, dx, dz, max) -> studs to the next one and which way that looks (or nil).
+function PilotMoves.Walk(s, x: number, z: number, dt: number, P, hit)
+	local dx, dz = x - s.X, z - s.Z
+	local far = math.sqrt(dx * dx + dz * dz)
+	local go = far > 0.05 and math.min(P.Speed, far * P.Speed / P.Soft) / far or 0
+	local k = 1 - math.exp(-P.Quick * dt)
+	s.VX += (dx * go - s.VX) * k
+	s.VZ += (dz * go - s.VZ) * k
+	local mx, mz = s.VX * dt, s.VZ * dt
+	for _ = 1, 2 do
+		local left = math.sqrt(mx * mx + mz * mz)
+		if left < 1e-4 then return end
+		local d, nx, nz
+		if hit then d, nx, nz = hit(s.X, s.Z, mx / left, mz / left, left) end
+		if not d then
+			s.X += mx
+			s.Z += mz
+			return
+		end
+		d = math.max(d - 0.02, 0) / left
+		s.X += mx * d
+		s.Z += mz * d
+		-- what is left of the way, along the wall
+		mx, mz = mx * (1 - d), mz * (1 - d)
+		local into = mx * nx + mz * nz
+		mx -= nx * into
+		mz -= nz * into
+	end
+end
+
+-- For two hands left and right of a point: G = { X, Z }, seen from the turret's foot. Beside: so many studs right of it (left: less than 0); Clear: never
+-- nearer to the foot than so much.
+function PilotMoves.Beside(foot, G, off: number): Vector3
+	local dx, dz = G.X - foot.X, G.Z - foot.Z
+	local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+	return Vector3.new(G.X - dz / d * off, 0, G.Z + dx / d * off)
+end
+function PilotMoves.Clear(foot, x: number, z: number, near: number): (number, number)
+	local dx, dz = x - foot.X, z - foot.Z
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d >= near then return x, z end
+	if d < 0.1 then dx, dz, d = 0, -1, 1 end
+	return foot.X + dx * near / d, foot.Z + dz * near / d
+end
+
 -- A handle that is only ever turned on: `x` runs round and round from -LAP / 2 to LAP / 2 (it goes over the line as a place on the ground, and
 -- a message may get lost). How far it came since `was`.
 PilotMoves.Lap = 40
@@ -31,6 +77,204 @@ end
 function PilotMoves.Since(x: number, was: number): number
 	local d = (x - was) % PilotMoves.Lap
 	return d > PilotMoves.Lap - 1 and 0 or d -- (a hair back: rounding)
+end
+
+-- Rubbing: x goes to and fro; true each time the hand has turned round and come `least` back. s = { } keeps where it was.
+function PilotMoves.Stroke(s, x: number, least: number): boolean
+	if not s.Low then s.Low, s.High, s.Dir = x, x, 0 end
+	if s.Dir ~= 1 and x - s.Low >= least then
+		s.Dir, s.Low, s.High = 1, x, x
+		return true
+	elseif s.Dir ~= -1 and s.High - x >= least then
+		s.Dir, s.Low, s.High = -1, x, x
+		return true
+	end
+	s.Low, s.High = math.min(s.Low, x), math.max(s.High, x)
+	return false
+end
+
+-- Shaking, whichever way: true each time the hand has turned round and come `least` studs back (and the first time it goes that far). s = { } keeps
+-- where it turned round last (A) and how far it has got from there (B); s.X, s.Z = the way of the last one.
+function PilotMoves.Shake(s, x: number, z: number, least: number): boolean
+	if not s.Ax then s.Ax, s.Az, s.Bx, s.Bz, s.X, s.Z = x, z, x, z, 0, 0 end
+	local far = (s.Bx - s.Ax) ^ 2 + (s.Bz - s.Az) ^ 2
+	local out = (x - s.Ax) ^ 2 + (z - s.Az) ^ 2
+	local dx, dz = x - s.Bx, z - s.Bz
+	local back = dx * dx + dz * dz
+	if s.Off and out <= far and back >= least * least then
+		s.Ax, s.Az, s.Bx, s.Bz = s.Bx, s.Bz, x, z
+	elseif not s.Off and out >= least * least then
+		s.Off, s.Bx, s.Bz, dx, dz = true, x, z, x - s.Ax, z - s.Az
+	else
+		if out > far then s.Bx, s.Bz = x, z end
+		return false
+	end
+	local d = math.sqrt(dx * dx + dz * dz)
+	s.X, s.Z = dx / d, dz / d
+	return true
+end
+
+-- Where `count` rounds of radius r catch the most: the thickest spot, then the thickest of those that are left, and so on. points = a list of
+-- { X, Z }. Returns the spots { { X, Z, N } } and how many they catch in all.
+function PilotMoves.Spots(points, r: number, count: number): ({ any }, number)
+	local spots, sum, caught = {}, 0, table.create(#points, false)
+	local r2 = r * r
+	for _ = 1, count do
+		local best, bx, bz = 0, 0, 0
+		for i = 1, #points, math.max(1, #points // 40) do
+			if not caught[i] then
+				local a, n, x, z = points[i], 0, 0, 0
+				for j, b in ipairs(points) do
+					if not caught[j] and (b.X - a.X) ^ 2 + (b.Z - a.Z) ^ 2 <= r2 then n, x, z = n + 1, x + b.X, z + b.Z end
+				end
+				if n > best then best, bx, bz = n, x / n, z / n end
+			end
+		end
+		if best == 0 then break end
+		local n = 0
+		for j, b in ipairs(points) do
+			if not caught[j] and (b.X - bx) ^ 2 + (b.Z - bz) ^ 2 <= r2 then caught[j], n = true, n + 1 end
+		end
+		if n == 0 then break end -- (a ring of them with nobody in its middle)
+		sum += n
+		table.insert(spots, { X = bx, Z = bz, N = n })
+	end
+	return spots, sum
+end
+
+-- A wave on its way (Giant Bathtub; A = its Act): after the share k of its time it is how many of its `far` studs out, and how wide. It slows down
+-- evenly, to half its speed over A.Long studs.
+function PilotMoves.Wave(A, far: number, k: number): (number, number)
+	local slow = 0.5 * far / A.Long
+	local s = far * k * (1 - slow * k / 2) / (1 - slow / 2)
+	return s, A.Wide[1] + (A.Wide[2] - A.Wide[1]) * s / A.Long
+end
+-- How far to its right somebody rides on it whose place is x (-1: the left end, 1: the right one)
+function PilotMoves.Crest(x: number, wide: number): number
+	return x * (wide / 2 - 2.5)
+end
+
+-- Where you look (a flat direction) moves you along it: x goes to where P.Steer degrees off its way dir are its ends, at most P.Slide a second.
+function PilotMoves.Slide(x: number, look: Vector3, dir: Vector3, P, dt: number): number
+	local off = look.X * -dir.Z + look.Z * dir.X
+	local to = math.clamp(off / math.sin(math.rad(P.Steer)), -1, 1)
+	return x + math.clamp(to - x, -P.Slide * dt, P.Slide * dt)
+end
+
+-- A ring drawn round a crowd (points { X, Z }): how many are in it, and how well it fits, 0 to 1: as many as there are to have (at most P.Full), and
+-- as little empty grass as can be (each fills P.Each square studs).
+local function fits(n: number, r: number, all: number, P): number
+	if n == 0 then return 0 end
+	local caught, full = math.min(n / math.min(all, P.Full), 1), math.min(n * P.Each / (math.pi * r * r), 1)
+	return 2 * caught * full / (caught + full)
+end
+function PilotMoves.Hoop(points, x: number, z: number, r: number, P): (number, number)
+	local n, r2 = 0, r * r
+	for _, p in ipairs(points) do if (p.X - x) ^ 2 + (p.Z - z) ^ 2 <= r2 then n += 1 end end
+	return n, fits(n, r, #points, P)
+end
+-- The best there is, from P.Least to P.Wide studs: how well it fits, its middle and its radius (nobody there: 0)
+local STEPS = 8
+function PilotMoves.BestHoop(points, P): (number, number, number, number)
+	local best, bx, bz, br = 0, 0, 0, P.Least
+	local grow = (P.Wide - P.Least) / STEPS
+	for i = 1, #points, math.max(1, #points // 30) do
+		local a, bins = points[i], table.create(STEPS + 1, 0)
+		for _, b in ipairs(points) do
+			local d = math.sqrt((b.X - a.X) ^ 2 + (b.Z - a.Z) ^ 2)
+			local k = math.max(math.ceil((d - P.Least) / grow - 1e-6), 0) + 1
+			if k <= STEPS + 1 then bins[k] += 1 end
+		end
+		local n = 0
+		for k = 1, STEPS + 1 do
+			n += bins[k]
+			local r = P.Least + grow * (k - 1)
+			local f = fits(n, r, #points, P)
+			if f > best then best, bx, bz, br = f, a.X, a.Z, r end
+		end
+	end
+	return best, bx, bz, br
+end
+
+-- A train on a track that is laid as it goes: S = { At (where its nose is), Yaw, V (studs a second), Trail (the points it came by, about P.Lay studs
+-- apart, the last one the newest), Gone (studs in all), Mark (from this point of the trail on its track counts for a loop) }.
+function PilotMoves.Rails(at: Vector3, yaw: number, P)
+	return { At = at, Yaw = yaw, V = P.Speed, Trail = { at }, Gone = 0, Mark = 1 }
+end
+-- it is here now: true when that is another point of the trail
+function PilotMoves.Lay(S, at: Vector3, P): boolean
+	local last = S.Trail[#S.Trail]
+	S.Gone += (at - S.At).Magnitude
+	S.At = at
+	if (at - last).Magnitude < P.Lay then return false end
+	table.insert(S.Trail, at)
+	if #S.Trail * P.Lay > P.Track then
+		table.remove(S.Trail, 1)
+		S.Mark = math.max(S.Mark - 1, 1)
+	end
+	return true
+end
+-- Drives on for dt seconds: turns towards `want` (yaw), wider the faster it goes. At the end of its reach (limit studs round fx, fz) it goes round
+-- along the edge while your hand pulls it out, and never turns back over it.
+local function short(d: number): number return (d + math.pi) % (2 * math.pi) - math.pi end
+function PilotMoves.Drive(S, want: number, speed: number, dt: number, P, fx: number, fz: number, limit: number): (number, number)
+	S.V += math.clamp(speed - S.V, -P.Brake * dt, P.Steam * dt)
+	local x, z = S.At.X - fx, S.At.Z - fz
+	local far = math.max(math.sqrt(x * x + z * z), 1e-3)
+	local rx, rz = x / far, z / far
+	local dx, dz = -math.sin(want), -math.cos(want)
+	local over = (far - (limit - P.Bend)) / P.Bend
+	if over > 0 and dx * rx + dz * rz > 0 then
+		if not S.Side then -- (the way round it leans already, or your hand does)
+			local hx, hz = -math.sin(S.Yaw), -math.cos(S.Yaw)
+			S.Side = (hz + 1.5 * dz) * rx - (hx + 1.5 * dx) * rz >= 0 and 1 or -1
+		end
+		want = math.atan2(rz * S.Side + rx * over, rz * over - rx * S.Side)
+	else
+		S.Side = nil
+	end
+	local d = short(want - S.Yaw)
+	if over > 0 and math.abs(d) > 2 then
+		local home = short(math.atan2(rx, rz) - S.Yaw)
+		if d * home < 0 then d += home > 0 and 2 * math.pi or -2 * math.pi end
+	end
+	local most = S.V / (P.Tight * math.max(S.V / P.Speed, 0.6)) * dt
+	S.Yaw += math.clamp(d, -most, most)
+	return S.At.X - math.sin(S.Yaw) * S.V * dt, S.At.Z - math.cos(S.Yaw) * S.V * dt
+end
+-- Does its newest point close a loop: within `near` studs of the track it laid before (not the last P.Skip studs)? -> the first point of it, or nil
+function PilotMoves.Loop(S, near: number, P): number?
+	local T = S.Trail
+	local at = T[#T]
+	for i = #T - math.ceil(P.Skip / P.Lay), S.Mark + 1, -1 do
+		if PilotMoves.Off(at.X, at.Z, T[i - 1].X, T[i - 1].Z, T[i].X, T[i].Z) <= near then return i end
+	end
+	return nil
+end
+-- the land inside: the middle, square studs, and studs from the middle to the furthest point of the track
+function PilotMoves.Land(S, first: number): (number, number, number, number)
+	local T = S.Trail
+	local n, x, z, area = #T, 0, 0, 0
+	for i = first, n do
+		local a, b = T[i], T[i < n and i + 1 or first]
+		area += a.X * b.Z - b.X * a.Z
+		x, z = x + a.X, z + a.Z
+	end
+	local c = n - first + 1
+	x, z = x / c, z / c
+	local r = 0
+	for i = first, n do r = math.max(r, math.sqrt((T[i].X - x) ^ 2 + (T[i].Z - z) ^ 2)) end
+	return x, z, math.abs(area) / 2, r
+end
+function PilotMoves.Inside(S, first: number, x: number, z: number): boolean
+	local T, inside = S.Trail, false
+	local j = #T
+	for i = first, #T do
+		local a, b = T[i], T[j]
+		if (a.Z > z) ~= (b.Z > z) and x < (b.X - a.X) * (z - a.Z) / (b.Z - a.Z) + a.X then inside = not inside end
+		j = i
+	end
+	return inside
 end
 
 -- where each note of a tune { pitch, length } begins, and where the last one ends

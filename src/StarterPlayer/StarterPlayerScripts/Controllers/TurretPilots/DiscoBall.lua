@@ -18,6 +18,7 @@ function Way.Start(k)
 	local at = k.S.State.Ball
 	at = typeof(at) == "Vector3" and at or k.Foot
 	k.Glide = nil
+	k.Round = k.P.Flash + 4 -- (the whole ring of lamps, also when it hangs right in front of the turret)
 	local _, n = PilotMoves.OffBeat(k.Now, BPS)
 	k.My = { X = at.X - k.Foot.X, Z = at.Z - k.Foot.Z, N = 0, Beat = n, Seen = n, Party = 0, Told = 0 }
 	k.S.MyLamps = 0

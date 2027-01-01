@@ -102,6 +102,7 @@ return {
 		BackHigh = 1.6,
 		LandSeconds = 0.45,         -- one a show carried to the end gets up again
 		Upside = { High = 14, Fall = 0.35 }, -- falling up (Snow Globe): studs; how much of the time each fall takes
+		Globe = { High = 13.5, Rise = 0.22, Fall = 0.26 }, -- the same in the globe somebody shakes: studs; seconds up and down
 		ShrugSeconds = 0.35, ShrugBy = 0.13,
 		Marks = 14, MarkHz = 4, MarkRadius = 120, -- burning and soaked monsters: how many, how often, how near
 	},

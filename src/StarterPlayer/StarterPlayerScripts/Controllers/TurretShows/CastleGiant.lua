@@ -4,7 +4,9 @@
 -- waves at you between waves; the robin on its shoulder flies up at every punch and comes back.
 -- Two arms on one tower: stones push out of the wall and are a face, that wakes, looks down the lane, blinks, roars; and two
 -- hands as big as houses come out of the ground and CLAP.
--- From the act (Services.Acts.CastleGiant): Punch, Dive, Clap; states Awake, Face, FaceDir, FaceWide, Rest (listed there).
+-- Piloted both arms stand out of the ground among the monsters, one for each button: they hammer in turn until light runs from fist to fist, and
+-- then clap. The pilot's own are moved by TurretPilots.CastleGiant.
+-- From the act (Services.Acts.CastleGiant): Punch, Dive, Clap, Arms, Slam, Crush; states Awake, Face, FaceDir, FaceWide, Rest (listed there).
 local ANG, CF, V3, rad, sin = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin
 local hex = Color3.fromHex
 local UP = Vector3.yAxis
@@ -144,7 +146,7 @@ function Show.On.Punch(s, from, wind, spots, times)
 	for i, p in ipairs(spots) do
 		local to = V3(eye.X - p.X, 0, eye.Z - p.Z)
 		s:Later(times[i] - 0.05, function()
-			local f = s:Actor("Fist", 0.5)
+			local f = not s.Arms and s:Actor("Fist", 0.5) or nil -- (somebody got on meanwhile: two arms are enough to look at)
 			local at = s:Ground(p.X, p.Z)
 			s:Sound("GiantFist", at, { Speed = 1.1 - 0.12 * i })
 			s:Shake(0.55 + 0.15 * i, 0.3, at)
@@ -239,6 +241,174 @@ local function face(s, now)
 	end
 end
 
+---------------------------------------------------------------- piloted: both arms stand among them
+-- s.Arms = { X, Z, At, T0, Row, Own, Gone (when they began to go), Hands = { left, right } }; a hand = { A (a Fist), Up (0 to 1 out of the ground), T (when its
+-- blow began), Hit (it was down), Sore (when it hit nobody), CF }. The pilot's own client moves them itself (Own, TurretPilots.CastleGiant).
+local ARMS = 1.7      -- how big they are
+local BACK, DOWN = -20, 84 -- degrees: raised to strike, and down
+local function right(s, M) -- to the right of them, seen from the castle
+	local d = V3(M.At.X - s.Hitbox.Position.X, 0, M.At.Z - s.Hitbox.Position.Z)
+	d = d.Magnitude > 0.1 and d.Unit or V3(0, 0, -1)
+	return V3(-d.Z, 0, d.X), d
+end
+-- where the fist of that side hits
+function Show.Below(s, M, side)
+	local r = right(s, M)
+	local p = M.At + r * (side == 1 and -s.A.Pilot.Out or s.A.Pilot.Out)
+	return s:Ground(p.X, p.Z)
+end
+
+function Show.Rise(s, at, edge, own)
+	if not at then
+		local M = s.Arms
+		if M and not M.Gone then M.Gone, M.Own = s.At, nil end
+		if s.Dive then s.Dive.Out = math.min(s.Dive.Out, s.At) end
+		return
+	end
+	if s.Arms then
+		for _, h in ipairs(s.Arms.Hands) do s:Free(h.A) end
+	end
+	for _, e in ipairs(s.Up) do e.T0 = math.min(e.T0, s.At - UPFOR) end -- (its own fists go: these two are the ones)
+	s.Arms = { X = at.X, Z = at.Z, At = at, T0 = s.At, Row = 0, Own = own, Quake = 0, Hands = { { Up = 0 }, { Up = 0 } } }
+	dive(s, edge, 0.3, 1e6)
+end
+function Show.On.Arms(s, at, edge) Show.Rise(s, at, edge) end
+
+-- a fist comes down; late: it is on its way already (somebody else's pilot)
+function Show.Blow(s, side, late)
+	local h = s.Arms and s.Arms.Hands[side]
+	if not h then return end
+	h.T, h.Hit = s.At - (late and s.A.Pilot.Wind * 0.55 or 0), false
+	s:Sound("GiantSwing", s.Arms.At, { Speed = side == 1 and 1.5 or 1.65, Volume = 0.6 })
+end
+function Show.On.Slam(s, side, _, n, row)
+	if not s.Arms then return end
+	Show.Blow(s, side, true)
+	s.Arms.Hands[side].N, s.Arms.Row = n, row
+end
+
+-- both hands, open, from left and right
+function Show.Squeeze(s, wind, glow)
+	local M = s.Arms
+	if not M then return end
+	if s.Clap then
+		s:Free(s.Clap.A[1])
+		s:Free(s.Clap.A[2])
+	end
+	for _, h in ipairs(M.Hands) do h.T = nil end
+	M.Row = 0
+	s.Clap = { At = M.At, Side = right(s, M), T0 = s.At, Hit = s.At + wind, Wide = s.A.ClapRadius - 1, Glow = glow, A = { s:Actor("Palm"), s:Actor("Palm") } }
+	s:Sound("GiantRise", M.At, { Speed = 1.5 })
+	if glow then s:Sound("GiantRoar", M.At, { Speed = 1.25 }) end
+end
+function Show.On.Crush(s, _, _, glow) Show.Squeeze(s, 0.2, glow) end
+
+local function lands(s, M, side, h)
+	local at = Show.Below(s, M, side)
+	local n = h.N or 0
+	h.Hit = true
+	s:Sound("GiantFist", at, { Speed = side == 1 and 1.15 or 1 })
+	s:Shake(0.45 + 0.02 * math.min(n, 15), 0.22, at)
+	s:Burst(at + UP, { STONE, EARTH, DARK }, 7, { Speed = 22, Up = 2.6, Size = 0.9, Life = 0.7, Ground = at.Y, Spread = 4 })
+	s:Dust(at + UP, 4, DUST, 3)
+	s:Ring(at, s.A.Pilot.Radius, 0.26, M.Row >= s.A.Pilot.Charge and GOLD or PALE, 1.6)
+	if n == 0 then h.Sore = s.At end
+end
+
+local function arms(s, dt, now)
+	local M = s.Arms
+	if not M and typeof(s.State.Arms) == "Vector3" then -- (came to see it later)
+		local at = s.State.Arms
+		local d = V3(at.X - s.Hitbox.Position.X, 0, at.Z - s.Hitbox.Position.Z)
+		local e = s.Hitbox.Position + (d.Magnitude > 0.1 and d.Unit or V3(0, 0, -1)) * 5
+		Show.Rise(s, at, s:Ground(e.X, e.Z))
+		M = s.Arms
+	end
+	if not M then return end
+	local P = s.A.Pilot
+	local was = M.At
+	if not M.Own and s.State.Arms and not M.Gone then
+		M.At = M.At:Lerp(s.State.Arms, 1 - math.exp(-10 * dt))
+	end
+	local go = dt > 0 and (M.At - was) / dt or V3()
+	M.Go = (M.Go or go):Lerp(go, 1 - math.exp(-14 * dt))
+	local r, d = right(s, M)
+	local charge = (s.Clap or M.Gone) and 0 or math.min(M.Row / P.Charge, 1)
+	local glow = charge >= 1
+	local tops = {}
+	for side, h in ipairs(M.Hands) do
+		local want = (M.Gone or s.Clap) and 0 or 1
+		h.Up += (want - h.Up) * (1 - math.exp(-(want == 1 and 13 or 22) * dt))
+		if h.Up < 0.02 and want == 0 then
+			s:Free(h.A)
+			h.A = nil
+		elseif not h.A then
+			h.A = s:Actor("Fist", 1)
+			if h.A then
+				local p = Show.Below(s, M, side) - d * P.Behind
+				p = s:Ground(p.X, p.Z)
+				s:Burst(p + UP, { STONE, EARTH }, 6, { Speed = 16, Up = 3, Size = 0.9, Ground = p.Y, Spread = 3 })
+				s:Dust(p + UP, 2, DUST, 2.6)
+				s:Sound("GiantRise", p, { Speed = 1.3 })
+			end
+		end
+		if h.A then
+			-- a boxer's guard, one a little after the other
+			local lean, roll, sink = 12 + 5 * sin(now * 5 + side * 2.4), (side == 1 and -7 or 7) + 3 * sin(now * 2.5 + side), 0
+			local t = h.T and now - h.T
+			if t then
+				local lift = P.Wind * 0.36
+				if t < lift then
+					lean += (BACK - lean) * ease(t / lift)
+				elseif t < P.Wind then
+					lean = BACK + (DOWN - BACK) * ((t - lift) / (P.Wind - lift)) ^ 2
+				else
+					if not h.Hit then lands(s, M, side, h) end
+					local k = math.clamp((t - P.Wind - 0.07) / 0.17, 0, 1)
+					lean = DOWN + (lean - DOWN) * ease(k)
+					sink = 0.5 * (1 - k)
+					if k >= 1 then h.T = nil end
+				end
+				roll *= 0.3
+			elseif h.Sore and now - h.Sore < 0.9 then -- ow
+				local k = 1 - (now - h.Sore) / 0.9
+				lean += 8 * k * sin(now * 38)
+				roll += 13 * k * sin(now * 31)
+			end
+			-- it leans the way it goes
+			lean += math.clamp(M.Go:Dot(d) * -0.45, -16, 16)
+			roll += math.clamp(M.Go:Dot(r) * 0.45, -16, 16)
+			local base = Show.Below(s, M, side) - d * P.Behind
+			base = s:Ground(base.X, base.Z)
+			h.A.Size = ARMS
+			h.A.CF = CFrame.lookAt(base, base + d) * CF(0, (h.Up - 1) * 7 * ARMS - sink, 0) * ANG(-rad(lean), 0, -rad(roll))
+			tops[side] = h.A.CF * V3(0, 4.9 * ARMS, 0)
+			if M.Go.Magnitude > 14 and now > M.Quake then
+				s:Burst(base + UP * 0.6, { EARTH, STONE2 }, 2, { Speed = 11, Up = 2.6, Size = 0.75, Life = 0.55, Ground = base.Y, Spread = 2 })
+				if side == 2 then
+					M.Quake = now + 0.09
+					s:Dust(base + UP, 1, DUST, 2.4)
+				end
+			end
+		end
+	end
+	-- light runs from hand to hand, more with every blow, until they are charged
+	if charge > 0 and tops[1] and tops[2] then
+		local wide = (0.9 + 0.35 * sin(now * 23)) * (glow and 1.2 or 0.7 * charge)
+		s:Beam("Charge", tops[1], tops[2], wide, wide, GOLD, glow and 0.15 or 0.7 - 0.35 * charge)
+		if glow and now > (M.Glint or 0) then
+			M.Glint = now + 0.1
+			s:Spark(tops[1 + math.floor(now * 10) % 2], 3, GOLD, 2)
+		end
+	else
+		s:Beam("Charge")
+	end
+	if M.Gone and not M.Hands[1].A and not M.Hands[2].A then
+		s:Beam("Charge")
+		s.Arms = nil
+	end
+end
+
 ---------------------------------------------------------------- every frame
 function Show.Setup(s) s.Ridges, s.Up, s.Open = {}, {}, 0 end
 
@@ -297,7 +467,11 @@ local function fists(s, now)
 		local p = c.At + UP * 5
 		s:Sound("GiantClap", p)
 		s:Shake(1, 0.45, p)
-		s:Ring(c.At, s.A.ClapRadius * 1.3, 0.4, WHITE, 2.4)
+		s:Ring(c.At, s.A.ClapRadius * 1.3, 0.4, c.Glow and GOLD or WHITE, 2.4)
+		if c.Glow then
+			s:Ring(c.At, s.A.ClapRadius * 1.9, 0.6, GOLD, 1.6)
+			s:Spark(p, 16, GOLD, 3)
+		end
 		s:Burst(p, { STONE, PALE, GOLD }, 18, { Speed = 30, Up = 1.6, Size = 0.9, Life = 0.9, Spread = 5 })
 		s:Dust(p, 12, DUST, 4.6)
 	end
@@ -328,6 +502,7 @@ function Show.Step(s, dt, now)
 	local g = s.Groups
 	ridges(s, now)
 	fists(s, now)
+	arms(s, dt, now)
 	face(s, now)
 
 	local d = s.Dive
@@ -400,11 +575,15 @@ function Show.Cleanup(s)
 	crumble(s)
 	for _, r in ipairs(s.Ridges) do for _, a in pairs(r.List) do if a then s:Free(a) end end end
 	for _, e in ipairs(s.Up) do s:Free(e.A) end
+	if s.Arms then
+		for _, h in ipairs(s.Arms.Hands) do s:Free(h.A) end
+		s:Beam("Charge")
+	end
 	if s.Clap then
 		s:Free(s.Clap.A[1])
 		s:Free(s.Clap.A[2])
 	end
-	s.Ridges, s.Up, s.Clap = {}, {}, nil
+	s.Ridges, s.Up, s.Clap, s.Arms = {}, {}, nil, nil
 end
 
 return Show

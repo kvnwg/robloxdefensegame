@@ -3,8 +3,14 @@
 -- WANTED: the toughest monster he sees when the wave gets going, never a boss, and none that another poster has. Whatever anybody
 -- does to it, he adds as much again: the act watches its health and pays the same from his own purse (so all of that is part of
 -- his DPS, and one hit stays under the hit limit). When it is dead it pays (t:Coins). It runs a third faster while it is wanted.
+-- Piloted (Act.Pilot): the pilot fires his guns; every shot puts something aside. Again and again somebody in front of them puts on a black hat and a
+-- mask (t.Mask). Shot in time, both guns go off on that one and those round it with all that was put aside; else it shoots the sheriff's hat off.
+-- Its own shows: Mask(the bandit, seconds until it draws, or false: nobody any more); Gotcha(monsters the bullets go to, one after another, seconds it took);
+--   Drew(the bandit).
 -- Shows: Shot(gun 1 or 2, monsters or points the bullet goes to, one after another); Noon(monsters (at most 12), seconds until the
 --   first shot); Wanted(the monster, where, is it new?); Paid(where, did it pay?).
+local V3 = Vector3.new
+local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
 local WantedPoster = {}
 
 local function forget(t)
@@ -153,6 +159,106 @@ function WantedPoster.Step(t, now)
 		local at = w.Ground
 		forget(t)
 		t:Show("Paid", at, t:Coins(A.Pays, at) > 0)
+	end
+end
+
+---------------------------------------------------------------- piloted
+local Pilot = {}
+WantedPoster.Pilot = Pilot
+
+function Pilot.Start(t)
+	t.Mask, t.NextMask, t.LastMask, t.Saved, t.ShotAt = nil, os.clock() + 0.3, nil, 0, 0
+end
+function Pilot.Rest(t)
+	if t.Mask then t:Show("Mask", false) end
+	t.Mask = nil
+end
+
+-- somebody puts a mask on: in front of the pilot, in the middle of others, never a boss
+local function hide(t, p, now)
+	local P = t.A.Pilot
+	local look = V3(p.X, 0, p.Y)
+	look = look.Magnitude > 0.5 and look.Unit or t.Front
+	local seen, front = t:Seen(), {}
+	for _, far in ipairs({ P.Least, 0 }) do
+		for _, m in ipairs(seen) do
+			local d = V3(m.Position.X - t.Foot.X, 0, m.Position.Z - t.Foot.Z)
+			if not m.Data.IsBoss and m ~= t.LastMask and d.Magnitude > far and d.Unit:Dot(look) > math.cos(math.rad(P.Arc)) then table.insert(front, m) end
+		end
+		if #front > 0 then break end
+	end
+	if #front == 0 then return end
+	local best, most = nil, -1
+	for _ = 1, 3 do
+		local m = front[t.Rng:NextInteger(1, #front)]
+		local n = #t:Near(m.Position, P.Crowded)
+		if n > most then best, most = m, n end
+	end
+	t.Mask, t.LastMask = { M = best, At = now }, best
+	t:Show("Mask", best.Model, P.Draws)
+end
+
+local function gotcha(t, p, now, seconds)
+	local P, m, took = t.A.Pilot, t.Mask.M, now - t.Mask.At
+	t.Mask, t.NextMask = nil, now + P.Again
+	p:Score(1 - math.max(took - P.Quick, 0) / (P.Draws - P.Quick), P.Score.Found)
+	local others = {}
+	for _, o in ipairs(t:Near(m.Position, P.Round)) do if o ~= m then table.insert(others, o) end end
+	t.Rng:Shuffle(others)
+	local list = { m, m }
+	for i = 3, P.Bullets do list[i] = others[(i - 3) % math.max(#others, 1) + 1] or m end
+	t:Show("Gotcha", bodies(list), math.floor(took * 100) / 100)
+	local shot = t:Shot(seconds)
+	for i, o in ipairs(list) do
+		t:Later((i - 1) * P.Apart, function()
+			if o.Health <= 0 or o.Gone then o = t:Near(m.Position, P.Round)[1] end
+			if o then hurt(t, o, shot.Total / P.Bullets, { Shot = shot, Kind = "Bullet" }) end
+			if i == P.Bullets then t:Done(shot) end
+		end)
+	end
+end
+
+function Pilot.Press(t, p, now)
+	local P = t.A.Pilot
+	if now < t.ShotAt then return end
+	t.ShotAt = now + P.Every * 0.8 -- (two messages can come closer together than they were sent)
+	local at = p:Spot(t)
+	t:Aim(at)
+	local due = p:Due(t)
+	local mask = t.Mask and t.Mask.M
+	if mask and mask.Health > 0 and V3(mask.Position.X - at.X, 0, mask.Position.Z - at.Z).Magnitude <= P.Grab + (mask.Radius or 1) + P.Late then
+		local seconds = t:Budget(due + t.Saved)
+		t.Saved = 0
+		gotcha(t, p, now, seconds)
+		return
+	end
+	local m = ActAim.Grab(t, at, P.Grab)
+	local save = math.min(m and due * P.Save or due, math.max(P.Most - t.Saved, 0)) -- (a shot at nobody is only put aside)
+	t.Saved += save
+	if m then
+		p:Score(p.Skill, P.Score.Shot) -- (it keeps what you have)
+		t:Show("Shot", t.Gun, bodies(shoot(t, m, due - save, t.A.Bounces)))
+	else
+		t:Show("Shot", t.Gun, { at })
+	end
+	t.Gun = 3 - t.Gun
+end
+
+function Pilot.Step(t, p, now)
+	t:Aim(p:Spot(t))
+	local mask = t.Mask
+	if mask then
+		if mask.M.Health <= 0 or mask.M.Gone then
+			t.Mask, t.NextMask = nil, now + t.A.Pilot.Again
+			t:Show("Mask", false)
+		elseif now - mask.At >= t.A.Pilot.Draws then
+			t.Mask, t.NextMask = nil, now + t.A.Pilot.Again
+			t:Show("Drew", mask.M.Model)
+			p:Score(0, t.A.Pilot.Score.Late)
+		end
+	elseif now >= t.NextMask then
+		t.NextMask = now + 0.2
+		hide(t, p, now)
 	end
 end
 

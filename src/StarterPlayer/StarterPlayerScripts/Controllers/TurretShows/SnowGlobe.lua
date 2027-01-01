@@ -2,6 +2,8 @@
 -- and one like it, but as big as a house, tumbles down over the lane and lands on its head: in there up is down. The snow falls
 -- up, the monsters fall up (TurretFx.Held, "Upside"), and when the globe flies home everything comes down again.
 -- From the act (Services.Acts.SnowGlobe): Snow, Flurry, Shake, Bump, Fall (listed there).
+-- Piloted: Grab, Rattle, Bang (the big one stays with your hand: Show.Hand, set by TurretPilots.SnowGlobe; everybody else sees it jerk with every shake).
+local Held = require(script.Parent.Parent.TurretFx.Held)
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
 local UP = Vector3.yAxis
 
@@ -108,6 +110,7 @@ end
 local function gone(s)
 	local b = s.Over
 	if not b then return end
+	Held.Domes[b] = nil
 	s:Free(b.A)
 	s:Spot("Shade")
 	s.Over = nil
@@ -157,12 +160,127 @@ function Show.On.Fall(s, at, n)
 	if s.Over then s.Over.Off = s.At end
 end
 
-local function big(s, b, now)
+---------------------------------------------------------------- somebody has it in his hands
+local DOWN = 0.16 -- seconds it takes to be over them
+local HIGH = 34   -- studs it comes down from
+function Show.On.Grab(s, at)
+	gone(s)
+	local face = (at - s.Hitbox.Position) * V3(1, 0, 1)
+	local b = { Hand = true, A = s:Actor("Big", 1 / s.Scale), At = at, T0 = s.At, R = s.A.Radius + 4, Mob = Vector3.zero, Fast = Vector3.zero, Turned = 0, Wild = 0, Next = 0,
+		Is = Vector3.zero, To = Vector3.zero, N = 0, Face = CFrame.lookAt(Vector3.zero, face.Magnitude > 0.1 and face or V3(0, 0, -1)) }
+	s.Over = b
+	Held.Domes[b] = true
+	s:Sound("GlobeFly", nil, { Speed = 0.8 })
+	s:Later(DOWN, function()
+		if s.Over ~= b then return end
+		s:Sound("GlobeLand", at)
+		s:Sound("GlobeUp", at)
+		s:Shake(0.7, 0.25, at)
+		s:Ring(at, 25, 0.35, SNOW, 3)
+		for i = 1, 8 do
+			local a = i * math.pi / 4
+			s:Dust(at + V3(cos(a), 0, sin(a)) * 17 + UP, 1, SNOW, 3.6)
+		end
+	end)
+end
+function Show.On.Rattle(s, x, z, n)
+	local b = s.Over
+	if not (b and b.Hand) or b.Off then return end
+	b.N, b.Wild = n, 1
+	b.To = V3(x, 0, z) * s.A.Pilot.Sway
+	s:Sound("GlobeBump", b.At, { Speed = 1.1 + 0.07 * math.min(n, 8) })
+	-- they hit the glass over there
+	local hit = b.At + V3(x, 0, z) * 13 + UP * 12
+	s:Burst(hit, { SNOW, ICE }, 4 + math.min(n, 5), { Speed = 14, Up = 1, Size = 0.8, Life = 0.5 })
+	s:Spark(hit, 4, SNOW, 2.4)
+end
+-- down they all come, and it with them
+function Show.Slam(s, at, n, shakes)
+	local much = math.min(shakes / s.A.Pilot.Shakes, 1) * (n > 0 and 1 or 0.3)
+	s:Sound("GlobeFall", at)
+	if much >= 1 then s:Sound("GlobeGlass", at, { Speed = 0.8 }) end
+	s:Shake(0.4 + 0.9 * much, 0.4, at)
+	s:Ring(at, s.A.Radius * 1.2, 0.4, SNOW, 3)
+	if much >= 1 then s:Ring(at, s.A.Radius * 1.6, 0.55, ICE, 2) end
+	local count = 5 + math.floor(7 * much)
+	for i = 1, count do
+		local a, r = i * 2.4, s.A.Radius * 0.85 * (i / count) ^ 0.5
+		local p = s:Ground(at.X + cos(a) * r, at.Z + sin(a) * r)
+		s:Burst(p + UP * 0.6, { SNOW, ICE }, 5, { Speed = 12 + 6 * much, Up = 2.7, Size = 0.85, Life = 0.7 })
+		s:Dust(p + UP, 1, SNOW, 3.6)
+	end
+	patch(s, at, s.A.Radius)
+end
+function Show.On.Bang(s, at, n, shakes)
+	local b = s.Over
+	if not (b and b.Hand) or b.Off or b.Bang then return end
+	b.Bang = s.At
+	s:Later(s.A.Pilot.Fall, function()
+		if s.Over ~= b then return end
+		Held.Domes[b] = nil
+		b.Off = s.At
+		Show.Slam(s, at, n, shakes)
+	end)
+end
+
+-- where it is while it is held: over them on its head, with the hand
+local function held(s, b, now, dt)
+	local a, P = b.A, s.A.Pilot
+	local t = now - b.T0
+	if t > P.Up + 1.5 and not b.Bang then gone(s) return end
+	-- the hand (the pilot's own, or where the last shake went), and they in there come after it
+	local to = s.Hand or b.To
+	b.Is = b.Is:Lerp(to, 1 - math.exp(-(s.Hand and 30 or 14) * dt))
+	local pull = (b.Is * 2.1 - b.Mob) * 130 - b.Fast * 9 -- (on a spring: past the middle, against the glass)
+	b.Fast += pull * dt
+	b.Mob += b.Fast * dt
+	if b.Mob.Magnitude > 9 then b.Mob, b.Fast = b.Mob.Unit * 9, b.Fast * 0.4 end
+	b.Turned += math.min(b.Fast.Magnitude, 60) * dt * 0.16
+	b.Wild *= math.exp(-2.5 * dt)
+	if not a then return end
+	local on = b.At + UP * OVER
+	local k = math.min(t / DOWN, 1)
+	local turn, high = math.pi, 0
+	if b.Bang then
+		-- up, over (to the side: nobody has its foot in their face), and down on its foot, on top of them
+		local f = math.min((now - b.Bang) / P.Fall, 1)
+		turn = math.pi * (1 + math.min(f * 1.5, 1))
+		high = 14 * sin(f ^ 1.4 * math.pi) + 15 * f
+	end
+	a.Size = 0.35 + 0.65 * k
+	local lean = V3(b.Is.Z, 0, -b.Is.X) * rad(3.2)
+	a.CF = CF(on + b.Is + UP * (HIGH * (1 - k * k) + high)) * CFrame.fromAxisAngle(lean.Magnitude > 1e-3 and lean.Unit or Vector3.xAxis, -lean.Magnitude)
+		* b.Face * ANG(0, 0, k < 1 and math.pi * k or turn)
+	s:Spot("Shade", b.At, 17 * (0.4 + 0.6 * k), SNOW, 0.45)
+	-- the snow in there: a little falls up, and it goes wild when it is shaken
+	if k >= 1 and not b.Bang and now > b.Next then
+		b.Next = now + 0.03
+		for _ = 1, b.Wild > 0.3 and 2 or 1 do
+			b.No = (b.No or 0) + 1
+			local ang, r = b.No * 2.4, 14 * ((b.No * 0.618) % 1) ^ 0.5
+			local p = b.At + b.Is + V3(cos(ang) * r, 2 + 16 * ((b.No * 0.37) % 1) * math.min(b.Wild + 0.1, 1), sin(ang) * r)
+			s:Cube(p, 0.45 + 0.55 * ((b.No * 0.37) % 1), b.No % 3 == 0 and ICE or SNOW, 0.5,
+				{ V = b.Fast * 0.6 * b.Wild + V3(-sin(ang), 0, cos(ang)) * 26 * b.Wild + UP * 5, G = -26, Spin = 1 })
+		end
+	end
+end
+
+local function big(s, b, now, dt)
+	if b.Hand and not b.Off then held(s, b, now, dt) return end
 	local a, t = b.A, now - b.T0
 	local on = b.At + UP * OVER
-	if b.Off and now - b.Off > HOME or t > b.Warn + b.Up + 1.5 then gone(s) return end
+	if b.Off and now - b.Off > HOME or not b.Hand and t > b.Warn + b.Up + 1.5 then gone(s) return end
 	if not a then return end
-	if b.Off then
+	if b.Off and b.Hand then
+		-- (small again, straight up out of the way)
+		local k = math.min((now - b.Off - 0.12) / (HOME - 0.2), 1)
+		if k >= 1 then gone(s) return end
+		k = math.max(k, 0)
+		local squash = 1 - 0.25 * sin(math.clamp((now - b.Off) / 0.12, 0, 1) * math.pi)
+		a.Size = squash * (1 - 0.85 * k ^ 1.5)
+		a.CF = CF(on + UP * (15 * a.Size + 34 * k * k)) * b.Face * ANG(0, 6 * k * k, 0)
+		s:Spot("Shade")
+	elseif b.Off then
 		-- up and home, turning over again
 		local k = (now - b.Off) / HOME
 		local p = on + (b.From + UP * 4 - on) * k * k + UP * 60 * k * (1 - k)
@@ -200,7 +318,7 @@ end
 function Show.Step(s, dt, now)
 	local g, f = s.Groups, s.Scale
 	clouds(s, now)
-	if s.Over then big(s, s.Over, now) end
+	if s.Over then big(s, s.Over, now, dt) end
 
 	-- the globe in its cradle: rocks, leans back, turns over, and on round home
 	local b = s.Over
@@ -208,7 +326,11 @@ function Show.Step(s, dt, now)
 	if b then
 		local t = now - b.T0
 		wild = 7
-		if b.Off then
+		if b.Hand then
+			-- (it does what the big one does)
+			turn = (b.Bang and 2 or 1) * math.pi * math.min((now - (b.Bang or b.T0)) / 0.16, 1) + rad(9) * b.Is.X
+			wild = 6 + 20 * b.Wild
+		elseif b.Off then
 			local k = math.min((now - b.Off) / HOME, 1)
 			turn = math.pi * (1 + k * k * (3 - 2 * k))
 		else
