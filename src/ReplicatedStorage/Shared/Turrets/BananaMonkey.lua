@@ -38,10 +38,11 @@ return {
 			Speed = 30,            -- studs a second he slides to the next one
 			Coast = 10, Out = 1.1, -- studs he goes on without a banana, and the seconds until he stands still
 			Wide = 5.5,            -- the way he makes through them
-			Aside = 3.5,           -- studs they fly out of his way (paid from their Grit)
+			FlyEvery = 0.3,        -- seconds between two that he sends flying (all he runs into are hit, but he mustn't hold up a whole horde)
+			Aside = 5, High = 3.5, Fly = 0.45, -- studs they fly out of his way and up, and the seconds it takes (paid from their Grit)
 			Dizzy = 0.35, Home = 0.5, -- seconds he sits there when he has run out, and the jump back
 			Combo = 5,             -- so many bananas in one go: worth a word
-			Full = 8,              -- monsters on one stretch to be as good as it gets
+			Full = 10,             -- monsters on one stretch to be as good as it gets
 			Score = 0.26,
 			Camera = { Back = 10, Up = 18, Side = -4.2, Low = -62, High = -22, Fov = 66, Closer = 19, Edge = 6,
 				Behind = 5 }, -- so many studs behind the foot of the turret he is still kept over the gauge

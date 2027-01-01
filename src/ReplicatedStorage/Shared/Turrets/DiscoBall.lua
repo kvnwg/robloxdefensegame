@@ -37,7 +37,7 @@ return {
 			Lamps = 8,            -- so many in a row
 			Scratch = 2, Miss = 1, -- lamps that go out for a tap beside the beat, and for a beat without one
 			Save = 0.3,           -- so much of what it earns goes into the drop
-			Party = 4,            -- beats after the drop when every tap is right
+			Party = 5,            -- beats after the drop when every tap is right (fewer, and the next drop has them dancing too soon)
 			Most = 12,            -- so many hit: as good as it gets
 			Score = { Tap = 0.12, Scratch = 0.08, Miss = 0.06, Drop = 0.25 }, -- how much each counts
 			Fair = 0.75,          -- how good a tap is that is on the beat, but not sharp
