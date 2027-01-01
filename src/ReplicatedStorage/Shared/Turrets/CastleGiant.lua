@@ -28,5 +28,29 @@ return {
 		ClapWarn = 1,          -- seconds the hands stand there, left and right of the crowd, before they clap
 		ClapRadius = 11,       -- studs between the hands
 		ClapPull = 7,          -- studs they push who is between them together
+		-- piloted: its two arms come up in the middle of them, one for each hand (docs/design-review/piloting/PLAN.md)
+		Pilot = {
+			Pointer = "Point", Keys = { Left = "LEFT", Right = "RIGHT", Two = "FISTS" }, Both = "BOTH: CLAP!",
+			Crowd = 1.2,          -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 4.4, Y = 0, Z = 0.8 },
+			Speed = 58, Soft = 9, Heavy = 0.25, -- studs a second the arms go under the ground, studs before the point where they slow down; so much of it while a fist comes down
+			Near = 11,            -- studs from the turret's foot at least
+			Out = 5, Behind = 8.5, -- studs from the middle to where a fist hits, left and right; and from there back to where the arm comes out of the ground
+			Radius = 8,           -- studs round where a fist hits
+			Wind = 0.17, Next = 0.44, -- seconds until it is down, and until the same fist can hit again
+			Together = 0.07, Lag = 0.15, -- both within so many seconds: a clap (by its pilot's own clock; the messages come so much further apart at most)
+			ClapWind = 0.3, ClapNext = 1, -- seconds until the hands meet, and until there are fists again
+			Wait = 0.3,           -- a press a little too soon counts for so long
+			-- left, right, left, right: every one charges them (the same one twice doesn't), after Charge of them the hands glow, and the clap gets what the fists have put aside
+			Charge = 4, Good = 3, Keep = 0.35, Most = 5, -- fists in turn; so many hit at least; the share of each blow put aside; seconds of it at most
+			Full = 16, FullClap = 24, Sharp = 1.2, -- as many as that is as good as it gets (or as many as the best place has); half as good is worth this power of it
+			Same = 0.45, Early = 0.55, -- the same fist twice, a clap before they glow: worth so much
+			Score = { Fist = 0.2, Clap = 0.5, Miss = 0.12 },
+			Knock = 2.5, Toss = 3, Fly = 0.3, -- studs who is hit bounces away, how high, seconds (paid from their Grit)
+			Tell = 0.12,          -- seconds between two words to the others where the arms are
+			Glide = { 36, 48 },   -- studs the point goes for a radian of your hand: across, and away from you
+			Word = { X = 0.5, Y = 0.26 },
+			Camera = { Back = 26, Up = 22, Ahead = 1, Follow = 9, Turn = 1.2, Low = -89, High = 89, Fov = 56 },
+		},
 	},
 }

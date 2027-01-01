@@ -3,6 +3,9 @@
 -- it came down. The more have died, the higher the hand reaches out of the grave; at ten the earth opens where the last one
 -- fell and somebody made of bones climbs out, shakes off the dirt and goes for the monsters.
 -- From the act (Services.Acts.GraveDigger): Swing, Whack, Fling, Smash, Rise, Dead, Claw, Rest; state Count (listed there).
+-- Piloted he walks about in the lane himself, waddling, and swings the shovel once round, off his feet: Leap, Whirl, Grave, Sunk; state Walk. The pilot's own
+-- client moves him itself (s.Man.Own, TurretPilots.GraveDigger).
+local PilotMoves = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMoves)
 local Walkers = require(script.Parent.Parent.TurretFx.Walkers)
 local ANG, CF, V3, rad, sin, cos = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos
 local UP = Vector3.yAxis
@@ -17,6 +20,7 @@ local ARM = { ArmR = 1.03, ArmL = 1.83 }
 local BIG, SCOOP = 2.1, 1.3    -- how big the shovel gets for a swing, and for a scoop
 local SWEEP, BACK = 0.3, 0.4   -- seconds the shovel goes on after the hit; seconds back to rest
 local TOMB = 1.35              -- how big a flying gravestone is drawn
+local GRAVE = 0.85             -- and one that marks a grave you can dig up
 local STANDS = 2.2             -- seconds it stands in the lane
 local DEAD = 1.5               -- how big the dead are, x the size they had
 
@@ -245,6 +249,185 @@ local function work(s, now)
 	g.Bust.CF = ANG(rad(lean), rad(-turn * 0.6), rad(tilt))
 end
 
+---------------------------------------------------------------- piloted: he walks about
+-- s.Man = { X, Z, VX, VZ, At, Yaw, Way (studs walked), Leap = { From, To (nil: home), T0, D }, Spin (when it began), Own }
+local function man(s)
+	if not s.Man then
+		local home = s:Home("Head")
+		s.Man = { X = home.X, Z = home.Z, VX = 0, VZ = 0, At = home.Position, Yaw = math.atan2(-home.LookVector.X, -home.LookVector.Z), Way = 0 }
+	end
+	return s.Man
+end
+
+-- off he jumps, to `to` or home; own: this client moves him from now on
+function Show.Leap(s, to, secs, own)
+	if not to and not s.Man then return end
+	local M = man(s)
+	M.Leap, M.Spin = { From = M.At, To = to, T0 = s.At, D = secs }, nil
+	M.Own = own
+	s.Work = nil
+	free(s)
+	s:Sound("DigSwing", M.At)
+	s:Dust(M.At + UP * 0.5, 4, EARTH[3], 2)
+end
+function Show.On.Leap(s, to, secs) Show.Leap(s, to, secs) end
+
+function Show.On.Whirl(s, at, n)
+	local M = man(s)
+	local P = s.A.Pilot
+	M.Spin, M.Turn = s.At, M.Yaw
+	s:Sound("DigSwing", at)
+	s:Later(P.Wind, function()
+		local here = s.Man and s.Man.At or at
+		local r = P.Radius
+		s:Sound(n > 0 and "DigWhack" or "DigScoop", here)
+		s:Shake(0.3 + 0.5 * math.min(n / P.Full, 1), 0.25, here)
+		s:Ring(here, r * 1.1, 0.3, WHITE, 1.8)
+		for i = 1, 8 do
+			s:Later((i - 1) * 0.022, function()
+				local a = rad(45 * i)
+				local g = s:Ground(here.X + cos(a) * r * 0.8, here.Z + sin(a) * r * 0.8)
+				s:Burst(g + UP * 0.6, EARTH, n > 0 and 4 or 2, { Speed = 12, Up = 2.6, Size = 0.65, Life = 0.6 })
+				if i % 2 == 0 then s:Dust(g + UP * 0.8, 2, EARTH[3], 2.4) end
+			end)
+		end
+		if n > 0 then s:Spark(here + UP * 4, 8, WHITE, 2.4) end
+	end)
+end
+
+local function sunk(s, no, dug)
+	local grave = s.Stones[no]
+	if not grave then return end
+	if dug then
+		s:Sound("DigSmash", grave.At)
+		s:Burst(grave.At + UP * 1.5, STONE, 9, { Speed = 17, Up = 3, Size = 0.7, Life = 0.7 })
+		s:Ring(grave.At, 7, 0.3, GHOST, 1.4)
+	end
+	grave.Gone = dug and s.At or s.At + 0.5
+end
+
+-- a grave: the stone shoots up out of the earth, and green light comes from under it once it can be dug up
+function Show.On.Grave(s, no, at, size, instead)
+	if instead then sunk(s, instead) end
+	local a = s:Actor("Tomb", GRAVE)
+	if not a then return end
+	s.Stones[no] = { A = a, At = at, T0 = s.At, Size = size, Turn = crooked(no) }
+	s:Sound("DigScoop", at)
+	s:Burst(at + UP * 0.6, EARTH, 10, { Speed = 13, Up = 3, Size = 0.7, Life = 0.7 })
+	s:Dust(at + UP * 0.7, 3, EARTH[3], 2.4)
+end
+function Show.On.Sunk(s, no)
+	if no then return sunk(s, no) end
+	for each in pairs(s.Stones) do sunk(s, each) end
+end
+
+local function stones(s, now)
+	for no, grave in pairs(s.Stones) do
+		local t = now - grave.T0
+		if grave.Gone and now >= grave.Gone then
+			s:Free(grave.A)
+			s:Spot("Grave" .. no)
+			s:Beam("Grave" .. no)
+			s.Stones[no] = nil
+		else
+			local up = math.min(t / 0.22, 1)
+			up = 1 + 2.7 * (up - 1) ^ 3 + 1.7 * (up - 1) ^ 2 -- (a little too far, and back)
+			if grave.Gone then up *= (grave.Gone - now) / 0.5 end
+			local ripe = math.clamp((t - s.A.Pilot.Ripe) / 0.3, 0, 1)
+			local h = 0.62 * GRAVE * s.Scale
+			-- (ripe: something knocks from below)
+			local knock = ripe > 0 and math.max(sin(now * 9 + no), 0) ^ 8 or 0
+			grave.A.CF = CF(grave.At + UP * (h - (1 - up) * 3 * GRAVE * s.Scale + 0.35 * knock)) * grave.Turn * ANG(0, 0, rad(7) * knock)
+			if ripe > 0 then
+				local r = (2.6 + 0.25 * sin(now * 5 + no)) * ripe
+				s:Spot("Grave" .. no, grave.At, r, GHOST, 0.35)
+				s:Beam("Grave" .. no, grave.At, grave.At + UP * 12 * ripe, 2.4 * ripe, 0.4, GHOST, 0.6)
+			end
+		end
+	end
+end
+
+local function walk(s, dt, now)
+	local M, P, f = s.Man, s.A.Pilot, s.Scale
+	local L = M.Leap
+	if L then
+		local home = s:Home("Head")
+		local to = L.To or home.Position
+		local k = math.min((now - L.T0) / L.D, 1)
+		local flat = V3(to.X - L.From.X, 0, to.Z - L.From.Z)
+		local high = 5 + math.max(to.Y - L.From.Y, 0) * 0.2
+		M.At = L.From:Lerp(to, k) + UP * 4 * high * k * (1 - k)
+		if flat.Magnitude > 1 then M.Yaw = math.atan2(-flat.X, -flat.Z) end
+		if not L.To and k > 0.6 then M.Yaw = math.atan2(-home.LookVector.X, -home.LookVector.Z) end
+		s:Put("Head", CF(M.At) * ANG(0, M.Yaw, 0) * ANG(rad(-22) * sin(k * math.pi), 0, 0))
+		if k >= 1 then
+			M.Leap, M.X, M.Z, M.VX, M.VZ = nil, to.X, to.Z, 0, 0
+			s:Sound("DigScoop", to)
+			s:Shake(0.6, 0.25, to)
+			s:Dust(to + UP * 0.6, 7, EARTH[3], 3)
+			if L.To then
+				s:Ring(to, 7, 0.3, WHITE, 1.4)
+				s:Burst(to + UP * 0.5, EARTH, 8, { Speed = 13, Up = 2.4, Size = 0.6, Life = 0.6 })
+			else
+				s.Man = nil
+				s:Put("Head")
+			end
+		end
+		return
+	end
+	local go
+	if M.Own then
+		go = math.sqrt(M.VX * M.VX + M.VZ * M.VZ)
+	else -- (where the server says he is)
+		local to = s.State.Walk
+		if typeof(to) == "Vector3" then
+			M.VX, M.VZ = PilotMoves.Follow(M, to.X, to.Z, dt, P.Speed * 1.4, 5)
+		end
+		M.At = s:Ground(M.X, M.Z)
+		go = math.sqrt(M.VX * M.VX + M.VZ * M.VZ)
+	end
+	M.Way += go * dt
+	local much = math.min(go / P.Speed, 1)
+	M.Much = (M.Much or 0) + (much - (M.Much or 0)) * (1 - math.exp(-10 * dt))
+	if go > 2 then
+		local want = math.atan2(-M.VX, -M.VZ)
+		local off = (want - M.Yaw + math.pi) % (2 * math.pi) - math.pi
+		M.Yaw += off * (1 - math.exp(-12 * dt))
+	end
+	-- he waddles: from one boot to the other
+	local step = M.Way * 0.42
+	local yaw, bob, roll = M.Yaw, 0.75 * math.abs(sin(step)) * M.Much, rad(11) * sin(step) * M.Much
+	local spin = M.Spin and now - M.Spin
+	if spin and spin > P.Wind + P.Spin + 0.18 then M.Spin, spin = nil, nil free(s) end
+	local u = 0
+	if spin then -- a step back, and round with everything he has
+		u = (spin - P.Wind) / P.Spin
+		local a = u < 0 and -50 * smooth(spin / P.Wind) or u < 1 and -50 + 410 * (1 - (1 - u) ^ 1.8) or 360
+		yaw += -rad(a)
+		bob = u > 0 and u < 1 and 1.1 * sin(u * math.pi) or 0
+		roll = 0
+	end
+	local cf = CF(M.At + UP * bob * f * 0.6) * ANG(0, yaw, 0) * ANG(rad(-9) * M.Much, 0, roll)
+	s:Put("Head", cf)
+	if spin then
+		s.Hold = true
+		s.Groups.Head.World = cf -- (the arms are there in this frame already)
+		local chest = cf * V3(0, 2.28 * f, -1.2 * f)
+		local big = 1 + (P.Radius / (LONG * 1.18 * f) - 1) * smooth(spin / P.Wind) * (u > 1 and math.max(1 - (u - 1) * 2, 0) or 1)
+		local d = (cf.LookVector * V3(1, 0, 1)).Unit
+		d = (d - UP * 0.24).Unit
+		hold(s, chest, d, 0, big)
+		if u > 0 and u < 1 then
+			local points = {}
+			for i = 0, 9 do
+				points[10 - i] = CF(chest) * ANG(0, rad(i * 21 * math.min(u * 2.2, 1)), 0) * (d * P.Radius * 0.98)
+			end
+			s:Rope("Swoosh", points, 0.15 * f, 2.1 * f * (1 - u ^ 3) + 0.05, WHITE)
+		else s:Rope("Swoosh") end
+	end
+	s.Groups.Bust.CF = ANG(rad(-7) * M.Much, rad(9) * sin(step) * M.Much, 0)
+end
+
 ---------------------------------------------------------------- the dead
 local function limbs(a, legL, legR, armL, armR)
 	local g = a.Groups
@@ -282,11 +465,22 @@ local function pose(s, w, a, now)
 end
 
 function Show.Setup(s)
-	s.Sizes, s.Souls = {}, {}
+	s.Sizes, s.Souls, s.Stones = {}, {}, {}
 	s.Dead = Walkers.New(s, "Bones", { Size = DEAD, Reach = s.A.Dead.Reach, Pose = function(w, a, now) return pose(s, w, a, now) end })
 end
 
-function Show.On.Rise(s, no, at, seconds, size)
+local function rests(s, no, at: Vector3?)
+	at = s.Dead:Drop(no) or at
+	s.Sizes[no] = nil
+	if not at then return end
+	s:Sound("DigRest", at)
+	s:Burst(at + UP * 1.6, { BONE }, 9, { Speed = 7, Up = 1.8, Size = 0.5, Life = 1, Ground = at.Y })
+	s:Dust(at + UP * 1.6, 4, GHOST, 2)
+end
+
+function Show.On.Rise(s, no, at, seconds, size, grave, lies)
+	if grave then sunk(s, grave, true) end
+	if lies then rests(s, lies) end
 	s.Sizes[no] = size
 	s:Sound("DigRise", at)
 	s:Shake(0.6, 0.5, at)
@@ -295,7 +489,7 @@ function Show.On.Rise(s, no, at, seconds, size)
 	local mound, a = s:Actor("Mound", 1.15 / s.Scale * size), s:Actor("Bones", 1)
 	local face = CFrame.lookAt(Vector3.zero, V3(at.X, 0, at.Z) - V3(s.Hitbox.Position.X, 0, s.Hitbox.Position.Z) + V3(0, 0, -0.01))
 	local big = DEAD * size
-	local tall = 24 * size -- a shaft of green light, so everybody sees who comes
+	local tall = (s.Man and s.Man.Own and 9 or 24) * size -- a shaft of green light, so everybody sees who comes (its pilot looks down on it)
 	s:Play("Rise" .. no, seconds, function(k)
 		if mound then
 			mound.CF = CF(at - UP * 0.7 * math.max(1 - k * 8, 0)) * face
@@ -339,13 +533,7 @@ function Show.On.Claw(s, no, m)
 	s:Spark(root.Position + UP * 0.6, 3, GHOST, 1.4)
 	s:Burst(root.Position, { WHITE, GHOST }, 2, { Speed = 8, Up = 1.6, Size = 0.3, Life = 0.35 })
 end
-function Show.On.Rest(s, no, at)
-	s.Dead:Drop(no)
-	s.Sizes[no] = nil
-	s:Sound("DigRest", at)
-	s:Burst(at + UP * 1.6, { BONE }, 9, { Speed = 7, Up = 1.8, Size = 0.5, Life = 1, Ground = at.Y })
-	s:Dust(at + UP * 1.6, 4, GHOST, 2)
-end
+function Show.On.Rest(s, no, at) rests(s, no, at) end
 
 ---------------------------------------------------------------- every frame
 function Show.Step(s, dt, now)
@@ -357,7 +545,15 @@ function Show.Step(s, dt, now)
 			s:Spot("Soul" .. no)
 		end
 	end
-	if s.Work then
+	stones(s, now)
+	if not s.Man and typeof(s.State.Walk) == "Vector3" then -- (came to see it later: he is out there already)
+		local to = s.State.Walk
+		local M = man(s)
+		M.X, M.Z, M.At = to.X, to.Z, to
+	end
+	if s.Man then
+		walk(s, dt, now)
+	elseif s.Work then
 		work(s, now)
 	else
 		-- he breathes, leans on his shovel, looks left and right

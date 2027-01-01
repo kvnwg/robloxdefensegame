@@ -97,6 +97,7 @@ function Way.Step(k, dt)
 	local dir = PilotMath.Dir(k.Facing)
 	local right = Vector3.new(-dir.Z, 0, dir.X)
 	local eye = k.Foot - dir * (CAM.Back * k.Scale) + right * (CAM.Sway * k.Lean) + Vector3.new(0, CAM.Up * k.Scale, 0)
+	k.Far = k.S:Ground(k.Foot.X + dir.X * CAM.Ahead, k.Foot.Z + dir.Z * CAM.Ahead)
 	local cf = CFrame.lookAt(eye, k.Foot + dir * CAM.Ahead + right * (2 * k.Lean) + Vector3.new(0, CAM.Low, 0))
 	return cf * CFrame.Angles(0, 0, math.rad(-CAM.Lean) * k.Lean), nil, k.Foot + Vector3.new(0, 5 * k.Scale, 0)
 end
