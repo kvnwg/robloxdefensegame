@@ -1116,6 +1116,11 @@ FIXES lines "i want theem to be made of voxels and actualyl crumble as they are 
 `git diff --name-status b8b4e73 1a86441 -- src` (six files). Then `tools/castle/bake_looks.luau` until it says "all baked" (614 looks) and save the place. What is saved keeps `Castle.On = false`.
 **Check:** TESTING "Castle step 3: all shapes in cubes" together with Part 39.
 
+## Part 48: the castle's first four special rooms (added 2027-01-01, after Part 47)
+FIXES line "the structures don't work togther  and neither do the turrets...". **Sync:** after Parts 41, 43, 44 and 47, `git diff --name-status 1a86441 c9bbb43 -- src`. New: `Shared/Data/CastleRooms`, `Shared/Util/` CastleStyle, RoomRules,
+RoomModels; `Services/CastleRooms`; `Controllers/` CastleLinks, CastleRoomsController and the folder `CastleRoomFx`. What is saved keeps `Castle.On = false` and `GameConfig.Combos = false`.
+**Check:** TESTING "The castle's special rooms", desktop and phone, day and night, real screenshots into `castle/combos/`, at least two critique rounds; frame times into `STUDIO.md`.
+
 The rest of the castle and the other ways of piloting are being written in the cloud session.
 Build nothing else of them in Studio until a part here lists it.
 

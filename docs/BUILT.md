@@ -512,7 +512,18 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
 - **Code:** `Shared.Data.Combos` (every number, what each of the 54 is and does), `Services.Combos`, calls in `TurretActs` (`t:FireAt`, `t:Cooked`, `opts.Extra`), `TurretFx.Coats`, `TurretFx.SetOffs`, `EnemyHitReactController.Coat`.
 - **Strength:** paid from a purse of its own, one combo about 1.3x, all together at most 1.6x; piloting doesn't multiply it. Lightning on wet monsters is 2x today and about 1.3x with the switch on. Measure: `tools/turrets/combo_bench.luau`.
 - **Not measured:** what cubes on 300 walking monsters cost in Roblox.
-- **Next:** Kitchen, Forge, Windmill, Water Spout; the 55 structures we have become the eight rooms and also give their look.
+- **Next:** Storm Spire, Ice House, Tar Kettle, Observatory, the best pair in Run Stats (Kitchen, Forge, Windmill and Water Spout are built: next entry).
+
+### The castle's special rooms: Kitchen, Forge, Windmill, Water Spout (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
+The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, four built; the other four kinds still only count for the castle's toughness. Table of the 55, rules, numbers: `castle/COMBOS.md` part 11;
+pictures and films `castle/combos/` (`rooms.jpg`, `four.mp4`, `rooms-build.jpg`).
+- **What they do:** the Kitchen feeds a turret every 8 s (its next go hits harder and comes twice), the Forge makes what its turrets throw red hot, the Windmill blows light things up again, the Water Spout wets whoever is near.
+  They serve turrets on them or on a part joined to them (2 to 4 by tier). A room takes a structure slot, comes out of the bag and goes back into it; on a plain part of the same shape it makes that one the room.
+- **Strength** (bench): one room 1.13 to 1.28x for a turret, two rooms or a room and a pair 1.46 to 1.58x. Rooms hold and move no monster; a fed turret has more goes, each paid from Grit.
+- **Code:** `Data.CastleRooms`, `Util.RoomRules`, `Util.RoomModels` (cook, bellows, sails, lions: loose from the walls), `Services.CastleRooms`, `Services.Combos`; clients `CastleRoomsController`, `CastleRoomFx`, `CastleLinks` (lines of cubes
+  to the turrets a room would serve).
+- **LOOK:** four looks for everybody, one more for each of the 55 ever rolled (`Util.CastleStyle`, from the Index, no new save field). Until the 55 are drawn each shows the nearest of the four.
+- **Tests:** `tools/castle/room_tests.luau`, `room_screen_tests.luau`. Not measured: what coats on walking monsters and four rooms at once cost in Roblox.
 
 ### Castle step 1: the rules (2026-12-31, in `src/`, not in Studio yet; behind `GameConfig.Castle.On = false`; D39)
 Rules, decisions and numbers: `castle/BUILD.md` Part F; picture `castle/step1.jpg` (plain boxes, not the look).

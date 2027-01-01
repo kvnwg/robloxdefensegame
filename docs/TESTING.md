@@ -1671,6 +1671,16 @@ Look: `docs/design-review/castle/combos/*.jpg`. For the test only: `GameConfig.N
 4. 300 monsters, half of them coated: frame time and part count, desktop, phone and Performance, with the switch on and off. This is the number we need first.
 5. Every new sound by ear (`Combo...` in `Data.Audio`). Both switches off: nothing of it left.
 
+### The castle's special rooms (2027-01-01, D39; brief Part 48)
+Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test only: `Castle.On = true` and `GameConfig.Combos = true`, both back afterwards. Solo run.
+1. ADMIN > ITEMS: Timber Shack (Kitchen), Clay Brick Wall (Forge), Log Hut (Windmill), Stone Keep (Water Spout), Rock Goat, Log Roller, Popcorn Pot, Paint Popper. Each structure's card names its room.
+2. Place a turret on a wall, hold the Kitchen beside it: a line of cubes runs to the turret and both glow. Place it.
+3. In a wave: the cook throws the goat a snack and the goat goes twice; at the Forge logs glow and monsters burn; the sails speed up, then blow paint on; the lions spit and monsters turn wet.
+4. Let a room be destroyed: its loose things fall off and its effect stops; when the wave ends it stands again.
+5. Take a room down: it is in the bag (also with a full bag). Undo: it stands again. Sell it, then undo: no second one appears.
+6. Save at a checkpoint and CONTINUE: the rooms are there. Both switches off and CONTINUE: they are old structures in the bag.
+7. On a phone, and with all four rooms and four turrets at work: can you follow the fight; frame time in the script profiler.
+
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
 With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
 1. Walk through a round tower, a square tower (three storeys, ladder up through each) and a gate, desktop and phone: every one is furnished, no two alike, you never get stuck, the camera doesn't press
