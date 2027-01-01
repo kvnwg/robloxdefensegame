@@ -100,9 +100,9 @@ end
 function P:_play(t, on: boolean)
 	if self.Playing == on then return end
 	self.Playing = on
-	self.PaidAt = os.clock()
+	self.PaidAt, self.PlayedAt = os.clock(), os.clock()
 	t._most = on and self.Data.Crowd or nil -- (what the buff shows is what it does: a pilot hits more at once than it does by itself)
-	if not on then self.Held, self.Sides = false, { false, false } end
+	if not on then self.Held, self.Sides, self.Said = false, { false, false }, {} end
 	local model = self.Man.Obj.Model
 	if model then model:SetAttribute("Piloting", on or nil) end
 	local way = t._act.Pilot
@@ -116,6 +116,7 @@ function P:Step(t, now: number, dt: number): boolean
 	self.T = t
 	local on = now - self.MovedAt < Cfg.Idle
 	self:_play(t, on)
+	if on then self:_finger() end
 	local fine = true
 	local nowX, nowY = self.X, self.Y
 	for _, e in ipairs(self.Buttons) do
@@ -151,37 +152,63 @@ function P:Step(t, now: number, dt: number): boolean
 end
 
 ---------------------------------------------------------------- what the client says
--- old or too many messages are dropped; true: take it
-local function fresh(p, n, x, y, most: number, key: string): boolean
-	if not (number(n, 1e9) and number(x) and number(y)) then return false end
+-- too many a second of this kind? (true: take it)
+local function room(p, key: string, most: number): boolean
 	local now = os.clock()
 	local w = p.Windows[key]
 	if now - w.At >= 1 then w.At, w.N = now, 0 end
 	w.N += 1
 	return w.N <= most
 end
+-- numbers that are none are dropped
+local function real(n, x, y): boolean
+	return number(n, 1e9) and number(x) and number(y)
+end
 
 local function onPilot(player, n, x, y)
 	local p = byPlayer[player]
-	if not p or not fresh(p, n, x, y, SEND.Hz * 3, "Move") or n <= p.Number then return end
+	if not p or not real(n, x, y) or not room(p, "Move", SEND.Hz * 3) or n <= p.Number then return end
 	p.Number = n
 	if p:_point(x, y) then p.MovedAt = os.clock() end
 end
 
+-- The button always ends up where the player's finger is, however quick they click. Only presses are counted (SEND.Buttons messages a second are half
+-- as many presses); a press that was taken (Said) always gets its "up". Finger = the last press whose "up" hasn't come: one that was too many is taken
+-- as soon as there is room, and so is one that is still held when the pilot plays on after a rest. So a flood is never more than that many
+-- presses, and one message a button is all that is kept.
+function P:_take(e)
+	self.Said[e.Side or 1] = e.Down
+	table.insert(self.Buttons, e)
+end
+
 local function onButton(player, down, n, x, y, held, side)
 	local p = byPlayer[player]
-	if not p or type(down) ~= "boolean" then return end
+	if not p or type(down) ~= "boolean" or not real(n, x, y) then return end
 	local two = p.Data.Keys.Left ~= nil
 	if two and side ~= 1 and side ~= 2 or not two and not p.Data.Keys.Button then return end
-	if not fresh(p, n, x, y, SEND.Buttons * (two and 2 or 1), "Button") then return end
-	if n > p.Number then
+	side = two and side or nil
+	local key, now = side or 1, os.clock()
+	p.MovedAt = now
+	if n > p.Number and room(p, "Move", SEND.Hz * 3) then
 		p.Number = n
 		p:_point(x, y)
 	end
-	local now = os.clock()
-	p.MovedAt = now
-	x, y = p:_within(x, y)
-	table.insert(p.Buttons, { X = x, Y = y, Down = down, At = now, Held = number(held) and held >= 0 and held or nil, Side = two and side or nil })
+	local e = { X = 0, Y = 0, Down = down, At = now, Held = number(held) and held >= 0 and held or nil, Side = side }
+	e.X, e.Y = p:_within(x, y)
+	p.Finger[key] = down and e or nil
+	if down == (p.Said[key] or false) then return end -- (up again after a press that was too many, or said twice)
+	if not down or room(p, "Button" .. key, SEND.Buttons / 2) then p:_take(e) end
+end
+
+-- every step while the pilot plays: a finger that is down and hasn't counted yet
+function P:_finger()
+	for key = 1, 2 do
+		local e = self.Finger[key]
+		if e and not self.Said[key] and room(self, "Button" .. key, SEND.Buttons / 2) then
+			e.At = math.max(e.At, self.PlayedAt)
+			self:_take(e)
+		end
+	end
 end
 
 ---------------------------------------------------------------- on and off (ManningService)
@@ -190,8 +217,8 @@ function PilotService:Begin(m)
 	local act = m.Obj.Item.Act
 	if not act or not act.Pilot then return end
 	local now = os.clock()
-	local p = setmetatable({ Man = m, Player = m.Player, Data = act.Pilot, X = 0, Y = 0, Held = false, HeldAt = now, Sides = { false, false }, DownAt = {}, Skill = 0, Playing = false,
-		Number = -1, MovedAt = -math.huge, ScoreAt = now, PaidAt = now, Buttons = {}, Windows = { Move = { At = now, N = 0 }, Button = { At = now, N = 0 } } }, P)
+	local p = setmetatable({ Man = m, Player = m.Player, Data = act.Pilot, X = 0, Y = 0, Held = false, HeldAt = now, Sides = { false, false }, Said = {}, Finger = {}, DownAt = {}, Skill = 0, Playing = false,
+		Number = -1, MovedAt = -math.huge, ScoreAt = now, PaidAt = now, Buttons = {}, Windows = { Move = { At = now, N = 0 }, Button1 = { At = now, N = 0 }, Button2 = { At = now, N = 0 } } }, P)
 	m.Pilot, m.FireRateMult = p, Cfg.Buff.Rate
 	byPlayer[m.Player] = p
 	p:_buff()

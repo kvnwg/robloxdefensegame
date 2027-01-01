@@ -28,5 +28,23 @@ return {
 		-- on the hour
 		Back = 2.4, Studs = 24, Most = 30, -- seconds it runs backwards, how far they walk back at most, and how many of them
 		BackTicks = 6, BackShare = 0.8,    -- how often the hands hit meanwhile, each time worth so many seconds of its DPS
+		-- piloted: time is a slider. Slide right and the long hand mows round the dial, and every numeral it passes lights up: time saved. Slide left and
+		-- time runs back as far as you like: the numerals go out, everybody it struck walks back the way they came, and it hits them again
+		Pilot = {
+			Pointer = "Yaw", Keys = { Move = "TURN TIME" }, -- (minus the degrees the long hand should be at, clockwise from 12)
+			Crowd = 1.2,           -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 3.2, Y = 0, Z = 1.6 },
+			Word = { X = 0.78, Y = 0.36 }, -- where the words come up
+			Turn = 2,              -- radians the hand turns for a radian of yours
+			Hand = { Ahead = 80, Speed = 125, Back = 190, Sharp = 5, Soft = 9, Strain = 14 }, -- how heavy it is (Util.PilotMoves Clock)
+			Slice = 12,            -- it hits whenever it has come so many degrees on
+			Save = 0.35,           -- so much of what it earns goes into the way back
+			Studs = 18, Step = 0.4, -- a whole round takes them back so far at most, a step every so many seconds
+			Shift = 1.6,           -- seconds the dial stays at least before it goes after them
+			Few = 3,               -- a turn: so many numerals at least
+			Score = { On = 0.16, Back = 0.12, Round = 0.25 }, -- how much each counts: half a round on (how quickly), 60 degrees back and all of it (how many go back with it)
+			-- (studs: it stands beside the clock, whose face you can't see from there anyway, and looks down on the dial)
+			Camera = { Back = 11, Up = 40, Side = 21, Out = 40, Near = 13, Off = 3, Low = -89, High = 89, Fov = 60, Turn = 2.6, Small = { Near = 17, Fov = 63 } },
+		},
 	},
 }
