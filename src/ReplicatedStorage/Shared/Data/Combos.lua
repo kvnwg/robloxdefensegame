@@ -4,7 +4,7 @@
 --   * A monster wears one coat at a time (Coats). Who brings a coat gets nothing for it; who sets it off gets an extra hit.
 --   * Every extra hit is paid from the turret's combo purse (Purse), so all combos together have a hard top.
 --   * No combo holds, slows or moves a monster: that is Grit's (Data.Grit).
---   * The special rooms of a castle (Data.CastleRooms) are combos too: SetOff Kitchen, Forge, Windmill.
+--   * The special rooms of a castle (Data.CastleRooms) are combos too: SetOff Kitchen, Forge, Windmill, StormSpire, Observatory.
 local Combos = {}
 
 ---------------------------------------------------------------- the coats
@@ -40,7 +40,8 @@ Combos.SetOff = {
 	Shards = { Part = 0.5, Radius = 6, IcedRadius = 11, Spend = 0.3 },
 	-- fire on tar: it flares up, over everybody round it; whoever is tarred as well flares up too, Chain of them at most. Tar comes seldom, so
 	-- it takes nearly all there is in the purse; Now = this share at once, the rest burns Over seconds
-	Flare = { Part = 1, Radius = 6, Now = 0.5, Over = 3, Spend = 0.85, Chain = 10 },
+	-- (Poured = tar comes down on a fire: as if the fire had hit it with so many seconds)
+	Flare = { Part = 1, Radius = 6, Now = 0.5, Over = 3, Spend = 0.85, Chain = 10, Poured = 0.6 },
 	-- wind on fire: it blows on to the next To behind it
 	Gust = { Part = 0.6, To = 2, Radius = 11, Over = 3, Spend = 0.4 },
 	-- lightning on wet: the hit once more on top
@@ -62,9 +63,20 @@ Combos.SetOff = {
 	-- of what it did, over everybody within Radius. A gust at most every Every seconds; Gather = seconds its sails speed up before, Fly =
 	-- seconds in the air, Turns = so far to the side it looks for a better place (degrees)
 	Windmill = { Part = 0.2, Out = 10, Radius = 6, Every = 1.6, Gather = 0.4, Fly = 0.6, Spend = 0.7, Turns = { 0, 25, -25, 50, -50 } },
+	-- Storm Spire: its bolt runs down the wire into the turret, which crackles until its next hit (for Holds seconds at most). From there
+	-- lightning jumps on to Jumps monsters that weren't hit, each at most Reach studs from the one before: Spend of the combo purse, shared out.
+	-- It is lightning: who is wet gets it twice. Hungry = with less than that in the purse the room waits
+	StormSpire = { Jumps = 5, Reach = 13, Spend = 0.8, Hungry = 0.7, Holds = 5 },
+	-- Observatory: what comes from the sky comes down a third wider: who stands on the rim (Wider times as far out as the hit goes; of a hit
+	-- without a middle: within Near studs of one that was hit) gets this much of the hit. Nobody there: the light gathers in the middle, and those
+	-- who were hit get Core of it once more. Every = seconds between two times one sees it
+	Observatory = { Part = 0.8, Wider = 1.34, Near = 3.5, Core = 0.3, Spend = 0.5, Every = 0.7 },
 }
 -- What comes out of the Forge: its colours go so far towards these, and it leaves a spark behind every so many seconds
 Combos.Hot = { Colours = { Color3.fromRGB(255, 84, 20), Color3.fromRGB(255, 176, 56) }, Mix = 0.78, Every = 0.09 }
+-- What an Observatory makes that much bigger to look at: these things of the shows (Controllers.TurretFx.Stage), and every round of light,
+-- ring and beam of a turret it serves
+Combos.Wide = { Fist = true, Anvil = true, Palm = true, Cloud = true, Block = true, Moon = true, Cow = true, Star = true, Big = true, Hand = true, Clapper = true }
 Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it can catch fire
 
 ---------------------------------------------------------------- the turrets
@@ -179,6 +191,7 @@ Combos.Draw = {
 	Radius = 110,     -- studs from the camera: farther ones only the colour
 	Every = 0.25,     -- seconds between two looks at who is nearest
 	Pieces = { Desktop = 90, Phone = 50, Low = 24 }, -- loose cubes of set-offs in the air at once (SetOffs)
+	Crumbs = 0.7,     -- what is only crumbs gets this share of them: the one thing a combo is known by always shows
 	PerFrame = 6,     -- coats put on or changed in a frame (half with Settings > Performance)
 	Widest = 0.95,    -- half the width of a slab at most, x the monster's size (horns and ears make a head wider than it is)
 }
@@ -240,6 +253,8 @@ Combos.Looks = {
 Combos.Colours = { -- of what sets them off
 	Snow = SNOW, Ice = { ICE, DEEP, rgb(214, 240, 255) },
 	Fire = { rgb(255, 226, 96), rgb(255, 150, 38), rgb(255, 84, 24) }, Soot = rgb(36, 28, 32),
+	Jolt = { rgb(255, 252, 232), rgb(255, 222, 66) }, -- (a Storm Spire's lightning: yellow, a wet monster's is blue)
+	Star = { rgb(255, 250, 226), rgb(222, 196, 255), rgb(164, 112, 255) }, -- (an Observatory's)
 	Bolt = rgb(150, 240, 255), Steam = rgb(240, 244, 248),
 }
 
