@@ -34,6 +34,7 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Moon Winch | `moon-desktop.jpg` | `moon-phone.jpg` | `moon-others.jpg` |
 | Chess Master | `chess-desktop.jpg` | `chess-phone.jpg` | `chess-others.jpg` |
 | Playtime | `playtime-desktop.jpg` | `playtime-phone.jpg` | `playtime-others.jpg` |
+| Instant Replay | `instant-replay-desktop.jpg` | `instant-replay-phone.jpg` | `instant-replay-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
@@ -49,6 +50,7 @@ Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2 2.4 2.8 3.7 4.4 5.1, Shrink 
 Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
 `CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
 Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`, Moon Winch 2.8 3.3 5.5 6.4 7.6 7.9 with `CAM="58,26,-54" LOOK="0,12,-24,54"`, Chess Master 2.5 3.4 5 7 11.5 13.5, Playtime 3.2 5 6.4 6.95 8.1 8.6 (others 3.2 4.2 4.8 6 6.5 8 with `CAM="32,20,48" LOOK="14,26,-60"`),
+Instant Replay 2.9 3.95 6.1 7.5 8.4 8.8 (others 2.9 3.95 6.1 8.9 9.25 9.7 with `CAM="40,28,20" LOOK="0,17,-32,64"`),
 Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 4.4 6 6.5 6.7 7.1, Dice Thrower 3.2 4 4.6 5 6 6.5, Pinball Cannon 2.6 3.2 4 5 6 7,
 Party Cake 2.2 3 3.8 4.6 5.4 6.2 (desktop: HOW=Perfect)). By night: `NIGHT=1`, for those marked (night) above.
@@ -450,6 +452,7 @@ Being on one of these should feel like an event. Films as above. All measured on
 | Moon Winch | 0.97 | 1.55 / 1.50 / 1.51 | 2.14 / 2.05 / 2.05 | 2.27 / 2.13 / 2.13 |
 | Chess Master | 1.05 | 1.52 / 1.57 / 1.51 | 1.92 / 2.08 / 2.05 | 2.11 / 2.19 / 2.16 |
 | Playtime | 1.07 | 1.54 / 1.51 / 1.50 | 2.10 / 1.90 / 1.92 | 2.26 / 2.01 / 2.00 |
+| Instant Replay | 1.23 | 1.50 / 1.52 / 1.53 | 1.75 / 2.13 / 2.10 | 1.81 / 2.17 / 2.11 |
 
 ## Wanted Poster: find the bandit
 Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
@@ -603,6 +606,18 @@ they have gone the whole toy box is tipped out where you point.
 - **For every way** (`PilotKit`): when a structure came between the camera and what you play with, the camera dropped down onto the toy for a moment before it climbed over the structure.
   Now it climbs, and only goes nearer (softly) when climbing doesn't help.
 - Open: whether 1.35 seconds of footsteps are enough warning with sound in a loud fight. `Steps` and `Step` in its data.
+
+## Instant Replay: you are behind the camera
+Hold, and it films: whoever stays in the picture for a third of a second gets a red dot and is on film. Let go: CUT!, and a moment later everybody on film is run over by themselves,
+out of the past, in blue, pink and gold. Three good takes and it is a wrap: THE, then E, N and D fall out of the sky, each letter as tall as the castle.
+- **Changed:** "Wind your castle's last seconds back, pick the best moment" (`docs/DIRECTION.md`): winding time back is what the Rewind Clock does, and with no other turret near there
+  is nothing on the film. Now you make the film. What the castle does meanwhile is on it all the same and lights the take up.
+- **Round 1:** seen from the castle, the turret stood in front of the crowd, and the crowd was small. -> A crane camera that goes along with the picture; your frame on the lane is what
+  you hold, like a cursor.
+- **Round 2:** THE END came down out of the picture, then behind the turret, then as small as a toy. -> For those two seconds the camera goes back and up, and the letters are as
+  big as they were built. Nobody films meanwhile.
+- **Round 3:** sweeping quickly to and fro over the crowd was as good as a calm hand: the time in the picture was added up. -> It has to be in one go. Too fast is BLURRY! now.
+- Hands that do nothing for 3 seconds: the turret films and replays by itself as before.
 
 ## Found on the way
 - **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball

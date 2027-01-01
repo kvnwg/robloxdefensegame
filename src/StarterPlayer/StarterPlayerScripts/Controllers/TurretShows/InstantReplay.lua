@@ -12,6 +12,9 @@ local BLUE, PALE = hex("3f7dff"), hex("e2f6ff")
 local AGO = 1.7        -- seconds: how old the old footage is
 local BOARD = 1.7      -- how big the clapperboard is (1: 14 studs wide)
 local FAR = 32         -- studs from the turret the clapperboard hangs, at least
+local PINK, CREAM = hex("ff5fa2"), hex("fff8e8")
+local TAKE = { { BLUE, PALE }, { PINK, hex("ffe0ee") }, { hex("ff9d1f"), hex("fff0b0") } } -- the light of take 1, 2 and 3 (somebody is behind the camera)
+local HIGH, SINK = 15, 1.15 -- studs: how tall a letter of THE END is; seconds it stands there once THE has landed
 
 local Show = { On = {}, Props = {}, Wide = 125 }
 
@@ -26,6 +29,27 @@ function Show.Props.Clapper(k) -- 14 studs wide, its hinge on the left; you see 
 	for i = -1, 1 do k:Box("Stick", "Stripe", i * 4.4, 0.9, 0, 2, 1.3, 1.1, WHITE, { rz = 24 }) end
 end
 
+-- THE END: its letters, 10 wide and 15 high, standing on 0, their face to +Z. Dark behind, cream in front.
+local LETTERS = {
+	T = { { 0, 13, 10, 4 }, { 0, 5.6, 4, 11.2 } },
+	H = { { -3.3, 7.5, 3.6, 15 }, { 3.3, 7.5, 3.6, 15 }, { 0, 7.5, 4, 3.6 } },
+	E = { { -3.3, 7.5, 3.6, 15 }, { 1.2, 13.2, 7.6, 3.6 }, { 0.6, 7.5, 6, 3.2 }, { 1.2, 1.8, 7.6, 3.6 } },
+	N = { { -3.5, 7.5, 3.2, 15 }, { 3.5, 7.5, 3.2, 15 }, { 0, 7.5, 3.4, 14.4, 27 } },
+	D = { { -3.3, 7.5, 3.6, 15 }, { 0.2, 13.3, 5.6, 3.4 }, { 0.2, 1.7, 5.6, 3.4 }, { 3.5, 7.5, 3.2, 10.4 } },
+}
+for name, bars in pairs(LETTERS) do
+	Show.Props["Letter" .. name] = function(k)
+		for _, b in ipairs(bars) do
+			k:Box(nil, "Back", b[1], b[2], -0.9, b[3] + 1.4, b[4] + 1.4, 2.6, INK, { rz = b[5] })
+			k:Box(nil, "Face", b[1], b[2], 0.9, b[3], b[4], 1.6, CREAM, { rz = b[5], glow = true })
+		end
+	end
+end
+function Show.Props.Dot(k) -- over the head of everybody who is on film
+	k:Ball(nil, "Ring", 0, 0, 0, 1.7, INK)
+	k:Ball(nil, "Red", 0, 0, -0.4, 1.4, RED, { glow = true })
+end
+
 local function ease(k) return k * k * (3 - 2 * k) end
 
 function Show.Setup(s)
@@ -34,8 +58,60 @@ end
 
 ---------------------------------------------------------------- the viewfinder
 local function finder(s, at, r, seconds)
+	if s.Cam and not s.Cam.Till then return end -- (somebody is behind the camera: there is one picture, and it is theirs)
 	local d = V3(at.X - s.Hitbox.Position.X, 0, at.Z - s.Hitbox.Position.Z)
 	s.Find = { At = at, R = r, Dir = d.Magnitude > 0.5 and d.Unit or V3(0, 0, -1), T0 = s.At, D = seconds }
+end
+
+local function corners(s, at, dir, r, wide)
+	local side = V3(-dir.Z, 0, dir.X)
+	for i = 1, 4 do
+		local a, b = i <= 2 and 1 or -1, i % 2 == 0 and 1 or -1
+		local c = at + side * (r * a) + dir * (r * 0.9 * b) + UP * 0.5
+		s:Rope("Cam" .. i, { c - side * (r * 0.42 * a), c, c - dir * (r * 0.42 * b) }, wide, wide, IVORY, true)
+	end
+	return side
+end
+
+-- somebody is behind the camera: where the picture is, and whether it films
+local function drawCam(s, dt, now)
+	local c = s.Cam
+	if not c then return end
+	if c.Till and now > c.Till then
+		for i = 1, 4 do s:Rope("Cam" .. i) end
+		s:Spot("CamRec")
+		s:Beam("CamCone")
+		for _, e in pairs(c.Dots) do s:Free(e.A) end
+		s.Cam = nil
+		return
+	end
+	c.At = s.Pilot and c.To or c.At:Lerp(c.To, 1 - math.exp(-12 * dt))
+	c.Zoom += ((c.Films and 1 or 0) - c.Zoom) * (1 - math.exp(-14 * dt))
+	local d = V3(c.At.X - s.Hitbox.Position.X, 0, c.At.Z - s.Hitbox.Position.Z)
+	local dir = d.Magnitude > 1 and d.Unit or V3(0, 0, -1)
+	local r = s.A.Pilot.Frame * (1.16 - 0.16 * c.Zoom + 0.02 * c.Zoom * sin(now * 9))
+	local side = corners(s, c.At, dir, r, s.Pilot and 0.95 or 0.75)
+	if c.Films and now % 0.6 < 0.36 then s:Spot("CamRec", c.At + side * (r * 0.84) + dir * (r * 0.72), 1.6, RED, 0) else s:Spot("CamRec") end
+	if s.Pilot then s:Beam("CamCone") else
+		s:Beam("CamCone", s:Point("Snout", 0, 3.06, -2.2), c.At + UP * 2, 1.6, r * 1.9, LAMP, c.Films and (math.floor(now * 12) % 2 == 0 and 0.72 or 0.78) or 0.9)
+	end
+	-- the dots (its pilot sees them: TurretPilots.InstantReplay puts them in)
+	for m, e in pairs(c.Dots) do
+		local root = m.PrimaryPart
+		if not root or e.Till and now > e.Till then
+			s:Free(e.A)
+			c.Dots[m] = nil
+		elseif e.A then
+			local k = math.min((now - e.T0) / 0.16, 1)
+			e.A.Size = e.Size * (k < 1 and 1.5 * k + 0.2 or 1)
+			local p = root.Position + UP * (root.Size.Y * 0.5 + 2.4 + 0.25 * sin(now * 6 + e.T0 * 9))
+			e.A.CF = CFrame.lookAt(p, p - dir + UP * 0.8)
+		end
+	end
+end
+function Show.On.Dot(s, m)
+	local a = s.Cam and not s.Cam.Dots[m] and s:Actor("Dot", 0.1)
+	if a then s.Cam.Dots[m] = { A = a, T0 = s.At, Size = 0.85 } end
 end
 
 local function drawFinder(s, now)
@@ -130,6 +206,136 @@ function Show.On.Flash(s, at)
 	s.Bite = s.At
 end
 
+---------------------------------------------------------------- somebody is behind the camera
+function Show.On.Frame(s, at, films) -- (nil: nobody is there any more)
+	local c = s.Cam
+	if not at then
+		if c then c.Till = s.At end
+		return
+	end
+	if not c or c.Till then
+		if c then for _, e in pairs(c.Dots) do s:Free(e.A) end end
+		c = { At = at, Dots = {}, Zoom = 0 }
+		s.Cam = c
+		if s.Find then s.Find.D = 0 end -- (its own picture goes: this one is yours)
+	end
+	if films and not c.Films then s:Sound("ReplayRoll", nil, { Speed = 1.25, Volume = 0.6 }) end
+	c.To, c.Films = at, films
+	s.Speed, s.Busy = films and 9 or 2, s.At + 0.6
+end
+
+-- cut: the clapperboard over the picture
+function Show.On.Clap(s, at)
+	local c = s.Cam
+	if c then c.Films = false end
+	local d = V3(at.X - s.Hitbox.Position.X, 0, at.Z - s.Hitbox.Position.Z)
+	local dir = d.Magnitude > 0.5 and d.Unit or V3(0, 0, -1)
+	local p = at + dir * 9 + UP * 15
+	s:Free(s.Clapper)
+	s.Board = { T0 = s.At, Clap = 0.13, CF = CFrame.lookAt(p, p + dir), Size = 0.95 }
+	s.Clapper = s:Actor("Clapper", s.Board.Size / s.Scale)
+	s.Bite = s.At + 0.13
+	s:Later(0.13, function()
+		s:Sound("ReplayClap", at, { Speed = 1.15, Volume = 0.8 })
+		s:Ring(at, s.A.Pilot.Frame, 0.3, IVORY, 1.8)
+		s:Shake(0.2, 0.15, at)
+	end)
+end
+
+function Show.On.Take(s, at, kind, n, good, runs, long, lit)
+	if not s.Pilot then Show.On.Clap(s, at) end
+	local P, look = s.A.Pilot, TAKE[kind == 3 and math.clamp(good, 1, 3) or 1]
+	local lead = P.Lead - 0.02
+	if s.Cam then
+		for _, e in pairs(s.Cam.Dots) do e.Till = e.Till or s.At + lead + 0.1 end
+	end
+	if n == 0 then return end
+	s.Speed, s.Busy = 5, s.At + lead + P.Next * #runs
+	for i, m in ipairs(runs) do
+		if m then
+			s:Echo(m, AGO, lead + P.Next * (i - 1), { Dark = look[1], Light = look[2], Alpha = 0.1, Out = 16, Turn = i * 2.4, Done = function(p)
+				if s.Gone then return end
+				s:Sound("ReplayBump", p, { Speed = 0.9 + 0.05 * i })
+				s:Burst(p, look, 4, { Speed = 18, Up = 1.5, Size = 0.8, Life = 0.6 })
+				if i % 2 == 1 then s:Ring(V3(p.X, at.Y, p.Z), 6, 0.25, look[2], 1.2) end
+			end })
+		end
+	end
+	s:Later(lead + P.Next * #runs, function()
+		s:Ring(at, P.Frame, 0.35, WHITE, 2)
+		s:Shake(0.3, 0.2, at)
+	end)
+	-- and what the castle did meanwhile
+	if lit then s:Replay(0.2, math.max(long, 0.8), 1.1, { Dark = hex("ff7a00"), Light = hex("ffe27a"), Alpha = 0.06 }) end
+end
+
+function Show.On.End(s, at, dir)
+	local E, f = s.A.Pilot.The, 1 / s.Scale
+	local side = V3(-dir.Z, 0, dir.X)
+	s:Sound("ReplayRewind", nil, { Speed = 1.4 })
+	s:Lens(E.Fall + E.Top + SINK, { Grey = 0.75, Tint = hex("fff0d8"), Contrast = 0.3, Dark = 0.05, Bars = 0.085, Strip = { Back = 0, Speed = 6 } })
+	if s.Fin then for _, l in ipairs(s.Fin.List) do s:Free(l.A) end end
+	local list = {}
+	for i, name in ipairs({ "E", "N", "D", "T", "H", "E" }) do
+		local row, x = i > 3 and 1 or 0, ((i - 1) % 3 - 1) * E.Wide
+		list[i] = { A = s:Actor("Letter" .. name, f), P = at + side * x, Y = row * (HIGH + 0.9), Row = row,
+			T = s.At + E.Fall + (row == 0 and E.Next * (i - 1) or E.Top + 0.02 * (i - 4)), Turn = (i % 2 == 0 and 1 or -1) * (3 + i) }
+	end
+	s.Fin = { List = list, Dir = dir, Till = s.At + E.Fall + E.Top + SINK, At = at }
+	for i = 1, 3 do
+		s:Later(E.Fall + E.Next * (i - 1), function()
+			local p = list[i].P
+			s:Sound("ReplayClap", p, { Speed = 0.7 + 0.08 * i, Volume = 0.8 })
+			s:Ring(p, E.Radius, 0.35, CREAM, 2.4)
+			s:Dust(p, 6, IVORY, 3)
+			s:Burst(p + UP * 2, { CREAM, GOLD }, 6, { Speed = 24, Up = 1.9, Size = 0.9, Life = 0.8, Ground = p.Y })
+			s:Shake(0.5, 0.2, p)
+		end)
+	end
+	s:Later(E.Fall + E.Top, function()
+		s:Sound("ReplayFlash", at)
+		s:Ring(at, E.Round, 0.45, WHITE, 3.4)
+		s:Ring(at, E.Round * 0.6, 0.55, GOLD, 2)
+		s:Burst(at + UP * 4, { CREAM, GOLD, WHITE }, 16, { Speed = 36, Up = 2, Size = 1, Life = 1, Ground = at.Y })
+		s:Spark(at + UP * 6, 8, WHITE, 4)
+		s:Shake(0.9, 0.35, at)
+		s.Bite = s.At
+	end)
+end
+
+local function letters(s, now)
+	local e = s.Fin
+	if not e then return end
+	local after = now - e.Till
+	if after > 0.45 then
+		for _, l in ipairs(e.List) do s:Free(l.A) end
+		s.Fin = nil
+		return
+	end
+	local top = e.List[4].T
+	for i, l in ipairs(e.List) do
+		if l.A then
+			local t = now - l.T
+			local high, squash, turn = 0, 1, 0
+			if t < 0 then
+				high, turn = 150 * (math.min(-t / s.A.Pilot.The.Fall, 1.4)) ^ 1.5, l.Turn * math.min(-t * 5, 1)
+			else
+				local hit = l.Row == 0 and now > top and math.min(t, now - top) or t -- (squashed again when the others land on them)
+				squash = 1 - 0.34 * math.exp(-9 * hit) * cos(hit * 26)
+			end
+			local y = l.Y * (l.Row == 1 and t >= 0 and squash or 1)
+			if after > 0 then -- (they hop off, one after the other)
+				local k = math.max(after - 0.03 * i, 0)
+				y += 26 * k - 150 * k * k
+				turn += l.Turn * 9 * k
+			end
+			l.A.CF = CFrame.lookAt(l.P + UP * (y + high), l.P + UP * (y + high) + e.Dir) * ANG(0, 0, rad(turn)) -- (+Z, their face, is towards the turret)
+			l.A.Size = 1
+			l.A.Stretch = V3(1.5 - 0.5 * squash, squash, 1)
+		end
+	end
+end
+
 local function board(s, now)
 	local b, a = s.Board, s.Clapper
 	if not b then return end
@@ -143,7 +349,8 @@ local function board(s, now)
 	if not a then return end
 	local inn = ease(math.min(t / 0.2, 1))
 	local out = math.clamp((after - 0.22) / 0.38, 0, 1) ^ 2
-	a.Size = BOARD * (0.4 + 0.6 * inn)
+	local big = b.Size or BOARD
+	a.Size = big * (0.4 + 0.6 * inn)
 	-- it drops in, claps, and swings up out of the picture
 	a.CF = b.CF * CF(0, 14 * (1 - inn) - (after > 0 and 0.8 * math.max(1 - after / 0.15, 0) or 0) + 26 * out, 0) * ANG(0, 0, rad(-7 * (1 - inn) + 24 * out))
 	local open = after < 0 and 34 * inn * (1 - math.clamp((after + 0.09) / 0.09, 0, 1)) or 0
@@ -154,7 +361,9 @@ end
 function Show.Step(s, dt, now)
 	s:Film()
 	drawFinder(s, now)
+	drawCam(s, dt, now)
 	board(s, now)
+	letters(s, now)
 	local g, sc = s.Groups, s.Scale
 	local busy = s.Busy and now < s.Busy
 	local back = s.Rewind and now < s.Rewind
@@ -180,7 +389,9 @@ end
 
 function Show.Cleanup(s)
 	s:Free(s.Clapper)
-	s.Clapper, s.Board, s.Find = nil, nil, nil
+	if s.Cam then for _, e in pairs(s.Cam.Dots) do s:Free(e.A) end end
+	if s.Fin then for _, l in ipairs(s.Fin.List) do s:Free(l.A) end end
+	s.Clapper, s.Board, s.Find, s.Cam, s.Fin = nil, nil, nil, nil, nil
 end
 
 return Show

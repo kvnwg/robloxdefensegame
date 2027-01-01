@@ -1717,6 +1717,98 @@ function Brains.MoonWinch(W, obj, how, rng)
 	end
 end
 
+-- throws the ball into the thickest of them, runs there over as many as it can, and throws again
+function Brains.BossOnALeash(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local to, via, press, ball = nil, nil, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, D = t.A.Pilot, t.Dog
+		if not D then return { X = t.Front.X * 30 + now * 3 % 2, Y = t.Front.Z * 30, Down = false } end
+		local function send(at, d) return { X = at.X - t.Foot.X + now % 0.2, Y = at.Z - t.Foot.Z, Down = d == true } end
+		if D.Ball then
+			-- a way round over those it hasn't had yet, if there is time
+			local B = D.Ball
+			if ball ~= B then
+				ball, via = B, nil
+				to = nil
+				local best = perfect and 2 or 99
+				local time = B.T1 - now - 0.3
+				for _, m in ipairs(t:Seen()) do
+					local a = math.sqrt((m.Position.X - D.X) ^ 2 + (m.Position.Z - D.Z) ^ 2)
+					local b = math.sqrt((m.Position.X - B.At.X) ^ 2 + (m.Position.Z - B.At.Z) ^ 2)
+					if b > P.Slam[D.Row + 1] and a > 8 and (a + b) / P.Speed < time then
+						local n = #t:Near(m.Position, 7)
+						if n > best then best, via = n, m.Position end
+					end
+				end
+			end
+			if via and (D.X - via.X) ^ 2 + (D.Z - via.Z) ^ 2 < 64 then via = nil end
+			return send(via or B.At)
+		end
+		if now < (D.Gone or 0) or now < D.Busy then return send(D.At) end
+		if not to then
+			local points = {}
+			for _, m in ipairs(t:Seen()) do
+				if (m.Position.X - t.Foot.X) ^ 2 + (m.Position.Z - t.Foot.Z) ^ 2 < (t.A.Chain - P.Slack) ^ 2 then table.insert(points, m.Position) end
+			end
+			if #points == 0 then return send(t.Foot + t.Front * 40) end
+			local spots = V.Spots(points, P.Slam[D.Row + 1], 3)
+			for _, s in ipairs(spots) do
+				local far = math.sqrt((s.X - D.X) ^ 2 + (s.Z - D.Z) ^ 2)
+				if far > P.Far + 2 and far < P.Lead and (not to or s.N > to.N) then to = s end
+			end
+			if not to then -- (it stands in the thick of them: out to one side, and back in the next time)
+				local s = spots[1]
+				local dx, dz = s.X - D.X, s.Z - D.Z
+				local far = math.sqrt(dx * dx + dz * dz)
+				if far < 0.5 then dx, dz, far = t.Front.X, t.Front.Z, 1 end
+				local go = math.clamp(far, P.Far + 4, P.Lead - 4)
+				to = { X = D.X + dx / far * go, Z = D.Z + dz / far * go, N = 0 }
+			end
+			if not perfect then to = { X = to.X + 14 * (rng:NextNumber() - 0.5), Z = to.Z + 14 * (rng:NextNumber() - 0.5), N = to.N } end
+			press = now + (perfect and 0.06 or 0.15 + 0.4 * rng:NextNumber())
+		end
+		local down = now >= press and now < press + 0.15
+		if now > press + 0.5 then to = nil return send(D.At) end
+		return send(to, down)
+	end
+end
+
+-- pans over the thickest spots, one after the other, and cuts when it has them
+function Brains.InstantReplay(W, obj, how, rng)
+	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local perfect = how == "Perfect"
+	local way, i, till, take, press = nil, 1, 0, nil, 0
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local P, K = t.A.Pilot, t.Cam
+		if not K then return { X = t.Front.X * 34 + now * 3 % 2, Y = t.Front.Z * 34, Down = false } end
+		if not way or i > #way then
+			local points = {}
+			for _, m in ipairs(t:Seen()) do table.insert(points, m.Position) end
+			if #points == 0 then return { X = t.Front.X * 34 + now * 3 % 2, Y = t.Front.Z * 34, Down = false } end
+			local off = perfect and 0 or 14
+			way = V.Spots(points, P.Frame, perfect and P.Spots or rng:NextNumber() < 0.5 and 1 or 2)
+			-- (good hands leave out a place that isn't worth the way)
+			if perfect then for j = #way, 2, -1 do if way[j].N < 0.34 * way[1].N then table.remove(way, j) end end end
+			for _, s in ipairs(way) do s.X, s.Z = s.X + off * (rng:NextNumber() - 0.5), s.Z + off * (rng:NextNumber() - 0.5) end
+			-- (the nearest first, and on from there)
+			table.sort(way, function(a, b) return (a.X - K.X) ^ 2 + (a.Z - K.Z) ^ 2 < (b.X - K.X) ^ 2 + (b.Z - K.Z) ^ 2 end)
+			i, till, take = 1, nil, nil
+			press = now + (perfect and 0.18 or 0.2 + 0.3 * rng:NextNumber())
+		end
+		local s = way[i]
+		if (K.X - s.X) ^ 2 + (K.Z - s.Z) ^ 2 < 9 and not till and now >= press then till = now + P.Still + (perfect and 0.12 or 0.25 * rng:NextNumber()) end
+		if till and now >= till then i, till = i + 1, nil end
+		local to = way[math.min(i, #way)]
+		return { X = to.X - t.Foot.X + now % 0.2, Y = to.Z - t.Foot.Z, Down = now >= press and i <= #way }
+	end
+end
+
 -- plays wherever most of them are, and hears the footsteps
 function Brains.Playtime(W, obj, how, rng)
 	local V = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
