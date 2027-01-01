@@ -4,6 +4,7 @@
 -- checkpoint and CONTINUE, back to the lobby, a second run, two players, and checkpoints from before there were castles.
 -- From the repo root: lune run tools/castle/first_run_tests.luau
 local S = require("./whole_run")
+local V3 = require("../turrets/rbx").Vector3.new
 local passed, failed = 0, 0
 local function check(name, ok, got)
 	if ok then passed += 1 else
@@ -332,6 +333,72 @@ check("10 what they built stands", W.Castle:State().Plan.Parts[k2] ~= nil)
 ok, why = W.Ask(1, "Take", { Id = k2 })
 check("10 and can be taken down now", ok, why)
 quiet(W, "10")
+
+---------------------------------------------------------------- 11. all eight rooms at work, each in its own outfit
+-- (what a room does in a fight is written on its model, next to what it looks like: no name may mean both. In 2027-01 "Look" did:
+-- an Observatory lost its outfit at the first thing it widened)
+do
+	local ROOMS = { -- { the room, the outfit it wears, X, Z, what it writes when it works }
+		{ "TimberShack", "MarbleFortress", -18, 0, "Cook" }, { "ClayBrickWall", "CobaltBastion", 10, 0, "Beat" }, { "LogHut", "SkyCitadel", 18, 0, "Blow" },
+		{ "AuroraDeck", "NebulaDais", 34, 0, "Gaze" }, { "WatchtowerPost", "PulsarBarricade", -10, -1, "Strike" }, { "SandstoneBulwark", "EternityCitadel", 4, -1, "Spit" },
+		{ "ScaffoldDeck", "SnowIgloo", -26, 0, "Spit" }, { "IronGateBarricade", "ObsidianSpikeWall", -4, 0, "Spit" },
+	}
+	local X = S.Open({ Seed = 8 })
+	X.Saves[1].Rebirths = 12 -- (slots for all of them)
+	local R2 = X.req("ReplicatedStorage/Shared/Util/RoomRules")
+	check("11 solo starts", X.Solo())
+	X.Free()
+	table.clear(X.RunPlayerService:Get(X.P[1]).Inventory)
+	local LOOKS = { "Look", "Style", "Trim", "Room", "Theme" }
+	local function up(name, d)
+		local good, no, id = X.Ask(1, "Build", { Shape = d.Shape, X = d.X, Z = d.Z, Level = 0, Turn = 0, Uid = d.Uid, Style = d.Style })
+		check("11 " .. name .. " stands", good, no)
+		return id
+	end
+	for _, r in ipairs(ROOMS) do
+		X.Roll(1, r[2]) -- (one wears what one has rolled)
+		local _, shape = R2.Of(X.Catalog.ById[r[1]])
+		r.Id = up(r[1], { Shape = shape.Shape, X = r[3], Z = r[4], Uid = X.Roll(1, r[1]).Uid, Style = r[2] })
+	end
+	local plain = up("a plain room between the Windmill and the Observatory", { Shape = "Room", X = 26, Z = 0 })
+	for _, t in ipairs({ { "RockGoat", ROOMS[1].Id }, { "LogRoller", ROOMS[2].Id }, { "GiantToaster", ROOMS[5].Id }, { "TubeMan", plain, 5, 5 }, { "GenieLamp", plain, -2, -2 } }) do
+		local uid, good, no = X.Roll(1, t[1]).Uid, nil, nil
+		for _, at in ipairs({ { t[3] or 0, t[4] or 0 }, { -3, -3 }, { 3, -3 }, { -3, 3 }, { 3, 3 } }) do -- (not on a hatch or a chimney)
+			good, no = X.Put(1, uid, on(X, t[2], { Face = "Top", U = at[1], V = at[2] }))
+			if good then break end
+		end
+		check("11 " .. t[1] .. " up there", good, no)
+	end
+	X.Wait(1)
+	local function model(r) return r.Id and X.Castle:Rec(r.Id).Model end
+	for _, r in ipairs(ROOMS) do
+		r.Was = {}
+		for _, a in ipairs(LOOKS) do r.Was[a] = model(r) and model(r):GetAttribute(a) end
+		check("11 " .. r[1] .. " wears what was asked", r.Was.Look == r[2] or r.Was.Style == r[2], tostring(r.Was.Look) .. " " .. tostring(r.Was.Style))
+	end
+	local brought = 0
+	X.Enemy:SetAdminMults(1, 0.05)
+	X.StartWave()
+	X.Until(function()
+		-- (they come to all of it at once)
+		for _, m in pairs(X.Enemy:GetEnemies()) do
+			if not m.Brought then
+				brought += 1
+				m.Brought, m.Health, m.MaxHealth = true, 1e12, 1e12 -- (they last)
+				local r = model(ROOMS[brought % #ROOMS + 1]):GetPivot().Position
+				m.Ground = V3(r.X + brought % 5 - 2, m.Ground.Y, r.Z - 18 - brought % 3 * 3)
+			end
+		end
+		for _, r in ipairs(ROOMS) do r.Worked = r.Worked or model(r) and model(r):GetAttribute(r[5]) ~= nil end
+		for _, r in ipairs(ROOMS) do if not r.Worked then return X.A("WaveLive") ~= true end end
+		return true
+	end, 60)
+	for _, r in ipairs(ROOMS) do
+		check("11 " .. r[1] .. " worked", r.Worked, r[5])
+		for _, a in ipairs(LOOKS) do check("11 " .. r[1] .. " looks the same after it: " .. a, model(r):GetAttribute(a) == r.Was[a], tostring(r.Was[a]) .. " -> " .. tostring(model(r):GetAttribute(a))) end
+	end
+	quiet(X, "11")
+end
 
 ---------------------------------------------------------------- 20. every structure there is does something
 do

@@ -9,7 +9,7 @@
 --   * Water Spout, Ice House and Tar Kettle put their coat on who stands before their free outer walls (Util.RoomRules Wets), every R.Every
 --     seconds, when somebody does.
 --   On a room's model for clients: Serves = "placed id,...", Cook = "placed id|server time it leaves his hand|snack", Strike = "placed id|server
---   time the lightning hits the needle", Spit = server time, Wets = "side,..." (its own sides that spit), and Beat, Blow, Look, LookAt (Services.Combos).
+--   time the lightning hits the needle", Spit = server time, Wets = "side,..." (its own sides that spit), and Beat, Blow, Gaze, GazeAt (Services.Combos).
 --   CastleRooms:List() -> { room }       for the tests and the bench: { Id, Kind, R, Item, Model, Obj, Serves = { placed thing }, Wets }
 --   CastleRooms:Use(list)                these instead of the castle's (the bench: tools/turrets/combo_bench.luau); nil: the castle's again
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
