@@ -124,11 +124,15 @@ local function hang(add, trim, s: number, mid: number, w: number, d: number, sig
 	add(("Banner_%s%s"):format(trim.Flag, sign and "." .. sign or ""), function() return Masonry.Banner(trim.Flag, sign) end, turn, px, pz)
 end
 -- is there room for one from cell a to b of side s (from the left)? Not where a part stands beside it or sticks out over it, nor
--- where a special room has its hatch, its mouth or a lion
+-- where the roof or the battlements of a lower one rise before it, or a special room has its hatch, its mouth or a lion
 local besideOn
 local function roomFor(ways, s: number, a: number, b: number, w: number, d: number): boolean
 	if ways.Juts and ways.Juts[s] and #ways.Juts[s] > 0 then return false end
 	for _, r in ipairs(besideOn(ways, s, w, d)) do if a < r[2] and b >= r[1] then return false end end
+	for _, r in ipairs(ways.Rises and ways.Rises[s] or {}) do
+		local from = fromLeft(s, r[1], r[2] - r[1], w, d)
+		if a < from + r[2] - r[1] + 1 and b >= from - 1 then return false end -- (an eave, the ball on a post)
+	end
 	for _, r in ipairs(ways.Room or {}) do if r[1] == s and a < r[3] and b >= r[2] then return false end end
 	return true
 end
@@ -600,7 +604,7 @@ end
 function Shape.SlantWall(add, styleName, variant, ways)
 	add(("Slant_%s_%d"):format(styleName, variant), function(pause) return Masonry.Slant(styleName, variant, pause) end)
 	local trim, under = ways.Trim, false
-	for s = 1, 4 do under = under or ways.Juts ~= nil and ways.Juts[s] ~= nil and #ways.Juts[s] > 0 end
+	for s = 1, 4 do under = under or ways.Juts ~= nil and ways.Juts[s] ~= nil and #ways.Juts[s] > 0 or ways.Rises ~= nil and ways.Rises[s] ~= nil end
 	for k = 1, 2 do
 		if trim.Sign and not under and Masonry.BannerAt(styleName, variant, k == 2, trim.Full) then
 			add(("BannerSlant%d_%s.%s"):format(k, trim.Flag, trim.Sign), function()
