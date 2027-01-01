@@ -816,6 +816,9 @@ Films as above. What each is nearest to, and why it still isn't the same:
 | Copycat as a Rewind Clock | its 1.2 | 1.50 / 1.49 / 1.48 | 1.94 / 1.88 / 1.89 | 2.10 / 2.01 / 2.02 |
 | Copycat as a Tornado Jar | its 1.2 | 1.49 / 1.53 / 1.52 | 1.94 / 2.01 / 2.03 | 2.08 / 2.15 / 2.11 |
 | Copycat as a Snow Globe | its 1.05 | 1.54 / 1.58 / 1.58 | 2.00 / 2.02 / 2.03 | 2.16 / 2.17 / 2.18 |
+| Copycat as a Star Bear | its 1 | 1.54 / 1.51 / 1.49 | **2.13** / 1.91 / 1.90 | **2.40** / 2.12 / 2.11 |
+| Copycat as The Cursor | its 1.13 | **1.66** / 1.56 / 1.49 | 2.08 / 1.99 / 1.96 | 2.35 / 2.13 / 2.13 |
+| Copycat as a Pocket Black Hole | its 1.25 | 1.54 / 1.55 / 1.55 | 1.79 / 1.84 / 1.84 | 2.13 / 2.12 / 2.09 |
 | Flying Saucer | 1.2 | 1.47 / 1.51 / 1.53 | 1.77 / 1.92 / 1.94 | 2.12 / 2.10 / 2.20 |
 
 **What they hold:** all of it is paid from Grit. Of a horde's time the whale has them in her mouth for 0.9% with perfect hands (by herself never), the saucer under its
@@ -1021,5 +1024,7 @@ All of it is made up outside of Roblox: in Studio the first question is how a re
 - Over all 54: idle 1.51x, average hands 1.97x, perfect hands 2.13x.
 - Ten of the thirteen bold ones are within 0.05 of the limit. The other three have no wall under them: the Star Bear idle (1.27, why is said above), the Instant Replay with perfect hands (1.81) and the
   Boss on a Leash with average hands (2.19).
+- As a Copycat's copy the bear and the mouse go over the limit with no wall under them (bold in the Copycat's table): by themselves the copies do only 0.83 and 0.91 of their DPS there, on walls 1.00 and 1.03, and
+  everything is measured against that. Played perfectly they do about 2.0 and 2.1 times their DPS, no more than on a wall.
 - **Still holding too much:** the Banana Monkey. By itself its bananas hold a horde for 0.4% of its time, average hands 5.5%, perfect ones 8.8% (the bench lets 1.4% pass). All of it is paid from Grit.
   Found in this last round, not changed. The Disco Ball with perfect hands is just over (6.1% against 4.6% by itself, 6.0% allowed).
