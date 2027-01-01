@@ -84,7 +84,7 @@ RoomModels.Face = face
 
 -- on the edge of a tower's roof, looking out over the corner right or left of a side (its foot on the floor of the part, like face)
 local function edge(side, u)
-	return CFrame.Angles(0, TURN[side] - (u > 0 and 1 or -1) * math.pi / 4, 0) * CFrame.new(0, -ROWS / 2 * CUBE, -11.2 * CUBE)
+	return CFrame.Angles(0, TURN[side] - (u > 0 and 1 or -1) * math.pi / 4, 0) * CFrame.new(0, -ROWS / 2 * CUBE, -10.8 * CUBE)
 end
 
 local function isSmall(kind, spot): boolean
@@ -465,7 +465,7 @@ function BUILD.Windmill(list, ctx)
 			local g, fan = group(list, "Fan", at * CFrame.new(0, 0, -0.5 * CUBE))
 			g.With = "Sails"
 			fan(-1.1, -1.1, -0.9, 1.1, 1.1, 0.2, C.Duck)
-			blades(fan, 4, 0.8, 6.4, 3.4, 2, a, b)
+			blades(fan, 4, 0.8, 6.2, 3.2, 2, a, b)
 		end
 	end
 end

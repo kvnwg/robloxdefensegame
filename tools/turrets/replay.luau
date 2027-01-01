@@ -133,6 +133,7 @@ return function(W, id, o)
 			m:SetAttribute("MaxHealth", 100)
 			if p.Room then
 				local spots, corner = C.Dress(p)
+				m:SetAttribute("Style", p.Style)
 				m:SetAttribute("Room", p.Room)
 				m:SetAttribute("RoomSpots", spots)
 				m:SetAttribute("RoomTop", corner)

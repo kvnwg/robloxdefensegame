@@ -106,7 +106,7 @@ return function(R, name)
 			end
 		end
 		if p.Roof == "Pointed" then table.insert(free, { 0, 0, cells[1], cells[3] }) end
-		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room)))), {}
+		local spots, out = R.RoomModels.Spots(kind, R.RoomRules.Outer(ix, p), cuts.Doors, load[p.Id] or {}, R.RoomRules.Serves((R.RoomRules.Read(p.Room))), cuts.Covered ~= nil and next(cuts.Covered) ~= nil), {}
 		for i, s in ipairs(spots) do out[i] = s.Side .. ":" .. s.U end
 		return table.concat(out, ";"), R.RoomModels.Corner(kind, free, load[p.Id] or {})
 	end
