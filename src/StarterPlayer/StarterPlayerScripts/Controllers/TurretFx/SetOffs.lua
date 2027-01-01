@@ -419,7 +419,7 @@ local laid = {}
 
 -- One flat piece of it, its middle at cf; its top is out of the ground. What glows cools down to scorched earth, and all of it sinks into the
 -- ground till it goes out. Put what glows first: the earth round it is what there is no room for when much burns at once.
-local function room(): number -- for so many more pieces of it
+local function room(s): number -- for so many more pieces of it
 	local now = Kit.Clock()
 	for i = #laid, 1, -1 do
 		if laid[i] <= now then
@@ -427,12 +427,12 @@ local function room(): number -- for so many more pieces of it
 			laid[#laid] = nil
 		end
 	end
-	count()
-	return math.floor(most * DRAW.Embers) - #laid
+	local n = count()
+	return math.min(math.floor(most * DRAW.Embers) - #laid, most - n, Pools.Room(s.Duty))
 end
 local function lay(s, cf: CFrame, box: Vector3, colour: Color3, seconds: number, glow: boolean?)
 	local now = Kit.Clock()
-	if room() <= (glow and 0 or most * DRAW.Embers / 4) then return end
+	if room(s) <= (glow and 0 or most * DRAW.Embers / 4) then return end
 	local n = #ends
 	piece(s, cf, 1, colour, seconds, { Box = box, Glow = glow, Cool = glow and C.Scorched or nil, Shrink = false, V = -UP * (glow and 0.2 or 0.12) / seconds })
 	if #ends > n then table.insert(laid, now + seconds) end
@@ -500,22 +500,23 @@ end
 -- a fist as big as a house: a ring of fire
 function EMBER.Ring(s, a, _, far, time, W)
 	s:Ring(a, far + 1, 0.3, C.Fire[2], 1.6)
-	local n = math.min(math.clamp(math.floor(far * 1.5), 8, busy() and 10 or 16), room()) -- (a whole ring or none)
-	local a0 = r(0, 1)
-	if n < 6 then return end
+	local n = math.min(math.clamp(math.floor(far * 1.5), 8, busy() and 10 or 16), room(s)) -- (a whole ring or none)
+	local a0, core = r(0, 1), {}
+	if n < 7 then return end
 	for k = 1, n do
 		local one, two = a + round(a0 + k / n * 6.2832) * (far + r(-0.4, 0.4)), a + round(a0 + (k + 0.9) / n * 6.2832) * (far + r(-0.4, 0.4))
 		one, two = s:Ground(one.X, one.Z), s:Ground(two.X, two.Z)
 		lay(s, along(one, two, 0.15), V3(W * r(0.45, 0.75), 0.28, (two - one).Magnitude), HOT[1], time - r(0, 0.7), true)
-		if k % 3 == 0 then lay(s, along(one:Lerp(two, 0.3), one:Lerp(two, 0.7), 0.21), V3(W * 0.28, 0.28, (two - one).Magnitude * 0.45), HOT[2], time - r(0.8, 1.4), true) end
+		if k % 3 == 0 then table.insert(core, { one:Lerp(two, 0.3), one:Lerp(two, 0.7) }) end
 	end
+	for _, e in ipairs(core) do lay(s, along(e[1], e[2], 0.21), V3(W * 0.28, 0.28, (e[2] - e[1]).Magnitude * 1.1), HOT[2], time - r(0.8, 1.4), true) end
 end
 
 -- a gravestone, a sword: the ground is split open, in a zigzag that ends in a point
 function EMBER.Split(s, a, b, _, time, W)
 	local way = unit(flat(b - a), V3(0, 0, 1))
 	local side, long = way:Cross(UP), (b - a).Magnitude
-	if room() < 4 then return end
+	if room(s) < 4 then return end
 	local was, n, hand = a, 4, math.random() < 0.5 and 1 or -1
 	local ways = {}
 	for k = 1, n do
@@ -532,7 +533,7 @@ end
 
 -- a glove: the print of a fist, glowing in the ground: four fingers, the back of the hand, a thumb
 function EMBER.Fist(s, a, _, _, time, W)
-	if room() < 6 then return end
+	if room(s) < 6 then return end
 	local away = flat(a - s.Hitbox.Position)
 	local at = CFrame.lookAt(a, a + unit(away, V3(0, 0, 1)))
 	lay(s, at * CFrame.new(0, 0.14, W * 0.3), V3(W * 1.15, 0.26, W * 0.7), HOT[1], time - 0.2, true)

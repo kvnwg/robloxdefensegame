@@ -251,8 +251,9 @@ local cubePool, cubes = {}, {}
 -- A cube that lives `seconds`: o = { V (studs a second), G (pull down), Spin (turns a second), Glow, Shrink (default true: it
 -- gets smaller over the last third), Cool (a colour it goes to over its second half: embers), Box (a Vector3: no cube, but that many times `size` along its sides), Tip (radians a second it
 -- topples about the way it faces) }
+local function most(duty): number return cap(duty.Own and Cfg.MaxCubes or Cfg.MaxCubes * 0.75) end
 function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o, duty)
-	if #cubes >= cap(duty.Own and Cfg.MaxCubes or Cfg.MaxCubes * 0.75) then return nil end
+	if #cubes >= most(duty) then return nil end
 	local p = table.remove(cubePool) or Kit.Part(Vector3.one)
 	p.Name = "ShowCube"
 	local box = o and o.Box or Vector3.one
@@ -264,6 +265,9 @@ function Pools.Cube(at: CFrame, size: number, colour: Color3, seconds: number, o
 	table.insert(cubes, c)
 	return c
 end
+
+-- so many more cubes may be there now (for a shape that has to be whole)
+function Pools.Room(duty): number return math.floor(most(duty)) - #cubes end
 
 local function stepCubes(parts, cframes)
 	local now = Kit.Clock()
