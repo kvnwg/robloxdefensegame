@@ -83,7 +83,7 @@ class Sim:
         self.pickup = self.pol.pickup_share if self.pol.pickup_share is not None else self.cal["PickupShare"]
         self.scales = scales or {}
         self.defence = defence or {k: Defence(self.gd, k, self.cal) for k in range(1, 9)}
-        self.threat = {k: Threat(self.gd, k, self.scales.get(k)) for k in range(1, 9)}
+        self.threat = {k: Threat(self.gd, k, self.scales.get(k), self.cal) for k in range(1, 9)}
         self.gc = self.gd.gc
         self.events = []
         self.samples = []

@@ -110,6 +110,11 @@ local out = {
 	monsterPowers = clean(req(Data.MonsterPowers)),
 	waveTwists = clean(req(Data.WaveTwists)),
 	elites = clean(req(Data.Elites)),
-	combos = { Turrets = clean(req(Data.Combos).Turrets), Purse = clean(req(Data.Combos).Purse) }, -- (what fits what: combos.py)
+	-- what fits what (combos.py)
+	combos = {
+		Turrets = clean(req(Data.Combos).Turrets), Purse = clean(req(Data.Combos).Purse), Brings = clean(req(Data.Combos).Brings),
+		Lightning = clean(req(Data.Combos).Lightning), Rooms = clean(req(Data.CastleRooms).Rooms), Items = clean(req(Data.CastleRooms).Items),
+		Serves = clean(req(Data.CastleRooms).Serves),
+	},
 }
 print(serde.encode("json", out, false))

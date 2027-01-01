@@ -953,7 +953,7 @@ class Report:
                "with a tenth less damage (one run each, so one wave says little by itself, about 0.1 is luck):")
         self.table(["Wave"] + list(names.values()), rows)
         self.p("What does count is something to get into: a room, a gate or a tower. The same long walls without one lose to "
-               "archers and flyers when two sides are open (they need half as much damage again on wave 49).")
+               "archers and flyers when two sides are open (they need about 40% more damage on wave 49).")
         want = load_json(TARGETS_JSON)["WallHits"]
         waves = castle.frontier(self.tuned(Policy(max_hours=self.last_hours * 1.2, max_rebirths=5)), mult=self.struct_mult)
         hits = sorted(w["Hits"] for w in waves)

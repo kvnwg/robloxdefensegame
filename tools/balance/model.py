@@ -62,7 +62,7 @@ DEFAULT_CALIBRATION = {
     # wave Full on: the first castle grows part by part, and who hasn't found the button yet must not be dead at once.
     # Rush: on waves with more monsters than the spawn window lets in, the faster start (GameConfig.Horde.Rush) brings this
     # many of MaxAlive on top before they have piled up at the walls.
-    "Castle": {"Late": 25, "Boss": 38, "Use": 1.0, "Rush": 0.5, "Learn": {"World": 1, "From": 0.3, "Full": 24}},
+    "Castle": {"Late": 25, "Boss": 40, "LastBoss": 60, "Use": 1.0, "Rush": 0.5, "Learn": {"World": 1, "From": 0.5, "Full": 20}},
     # seconds after spawning ends until the last monsters are dead, and the break between waves
     "WaveTail": 15,
     "Break": 5,
@@ -455,9 +455,12 @@ def wave_needs(th: dict, cal, night: float = 1.0, bosses: bool = True, speed: fl
     if bosses and th["boss_hp"]:
         hb = cal.get("HitStopBoss", 1.0)
         fight = cal["BossSeconds"] * (1 + (hb - 1) * (1 - th.get("boss_nostop", 0.0))) / speed
-        need_h += th.get("minion_hp", 0.0) * night / fight  # (they go on coming while it lives)
-        if castle:
-            fight += use * max(0.0, castle["Boss"] - fight)
+        minions = th.get("minion_hp", 0.0) * night / fight  # (they go on coming while it lives)
+        if castle:  # (and with a castle there is the whole wave to kill them)
+            plain, fight = fight, fight + use * max(0.0, castle["Boss"] - fight)
+            whole = plain + use * max(0.0, castle["Hold"] - plain)
+            minions *= fight / whole
+        need_h += minions
         need_b = th["boss_hp"] * night / fight
     return need_h, need_b
 
@@ -680,7 +683,7 @@ class Threat:
             clock, c = self.gd.gc["Run"]["WaveClock"], self.cal["Castle"]
             hold = (clock["Seconds"] if wave < 100 else clock["LastWaveSeconds"]) - c["Late"]
             learn = c["Learn"] if self.order == c["Learn"]["World"] else {"From": 1, "Full": 2}
-            castle = {"Hold": hold, "Boss": min(hold, c["Boss"]), "Rush": min(total, spawned + c["Rush"] * alive) / spawned,
+            castle = {"Hold": hold, "Boss": min(hold, c["Boss" if wave < 100 else "LastBoss"]), "Rush": min(total, spawned + c["Rush"] * alive) / spawned,
                       "Use": min(1.0, learn["From"] + (1 - learn["From"]) * (wave - 1) / (learn["Full"] - 1))}
         return {
             "castle": castle,

@@ -428,7 +428,8 @@ class Tuner:
     def fit_late(self, k, walls):
         """World k climbs faster after wave LateFrom (targets Keep, Early): LateGrowth so the strongest cycle walled
         in it stops at its wall, but never so fast that one turret of targets SoloClear alone (the weakest Divine)
-        stops clearing a wave before the last."""
+        stops clearing a wave before the last. With castles it may also be slower than before LateFrom: a castle buys
+        the early waves, which spawn in less time than it holds, far more than the late ones."""
         here = sorted((r, at(P)[1]) for r, P in walls.items() if at(P)[0] == k)
         solo = self.solo_spec(k)
 
@@ -442,6 +443,8 @@ class Tuner:
             return self.first_fail(k, r, sc, upto=wave) >= wave
 
         lo = math.log10(self.k.world[k]["HealthGrowth"])
+        if (self.gd.gc.get("Castle") or {}).get("On"):
+            lo = min(lo, math.log10(self.t["Growth"]["default"]))
         self.k.world[k]["LateGrowth"] = 10 ** bisect(ok, lo, math.log10(1.4), n=24)
         for r, _ in here:
             walls.pop(r)

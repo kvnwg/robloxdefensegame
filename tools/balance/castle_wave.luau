@@ -1,22 +1,25 @@
 --!nocheck
 -- castle_wave.luau: what a castle does to a wave (MODEL.md "Castles"). The game's own RunManager sends the wave, the game's own
 -- EnemyService walks it in, Services.CastleHunt leads it round and into a castle whose parts break, fall and come down by the
--- game's own Util.CastleState, and CombatService lets it hurt the player. Made up here: the defence (so much damage a second to the
--- monsters nearest to the player, a few at a time, out to 45 studs from the castle), and a player who doesn't fight or dodge. Monster powers and
--- elites are the game's. So it says what the shape and the health of a castle are worth, not which turrets are good. From the repo root:
---   lune run tools/balance/castle_wave.luau <world> <wave> <layout,layout...> hits=<hits a wall takes>[,...] [need=0.8] [bears=<damage>] [seed=1] [night=0] [hit=1] [boss=n] [parts=n] [power=1] [powers=1] [log=0]
--- layout: none, today (three rooms round the player, as one has today), ring (closed walls and a gate), keep (rooms side by side and on top
---   of each other), line (a long wall across the way), sprawl (thrown together, some of it high), tower (one narrow tower). The player
---   stands in the yard or a room ("ring"), or on the castle ("ring^"): one whose part goes comes down, and Climb seconds later stands on the
---   next one.
--- need: how strong the defence is: 1 is a player the model says just holds the wave (its health in the spawn window + 24 s, a boss's in
---   29 s: model.wave_needs), 0.8 one with a fifth less. bears: so much damage the player takes before the wave is lost; without it nobody
---   is hurt. need=find looks for the weakest defence that still holds: bears is then what one takes with today's three rooms at need 1.
--- hits: a wall's health, in hits of the wave's middle monster (castle.py says how many it is for whom). parts: instead of the castle size at
--- that wave. boss: a wall takes so many hits of a boss (without it: what the data says). power: how much more there is to kill than the monsters' own health (shields, heals, copies: Threat.wave power_mult).
--- powers=0: without monster powers and elites.
--- One JSON line each: Held, Seconds, Need, Hits, Parts, Start = seconds until the first hit on the castle, First = from then to the first part that broke, Broke =
--- parts that broke, Front = most monsters hitting it at once, Hit = the middle of the hits, Hurt = damage the player took, Reached = when first.
+-- game's own Util.CastleState, CombatService lets it hurt the player, monster powers and elites are the game's. Made up here: the
+-- defence (so much damage a second to the monsters nearest to the player, a few at a time, out to 45 studs from the castle), and a
+-- player who doesn't fight but goes where the fewest monsters get at them. So it says what the shape and the health of a castle are
+-- worth, not which turrets are good. From the repo root, about a minute a layout:
+--   lune run tools/balance/castle_wave.luau <world> <wave> <layout,layout...> [hits=1200] [need=find] [bears=1] [power=1.1] [...]
+-- layout: none, today (three rooms round the player), ring (closed walls and a gate), keep (rooms side by side and on top of each other),
+--   line (a long wall across the way, a tower, a second wall), walls (that line across every open side), sprawl (thrown together, some of
+--   it high), tower (one narrow tower).
+-- hits: a wall's health, in hits of the wave's middle monster (castle.py says how many it is for whom).
+-- need: how strong the defence is: 1 is a player the model says just holds the wave without a castle (its health in the spawn window +
+--   24 s, a boss's in 29 s: model.wave_needs), 0.8 one with a fifth less; find: looks for the weakest that still holds it.
+-- bears: the wave is lost too when the player has gone down so many times (without it nobody is hurt).
+-- power: how much more there is to kill than the monsters' own health (shields, heals, copies: Threat.wave power_mult).
+-- parts: instead of the castle size at that wave. boss: a wall takes so many hits of a boss (without it: what the data says). powers=0:
+--   without monster powers and elites. night=1, seed=n. look: seconds between two looks round. cover=1: battlements stop shots from
+--   below (they don't in the game). limit: seconds at most. log=1: what happens, log=2: and where the player goes.
+-- One JSON line each: Held, Seconds, Need, Hits, Parts, Start = seconds until the first hit on the castle, First = from then to the first
+-- part that broke, Broke = parts that broke, Front = most monsters hitting it at once, Hit = the middle of the hits, Hurt = damage the
+-- player took, Reached = when first, Came = monsters that came, Health = all they brought over their own health, Left = alive at the end.
 local process = require("@lune/process")
 local R = require("../waves/run_world")
 local K = require("../castle/rules")
