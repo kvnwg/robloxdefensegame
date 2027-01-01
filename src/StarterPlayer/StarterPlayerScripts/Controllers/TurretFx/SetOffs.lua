@@ -417,7 +417,7 @@ end
 local lying = setmetatable({}, { __mode = "k" }) -- [stage] = { { A, B, R, W, Ends } }
 local laid = {}
 
--- One flat piece of it, its middle at cf; its top is out of the ground. What glows cools down to scorched earth, and all of it sinks into the
+-- One flat piece of it, its middle at cf; its top is out of the ground. What glows cools down to scorched earth (yellow to red first), and all of it sinks into the
 -- ground till it goes out. Put what glows first: the earth round it is what there is no room for when much burns at once.
 local function room(s): number -- for so many more pieces of it
 	local now = Kit.Clock()
@@ -434,7 +434,7 @@ local function lay(s, cf: CFrame, box: Vector3, colour: Color3, seconds: number,
 	local now = Kit.Clock()
 	if room(s) <= (glow and 0 or most * DRAW.Embers / 4) then return end
 	local n = #ends
-	piece(s, cf, 1, colour, seconds, { Box = box, Glow = glow, Cool = glow and C.Scorched or nil, Shrink = false, V = -UP * (glow and 0.2 or 0.12) / seconds })
+	piece(s, cf, 1, colour, seconds, { Box = box, Glow = glow, Cool = glow and (colour == HOT[2] and HOT[1] or C.Scorched) or nil, Shrink = false, V = -UP * (glow and 0.2 or 0.12) / seconds })
 	if #ends > n then table.insert(laid, now + seconds) end
 end
 

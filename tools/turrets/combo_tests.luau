@@ -838,6 +838,19 @@ do
 	t:Blast(a.Position, 3, 0.5, { Kind = "Lightning" })
 	ok(#lying() == 1, "other fire doesn't")
 	clean(W, "dragon")
+	-- some get it hotter; nobody the Forge doesn't serve, and never more than the purse has
+	W, t, S, said, lying = forge("Chip")
+	W.Data.Turrets.Tester.Hotter = 1.5
+	a = stand(W, 0, -20)
+	steps(W, 0.3)
+	full(W, t)
+	t:Blast(a.Position, 3, 0.5)
+	steps(W, S.Over + 0.7)
+	ok(near(W.Hit[a] or 0, W.Own[a] * S.Hit * 1.5, 0.02), "half as much again: %.3f, not %.3f", W.Own[a] * S.Hit * 1.5, W.Hit[a] or 0)
+	clean(W, "hotter")
+	for id, T in pairs(W.Data.Turrets) do
+		if T.Hotter and id ~= "Tester" then ok(T.Hotter > 1 and T.Hotter <= 1.7 and (T.Leaves or T.Break) and table.find(T.Goes, "Solid"), "%s hotter without a Forge", id) end
+	end
 	W, t, S, said, lying = forge("Chip")
 	t.Obj.Rooms = {}
 	a = stand(W, 0, -20)

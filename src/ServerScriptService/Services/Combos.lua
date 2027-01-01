@@ -349,8 +349,9 @@ function Combos.Landed(t, m, opts, real: number, lost: number)
 	end
 	local rooms = t.Obj.Rooms
 	if rooms then
-		if rooms.Forge and what ~= "Lightning" and (what ~= "Fire" or Cfg.Turrets[t.Item.Id].Leaves) and m.Health > 0 then
-			table.insert(c.Wait, { Kind = "Hot", M = m, At = m.Position, Real = real, Hit = opts, Warm = what == "Cold" or what == "Water", Room = rooms.Forge })
+		local T = Cfg.Turrets[t.Item.Id]
+		if rooms.Forge and what ~= "Lightning" and (what ~= "Fire" or T.Leaves) and m.Health > 0 then
+			table.insert(c.Wait, { Kind = "Hot", M = m, At = m.Position, Real = real * (T.Hotter or 1), Hit = opts, Warm = what == "Cold" or what == "Water", Room = rooms.Forge })
 		end
 		if rooms.Windmill then blow(t, c, rooms.Windmill, m.Position, real, now) end
 		if rooms.Observatory and c.Left >= P.Least then

@@ -98,6 +98,8 @@ Combos.FireRest = 0.5 -- seconds after a fire dried or thawed a monster until it
 -- Goes  = what it is, for the special rooms (part 2 of the plan): Eats, Solid, Light, Metal, Sky
 -- Hits  = what its hits are besides their own kind: "Heavy" (breaks ice) or "Wind" (blows fire on); a table: only its hits of that kind
 -- Break = how the ice breaks under it, and what it leaves behind when it comes out of a Forge (SetOff.Forge Leaves; Leaves = that alone)
+-- Hotter = the Forge counts its hits for so many times as much (a dragon's fire: most of what it does
+--           burns on by itself and isn't a hit; junk and steel balls: they hit the same ones again and again, and one only burns once)
 -- Food  = it throws food: goes off beside a fire.  Throws = monsters it throws take their coat along
 local E, S, L, M, Y = "Eats", "Solid", "Light", "Metal", "Sky"
 Combos.Turrets = {
@@ -120,7 +122,7 @@ Combos.Turrets = {
 	PaintPopper = { Goes = { L } },
 	HornetHive = { Goes = { E } },
 	-- Epic
-	JunkCannon = { Goes = { M, S }, Hits = "Heavy", Break = "Chip" },
+	JunkCannon = { Goes = { M, S }, Hits = "Heavy", Break = "Chip", Hotter = 1.5 },
 	GardenGnomes = { Goes = { E }, Hits = { Pot = "Heavy" }, Break = "Chip" },
 	HotPotato = { Goes = { E }, Food = true },
 	FrogKing = { Goes = { E }, Hits = { Flop = "Heavy" }, Break = "Ring" },
@@ -131,7 +133,7 @@ Combos.Turrets = {
 	GiantCat = { Goes = { E }, Hits = { Flop = "Heavy" }, Break = "Ring" },
 	BabyVolcano = { Goes = {} },
 	HungryChest = { Goes = { E, M } },
-	PinballCannon = { Goes = { M, S }, Hits = "Heavy", Break = "Chip" },
+	PinballCannon = { Goes = { M, S }, Hits = "Heavy", Break = "Chip", Hotter = 1.5 },
 	PartyCake = { Goes = { E } },
 	-- Mythic
 	DiceThrower = { Goes = { S }, Hits = "Heavy", Break = "Chip" },
@@ -148,7 +150,7 @@ Combos.Turrets = {
 	HauntedOrgan = { Goes = { L } },
 	TornadoJar = { Goes = { L }, Hits = "Wind" },
 	-- Celestial
-	DragonEgg = { Goes = { S, E }, Leaves = "Row" }, -- (kept warm at the Forge: its fire stays on the ground)
+	DragonEgg = { Goes = { S, E }, Leaves = "Row", Hotter = 1.6 }, -- (kept warm at the Forge: its fire stays on the ground)
 	ChessMaster = { Goes = { S }, Hits = "Heavy", Break = "Split" },
 	RewindClock = { Goes = { M } },
 	WeatherJar = { Goes = { L, Y } },
