@@ -106,9 +106,9 @@ The same for all of them:
 | Land Whale | Swim under the lane where you only see their feet, leap, and drop on them with your whole length (built) |
 | Copycat | Point at any turret you own and play it its own way; with none beside you, you paint by hand (built) |
 | Flying Saucer | Fly it (it slides), beam them up, let go at speed: the cow bowls through the row (built) |
-| Star Bear | Join the stars with one line. The better you draw the bear, the bigger it is |
-| The Cursor | It's your own mouse: drag a box round them and drop them in the bin |
-| Pocket Black Hole | Hold to pull them in. Let go before it's too full and it spits a star where you aim |
+| Star Bear | Turn the night sky until the stars make a bear; it jumps out and lands on them. The better they sit, the bigger it is (built) |
+| The Cursor | It's your own mouse: drag a box round them and they go in the bin (built) |
+| Pocket Black Hole | Pull a star back in a slingshot and send it round the hole: the closer over their heads, the more it slurps up (built) |
 | Playtime | Past bedtime: sneak the toys through the crowd, and stop when you hear footsteps at the door (built) |
 | Instant Replay | You are behind the camera: whoever stays in your picture is run over by themselves again; after three good takes THE END falls on them (built) |
 | Boss on a Leash | You are the boss you beat, out on your chain: throw your ball, be there when it lands, catch it and slam (built) |
