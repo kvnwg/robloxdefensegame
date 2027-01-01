@@ -587,6 +587,8 @@ special rooms (Kitchen, Forge, Windmill, Water Spout; Storm Spire, Observatory, 
 - Requests: Build and Move as ever, with `Uid` a rolled room from the bag; `Room` { Id, Uid } makes a plain part a special room; `Look`: Part G.
 - A special room is not `CastleTough.Replaced`: it stays in the bag until it is placed, and comes back to it.
 - On a room's model for clients: `Cook`, `Strike`, `Spit` (the server's time it happens), `Beat`, `Blow`, `Gaze` and `GazeAt` (`Look` is the outfit it wears, text); on a turret's `Rooms` and `Charged`.
+- What a hot thing leaves on the ground is the turret's show message `Combo`, "Embers", with its kind (`Row`, `Chip`, `Ring`, `Split`, `Fist`; `Data.Combos` `SetOff.Forge.Leaves`) and two points for each place. A new
+  solid turret says with `Break` (or `Leaves`, if it only counts there) which it is.
 - A room's loose parts are a guest of the turret shows' budget (`TurretFx.Director` Guest): one in the middle of its action goes first.
 - What hangs on a room's walls keeps clear of doors, ladders, hatches and turrets (`RoomModels.Dress`), and moves when one opens there.
 - A thing of `RoomModels.Things` may have `Spin` (it always turns, radians a second) and `With` (it moves as that other thing does: the sails on the mill's back);

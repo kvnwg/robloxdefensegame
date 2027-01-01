@@ -235,14 +235,15 @@ every turret with the same DPS, against the same horde with and without combos):
 
 | Castle | with / without combos | of its turrets' DPS that comes down, with and without |
 |---|---|---|
-| The High Crag | 1.22 | 1.21 / 0.99 |
-| The Hot Gate | 1.20 | 1.04 / 0.86 |
-| The Storm Yard | 1.12 | 1.16 / 1.03 |
-| Everything at once: one of each of the eight rooms | 1.50 | 1.41 / 0.94 |
+| The High Crag | 1.19 | 1.20 / 1.01 |
+| The Hot Gate | 1.29 | 1.09 / 0.85 |
+| The Storm Yard | 1.15 | 1.15 / 1.00 |
+| Everything at once: one of each of the eight rooms | 1.49 | 1.41 / 0.95 |
 
-The combos of the best of the three are worth 9% more than those of the least (aim: 10 at most). Without a combo the three do 0.86 to 1.03 of their DPS, and that difference is the turrets',
-not the castle's. **Late, with seven or eight rooms of their own kind** (`-big`): Crag 1.35, Gate 1.38, Yard 1.34, so 3% apart. "Everything at once" also has eight rooms and comes to 1.50, 9%
-more than the best of the three and 12% more than the least: its six turrets were picked so that each has two rooms, while a volcano and a Weather Jar in the others have one or none. So what counts is that every turret has two
+The combos of the best of the three are worth 12% more than those of the least (aim: 10 at most, and 9% until the Forge left something behind, part 15: the Hot Gate has the Dragon Egg, for which a
+Forge did nothing before). I leave it, because the Hot Gate is the one that needs it: without a combo the three do 0.85 to 1.01 of their DPS, 19% apart; with combos 1.09 to 1.20, 10% apart. So the
+combos bring the three closer together. **Late, with seven or eight rooms of their own kind** (`-big`): Crag 1.33, Gate 1.40, Yard 1.33, so 5% apart. "Everything at once" also has eight rooms and comes to 1.50, 7%
+more than the best of the three and 13% more than the least: its six turrets were picked so that each has two rooms, while a volcano and a Weather Jar in the others have one or none. So what counts is that every turret has two
 things that go with it, not one certain castle. Never over 1.6, and eight structure slots are wave 76 with four rebirths (a player starts with three, has six from wave 76 on).
 Not measured here: "no combos, just pretty" against real waves (that is the balance model's: `tools/balance/combos.py`).
 
@@ -255,8 +256,8 @@ Not measured here: "no combos, just pretty" against real waves (that is the bala
 - **Tar has one source** (the Kettle), and the Haunted Organ only its room. Party Cake cream could be a second tar later.
 - **A room does the same to every turret it serves,** so the 12th hot thing may feel like the first. *Looked at again with the Forge standing:*
   the thing itself glows, so a log, a boulder and a popped corn don't look alike, and corn (all of it bursts as it lands) and snow (melts, bursts as warm
-  water) act differently. But a glove, a yo-yo, dice and a steel ball all leave the same thing behind: a monster that burns. My next step for it: what
-  a hot thing leaves behind follows `Break`, as the ice does: a log a burning furrow, the moon a ring of fire, a boulder a spot at every bounce.
+  water) act differently. A glove, a yo-yo, dice and a steel ball all left the same thing behind: a monster that burns. Now each leaves its own on the
+  ground: part 15. The other four rooms still do one thing each, whoever they serve.
 - **The Commons are a matter of the first two runs.** New players start on the Wooden die (Luck 1), so they see all five; but rolls skip whatever is
   easier than your Luck, so with the first Luck upgrade goat, glove and Tube Man get rare (at Luck 2, 150 rolls: 62%, 76%, 39%) and from Luck 15 on
   hardly one of the five comes up. Their combos are the ones that teach the game; later turrets have to bring the same ideas again (Hot Potato and Disco Ball
@@ -350,7 +351,7 @@ Take it down and it's in the bag again.
 |---|---|
 | Whom they serve | turrets on them, on their sides, on a part joined to them, or on the ground right up against them (`Beside`, 3 studs); Common to Rare 2 of them, Epic to Mythic 3, Divine and up 4, nearest first (Water Spout: so many of its outer sides). Two Kitchens at one turret count once |
 | Kitchen | a snack every 8 s for each; its next go hits harder and comes twice. Nobody eats without a monster to shoot at |
-| Forge | what the turret hits with glows, and 0.32 of the hit burns on over 3 s; snow from there is warm water |
+| Forge | what the turret hits with glows, and 0.32 of the hit burns on over 3 s; snow from there is warm water. Since part 15: 0.22, and the rest lies on the ground |
 | Windmill | what came down light is blown up again and comes down 10 studs farther out, for 0.2 of what it did; at most every 1.6 s |
 | Water Spout | every 6 s, 16 studs out from each free wall: wet for 5 s. No damage |
 | Mutation, trait | count for the castle's toughness only, never for the combo |
@@ -362,7 +363,7 @@ Take it down and it's in the bag again.
 | Room | with one turret |
 |---|---|
 | Kitchen | Rock Goat 1.21, Chicken Coop 1.20, Banana Monkey 1.25, Dragon Egg 1.28, Land Whale 1.15, Two Doors 1.18, Boss on a Leash 1.21 |
-| Forge | Log Roller 1.14, Rock Goat 1.15, Yo-Yo 1.19, Popcorn 1.13, Spring Glove 1.23, Snowball Roller 1.19 |
+| Forge (new numbers since part 15) | Log Roller 1.24, Rock Goat 1.24, Yo-Yo 1.27, Popcorn 1.18, Spring Glove 1.18, Snowball Roller 1.20; all of them in part 15 |
 | Windmill | Tube Man 1.20, Paint Popper 1.20, Weather Jar 1.22, Popcorn 1.23 |
 | Two rooms or a room and a pair | Kitchen + Ice House + Goat 1.48, Forge + Ice House + Logs 1.46, Forge + Kitchen + Ice House + Goat 1.58, Windmill + Toaster + Tube Man 1.54, Forge + Windmill + Toaster + Popcorn 1.54, Kitchen + Toaster + Chickens 1.49, Windmill + Water Spout + Weather Jar 1.58 |
 
@@ -581,3 +582,48 @@ feeds the other's goat. Parts and rooms count for the "Place 10 structures" ques
 - A click on the castle outside the build screen does nothing, a click on a turret or a bell opens its card. It could open the build screen with that part chosen; on a phone that would happen by accident in a fight.
 
 **Not in reach of the simulators:** sound, how it feels, touch on a real phone, streaming, Highlights, real saving and teleports, day, night and weather.
+
+## 15. What a hot thing leaves behind (2027-01-01)
+
+With both switches on. Out of the Forge a turret hits as before, and whom it hits burns. New: the place where it hit glows on for 3 to 3.5 seconds, in the shape of what did it,
+and whoever comes over it on foot later catches fire too, once for each place. So where you send your logs matters: across the way they walk in, not along behind them.
+
+| Leaves (`Data.Combos` `SetOff.Forge.Leaves`) | Who | What one sees |
+|---|---|---|
+| **Row** | Log Roller, Ghost Train, Dragon Egg (its breath) | a furrow of glowing clods all along its way; a spot where the log bursts |
+| **Chip** | Rock Goat, Giant Yo-Yo, Junk Cannon, Pinball Cannon, Dice Thrower, a dragon's sparks, a train's ghosts | the ground is cracked where it hit, one place at every bounce |
+| **Ring** | Castle Giant | a ring of fire round his fist. In its middle nothing burns |
+| **Split** | Grave Digger, Chess Master | a crack in a zigzag, the way the stone or the piece came |
+| **Fist** | Spring Glove | the print of a fist, where the one it threw comes down |
+| as before | Popcorn Pot (all of it bursts as it lands), Snowball Roller (melts, warm water) | |
+
+Part 8 promised the moon the ring of fire. No Forge serves the moon (it is a thing of the sky, its room is the Observatory), so the giant has it.
+
+**A gap found on the way:** the Forge served the Dragon Egg and its card said so, but did nothing for it: the Forge lights what hits, and its hits are fire already.
+Now "keep it warm" means something: its fire stays on the ground.
+
+**The rules** (`Services/Combos`, `SETTLE.Hot`, `LEAVE`): the server decides who stands in it, four times a second. It costs nothing until somebody does; then it comes out of the same purse,
+with the same top (0.3 for one combo, 0.6 for all). Empty purse: one only looks as if one burned. Whom the thing itself hit doesn't get it once more from the same place.
+Wet ones only dry on it, frosted ones thaw, tar goes up in flames, so Water Spout, Ice House and Kettle matter there as well. Flyers and whoever is under the ground don't feel it. It holds, slows and
+moves nobody. At most 8 places a turret; a new hit close by lights the old place again.
+
+**How much is drawn:** at most 0.4 of the 90 loose pieces (phone 50, Performance 24), so that there is always something left for what goes off on them. First what glows, then the burnt earth
+round it; a ring or a print is drawn whole or not at all.
+
+**Measured** (`tools/turrets/combo_bench.luau`, the same made-up horde as in part 6; room alone 1.1 to 1.3, everything together 1.6 at most):
+
+| | |
+|---|---|
+| Forge alone | Log Roller 1.24, Rock Goat 1.24, Giant Yo-Yo 1.27, Spring Glove 1.18, Grave Digger 1.19, Dice Thrower 1.18, Junk Cannon 1.14, Pinball Cannon 1.17, Ghost Train 1.27, Chess Master 1.25, Castle Giant 1.29, Dragon Egg 1.14, Popcorn 1.18, Snowball Roller 1.20 |
+| With others | + Ice House + Logs 1.48, + Tar Kettle + Logs 1.44, + Kitchen + Ice House + Goat 1.51, + Storm Spire + Ice House + Ghost Train 1.57, + Windmill + Toaster + Popcorn 1.55, + Tar Kettle + Dragon 1.45, + Kitchen + Tar Kettle + Dragon 1.56, + Storm Spire + Junk Cannon 1.38, + Storm Spire + Ice House + Pinball 1.43 |
+| Castles | part 7: Crag 1.19, Gate 1.29, Yard 1.15, late in the game 1.33, 1.40, 1.33; everything at once 1.49 |
+
+Three get it hotter (`Hotter` in their line): the dragon, because most of its fire isn't a hit, and junk and steel balls, because they hit the same ones again and again and one only burns once.
+Without that they were at 1.11, 1.10 and 1.12.
+
+**Pictures** in `combos/`: `embers.jpg` (the five, close by, and a furrow that has cooled down), `embers-fight.jpg` and `embers-phone.jpg` (real fights), `forge.mp4`, `forge-phone.mp4` (new: logs and popcorn), `anvil.mp4` (goat,
+glove, grave digger), `furnace.mp4` (giant, train, dragon). Scenes `Castle:Forge`, `Castle:Anvil`, `Castle:Furnace` and `Embers` in `tools/turrets/film.luau`.
+
+First round of criticism: black rectangles like roof tiles, yellow bars like planks, and at the end everything shrank into small tiles. Now: burnt earth instead of black, clods askew, yellow only
+in the middle, the glow cools down to earth and sinks in. Second round (real fights, desktop and phone): furrows had edges like carpets, half rings when three big turrets shared the
+pieces, and the hand's black plate was bigger than the hand. Still weak: in a dense crowd at the wall one sees little of the ground; there one sees the monsters burn.

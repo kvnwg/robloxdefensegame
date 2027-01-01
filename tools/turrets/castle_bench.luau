@@ -128,7 +128,7 @@ local function run(C, seed, on)
 	return R
 end
 
-local worth, bad = {}, 0
+local worth, whole, plain, bad = {}, {}, {}, 0 -- (of the three: with against without; what comes down with; without)
 for i = first, #CASTLES do
 	local C = CASTLES[i]
 	if next(only) and not only[C.Name] then continue end
@@ -150,7 +150,11 @@ for i = first, #CASTLES do
 	end
 	local x = on / off
 	if x < 1.1 or x > 1.62 then bad += 1 end
-	if C.Name ~= "All" then table.insert(worth, x) end
+	if C.Name ~= "All" then
+		table.insert(worth, x)
+		table.insert(whole, on)
+		table.insert(plain, off)
+	end
 	local what, whom = {}, {}
 	for k, v in pairs(by) do table.insert(what, { k, v }) end
 	table.sort(what, function(a, b) return a[2] > b[2] end)
@@ -164,5 +168,7 @@ if #worth == 3 then
 	local lo, hi = math.min(table.unpack(worth)), math.max(table.unpack(worth))
 	print(("the three: the best is worth %.0f%% more than the least%s"):format(100 * (hi / lo - 1), hi / lo > 1.1 and "  LOOK" or ""))
 	if hi / lo > 1.1 then bad += 1 end
+	local function apart(l) return 100 * (math.max(table.unpack(l)) / math.min(table.unpack(l)) - 1) end
+	print(("    of their turrets' DPS the best brings down %.0f%% more than the least with combos, %.0f%% more without"):format(apart(whole), apart(plain)))
 end
 print(bad == 0 and "all within the aims" or bad .. " to look at")
