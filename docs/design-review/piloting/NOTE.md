@@ -570,6 +570,7 @@ Films as above. Before they were built, each was compared with the ways that are
 | Haunted Organ, "play its keys" | Disco Ball (tap on the beat), Jack-in-the-Box (your hand is the tune) | No button, no beat, nothing to turn: the lane is the keyboard, where your hand is is the note |
 | Tornado Jar, "swing the storm about" | Hornet Hive (the swarm is your cursor), Snowball (steer it, burst it) | It is heavy: it swings out past your hand, no button. And it is a slalom: what it wants lies on the far side of the crowd, so the way there goes through them |
 | Dragon Egg, "sit on it, then ride it" | Ghost Train (drive it in loops, hold = steam), Snowball | The egg is a balance game, which nobody else has. The dragon is seen from behind and never stands still: hold = down low and fire, for one breath |
+| Pop-Up Book, "pull the paper tab in and out" | Genie Lamp (rub it to and fro), Rock Goat (pull back, let go) | Dominoes: the word on the page stands there in letters as tall as houses, and your finger knocks them over |
 
 | `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
@@ -580,6 +581,7 @@ Films as above. Before they were built, each was compared with the ways that are
 | Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
 | Rewind Clock | 1.2 | 1.50 / 1.46 / 1.46 | 1.79 / 1.82 / 1.89 | 2.05 / 2.03 / 2.04 |
 | Weather Jar | 1.02 | 1.54 / 1.49 / 1.50 | 1.86 / 1.90 / 1.91 | 2.00 / 2.00 / 1.98 |
+| Pop-Up Book | 1.25 | 1.53 / 1.49 / 1.50 | 1.91 / 2.02 / 2.01 | 2.06 / 2.06 / 2.11 |
 
 ## Haunted Organ: the lane is its keyboard
 Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
@@ -668,5 +670,24 @@ swipe: it blows up its cheeks and blows them the way you swiped, back out into t
   camera beside the jar; for its own pilot the cloud hangs low and is half as big (others see it high up and as wide as the lane); smaller ice.
 - **Round 2:** the lightning was one thin line for a sixth of a second. -> It comes down into every puddle at once, then runs along the ground from one to the next; the
   puddles flash, rings run out, steam rises. Desktop: a little farther off again, or the jar was cut in half.
-- Films with good hands; the others' view with . (: six moments out of one longer film.)
-- A name trap more:  is how far up you may look (degrees), not a height.
+- Films with good hands; the others' view with `CAM="52,30,-74" LOOK="-4,11,-32,56"`. (`weather-desktop.jpg`: six moments out of one longer film.)
+- A name trap more: `Camera.High` is how far up you may look (degrees), not a height.
+
+## Pop-Up Book: a word of dominoes
+The page's word stands on it in letters as tall as houses, in a winding row through the crowd: SHARK, SHIP, KNIGHT, VOLCANO, DINO, WOLF. You are the finger that reads, a
+big paper hand on a stick. Run into a letter and it tips over the way you pushed it, flat onto whoever stands there, and knocks over the next one, and that one the next:
+x5. Once the whole word lies, whoever it names jumps out of the page where your finger points: SHARK! CHOMP! And the word stands there again. No button.
+- **Not the paper tab** of `docs/DIRECTION.md` ("pull the tab in and out"): that is the Genie Lamp's rub and the Rock Goat's run-up once more.
+- **Not like the others:** nothing is steered, charged or timed. You read how the row lies and choose the end and the side to push from. Two words of three have a sharp
+  corner where the row stops, and the rest wants another push from another side. The Garden Gnomes are set up by you one by one and then left alone; here the row is
+  given and it is the push that is yours. Pushed out of the row, a letter just lies there: ONLY ONE!, and the others still stand.
+- 45% of what the letters earn waits for the one who jumps out (5 s of its DPS at most). A whole chain counts as one hit on many, so the hit limits hold for all of it together.
+- The row goes where the crowd stands, closer together when the crowd is short, and is never straight behind itself, so the word can be read from above. Untouched for 7 s, or
+  with nobody near it, it stands up again somewhere else. Another wave, another page: another word. With flyers over its own roof it stands up there.
+- What counts: how many lie under a letter, how soon the whole word lies, how many that one gets who jumps out.
+- **Round 1:** from beside the book the letters hid each other, the top ones were cut off and the near ones lay under the gauge; the hand was tiny. -> High over the book, through a
+  long lens, and looking a little past it, so that the page lies to the right of the gauge; the words come up on the left, on the empty meadow.
+- **Round 2:** the hand was a white box on a long brown stick, and the letters stood far apart from a crowd that had bunched up at the castle. -> A finger, a thumb and three more
+  rolled in, its flat side to you, a short stick; the row as long as the crowd.
+- **Round 3**, from the test: a third of the words without a corner still broke in the middle. -> No bend in them that is too sharp for a letter to reach the next one.
+- Looked at on all six pages. Films with good hands; the others' view with `CAM="52,30,-74" LOOK="-4,8,-32,56"`.

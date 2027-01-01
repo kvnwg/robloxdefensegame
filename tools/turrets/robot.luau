@@ -1250,6 +1250,86 @@ function Brains.WeatherJar(W, obj, how, rng)
 	end
 end
 
+-- The word on the book: to the letter that brings down the most, round the others to its far side, and through it. When they lie: where most of them are.
+function Brains.PopUpBook(W, obj, how, rng)
+	local perfect = how == "Perfect"
+	local PilotMoves = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	local x, z, plan, think, of = nil, nil, nil, 0, nil
+	return function(now)
+		local t = W.Acts:Get(obj)
+		if not t then return nil end
+		local F, L, list = t.Story, t.A.Pilot.Letters, t:Seen()
+		if not x then x, z = t.Front.X * 30, t.Front.Z * 30 end
+		local function go(gx, gz, step, round)
+			local dx, dz = gx - x, gz - z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d < 1e-3 then return true end
+			step = math.min(step, d)
+			dx, dz = dx / d, dz / d
+			if round then
+				for _, l in ipairs(F.List) do
+					local ox, oz = x - l.X, z - l.Z
+					local o = math.sqrt(ox * ox + oz * oz)
+					if not l.Down and o < L.Touch + 2.2 and ox * dx + oz * dz < 0 then -- (round it)
+						local s = -oz * dx + ox * dz < 0 and -1 or 1
+						dx, dz = -oz / o * s + ox / o * 0.25, ox / o * s + oz / o * 0.25
+						break
+					end
+				end
+			end
+			x, z = x + dx * step, z + dz * step
+			return d <= 1.2
+		end
+		if not F or not F.List or F.Left == 0 then
+			plan = nil
+			local lead = {}
+			for _, m in ipairs(list) do table.insert(lead, { Position = m.Position }) end
+			local bx, bz = thick(lead, 11)
+			if bx then go(bx - t.Foot.X, bz - t.Foot.Z, perfect and 2 or 1) end
+			if F and F.List ~= of then of, think = F.List, now + (perfect and 0.1 or 0.35) end
+			return { X = x + (F and 0 or math.sin(now * 9)), Y = z, Down = false }
+		end
+		if F.List ~= of then of, plan, think = F.List, nil, now + (perfect and 0.05 or 0.35) end
+		if plan and F.List[plan.I].Down then plan, think = nil, now + (perfect and 0 or 0.25) end
+		if not plan and now >= think then
+			local most, near
+			for i, a in ipairs(F.List) do
+				if not a.Down then
+					for j, b in ipairs(F.List) do
+						local dx, dz = b.X - a.X, b.Z - a.Z
+						local d = math.sqrt(dx * dx + dz * dz)
+						if j == i then dx, dz, d = a.X, a.Z, math.sqrt(a.X * a.X + a.Z * a.Z) end
+						if not b.Down and (j == i or d <= L.Tall) then
+							dx, dz = dx / d, dz / d
+							local n = #PilotMoves.Topple(F.List, i, dx, dz, L) + (perfect and 0 or rng:NextNumber() * 2)
+							local far = (a.X - x) ^ 2 + (a.Z - z) ^ 2
+							if not most or n > most or n == most and far < near then
+								most, near = n, far
+								plan = { I = i, DX = dx, DZ = dz }
+							end
+						end
+					end
+				end
+			end
+			if plan and not perfect then
+				local a = math.atan2(plan.DZ, plan.DX) + (rng:NextNumber() - 0.5) * 1.1
+				plan.DX, plan.DZ = math.cos(a), math.sin(a)
+			end
+		end
+		if plan then
+			local l = F.List[plan.I]
+			if not plan.At then
+				if go(l.X - plan.DX * (L.Touch + 2.4), l.Z - plan.DZ * (L.Touch + 2.4), perfect and 2.6 or 1.8, true) then plan.At = now end
+				plan.Since = plan.Since or now
+				if now - plan.Since > 1.2 then plan.At = now end
+			else
+				go(l.X + plan.DX * 3, l.Z + plan.DZ * 3, perfect and 2.6 or 2)
+			end
+		end
+		return { X = x, Y = z, Down = false }
+	end
+end
+
 function Brains.GardenGnomes(W, obj, how, rng)
 	local perfect = how == "Perfect"
 	local x, z, shut, from, plan = nil, nil, nil, nil, 0

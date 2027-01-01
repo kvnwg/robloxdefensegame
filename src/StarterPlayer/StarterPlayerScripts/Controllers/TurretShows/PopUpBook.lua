@@ -1,8 +1,11 @@
 -- Pop-Up Book: the bookworm reads in his little book, and out there one as big as the field falls open. Its cards stand up on their
 -- hinges and somebody made of paper gets up with them. With every wave the page turns: the cards lie down, a sheet of 26 by 44
 -- studs goes over, and the next ones pop up. What the pages look like: TurretFx.PopUpPages.
--- From the act (Services.Acts.PopUpBook): Open, Leap, Volley, Charge, Blow, and the states Book and Page (listed there).
+-- Piloted, the page's word stands there in letters that fall over like dominoes (TurretFx.PopUpLetters), and whoever lives on the page only comes out when
+-- they all lie. s.Mine = where your own finger is (Controllers.TurretPilots.PopUpBook); s.Abc.List = the letters: { P, D, Fall (when), Sure } to push over.
+-- From the act (Services.Acts.PopUpBook): Open, Leap, Volley, Charge, Blow, Word, Fall, Finger, Hush, and the states Book and Page (listed there).
 local Pages = require(script.Parent.Parent.TurretFx.PopUpPages)
+local Letters = require(script.Parent.Parent.TurretFx.PopUpLetters)
 local ANG, CF, V3, rad, sin, cos, pi = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos, math.pi
 local UP = Vector3.yAxis
 local WHITE, FOAM, INK = Color3.fromHex("ffffff"), Color3.fromHex("a8e2ff"), Color3.fromHex("2b2a33")
@@ -13,6 +16,7 @@ local RISE, APART, FOLD = 0.34, 0.05, 0.2      -- seconds a card takes to stand 
 local TURN = 0.62                             -- seconds the sheet takes to go over
 local SHUT = 0.5                              -- seconds to shut the book and take it away
 
+for name, build in pairs(Letters.Props) do Pages.Props[name] = build end
 local Show = { On = {}, OnSet = {}, Props = Pages.Props }
 
 local function back(k) -- 0 to 1, a little too far on the way
@@ -63,7 +67,130 @@ local function paint(s, a, page, name)
 	if a then s:Colour(name or "Print", Pages.Look[page].Print, a) end
 end
 
+---------------------------------------------------------------- its word in letters (piloted)
+local LAY, SINK = 0.8, 0.25 -- seconds a letter lies there, and until it is gone
+local HAND = 1.1           -- times the size of the paper hand
+
+local function hush(s) -- they lie down where they are
+	local w = s.Abc
+	if not w then return end
+	s.Abc, w.Gone = nil, s.At
+	table.insert(s.Words, w)
+end
+
+function Show.On.Word(s, points)
+	hush(s)
+	local b = s.Book
+	local text = (b and (b.Next and b.Down and b.Next or b.Page) or s.State.Page or ""):upper()
+	local w = { List = {}, T0 = s.At }
+	for i, p in ipairs(points) do
+		local a = s:Actor("Letter" .. text:sub(i, i), 1 / s.Scale)
+		if a then s:Colour("Ink", Letters.Colours[(i + #text) % #Letters.Colours + 1], a) end
+		w.List[i] = { A = a, P = p, T0 = s.At + (i - 1) * 0.05, Yaw = rad((i * 7 % 5 - 2) * 4) }
+	end
+	s.Abc = w
+end
+
+function Show.On.Fall(s, which, dirs)
+	local w, N = s.Abc, s.A.Pilot.Letters
+	if not w then return end
+	for k, i in ipairs(which) do
+		local l = w.List[i]
+		if l then
+			if not l.Fall then l.Fall, l.D, l.No = s.At + (k - 1) * N.Next, dirs[k], k end
+			l.Sure = true
+			w.Last = l
+		end
+	end
+	s.Jab = s.At
+end
+function Show.On.Finger(s, from, to, seconds) s.Hand = { From = from, To = to, T0 = s.At, D = seconds } end
+function Show.On.Hush(s)
+	hush(s)
+	s.Hand = nil
+end
+
+local function gone(s, w)
+	for _, l in ipairs(w.List) do if l.A then s:Free(l.A) l.A = nil end end
+end
+
+local function letter(s, w, l, look, now)
+	local a = l.A
+	if not a then return false end
+	local up = w.Gone and 1 - math.clamp((now - w.Gone) / FOLD, 0, 1) or 1
+	local N = s.A.Pilot.Letters
+	local t = l.Fall and now - l.Fall or -1
+	if up <= 0 or t > N.Fall + LAY + SINK then
+		s:Free(a)
+		l.A = nil
+		return false
+	end
+	local e = math.clamp((now - l.T0) / RISE, 0, 1)
+	if e > 0 and not l.Popped then
+		l.Popped = true
+		s:Sound("BookPop", l.P, { Speed = 0.8 + 0.07 * (now - w.T0) / 0.05 })
+		s:Dust(l.P + UP, 1, WHITE, 3)
+	end
+	a.Size = up
+	if t < 0 then
+		if e <= 0 then
+			a.CF = nil
+			return true
+		end
+		-- up on its hinge; then it only breathes a little
+		a.CF = CFrame.lookAt(l.P, l.P + look) * ANG(e < 1 and pi / 2 * (1 - back(e)) or 0, l.Yaw, rad(1.5) * sin(now * 2 + l.P.X))
+		return true
+	end
+	-- over it goes, faster and faster; it turns so that it comes down flat
+	local u = math.clamp(t / N.Fall, 0, 1)
+	local d = l.D
+	local lean = u < 1 and pi / 2 * (0.12 * u + 0.88 * u ^ 2.6) or pi / 2 - rad(13) * math.exp(-(t - N.Fall) * 9) * math.abs(sin((t - N.Fall) * 19))
+	local side = V3(-look.Z, 0, look.X)
+	local turn = math.atan2(d:Dot(side), d:Dot(look)) -- (how far to the right of straight away from you)
+	if turn > pi / 2 then turn -= pi elseif turn < -pi / 2 then turn += pi end
+	local sink = math.clamp((t - N.Fall - LAY) / SINK, 0, 1)
+	if u >= 1 and not l.Lay then
+		l.Lay = true
+		local m = l.P + d * Letters.Tall * 0.55
+		s:Dust(m + UP, 2, WHITE, 4.5)
+		s:Dust(l.P + d * Letters.Tall + UP, 1, WHITE, 4)
+		s:Burst(m + UP, PAPER, 6, { Speed = 17, Up = 2.4, Size = 0.8, Life = 0.45 })
+		s:Shake(0.32, 0.16, m)
+		s:Sound("BookBoom", m, { Speed = 0.72 + 0.07 * math.min(l.No or 1, 7) })
+	end
+	local yaw = l.Yaw * (1 - u) - turn * math.min(u * 1.6, 1)
+	a.CF = CF(l.P + UP * (Letters.Thick / 2 * sin(lean) - (Letters.Thick + 0.6) * sink)) * CFrame.fromAxisAngle(UP:Cross(d), lean) * (CFrame.lookAt(Vector3.zero, look) * ANG(0, yaw, 0))
+	return true
+end
+
+local function words(s, now)
+	local look = s.Book and flat(s.Book.CF.LookVector).Unit or V3(0, 0, -1)
+	if s.Abc then for _, l in ipairs(s.Abc.List) do letter(s, s.Abc, l, look, now) end end
+	for i = #s.Words, 1, -1 do
+		local any = false
+		for _, l in ipairs(s.Words[i].List) do any = letter(s, s.Words[i], l, look, now) or any end
+		if not any then table.remove(s.Words, i) end
+	end
+	-- the hand that reads: it comes from the right, as your own would, its flat side to whoever looks down on it
+	local at, h = s.Mine, s.Hand
+	if not at and h then at = h.From:Lerp(h.To, math.clamp((now - h.T0) / h.D, 0, 1)) end
+	if at and not s.Finger then s.Finger = s:Actor("Finger", HAND / s.Scale) end
+	if s.Finger then
+		if at then
+			local jab = math.max(1 - (now - (s.Jab or -9)) / 0.22, 0)
+			local side = V3(-look.Z, 0, look.X)
+			local up = (UP * (0.62 - 0.3 * jab) - look * (0.1 + 0.3 * jab) + side * (0.8 + 0.05 * sin(now * 3))).Unit
+			local right = up:Cross(look * 0.5 - UP).Unit
+			s.Finger.CF = CFrame.fromMatrix(at + UP * (1.2 + 0.3 * sin(now * 4)), right, up)
+		else
+			s:Free(s.Finger)
+			s.Finger = nil
+		end
+	end
+end
+
 local function open(s, cf, seconds)
+	hush(s)
 	if s.Book then s.Book.Gone = s.At table.insert(s.Shut, s.Book) end
 	local page = s.State.Page or s.A.Pages[1]
 	local up = cf.Y > s:Ground(cf.X, cf.Z).Y + 2 and cf.Y or nil
@@ -79,6 +206,7 @@ end
 local function turn(s, page)
 	local b = s.Book
 	if not b or b.Page == page then return end
+	hush(s)
 	b.Down, b.Old, b.Next = s.At, b.Page, page
 	if b.Leaf then s:Free(b.Leaf) end
 	b.Leaf, b.LeafAt = s:Actor("Leaf", 1 / s.Scale), s.At + FOLD * 0.7
@@ -88,7 +216,7 @@ local function turn(s, page)
 end
 
 function Show.Setup(s)
-	s.Shut, s.Blink = {}, 0
+	s.Shut, s.Words = {}, {}
 	if s.State.Page then s:Colour("MiniCard", Pages.Look[s.State.Page].Mini) end
 	if s.State.Book then open(s, s.State.Book, 0) end
 end
@@ -102,6 +230,7 @@ end
 function Show.OnSet.Book(s, cf)
 	if cf == nil then
 		if s.Book then
+			hush(s)
 			s.Book.Gone = s.At
 			table.insert(s.Shut, s.Book)
 			s.Book = nil
@@ -397,17 +526,33 @@ local function star(s, b, now, dt)
 		st.A.CF = nil
 		return
 	end
+	-- (piloted it stays in the page until it is called)
+	local calm = s.Model:GetAttribute("Piloting") and now >= (st.Till or 0)
+	st.Out = math.clamp((st.Out or 1) + (calm and -dt / 0.2 or dt / 0.12), 0, 1)
+	if st.Out <= 0 then
+		if st.A.CF then
+			st.A.CF = nil
+			s:Rope("Wake")
+		end
+		return
+	end
 	local cf = STAR[st.Kind](s, st, now, dt)
 	local up = b.Down and 1 - math.clamp((now - b.Down) / FOLD, 0, 1) or b.Gone and 1 - math.clamp((now - b.Gone) / FOLD, 0, 1) or 1
-	local k = math.min(e < 1 and back(e) or 1, up)
+	local k = math.min(e < 1 and back(e) or 1, up, st.Out)
 	st.A.Size = (st.Fat or 1) * math.max(k, 0)
 	st.A.CF = k < 1 and cf * ANG(-pi / 2 * (1 - k), 0, 0) or cf
 end
 
 ---------------------------------------------------------------- what the act says
-local function hero(s, a, b)
+local function hero(s, a, b, seconds)
 	local st = s.Book and s.Book.Star
-	return st and (st.Kind == a or st.Kind == b) and st or nil
+	if not st or st.Kind ~= a and st.Kind ~= b then return nil end
+	if s.Model:GetAttribute("Piloting") then -- out of the page: out of the last letter that fell
+		st.Till = s.At + seconds + 0.5
+		local l = s.Abc and s.Abc.Last
+		if l and (a == "Shark") then st.P, st.Swim = l.P + l.D * 7, nil end
+	end
+	return st
 end
 local function read(s) -- the little page jumps, and he looks up
 	s:Play("Read", 0.45, function() end)
@@ -419,7 +564,7 @@ end
 
 function Show.On.Leap(s, to, seconds)
 	read(s)
-	local st = hero(s, "Shark", "Dino")
+	local st = hero(s, "Shark", "Dino", seconds)
 	if not st then return end
 	if st.Kind == "Shark" and st.Swim then st.P, st.D = st.Swim, st.Way end
 	st.Job = { From = st.P, To = to, T0 = s.At, D = seconds, Dir = dirTo(st, to) }
@@ -427,7 +572,7 @@ end
 
 function Show.On.Charge(s, from, to, seconds)
 	read(s)
-	local st = hero(s, "Knight")
+	local st = hero(s, "Knight", nil, seconds)
 	if not st then return end
 	st.P = from
 	st.Job = { From = from, To = to, T0 = s.At, D = seconds, Dir = dirTo(st, to) }
@@ -444,7 +589,7 @@ end
 
 function Show.On.Volley(s, from, points, fall, gap)
 	read(s)
-	local st = hero(s, "Ship", "Volcano")
+	local st = hero(s, "Ship", "Volcano", 0.6)
 	if not st then return end
 	local mid = Vector3.zero
 	for _, p in ipairs(points) do mid += p / #points end
@@ -477,7 +622,7 @@ end
 
 function Show.On.Blow(s, to, seconds)
 	read(s)
-	local st = hero(s, "Wolf")
+	local st = hero(s, "Wolf", nil, seconds)
 	if not st then return end
 	st.Want = dirTo(st, to)
 	st.Job = { T0 = s.At, D = seconds }
@@ -492,6 +637,7 @@ function Show.Step(s, dt, now)
 		book(s, s.Book, now)
 		star(s, s.Book, now, dt)
 	end
+	words(s, now)
 	for i = #s.Shut, 1, -1 do
 		local b = s.Shut[i]
 		book(s, b, now)
@@ -524,7 +670,10 @@ end
 function Show.Cleanup(s)
 	for _, b in ipairs(s.Shut) do free(s, b) end
 	if s.Book then free(s, s.Book) end
-	s.Shut, s.Book = {}, nil
+	if s.Abc then gone(s, s.Abc) end
+	for _, w in ipairs(s.Words) do gone(s, w) end
+	if s.Finger then s:Free(s.Finger) end
+	s.Shut, s.Book, s.Words, s.Abc, s.Finger = {}, nil, {}, nil, nil
 end
 
 return Show

@@ -2126,6 +2126,143 @@ if table.find(WAYS, "RewindClock") then
 	clean(W, "clock")
 end
 
+if table.find(WAYS, "PopUpBook") then
+	print("a word of dominoes")
+	local W = world("PopUpBook")
+	local t = W.T
+	local P = t.Item.Act.Pilot
+	local L = P.Letters
+	local M = W.req("ReplicatedStorage/Shared/Util/PilotMoves")
+	-- where they stand
+	local rng = W.rbx.Random.new(4)
+	local fine, straight, cut, rows = true, 0, 0, 0
+	for i = 1, 300 do
+		local n, points = rng:NextInteger(4, 7), {}
+		for k = 1, rng:NextInteger(0, 40) do points[k] = { rng:NextNumber(-24, 24), rng:NextNumber(0, 44) } end
+		local corner = i % 2 == 0 and rng:NextInteger(2, n - 1) or nil
+		local row, list = M.Letters(n, points, L, corner), {}
+		for k, w in ipairs(row) do
+			list[k] = { X = w[1], Z = -w[2] }
+			if w[2] < L.From - 1e-6 or w[2] > L.To + 1e-6 or math.abs(w[1]) > L.Side + 1e-6 or k > 1 and w[2] >= row[k - 1][2] then fine = false end
+		end
+		local fell = #M.Topple(list, n, list[n - 1].X - list[n].X, list[n - 1].Z - list[n].Z, L)
+		if corner then
+			rows += 1
+			if fell < n then cut += 1 end
+		elseif fell == n then straight += 1 end
+	end
+	ok(fine, "the letters stand on the page, one behind the other, the first one farthest off")
+	ok(straight >= 135, "a word without a corner: one push and all of it lies (%d of 150)", straight)
+	ok(cut >= rows * 0.8, "a corner stops it: push again (%d of %d)", cut, rows)
+	-- what the finger runs into
+	local list, s = { { X = 0, Z = -10 }, { X = 1, Z = -18 } }, {}
+	M.Poke(list, s, 0, 0, L)
+	local i, dx, dz
+	for k = 1, 10 do
+		i, dx, dz = M.Poke(list, s, 0, -k, L)
+		if i then break end
+	end
+	ok(i == 1 and dz < -0.95, "the finger runs into the first letter and pushes it on, away from you")
+	local way = M.Topple(list, i, dx, dz, L)
+	ok(#way == 2 and way[2][1] == 2, "and that one knocks over the next")
+	s = {}
+	local under = { { X = 0, Z = 0 } }
+	local poked = M.Poke(under, s, 0, 1, L) or M.Poke(under, s, 1, 1, L) or M.Poke(under, s, 1, 6, L)
+	ok(not poked and M.Poke(under, s, 1, 1, L) == 1, "one that stood up under the finger has to be left first")
+	-- on the field
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	local act, got = W.Acts:Get(t), {}
+	act._act.WaveStart(act, 1)
+	mount(W, t)
+	steps(W, 0.2)
+	local show = act.Show
+	rawset(act, "Show", function(self, name, ...) table.insert(got, { name, ... }) return show(self, name, ...) end)
+	local function last(name) for k = #got, 1, -1 do if got[k][1] == name then return got[k] end end end
+	local function count(name) local n = 0 for _, e in ipairs(got) do if e[1] == name then n += 1 end end return n end
+	local n, x, z = 0, 24, -30
+	local function hand(tx, tz, seconds)
+		local k = math.max(math.floor(seconds / DT + 0.5), 1)
+		local fx, fz = x, z
+		for i = 1, k do
+			x, z = fx + (tx - fx) * i / k, fz + (tz - fz) * i / k
+			n += 1
+			send(W, "ManPilot", W.Player, n, x + (i % 2) * 0.3, z)
+			W.Step(DT)
+		end
+	end
+	local mobs = {}
+	for i = 1, 30 do mobs[i] = W.Spawn({ Health = 1e15, Speed = 0.001, At = V3(i % 5 * 3 - 6, 0, -14 - i // 5 * 5) }) end
+	local function lost() local sum = 0 for _, m in ipairs(mobs) do sum += 1e15 - m.Health end return sum end
+	hand(25, -30, 1.6)
+	local F, word = act.Story, last("Word")
+	ok(act.Book and word and #word[2] == #act.Page and F.List and #F.List == 5, "wave 1: the shark's page, and SHARK stands on it")
+	hand(25, -31, 0.5)
+	ok(lost() == 0 and count("Fall") == 0, "letters that stand there do nothing")
+	-- from the near end, away from you, until they all lie
+	local function push()
+		local a
+		for i = #F.List, 1, -1 do if not F.List[i].Down then a = i break end end
+		if not a then return false end
+		local l, b = F.List[a], F.List[a - 1]
+		local dx, dz = 0, -1
+		if b and not b.Down then
+			local d = math.sqrt((b.X - l.X) ^ 2 + (b.Z - l.Z) ^ 2)
+			dx, dz = (b.X - l.X) / d, (b.Z - l.Z) / d
+		end
+		hand(24, l.Z, 0.2)
+		x, z = l.X - dx * 5.5, l.Z - dz * 5.5 -- (a mouse goes there in no time; a cut in this test)
+		F.X, F.Z, F.PX, F.PZ = x, z, x, z
+		for _, o in ipairs(F.List) do if not o.Down and (o.X - x) ^ 2 + (o.Z - z) ^ 2 < L.Touch ^ 2 then return true end end
+		hand(l.X, l.Z, 0.12)
+		return true
+	end
+	local pushes, when = 0, W.Clock()
+	while F.List and F.Left > 0 and pushes < 9 do
+		push()
+		pushes += 1
+	end
+	ok(F.List and F.Left == 0 and pushes <= 5, "pushed over, all five (%d pushes)", pushes)
+	local fell = 0
+	for _, e in ipairs(got) do if e[1] == "Fall" then fell += #e[2] end end
+	ok(fell == 5 and count("Leap") == 0, "each of them fell once, and the shark waits until they all lie")
+	steps(W, 1.7)
+	ok(count("Leap") == 1 and F.Saved == 0 and lost() > 0, "then it jumps out, with all that the letters have put by (%d, %.2f s, %.0f)", count("Leap"), F.Saved, lost())
+	hand(x + 1, z, 0.4)
+	ok(count("Word") == 2 and F.List and F.Left == 5, "and the word stands there again")
+	-- the next wave: the next word
+	act._act.WaveStart(act, 4)
+	hand(25, -30, 1.8)
+	ok(last("Word") and #last("Word")[2] == 7 and #F.List == 7, "the next page, the next word: VOLCANO")
+	-- a hand gone wild gets what its DPS is worth, no more
+	local from, before = W.Clock(), lost()
+	for i = 1, 500 do hand((math.random() - 0.5) * 40, -4 - math.random() * 44, DT) end
+	local secs, dps = W.Clock() - from, act.Dps * P.Crowd
+	ok(lost() - before <= dps * (secs + act.A.Bank + 1), "a hand gone wild gets what its DPS is worth, no more (%.2f)", (lost() - before) / (dps * secs))
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	ok(act.Story == nil and act.At == nil and act.Wish == nil and count("Hush") == 1, "off it: the letters lie down, and it reads by itself again")
+	before = lost()
+	steps(W, 4)
+	ok(lost() > before, "...as before")
+	-- over its own roof
+	for _, m in pairs(W.Enemy:GetEnemies()) do W.Enemy:Despawn(m) end
+	act.Book, act.Laid = nil, -99
+	local up = {}
+	for i = 1, 9 do up[i] = W.Spawn({ Health = 1e15, Speed = 0.001, Flying = true, Size = 3, At = V3((i % 3 - 1) * 4, 0, (i // 3 - 1) * 2) }) end
+	mount(W, t)
+	hand(25, 1, 1.8)
+	F = act.Story
+	ok(act.Book and act.Book.Up and F.List and math.abs(F.List[1].P.Y - act.Foot.Y) < 0.1, "with flyers over its own roof the word stands up there")
+	while F.List and F.Left > 0 do push() end
+	steps(W, 1.7)
+	local hit = 0
+	for _, m in ipairs(up) do if m.Health < 1e15 then hit += 1 end end
+	ok(hit >= 6, "and falls on those up there (%d of 9)", hit)
+	W.Man:Dismount(W.Player)
+	steps(W, 0.3)
+	clean(W, "book")
+end
+
 if table.find(WAYS, "WeatherJar") then
 	print("three weathers, one button")
 	local W = world("WeatherJar")

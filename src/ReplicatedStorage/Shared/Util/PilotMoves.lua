@@ -445,4 +445,106 @@ function PilotMoves.Clock(s, to: number, dt: number, W)
 	s.Zero = math.max(s.Zero, s.A - 360)
 end
 
+-- Letters as tall as houses, standing one behind the other like dominoes (the Pop-Up Book's word; u = studs to the right, v = studs away from you). Where n of
+-- them stand, the first one farthest off: in a winding row through points = { { u, v } }, with a sharp corner at letter `corner` (nil: none).
+-- W: Gap = studs from one to the next (Tight: where they stand close together), From and To = v of the nearest and the farthest at most, Side = u at most, Least and Step = studs each stands to one
+-- side of the last, Corner = and there.
+function PilotMoves.Letters(n: number, points, W, corner: number?): { { number } }
+	local vs, count = {}, #points
+	for i, p in ipairs(points) do vs[i] = p[2] end
+	table.sort(vs)
+	local near, off = vs[1 + count // 10] or W.From, vs[count - count // 10] or W.To -- (but for the first and the last few)
+	local gap = math.min(math.clamp((off - near) / (n - 1), W.Tight, W.Gap), (W.To - W.From) / (n - 1))
+	local long = gap * (n - 1)
+	local far = math.clamp((near + off + long) / 2, W.From + long, W.To)
+	local out, was, way, head = {}, 0, 1, nil
+	local small, soft = gap / W.Gap, math.rad(W.Bend - 6)
+	for i = 1, n do
+		local v = far - (i - 1) * gap
+		local u, some = 0, 0
+		for _, p in ipairs(points) do
+			if math.abs(p[2] - v) < gap * 1.2 then u, some = u + p[1], some + 1 end
+		end
+		u = some > 0 and u / some or was
+		if i > 1 then
+			-- (never straight behind the last one, or you couldn't read it; and but for the corner no turn is too sharp for a letter to hit the next)
+			local d = math.clamp(u - was, -W.Step * small, W.Step * small)
+			if corner and (i == corner or i == corner + 1) then
+				if i == corner then way = d < 0 and -1 or 1 else way = -way end
+				d = way * W.Corner * small
+			elseif math.abs(d) < W.Least * small then
+				way = -way
+				d = way * W.Least * small
+			else
+				way = d < 0 and -1 or 1
+			end
+			local a = math.atan2(d, gap)
+			if head and i ~= (corner or 0) + 1 then a = math.clamp(a, head - soft, head + soft) end
+			head = a
+			u = was + math.tan(a) * gap
+		end
+		if math.abs(u) > W.Side then u = math.sign(u) * W.Side end
+		was = u
+		out[i] = { u, v }
+	end
+	return out
+end
+
+-- Your finger went on to x, z: which standing letter did it run into, and which way does that push it? list = { { X, Z, Down } }; s keeps where the finger was and
+-- which letters it already touches (one that stood up under it has to be left first). W.Touch = studs round a letter.
+function PilotMoves.Poke(list, s, x: number, z: number, W): (number?, number?, number?)
+	local ax, az = s.PX or x, s.PZ or z
+	s.PX, s.PZ = x, z
+	local touch = s.Touch
+	if s.Of ~= list then
+		s.Of, touch = list, {}
+		s.Touch = touch
+		for i, l in ipairs(list) do touch[i] = (l.X - x) ^ 2 + (l.Z - z) ^ 2 < W.Touch ^ 2 end
+	end
+	local dx, dz = x - ax, z - az
+	local len = math.sqrt(dx * dx + dz * dz)
+	-- which way it has been going over the last few studs
+	if len > 1e-3 then
+		local k = math.min(len / 3, 1)
+		s.VX, s.VZ = (s.VX or 0) * (1 - k) + dx / len * k, (s.VZ or 0) * (1 - k) + dz / len * k
+	end
+	local best, first
+	for i, l in ipairs(list) do
+		local k = len > 1e-3 and math.clamp(((l.X - ax) * dx + (l.Z - az) * dz) / (len * len), 0, 1) or 1
+		local on = (l.X - ax - dx * k) ^ 2 + (l.Z - az - dz * k) ^ 2 < W.Touch ^ 2
+		if on and not touch[i] and not l.Down and len > 1e-3 and (not first or k < first) then best, first = i, k end
+		touch[i] = on and (l.X - x) ^ 2 + (l.Z - z) ^ 2 < W.Touch ^ 2
+	end
+	if not best then return nil end
+	-- half where the finger was going, half from it to the middle of the letter
+	local l = list[best]
+	local ex, ez = l.X - ax, l.Z - az
+	local e = math.max(math.sqrt(ex * ex + ez * ez), 1e-3)
+	dx, dz = s.VX + ex / e, s.VZ + ez / e
+	len = math.sqrt(dx * dx + dz * dz)
+	if len < 0.1 then return best, ex / e, ez / e end
+	return best, dx / len, dz / len
+end
+
+-- Letter i is pushed over that way: onto the next one, if one stands there (no more than W.Bend degrees off, W.Tall studs away), which knocks over the next, and
+-- so on. Returns { { i, dx, dz }, ... }: those that fall, one after the other, and which way.
+function PilotMoves.Topple(list, i: number?, dx: number, dz: number, W): { { number } }
+	local out, gone, bend = {}, {}, math.cos(math.rad(W.Bend))
+	while i do
+		gone[i] = true
+		local a, best, near, bx, bz = list[i], nil, W.Tall, dx, dz
+		for j, b in ipairs(list) do
+			if not b.Down and not gone[j] then
+				local x, z = b.X - a.X, b.Z - a.Z
+				local far = math.sqrt(x * x + z * z)
+				if far <= near and x * dx + z * dz >= bend * far then best, near, bx, bz = j, far, x / far, z / far end
+			end
+		end
+		dx, dz = bx, bz
+		table.insert(out, { i, dx, dz })
+		i = best
+	end
+	return out
+end
+
 return PilotMoves

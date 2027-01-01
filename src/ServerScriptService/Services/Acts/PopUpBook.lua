@@ -6,8 +6,14 @@
 -- State: Page (a word of Act.Pages), Book = the middle of the book's near edge, looking along its spine (nil: shut).
 -- Shows: Open(where, which way, seconds); Leap(where to, seconds) for the shark and the dinosaur; Volley(where, a point for each, seconds one falls, seconds
 --   between two); Charge(from, to, seconds); Blow(where to, seconds).
-local ActAim = require(game:GetService("ReplicatedStorage").Shared.Util.ActAim)
-local ActPath = require(game:GetService("ReplicatedStorage").Shared.Util.ActPath)
+-- Piloted (Act.Pilot): the pilot is the finger that reads. The page's word stands on it in letters as tall as houses, in a winding row through the crowd; a
+-- letter the finger runs into falls over that way, flat on whoever stands there, and knocks over the next. When they all lie, whoever the word names
+-- jumps out with what the letters have put by. Then the next word stands up.
+-- Shows: Word(a point for each letter); Fall(which ones, which way each, one after the other); Finger(from, to, seconds); Hush(): letters and finger gone.
+local RS = game:GetService("ReplicatedStorage")
+local ActAim = require(RS.Shared.Util.ActAim)
+local ActPath = require(RS.Shared.Util.ActPath)
+local PilotMoves = require(RS.Shared.Util.PilotMoves)
 local V3 = Vector3.new
 local UP = Vector3.yAxis
 local PopUpBook = {}
@@ -84,20 +90,23 @@ end
 ---------------------------------------------------------------- who lives on the pages
 local PAGE = {}
 
+-- what the page's own move may spend (a pilot: what has been put by)
+local function purse(t) return t.Own or t:Budget(t.A.Every) end
+
 local function leap(t, list, L)
 	local to = thick(t, list, L.Pack, L.Least)
 	to = paper(t, to)
 	local seconds = math.clamp(flat(to - t.At).Magnitude / L.Speed, L.Least, L.Most)
 	t.At = to
 	t:Show("Leap", to, seconds)
-	local spend = t:Budget(t.A.Every)
+	local spend = purse(t)
 	t:Later(seconds, function() t:Blast(to + UP, L.Radius, spend, { From = to }) end)
 end
 function PAGE.Shark(t, list) leap(t, list, t.A.Shark) end
 function PAGE.Dino(t, list) leap(t, list, t.A.Dino) end
 
 local function volley(t, list, L, kind)
-	local shot = t:Shot(t:Budget(t.A.Every))
+	local shot = t:Shot(purse(t))
 	local prey, points = {}, {}
 	for _, m in ipairs(list) do
 		if not t.Wish or flat(m.Position - t.Wish).Magnitude < 11 then table.insert(prey, m) end
@@ -140,7 +149,7 @@ function PAGE.Knight(t, list, now)
 	local seconds = flat(b - a).Magnitude / L.Speed
 	t.At = b
 	t:Show("Charge", a, b, seconds)
-	table.insert(t.Runs, { Way = { a, b }, Far = (b - a).Magnitude, At = 0, T0 = now, Shot = t:Shot(t:Budget(A.Every)), Hit = {} })
+	table.insert(t.Runs, { Way = { a, b }, Far = (b - a).Magnitude, At = 0, T0 = now, Shot = t:Shot(purse(t)), Hit = {} })
 end
 
 function PAGE.Wolf(t, list)
@@ -149,7 +158,7 @@ function PAGE.Wolf(t, list)
 	local dir = flat(to - t.At)
 	dir = dir.Magnitude > 1 and dir.Unit or -t.Book.Dir
 	t:Show("Blow", to, L.Seconds)
-	local spend, from = t:Budget(t.A.Every), t.At
+	local spend, from = purse(t), t.At
 	for i = 1, L.Puffs do
 		t:Later(L.Seconds * i / L.Puffs, function()
 			local hit = {}
@@ -213,6 +222,153 @@ function PopUpBook.Step(t, now)
 		t.Book, t.At = nil, nil
 		t:Set("Book", nil)
 	end
+end
+
+---------------------------------------------------------------- piloted
+local Pilot = {}
+PopUpBook.Pilot = Pilot
+
+-- t.Story = { X, Z = the finger (studs from the foot), List = { { X, Z, P, Down } } the letters that stand, Left = so many of them, Since, No, Wait = not before
+--   then, Lands = when the last that falls lies, Lay = when they all do, Saved = seconds for the one who jumps out, Look, Tell, Said, Page, Book }
+function Pilot.Start(t, p)
+	t.Story = { X = p.X, Z = p.Y, No = 0, Wait = 0, Saved = 0, Look = 0, Tell = 0, Page = t.Page, Book = t.Book }
+	p:Due(t)
+end
+
+local function tip(t, F) return paper(t, V3(t.Foot.X + F.X, 0, t.Foot.Z + F.Z)) end
+
+-- the page's word stands up, through the crowd
+local function stand(t, F, list, now)
+	local L = t.A.Pilot.Letters
+	local points = {}
+	for i = 1, #list, math.max(1, math.floor(#list / 40)) do
+		local u, v = on(t, list[i].Position)
+		table.insert(points, { u, v })
+	end
+	F.No += 1
+	local n = #t.Page
+	local where = PilotMoves.Letters(n, points, L, F.No % 3 > 0 and 2 + F.No % (n - 2) or nil) -- (every third word without a corner)
+	F.List, F.Left, F.Since, F.Lay = {}, n, now, nil
+	local at = {}
+	for i, w in ipairs(where) do
+		at[i] = spot(t, w[1], w[2])
+		F.List[i] = { X = at[i].X - t.Foot.X, Z = at[i].Z - t.Foot.Z, P = at[i] }
+	end
+	t:Show("Word", at)
+end
+
+local function good(t, n, share)
+	local P = t.A.Pilot
+	return math.min(n / math.clamp(#(readers(t)) * share, 1, P.Most), 1)
+end
+
+-- a letter lies. push = { Shot } what all those earn that fell with it: together they count as one that hits many
+local function slam(t, p, F, l, dir, push, last)
+	if t.Story ~= F then
+		if push.Shot then t:Done(push.Shot) push.Shot = nil end
+		return
+	end
+	local P = t.A.Pilot
+	local L = P.Letters
+	local list = t:Along(l.P + UP * 2, l.P + dir * L.Tall + UP * 2, L.Broad)
+	if #list > 0 then
+		local due = t:Budget(p:Due(t))
+		local save = math.clamp(P.SaveMost - F.Saved, 0, due * P.Save)
+		F.Saved += save
+		if push.Shot then t:Feed(push.Shot, due - save) else push.Shot = t:Shot(due - save) end
+		t:Share(list, push.Shot.Left, { Shot = push.Shot, From = l.P })
+	end
+	if last and push.Shot then
+		t:Done(push.Shot)
+		push.Shot = nil
+	end
+	p:Score(good(t, #list, P.Share) ^ P.Strict, P.Score.Letter)
+end
+
+-- whoever the word names jumps out, where the finger points if anybody is there
+local function jump(t, p, F, now)
+	local P = t.A.Pilot
+	F.List, F.Lay, F.Wait = nil, nil, now + P.Again
+	local list = readers(t)
+	if #list == 0 then return end
+	local at = tip(t, F)
+	t.Wish = #t:Near(at, P.Near) > 0 and at or nil
+	local to = thick(t, list, P.Near, 0.4)
+	t.Wish = to
+	if t.Page == "Shark" or t.Page == "Dino" then t.At = F.Last else t.At = spot(t, t.A.Home[t.Page][1], t.A.Home[t.Page][2]) end
+	p:Score(good(t, #t:Near(to, P.Near), P.Crush) ^ P.Strict, P.Score.Star)
+	t.Own = t:Budget(p:Due(t)) + F.Saved
+	F.Saved = 0
+	PAGE[t.Page](t, list, now)
+	t.Own, t.Wish, t.At = nil, nil, nil
+end
+
+function Pilot.Step(t, p, now, dt)
+	local A, P, F = t.A, t.A.Pilot, t.Story
+	local L = P.Letters
+	t.Idle = now + A.Stay
+	PilotMoves.Follow(F, p.X, p.Y, dt, P.Fly, P.Soft)
+	t:Aim(tip(t, F))
+	if F.Page ~= t.Page or F.Book ~= t.Book then -- (another page, or the book lies somewhere else: the letters went with the old one)
+		if F.Page ~= t.Page then F.Wait = now + A.Turn end
+		F.Page, F.Book, F.List, F.Lay = t.Page, t.Book, nil, nil
+	end
+	if F.List then
+		local i, dx, dz = PilotMoves.Poke(F.List, F, F.X, F.Z, L)
+		if i then
+			local falls = PilotMoves.Topple(F.List, i, dx, dz, L)
+			local which, dirs, push = {}, {}, {}
+			for k, f in ipairs(falls) do
+				local l, dir = F.List[f[1]], V3(f[2], 0, f[3])
+				l.Down = true
+				which[k], dirs[k] = f[1], dir
+				t:Later((k - 1) * L.Next + L.Fall, function() slam(t, p, F, l, dir, push, k == #falls) end)
+				F.Last = paper(t, l.P + dir * L.Tall * 0.6)
+			end
+			F.Left -= #falls
+			t:Show("Fall", which, dirs)
+			F.Lands = math.max(F.Lands or 0, now + (#falls - 1) * L.Next + L.Fall) -- (an earlier, longer row may still be falling)
+			if F.Left == 0 then
+				F.Lay = F.Lands + P.Beat
+				p:Score(math.clamp((P.Slow - (F.Lands - F.Since)) / (P.Slow - P.Quick), 0, 1), P.Score.Word)
+			end
+		end
+		if F.Lay and now >= F.Lay then jump(t, p, F, now) end
+	end
+	if now >= F.Look then
+		F.Look = now + 0.15
+		local list = t.Book and readers(t) or {}
+		if F.List and F.Left == #F.List and now - F.Since > 1.5 then -- (nobody there any more, or nobody touches it)
+			local near = now - F.Since > P.Stay and 0 or 1
+			for _, l in ipairs(F.List) do if near == 1 and #t:Near(l.P, L.Tall) > 0 then near = 2 end end
+			if near < 2 and #list > 0 then F.List, F.Wait = nil, now end
+		end
+		if not F.List and now >= F.Wait then
+			if #list > 0 then
+				stand(t, F, list, now)
+			else
+				local aim = ActAim.Thick(t, 14)
+				if aim and (not t.Book or now - t.Laid > A.Soon) then
+					open(t, now, aim)
+					F.Book, F.Wait = t.Book, now + A.Open
+				end
+			end
+		end
+	end
+	if now >= F.Tell then
+		F.Tell = now + 0.2
+		local at = tip(t, F)
+		if not F.Said or (F.Said - at).Magnitude > 0.4 then
+			t:Show("Finger", F.Said or at, at, 0.24)
+			F.Said = at
+		end
+	end
+end
+
+function Pilot.Rest(t)
+	if not t.Story then return end
+	t.Story, t.At, t.Wish = nil, nil, nil
+	t:Show("Hush")
 end
 
 return PopUpBook
