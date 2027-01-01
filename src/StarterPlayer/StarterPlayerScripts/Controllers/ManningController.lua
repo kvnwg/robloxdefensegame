@@ -34,6 +34,8 @@
 --   FIRE shoots you there: you see yourself fly from your own camera (Controllers.HumanShotFx, Services.HumanShot).
 -- A turret with a way of its own (its item's Act has Pilot, docs/design-review/piloting/PLAN.md): getting on and off, the building that turns
 --   see-through, START WAVE and what gets you off are the same; the camera, the aim, the button and the screen are Controllers.PilotKit's.
+--   Its show may take you along (s.Rider = where your feet are: on top of an egg, on a dragon's back). Only on the screens: to the server you stand
+--   beside the turret as always, and that is where you get off.
 -- PUBLIC: ManningController.IsManning()
 
 local Players = game:GetService("Players")
@@ -53,6 +55,7 @@ local TurretAimController = require(script.Parent.TurretAimController)
 local ManningHud = require(script.Parent.ManningHud)
 local HumanShotFx = require(script.Parent.HumanShotFx)
 local PilotKit = require(script.Parent.PilotKit)
+local TurretShowController = require(script.Parent.TurretShowController)
 local PilotMath = require(RS.Shared.Util.PilotMath)
 
 local ManningController = {}
@@ -892,13 +895,20 @@ local function seatOf(m, r, hb): CFrame
 	return hb.CFrame * CFrame.new(r.Pivot) * CFrame.Angles(0, TurretAimController.YawOf(m) or 0, 0) * CFrame.new(r.Seat) * CFrame.Angles(-r.Tilt, 0, 0)
 end
 
+-- the one on r's turret goes along with its show: where they are then, nil: they stand where they always do
+local function ridesOn(m, r): CFrame?
+	if not r.RootUp or not m:GetAttribute("Act") then return nil end
+	local s = TurretShowController.StageOf(m)
+	return s and s.Rider and s.Rider * CFrame.new(0, r.RootUp, 0) or nil
+end
+
 -- after the camera: other gunners turn around their gun's axis with it (as you see the gun); steps follow everyone
 local function ridersStep()
 	for m, r in pairs(riders) do
 		local hb = m.PrimaryPart
 		if hb and hb.Parent and typeof(r.Pivot) == "Vector3" and typeof(r.Seat) == "Vector3" then
 			local root = r.Root
-			local cf = nil
+			local cf, along = nil, ridesOn(m, r)
 			if r.Mine and not PilotKit.Is(m) then
 				local c = cur
 				cf = c and c.Model == m and c.LastWrite or nil
@@ -909,14 +919,14 @@ local function ridersStep()
 				if r.LastWrite and (root.Position - r.LastWrite.Position).Magnitude > 0.05 then
 					r.Released = true -- the server moved them: stop turning them
 				else
-					cf = seatOf(m, r, hb)
+					cf = along or seatOf(m, r, hb)
 					root.CFrame = cf
 					r.LastWrite = cf
 				end
 			end
 			if r.RootUp then
 				local c = cur
-				updateStep(r, hb, cf or (root and root.Parent and root.Anchored and root.CFrame) or nil,
+				updateStep(r, hb, not along and (cf or root and root.Parent and root.Anchored and root.CFrame) or nil,
 					r.Mine and c and c.Model == m and c.GunAlpha or 0)
 			end
 		end
