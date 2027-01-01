@@ -534,6 +534,16 @@ a row, the moon in a ring, a boulder in chips, the mousetrap in two), fire light
   The three test castles are 12% apart with three rooms, 5% late in the game.
 - **Both switches off plays as if it weren't there:** compared with a copy that has no combo or room code: fights of all 54 turrets hit for hit, a server run with a checkpoint, the bag, turret card and Run Stats.
 
+### The castle's balance (2027-01-01, in `src/`, read only while `GameConfig.Castle.On` is true)
+- **Numbers:** `Shared.Data.CastleNumbers` (monster strength of every world, prices of Amethyst, Obsidian, Crystal and Platinum), put over `Data.Worlds` and `Data.Dice` by those two; `GameConfig.Castle.Tough` Base 170, Start 260. Written by
+  `python3 tools/balance/apply.py castle`; report `docs/design-review/balance/REPORT-CASTLE.md`, method `MODEL.md`. With the switch off every number of today's game is the same (`tools/balance/apply_tests.py`).
+- **With castles:** rebirths at 1.0 / 3.6 / 7.7 / 14.8 / 29.7 h; monsters 1.8x as tough on wave 1, 3.7x on 25, 2.4x on 50, 1.0x on 99 (a castle buys time); the first part falls 25 to 45 s after the first hit; the shape you build is taste (0.91 to 1.10).
+  Combos are a bonus: x1.04 by chance, x1.28 planned, x1.37 at best; monsters aren't tougher for them.
+- **Played on the real server code** (`tools/balance/first_run_real.luau`, `castle_player.luau`; `first_run_check.py` rates the same turrets in the model): the model is right about damage, too kind about a new player's first 10 waves (monsters destroy
+  turrets on the grass and kill a player who stands still).
+- **Known:** in a low castle of rooms 12 of 16 runs lost a wave to the clock because the last monsters stood at the foot of a wall or inside a room, where no turret sees them (D38). Solve before the castle goes on. Today's game: a player with no
+  turrets who runs round for 90 s without a kill gets the rest of the wave removed (`Run.StuckSeconds`).
+
 ### The castle's eight special rooms (2027-01-01, in `src/`, not in Studio yet; needs `Castle.On` and `GameConfig.Combos`, both false; D39)
 The 55 rolled walls, barricades, rooms and platforms are eight kinds of special room, all built. Table of the 55, rules, numbers: `castle/COMBOS.md` parts 11 and 12;
 pictures and films `castle/combos/` (`rooms.jpg`, `rooms2.jpg`, `eight.mp4`, `rooms-build.jpg`, `rooms2-build.jpg`).

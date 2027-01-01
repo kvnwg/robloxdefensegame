@@ -83,7 +83,7 @@ function C.Open(o)
 	D.BoxHandleAdornment = { Size = Vector3.one, CFrame = CFrame.new(), Transparency = 0, Visible = true }
 	local config = W.Shared("Data", "GameConfig")
 	config.Castle.On = true
-	config.Combos, S.Config.Combos = o.Combos == true, o.Combos == true
+	config.Combos, S.Config.Combos, W.Switched = o.Combos == true, o.Combos == true, true
 	if o.Drawn then config.Castle.Plain, C.Drawn = false, true end
 	local uis = W.UIS
 	uis.At = o.Size and o.Size / 2 or Vector2.new(640, 360)

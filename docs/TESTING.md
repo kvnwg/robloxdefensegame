@@ -1660,6 +1660,13 @@ Look: `docs/design-review/castle/combos/rooms.jpg`, `four.mp4`. For the test onl
     monster lands; Grave Digger: a crack; Castle Giant: a ring. Flyers don't burn, wet ones only dry, tarred ones flare up. In a horde of 300, at night, on sand and snow, on a phone: can you read the ground? With Performance on a ring
     is whole or not there.
 
+### The castle's balance (2027-01-01, D20, D39; brief Part 62)
+With `Castle.On = true` in the test only (before the game starts: `Data.Worlds` reads it as it loads).
+1. A new profile, a ring of walls and a gate with the turrets by the gate, waves 1 to 10, without buying anything; then the same with a low castle of rooms. Write down the wave each run ended at and why.
+2. **Every wave that ends with monsters nobody can hit:** where they stood (foot of a wall, inside a room), how many, how long. This is the number we need before the castle goes on.
+3. When does the first part fall after the first hit (meant: 25 to 45 s)? Does it feel right, too soft, too hard?
+4. Switch off again: Output and ADMIN show today's numbers (Grasslands wave 1 health, Amethyst's price).
+
 ### Castle: furnished towers and gates, and the rebuild (2026-12-31, D39; brief Part 44)
 With `Castle.On = true` in the test only (`Castle.Plain` is false in `src/` now). First `tools/castle/bake_looks.luau` until "all baked", then `tools/castle/bake_furniture.luau`; save the place.
 1. Walk through a round tower, a square tower (three storeys, ladder up through each) and a gate, desktop and phone: every one is furnished, no two alike, you never get stuck, the camera doesn't press
