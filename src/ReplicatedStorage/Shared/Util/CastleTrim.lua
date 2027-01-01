@@ -8,6 +8,7 @@
 --       Full = the player chose it (or wears a rolled look): banners wherever there is room, Own = what the baked looks have }
 --   SignName(sign) -> what the screen calls it (its picture: Data.CastleTrims Art)
 --   Free(top), Free(sign)      is it everybody's?      May(found, text) -> may that player wear it?
+--   Allowed(found, text) -> text or nil            only what of it that player may wear
 --   Tops(found) -> { name }, Signs(found) -> { name }     what that player can choose from (found = the player's Index)
 local Shared = script.Parent.Parent
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleTrims"))
@@ -38,7 +39,7 @@ local function write(t): string?
 		list[k] = t[field] or ""
 		any = any or list[k] ~= ""
 	end
-	return any and table.concat(list, "/") or nil
+	return any and (table.concat(list, "/"):gsub("/+$", "")) or nil
 end
 function CastleTrim.Clean(text: any): string? return write(CastleTrim.Read(text)) end
 
@@ -97,6 +98,17 @@ function CastleTrim.May(found, text: any): boolean
 	local t = CastleTrim.Read(text)
 	if t.Top and not CastleTrim.Free(t.Top) and not worn(found, t.Top) then return false end
 	return t.Sign == nil or CastleTrim.Free(t.Sign) or Style.May(found, t.Sign)
+end
+function CastleTrim.Allowed(found, text: any): string?
+	local t = CastleTrim.Read(text)
+	for _, field in ipairs(FIELDS) do
+		local v = t[field]
+		if v then
+			t[field] = nil
+			if CastleTrim.May(found, write({ [field] = v })) then t[field] = v end
+		end
+	end
+	return write(t)
 end
 function CastleTrim.Tops(found): { string }
 	local list = {}

@@ -2,7 +2,7 @@
 -- docs/design-review/castle/BUILD.md part G). What is in your hand goes to the server (Remotes.CastleHand), which writes it on you
 -- as the attribute CastleHand (Util.CastleHand); while your own screen is open the others' show: fainter than your own, in a colour for
 -- each player, with their name over it.
---   Mine(key, get)     every frame while the screen is open: get() -> { { Shape, X, Z, Level, Turn } } or nil, asked when key changes
+--   Mine(key, get)     every frame while the screen is open: get() -> { { Shape, X, Z, Level, Turn, Style, Roof, Trim } } or nil, asked when key changes
 --   Step(onScreen) -> { { Point, Text, Color } }     before CastleGhost.Step: draws the others'; the names for ui.Names.
 --                      onScreen(Vector3) -> Vector2, seen
 --   Color(player) -> Color3     that player's colour: the same on every screen

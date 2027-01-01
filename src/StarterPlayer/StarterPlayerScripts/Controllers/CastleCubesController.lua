@@ -45,6 +45,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("CastleParts"))
 local CastleParts = require(Shared:WaitForChild("Util"):WaitForChild("CastleParts"))
 local Seams = require(Shared:WaitForChild("Util"):WaitForChild("CastleSeams"))
+local Trim = require(Shared.Util:WaitForChild("CastleTrim"))
 local Folder = script.Parent:WaitForChild("CastleCubes")
 local Pool = require(Folder:WaitForChild("Pool"))
 local Bake = require(Folder:WaitForChild("Bake"))
@@ -950,6 +951,7 @@ local function look(rec): boolean -- false: what lies round it isn't known yet
 		if S and S.Doors then ways = CastleParts.Ways(m:GetAttribute("Open"), m:GetAttribute("Hatch"), m:GetAttribute("HatchBelow"), shape) end
 	end
 	rec.Ways = ways or {}
+	rec.Ways.Trim = Trim.Of(m:GetAttribute("Look") or m:GetAttribute("Style"), m:GetAttribute("Trim"))
 	rec.Want = { shape, m:GetAttribute("Style"), m:GetAttribute("Seed"), roof, rec.Ways }
 	return true
 end
@@ -961,7 +963,7 @@ function place(rec)
 	rec.Floor = hit and hit.Position.Y or rec.CF.Y - rec.Box.Size.Y / 2
 end
 
-local LOOK = { Shape = true, Style = true, Seed = true, Seams = true }
+local LOOK = { Shape = true, Style = true, Look = true, Trim = true, Seed = true, Seams = true }
 local ALONE = { Roof = true, Open = true, Hatch = true, HatchBelow = true } -- (what a part without Seams goes by)
 local DECOR = { Theme = true, Tier = true }
 

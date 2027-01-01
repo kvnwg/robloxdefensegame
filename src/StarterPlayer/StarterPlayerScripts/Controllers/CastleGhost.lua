@@ -1,7 +1,7 @@
 -- CastleGhost: what the build screen draws at the castle (helper, no Start; castle step 2, docs/design-review/castle/BUILD.md
 -- part G). Only on this player's screen, in workspace.ClientBuild. Colours: UIKit.T; numbers: Data.CastleBuild Ghost and Land.
 --
---   Boxes(shape, cuts, style?, most?) -> { { Kind, CFrame, Size, Color } }   a part as few boxes in the space of its cells (the pictures on
+--   Boxes(shape, cuts, style?, most?, trim?) -> { { Kind, CFrame, Size, Color } }   a part as few boxes in the space of its cells (the pictures on
 --       the shelf too): what is solid of it while GameConfig.Castle.Plain, else like the real one (Util.CastleSketch), at most `most` boxes.
 --       CastleGhost.Draw = function(part, cuts) -> such a list or nil: other ones for the part in your hand
 --       CastleGhost.Body = function(model, name, on) -> Model or nil: what is drawn of a part, to be lit (name = who wants it; on =
@@ -14,7 +14,8 @@
 --                       order; it swings when the quarters change. nil: none
 --   Other(key, color, list?)     what another player has in their hand ({ parts }), in that colour, faint; one part slides. nil: nothing
 --   OtherAt(key) -> Vector3 or nil      the point over the middle of it (over several parts: as high as they are on average)
---   Rough(shape, bare) -> boxes like Boxes, only a few: the outside, no doorways; bare: nothing round its roof
+--   Rough(part, bare) -> boxes like Boxes, only a few: the outside, no doorways, in the look it has (Style, Roof, Trim); bare: nothing
+--                       round its roof
 --   Ways(info?)         { New, Gone, None } of CastlePreview.Ways, with info.Ways: frames of the doorways and ladders that will come
 --                       (teal), of those that close (red), a cross where one could expect a way and there is none (amber)
 --   Pegs(list?)         CastlePreview.Pegs: where turrets can hang
@@ -58,8 +59,8 @@ end
 ---------------------------------------------------------------- BOXES
 
 local WOOD, PATH = Color3.fromHex("8A6238"), Color3.fromHex("6D6A72")
-function CastleGhost.Boxes(shape, cuts, style, most)
-	if not GameConfig.Castle.Plain then return Sketch.Of(shape, style, cuts, most) end
+function CastleGhost.Boxes(shape, cuts, style, most, trim)
+	if not GameConfig.Castle.Plain then return Sketch.Of(shape, style, cuts, most, trim) end
 	local base = B.Plain[shape]
 	local col = Color3.fromRGB(base[1], base[2], base[3])
 	local list = {}
@@ -72,7 +73,7 @@ end
 CastleGhost.Draw, CastleGhost.Body = nil, nil
 
 local function boxesOf(part, cuts, loose)
-	local list = CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style)
+	local list = CastleGhost.Draw and CastleGhost.Draw(part, cuts) or CastleGhost.Boxes(part.Shape, cuts, part.Style, nil, part.Trim)
 	local kind = Rooms.KindOf(part)
 	if not kind then return list end
 	list = table.clone(list) -- (with its cook, its bellows, its sails ...)
@@ -82,13 +83,14 @@ end
 
 -- the outside of a shape in a few boxes
 local rough = {}
-function CastleGhost.Rough(shape, bare)
-	local key = shape .. (bare and "-" or "")
+function CastleGhost.Rough(part, bare)
+	local shape, pointed = part.Shape, part.Roof == "Pointed" and not bare
+	local key = table.concat({ shape, bare and "-" or "", part.Style or "", pointed and "+" or "", part.Trim or "" }, " ")
 	if rough[key] then return rough[key] end
 	local S = B.Shapes[shape]
 	local high = B.Rows * CUBE
 	local plain = GameConfig.Castle.Plain
-	local all, list = CastleGhost.Boxes(shape, nil, nil, 12), {}
+	local all, list = CastleGhost.Boxes(shape, pointed and { Pointed = true } or nil, part.Style, 14, part.Trim), {}
 	local function box(at, size, color) table.insert(list, { Kind = "Solid", CFrame = at, Size = size, Color = color }) end
 	if not plain then
 		list = all
@@ -187,7 +189,7 @@ local function text(t)
 	table.sort(list)
 	return "{" .. table.concat(list, ",") .. "}"
 end
-local function sigOf(part, cuts, loose) return part.Shape .. (part.Style or "") .. text(cuts) .. (part.Room and part.Room .. text(loose) or "") end
+local function sigOf(part, cuts, loose) return part.Shape .. (part.Style or "") .. (part.Trim or "") .. text(cuts) .. (part.Room and part.Room .. text(loose) or "") end
 
 local function dress(b) -- its boxes, in its colours
 	local f = folders[b.State or b.Ok and "Good" or "Bad"]
@@ -324,7 +326,7 @@ function CastleGhost.Design(list, quarters)
 				end
 			end
 			if not b then
-				b = { Part = e.Part, Parts = {}, Age = -late * D.Each, State = e.State, Boxes = CastleGhost.Rough(e.Part.Shape, e.Bare), Scaled = true, High = B.Rows * CUBE, Home = Body.Cells(e.Part) }
+				b = { Part = e.Part, Parts = {}, Age = -late * D.Each, State = e.State, Boxes = CastleGhost.Rough(e.Part, e.Bare), Scaled = true, High = B.Rows * CUBE, Home = Body.Cells(e.Part) }
 				late += 1
 			elseif b.State ~= e.State then
 				b.State = e.State
@@ -391,7 +393,7 @@ function CastleGhost.Other(key, color, list)
 			end
 		end
 		if not b then
-			b = { Parts = {}, Age = 0, State = key, Boxes = CastleGhost.Rough(part.Shape), Scaled = true, High = B.Rows * CUBE }
+			b = { Parts = {}, Age = 0, State = key, Boxes = CastleGhost.Rough(part), Scaled = true, High = B.Rows * CUBE }
 			dress(b)
 		end
 		b.Part, b.Home, b.Still = part, Body.Cells(part), false
@@ -554,7 +556,8 @@ local function light(name, models, color, fill)
 		adorn(list[i], name .. i, nil)
 	end
 end
-function CastleGhost.Point(models, color) light("Point", models, color or WHITE, 0.9) end
+local MOST = 16 -- (Roblox draws 31 Highlights at once, others need some)
+function CastleGhost.Point(models, color) light("Point", models and { table.unpack(models, 1, math.min(#models, MOST)) }, color or WHITE, 0.9) end
 function CastleGhost.Glow(list)
 	local models = {}
 	for i, e in ipairs(list or {}) do models[i] = e.Model end
@@ -564,7 +567,6 @@ function CastleGhost.Glow(list)
 		h.FillColor, h.OutlineColor = e.Color, e.Color:Lerp(WHITE, 0.5)
 	end
 end
-local MOST = 16 -- (Roblox draws 31 Highlights at once, others need some)
 function CastleGhost.Down(models)
 	local list = {}
 	for i = 1, math.min(#(models or {}), MOST) do list[i] = models[i] end

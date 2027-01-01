@@ -30,7 +30,7 @@ got.ItemCatalog = setmetatable({}, { __index = function(_, key)
 	end
 	return catalog[key]
 end })
-for _, name in ipairs({ "CastleStyle", "CastleTrim", "CastleGrid", "CastleGraph", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "RoomRules", "CastlePlan", "CastleSeams", "CastleHistory", "MountMath", "CastlePreview", "CastleSketch", "RoomModels" }) do
+for _, name in ipairs({ "CastleStyle", "CastleTrim", "CastleGrid", "CastleGraph", "CastleLook", "CastleJoin", "CastleWays", "CastleState", "CastleBody", "CastleNav", "RoomRules", "CastlePlan", "CastleSeams", "CastleHistory", "CastleHand", "MountMath", "CastlePreview", "CastleSketch", "RoomModels" }) do
 	local path = UTIL:format(name)
 	if fs.isFile(path) then
 		got[name] = loader.module(path, got)

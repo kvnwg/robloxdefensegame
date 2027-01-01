@@ -206,7 +206,7 @@ function C.Open(o)
 		error("no " .. action)
 	end
 	------------------------------------------------------------ rolled things: BuildController places them (its own bar is pretend)
-	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleHands", "CastleLinks", "CastleToughUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
+	for _, name in ipairs({ "UIKit", "CastleMirror", "CastleGhost", "CastleFade", "CastleCamera", "SideMarkerController", "CastleGlyphs", "CastlePicture", "CastleHands", "CastleLinks", "CastleToughUI", "CastleLookUI", "CastleBuildUI", "CastleBuildController", "ItemPicture", "RarityText",
 		"BuildController", "BuildGhost", "SightShade" }) do W.Real(name) end
 	local function stub(name, t)
 		local m = W.New("ModuleScript")
@@ -486,7 +486,7 @@ function C.Shot()
 			cuts = table.clone(cuts)
 			cuts.Pointed = nil
 		end
-		local list = table.clone(W.Shared("Util", "CastleSketch").Of(part.Shape, m:GetAttribute("Style"), cuts))
+		local list = table.clone(W.Shared("Util", "CastleSketch").Of(part.Shape, m:GetAttribute("Look") or m:GetAttribute("Style"), cuts, nil, m:GetAttribute("Trim")))
 		local kind = W.Shared("Util", "RoomRules").KindOf({ Room = m:GetAttribute("Room") })
 		if kind then
 			local spots = {}
