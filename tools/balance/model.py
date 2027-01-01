@@ -54,15 +54,16 @@ DEFAULT_CALIBRATION = {
     # Guesses: the front of the horde is under heavy fire (1.5 at most), the boss is everyone's target (7/6 at most).
     "HitStopSlack": 1.2,
     "HitStopBoss": 1.15,
-    # With a castle (GameConfig.Castle.On): it holds until the wave clock runs out (WaveClock.Seconds, the last wave
-    # LastWaveSeconds) whatever its shape, so a wave takes at most the clock less Late seconds of the defence's full fire
-    # (the first monsters have to walk there, the last ones are few), and a boss is under fire for Boss seconds before it
-    # has broken its way to you. castle_wave.luau; MODEL.md "Castles". Use: the share of that a player gets out of theirs
-    # (1 = as measured, 0 = nobody builds). Learn: in this world they only get From of it on wave 1 and all of it from
-    # wave Full on: the first castle grows part by part, and who hasn't found the button yet must not be dead at once.
-    # Rush: on waves with more monsters than the spawn window lets in, the faster start (GameConfig.Horde.Rush) brings this
-    # many of MaxAlive on top before they have piled up at the walls.
-    "Castle": {"Late": 25, "Boss": 40, "LastBoss": 60, "Use": 1.0, "Rush": 0.5, "Learn": {"World": 1, "From": 0.5, "Full": 20}},
+    # With a castle (GameConfig.Castle.On; castle_wave.luau, MODEL.md "Castles"): it holds until the wave clock runs out
+    # (WaveClock.Seconds, the last wave LastWaveSeconds) whatever its shape, so a wave takes at most the clock less Late
+    # seconds of the defence's full fire (the first monsters have to walk there, the last ones are few). Boss: so long a
+    # boss is under fire before it has broken its way to you; FirstBoss: while only one side is open (it stands before the
+    # same wall all the time); LastBoss: the one of wave 100. Rush: on waves with more monsters than the spawn window lets
+    # in, the faster start (GameConfig.Horde.Rush) brings this many of MaxAlive on top before they have piled up at the
+    # walls. Use: the share of all that a player gets out of their castle (1 = as measured, 0 = nobody builds). Learn: in
+    # this world they only get From of it on wave 1 and all of it from wave Full on, and Boss instead of FirstBoss: the
+    # first castle grows part by part, and who hasn't found the button yet must not be dead at once (both are guesses).
+    "Castle": {"Late": 25, "Boss": 40, "FirstBoss": 90, "LastBoss": 60, "Use": 1.0, "Rush": 0.5, "Learn": {"World": 1, "From": 0.5, "Full": 20}},
     # seconds after spawning ends until the last monsters are dead, and the break between waves
     "WaveTail": 15,
     "Break": 5,
@@ -682,8 +683,9 @@ class Threat:
         if (self.gd.gc.get("Castle") or {}).get("On"):
             clock, c = self.gd.gc["Run"]["WaveClock"], self.cal["Castle"]
             hold = (clock["Seconds"] if wave < 100 else clock["LastWaveSeconds"]) - c["Late"]
-            learn = c["Learn"] if self.order == c["Learn"]["World"] else {"From": 1, "Full": 2}
-            castle = {"Hold": hold, "Boss": min(hold, c["Boss" if wave < 100 else "LastBoss"]), "Rush": min(total, spawned + c["Rush"] * alive) / spawned,
+            learns = self.order == c["Learn"]["World"]
+            learn = c["Learn"] if learns else {"From": 1, "Full": 2}
+            castle = {"Hold": hold, "Boss": min(hold, c["LastBoss" if wave >= 100 else "FirstBoss" if sides == 1 and not learns else "Boss"]), "Rush": min(total, spawned + c["Rush"] * alive) / spawned,
                       "Use": min(1.0, learn["From"] + (1 - learn["From"]) * (wave - 1) / (learn["Full"] - 1))}
         return {
             "castle": castle,
