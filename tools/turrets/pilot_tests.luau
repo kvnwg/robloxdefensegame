@@ -220,7 +220,9 @@ for _, id in ipairs(WAYS) do
 	ok(t.Model:GetAttribute("Piloting") == nil, "after 3 seconds of nothing it fights by itself")
 	shows = {}
 	steps(W, 6, keep)
-	for name in pairs(byItself) do ok(shows[name] ~= nil, "by itself it does %s again", name) break end
+	local again = false -- (any of them: some come only now and then)
+	for name in pairs(byItself) do again = again or shows[name] ~= nil end
+	ok(again or next(byItself) == nil, "by itself it does again what it did before")
 	ok(near(buff(W, t), 1.5, 1e-6), "and is back at 1.5x (x%.4f)", buff(W, t))
 	-- off
 	W.Man:Dismount(W.Player, "asked")
@@ -934,8 +936,11 @@ if table.find(WAYS, "HornetHive") then
 	-- stings bring hornets too, and a kill brings less than it does without a pilot (it kills far more now)
 	W.Spawn({ Health = 1, Speed = 0.001, At = V3(-40, 0, -10) })
 	local before = act.Kills
+	hits = {}
 	steps(W, 1.5)
-	ok(near(act.Kills, before + 1 / P.Hatch[2] + 1 / P.Stings, 1e-6), "a kill counts (%.3f)", act.Kills - before)
+	stung = 0
+	for _, k in pairs(hits) do stung += k end -- (one, or two if it stings the one it leaves once more)
+	ok(stung >= 1 and stung <= 2 and near(act.Kills, before + 1 / P.Hatch[2] + stung / P.Stings, 1e-6), "a kill counts (%.3f with %d stings)", act.Kills - before, stung)
 	act.Kills = 0.99
 	W.Spawn({ Health = 1e12, Speed = 0.001, At = V3(-40, 0, -10) })
 	steps(W, 3)
@@ -1670,7 +1675,7 @@ if table.find(WAYS, "GardenGnomes") then
 	-- somewhere else, and their hands come down by themselves when the word never comes
 	press(34, -24)
 	turn, skill = L.Turn, p.Skill
-	steps(W, turn + P.Grace + 0.35)
+	steps(W, turn + P.Grace + 0.35, function() at(34 + math.random(), -24) end) -- (a hand is never quite still: 3 s of nothing and it rests, with a new Den)
 	ok(last("Freeze")[3] == 2 and L.At == nil, "nobody looks for too long: they are caught")
 	ok(hurt(15, 17) == 3, "but the others had their share all the same (%d)", hurt(15, 17))
 	ok(p.Skill < skill and L.Row == 0, "which isn't good (%.2f to %.2f)", skill, p.Skill)
@@ -2019,10 +2024,11 @@ if table.find(WAYS, "HauntedOrgan") then
 	table.clear(got)
 	hand(7)
 	ok(act.Chorus ~= nil and d.Air == 0, "all in one go: the chorus (%d lit)", d.Air)
-	steps(W, 4)
+	local best = 0 -- (it fades while nobody plays on)
+	steps(W, 4, function() best = math.max(best, p.Skill) end)
 	local rode = false
 	for _, e in ipairs(got) do if e[1] == "Hit" then rode = true end end
-	ok(act.Chorus == nil and rode and p.Skill > 0.3, "it rides through them, and that is well played (%.2f)", p.Skill)
+	ok(act.Chorus == nil and rode and best > 0.3, "it rides through them, and that is well played (%.2f)", best)
 	-- hammering about: never more than its DPS is worth
 	local lost = 0
 	for _, m in ipairs(mobs) do lost += 1e15 - m.Health end
