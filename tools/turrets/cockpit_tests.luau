@@ -284,8 +284,8 @@ do
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
--- (the chest leads them in first; one good throw of the saucer's is just what is asked for here: time for a few)
-local LONG = { HungryChest = 18, FlyingSaucer = 24 }
+-- (the chest leads them in first; one good throw of the saucer's or leap of the whale's is just what is asked for here: time for a few)
+local LONG = { HungryChest = 18, FlyingSaucer = 24, LandWhale = 24 }
 for _, id in ipairs(WAYS) do
 	print(id .. ", played")
 	local best = {}
