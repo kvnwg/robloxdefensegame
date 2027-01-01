@@ -1283,15 +1283,15 @@ function CastleMasonry.Banner(dye: string, sign: string?, f: number?, at: number
 		put(cloth, 1, 1, 4, 10, 0.42)
 		put(cloth, 9, 9, 4, 10, 0.42)
 		emblem(sign, false, function(mark, u0, u1, r0, r1) put(mark and gold or cloth, 2 + u0, 2 + u1, 10 - r1, 10 - r0, mark and 0.34 or 0.42) end)
-	else -- too narrow for a sign: a diamond
+	else -- too narrow for a sign: a long diamond (three rows in the middle: with one it is a cross)
 		put(gold, 3, 3, 9, 9, 0.34)
-		put(gold, 2, 4, 8, 8, 0.34)
-		put(gold, 3, 3, 7, 7, 0.34)
+		put(gold, 2, 4, 6, 8, 0.34)
+		put(gold, 3, 3, 5, 5, 0.34)
 		put(cloth, 1, 5, 10, 10, 0.42)
-		put(cloth, 1, 1, 7, 9, 0.42)
-		put(cloth, 5, 5, 7, 9, 0.42)
-		for _, u in ipairs({ 2, 4 }) do for _, y in ipairs({ 7, 9 }) do put(cloth, u, u, y, y, 0.42) end end
-		put(cloth, 1, 5, 4, 6, 0.42)
+		put(cloth, 1, 1, 5, 9, 0.42)
+		put(cloth, 5, 5, 5, 9, 0.42)
+		for _, u in ipairs({ 2, 4 }) do for _, y in ipairs({ 5, 9 }) do put(cloth, u, u, y, y, 0.42) end end
+		put(cloth, 1, 5, 4, 4, 0.42)
 	end
 	put(gold, 1, 2 * half + 1, 3, 3, 0.36)
 	local tail = sign and 3 or 2
@@ -1301,10 +1301,10 @@ function CastleMasonry.Banner(dye: string, sign: string?, f: number?, at: number
 	return L
 end
 
--- a big flag with the sign on a pole just inside a corner; it flies towards +x
 -- what stands behind a corner keeps clear of what is on it: the first free cell each way
 function CastleMasonry.Behind(form: string): number return form == "Balls" and 2 or 1 end
 
+-- a big flag with the sign on a pole just inside a corner, whose first free cell is `at`; it flies towards +x
 function CastleMasonry.Flag(dye: string, sign: string, at: number)
 	local L = Lay.New("Stone", "Flag" .. dye)
 	local o = at - 1
