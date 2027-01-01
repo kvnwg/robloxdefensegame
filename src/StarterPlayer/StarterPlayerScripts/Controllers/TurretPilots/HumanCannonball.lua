@@ -154,11 +154,12 @@ function Way.Step(k, dt)
 	local go = r and not (r.Seat and now > r.At + r.S * 0.35) and 1 or 0
 	my.Air += (go - my.Air) * (1 - math.exp(-(go == 1 and 3.4 or 6) * dt))
 	if my.Air < 0.01 then return cf, CAM.Fov, k.Spot end
+	if go == 1 then k.Far = nil end -- (this camera looks where it wants to itself)
 	if r then
 		local body = r.Root.Position
 		local way = Vector3.new(at.X - k.Foot.X, 0, at.Z - k.Foot.Z)
 		way = way.Magnitude > 1 and way.Unit or -Vector3.zAxis
-		my.Eye = CFrame.lookAt(body - way * CAM.Away + Vector3.new(-way.Z, 0, way.X) * CAM.Side * 0.5 + Vector3.new(0, CAM.Over, 0), at:Lerp(body, 0.66))
+		my.Eye = CFrame.lookAt(body - way * CAM.Away + Vector3.new(-way.Z, 0, way.X) * CAM.Side * 0.5 + Vector3.new(0, CAM.Over, 0), at:Lerp(body, CAM.See2))
 	end
 	return my.Eye and cf:Lerp(my.Eye, my.Air * CAM.With) or cf, CAM.Fov, nil
 end

@@ -22,6 +22,15 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Jack-in-the-Box | `jack-desktop.jpg` | `jack-phone.jpg` | `jack-others.jpg` |
 | Hornet Hive | `hive-desktop.jpg` | `hive-phone.jpg` | `hive-others.jpg` |
 | The Frog King | `frog-desktop.jpg` | `frog-phone.jpg` | `frog-others.jpg` |
+| Wanted Poster | `wanted-desktop.jpg` | `wanted-phone.jpg` | `wanted-others.jpg` |
+| Genie Lamp | `genie-desktop.jpg` | `genie-phone.jpg` | `genie-others.jpg` |
+| Giant Bathtub | `bathtub-desktop.jpg` | `bathtub-phone.jpg` | `bathtub-others.jpg` |
+| Shrink Lamp | `lamp-desktop.jpg` | `lamp-phone.jpg` | `lamp-others.jpg` |
+| Ghost Train | `train-desktop.jpg` | `train-phone.jpg` | `train-others.jpg` |
+| Grave Digger | `grave-desktop.jpg` | `grave-phone.jpg` | `grave-others.jpg` |
+| Castle Giant | `giant-desktop.jpg` | `giant-phone.jpg` | `giant-others.jpg` |
+| Snow Globe | `globe-desktop.jpg` | `globe-phone.jpg` | `globe-others.jpg` |
+| Two Doors | `doors-desktop.jpg` | `doors-phone.jpg` | `doors-others.jpg` |
 | Giant Cat | `cat-desktop.jpg` | `cat-phone.jpg` | `cat-others.jpg` (night) |
 | Baby Volcano | `volcano-desktop.jpg` | `volcano-phone.jpg` | `volcano-others.jpg` (night) |
 | Hungry Chest | `chest-desktop.jpg`, `chest-ripe.jpg` | `chest-phone.jpg` (night) | `chest-others.jpg` (night) |
@@ -32,7 +41,12 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
 Log Roller 4 4.9 5.6 7.3 7.7 8.7, Popcorn Pot 3.5 4.6 5.2 6.4 7 8, Banana Monkey 2.7 4.3 4.9 5.8 7 8.2,
-Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
+Giant Yo-Yo 2.25 2.8 3.9 5.2 6.4 6.8, Chicken Coop 2.35 2.95 3.8 4.35 5.5 7, Wanted Poster 2.6 3.6 4.4 5.1 5.4 6.2,
+Genie Lamp 2.8 3.4 4.4 6.2 6.6 7.6, Giant Bathtub 2.4 2.8 3.2 3.7 4.4 5.1, Shrink Lamp 3.6 4.4 5.2 5.9 6.8 7.6, Ghost Train 2.8 4.4 5.6 7.4 8.4 9.4,
+Grave Digger 2.3 4.2 5.4 7 8.2 9.6 with `CAM="36,18,-46" LOOK="0,4,-20,50"` for the others, Castle Giant 2.6 3.1 4 4.6 5.4 6.2 with
+`CAM="40,20,-52" LOOK="0,5,-26,50"` (phone: 2.6 4 5.4 6.7 7.3 8), Snow Globe with HOW=Perfect 2.4 2.7 3.1 3.3 3.6 4.4 and `CAM="46,20,4" LOOK="-4,12,-34,62"`,
+Two Doors with HOW=Perfect 2.8 3.4 3.8 4.1 4.3 4.6 5 5.6 6 and `CAM="46,17,-4" LOOK="-8,9,-34,64"`,
+Giant Cat 2.6 3.8 5 5.6 6.2 7, Baby Volcano 3 3.6 4.3 4.7 5.2 5.8,
 Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
 
 ## What looked wrong, and what changed
@@ -58,6 +72,15 @@ Hungry Chest with HOW=Perfect 3 5 5.3 5.4 5.6 6.35). By night: `NIGHT=1`.
 **Round 4** (after a look by somebody else)
 - The pilot still covered the tube man when he leaned over, and "IN THE SWING!" lay on his body. The pilot stands 8.5 studs to the side now,
   still on the wall, and the word comes up on the free side (`Act.Pilot.Word`).
+
+**Round 5: what you play is free, and the crowd fills the picture** (after a look by somebody else; all ways at once)
+- The gauge and the key line lay across what you play with (the mouse, the pot), and the crowd was small under a lot of empty grass. The usual views are
+  tilted and zoomed now so that the turret's foot stands just over the gauge and the crowd round the place you look at reaches up to the top
+  (`PilotKit` `_fill`, `Data.Piloting.Camera.Fill`; a way says where it looks in `k.Far`). Words come up left of the turret unless a way says otherwise.
+- The phone check of `cockpit_tests.luau` counts the gauge too: what you play with mustn't lie under it.
+- That check had a hole until the Genie Lamp: it played with a thumb, but on a screen of desktop size, and only its sums were a phone's. It has a phone's
+  screen now (`Cockpit.Screen`), and checks that the gauge is where it thinks it is. All ways pass on it; only the Wanted Poster's bandit was off the
+  picture 5% of the time (its lens is 3 degrees wider now). The phone films always had the right size.
 
 **Rock Goat**
 - Round 1: half the picture was sky, the goat stood on the ring he aims with, the pilot in front of the crowd. The camera is 5 studs higher and
@@ -405,3 +428,136 @@ sides always make seven, so whoever thinks of that knows where the six is when i
 - **From the phone check:** the ring was off the screen for a sixth of the time when somebody pointed far away while the die lay there. -> The camera comes back then.
 - Films from the picture tool can show an orange dot on a new die: it keeps the paint of a part it used before. Not in the game's code.
 - Open: a die against your own wall can't be pushed from the lane's side towards the wall.
+
+# The Mythics and Divines
+Being on one of these should feel like an event. Films as above.
+
+| | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Wanted Poster | 1 | 1.48 / 1.48 / 1.48 | 1.76 / 1.94 / 2.01 | 2.22 / 2.26 / 2.24 |
+| Genie Lamp | 1.23 | 1.49 / 1.48 / 1.48 | 2.09 / 2.05 / 2.03 | 2.21 / 2.15 / 2.13 |
+| Giant Bathtub | 0.96 | 1.60 / 1.55 / 1.56 | 1.94 / 2.00 / 2.08 | 2.17 / 2.14 / 2.16 |
+| Shrink Lamp | 1.22 | 1.50 / 1.50 / 1.50 | 2.04 / 2.07 / 2.07 | 2.16 / 2.15 / 2.14 |
+| Ghost Train | 1 | 1.49 / 1.52 / 1.50 | 2.04 / 2.04 / 2.07 | 2.11 / 2.11 / 2.17 |
+| Grave Digger | 1.25 | 1.51 / 1.50 / 1.50 | 1.96 / 1.91 / 2.19 | 1.97 / 1.93 / 2.21 |
+| Castle Giant | 1.2 | 1.53 / 1.54 / 1.54 | 1.79 / 2.08 / 2.09 | 2.02 / 2.26 / 2.25 |
+| Snow Globe | 1.02 | 1.40 / 1.43 / 1.43 | 2.09 / 2.07 / 2.09 | 2.12 / 2.12 / 2.11 |
+| Two Doors | 1.19 | 1.55 / 1.50 / 1.51 | 1.92 / 1.97 / 1.96 | 2.14 / 2.10 / 2.11 |
+
+## Wanted Poster: find the bandit
+Again and again somebody in the crowd puts on a black hat and a red mask. Find it and shoot first: both guns go off, ten bullets, with everything your
+other shots have put aside. Every click is a shot, so you never wait. The longer you look, the more it gives itself away (its hat jumps, then it
+reaches for its gun). After 4 seconds it shoots the sheriff's hat off.
+- **Round 1:** seen from behind the poster: a brown cross of beams in the middle and a crowd too small to look for anybody in it. -> The camera stands where the
+  poster is, over the sheriff's shoulder; its pilot doesn't see the poster (it is a group of its own now), everybody else does.
+- **Round 2:** his hat took up a third of the picture, smoke from the guns another; a bandit right under the wall couldn't be aimed at. -> Further back, no smoke
+  for the pilot, and you can look down further.
+- **Round 3:** the sign over the one with the bounty (the wave's WANTED, ten times the Coins) looked like the thing to find. -> Half as big for the pilot, without
+  its red ground. "TOO SLOW!" lay on his bald head: words come up right of him.
+- Open: in a dense crowd a big one can stand in front of the bandit. Its hat shows sooner or later, that is the game.
+
+## Genie Lamp: rub it, then choose
+Rub the lamp to and fro; five strokes and the genie is out, bigger than ever, with three wishes in front of him: one big round (the fist), five small ones
+(anvils), three close to the castle (golden genies). Which one is best depends on how the crowd stands, and you see it on the ground before you wish.
+Always the same three, always in the same places; nothing is drawn by chance.
+- **Round 1:** the genie stood in front of the crowd and his wishes hung above the picture. -> The camera is further to his side, he is a little smaller, the wishes
+  hang lower and to his right.
+- **Round 2:** the fist had its long wrist of smoke, which ran up out of the picture and hid the wave card. -> Without the wrist while it is on offer.
+- **Round 3:** it was hard to tell which wish you point at, and what it would do. -> Light falls from it onto its rings, and the button says its name (FIST, ANVILS, GENIES).
+- Open: only Studio shows how rubbing with a thumb feels (five strokes of about 20 pixels).
+
+## Giant Bathtub: ride the duck
+Tip the tub over whenever the duck is back in it, and you are the duck on top of the wave: slide along the crest to where they stand thickest and hop onto
+their heads, up to four times a wave. Where the water stops the duck jumps by itself, in a somersault, into the thickest of them.
+- **Round 1:** who got on while the tub's own wave was rolling had nothing to do for seconds. -> They are on the duck at once, whoever tipped it.
+- **Round 2:** the camera sat right behind the duck, its back hid the crowd. -> 18 studs behind it and 20 up; it follows softly, so a hop is a hop and not a jolt.
+- **Round 3:** in the bench a third of a wave's strength was lost when the last jump found nobody at the end of the lane. -> The duck looks round then and jumps
+  back over the wave onto somebody. (Its bank is 14 seconds instead of 10, and its own wave reckons with the faster rate a pilot brings.)
+- Open: the ride turns the camera away from the turret and back every few seconds. Outside of Roblox it looks calm; only Studio shows whether it feels so.
+
+## Shrink Lamp: a ring of light round them
+Press in the middle of them, pull the ring open until they are all in it and as little empty floor as possible, let go: ZAP, a handful of tiny squeaking
+monsters. (Proposed was "wide for many, narrow for a big one", by holding; that would have felt like the Popcorn Pot's heat. Pulling a ring is its own thing.)
+- **Round 1:** nobody could tell a good ring from a bad one before letting go. -> It counts live who is in it and turns to gold while it fits.
+- **Round 2:** the picture turned with the hand while the ring was pulled, so its middle slid away. -> The picture stands still while you pull.
+- **In the bench** the average hand was nearly as good as the perfect one, and the gauge promised a fifth more than was paid. -> A looser ring is worth less,
+  and what it is paid for hitting many went from 1 to 1.22.
+
+## Ghost Train: Snake
+It never stops while you play. Your hand is a rein (the white ring ahead of it), the train turns after it, and when its track closes on itself everybody
+inside is haunted at once. Hits go through the train too, but most of its damage is in the loops. (Proposed: "the track goes where you steer, hold to go
+faster"; the loops are new, without them it would have been the Snowball on rails.)
+- **Round 1:** the train as big as the one that comes by itself filled its own loops, nobody could be seen in them. -> 0.72 as big, wagons closer together,
+  the camera higher and steeper.
+- **Round 2:** nothing said that your own track is what you are after. -> The key line says DRIVE ROUND THEM, and the piece of track you could close it with
+  lights up in gold as you come near it.
+- **Its test found** a train that ran on past the end of its reach when the hand pointed straight out (it changed its mind every frame which way to turn).
+  It goes round along the edge now, never past it.
+- **Its bench found** that one average run in fifteen never got a buff: when the thickest spot lay further out than any loop can go, no loop counted as a
+  good one. Loops are now held against the best spot a loop can reach (60 runs in a row fine, the lowest 1.90x).
+- The train is where the pilot's own client has it, so it steers without delay. The server follows it no faster than a train can go, and decides who is
+  run over and who is inside; a client that lies about the place gains nothing.
+- Open: whether the mouse feels like a rein or like ice (`Act.Pilot.Rein`, `Tight`, `Glide`), only Studio shows.
+
+## Grave Digger: on foot
+He jumps down from his graveyard and you walk him about among them, twice as tall as they are. One press and the shovel goes once all the way round. Hit five
+at once and one of them goes under; a second later something knocks under the stone and green light comes out. Dig there and it climbs out and fights for you,
+eight of them at most. So you go to and fro between the thickest crowd and your graves.
+- **Round 1:** near the castle its wall and his own graveyard filled the picture, the gravestones were as tall as he is, and the white streak of the shovel stayed
+  lying round him like a rope. -> Close to the castle the camera goes up and looks down over the wall; graves 0.85 as big; the streak is gone when the blow is.
+- **Round 2:** on a phone his hat was under the wave card, the words lay on his face, and the shaft of light over a riser covered half the picture from above. -> The camera
+  is higher, the words come up beside him, and his pilot sees a short shaft (everybody else the tall one).
+- **Its test found** that somebody who clicks 8 times a second lost some of the releases: the server took 14 messages of the button a second. It takes 24 now
+  (`Data.Piloting` Send.Buttons), and a flood of 20,000 still gains nothing.
+- **In the bench** his eight dead sent more messages than one turret may (15 a second). -> A dug up grave, the one it replaces and the dead who lies down for it go
+  along in the message of the riser, two graves in one blow at most, one message for all graves when the wave ends.
+- In the bench a perfect hand is hardly better than an average one here (the shovel reaches everybody near him), and against the same turret with nobody on it he does
+  more on a high wall (2.2x) than on a low one (1.9x): what he does himself is the same everywhere, by itself he throws less far from up there.
+- Open: graves he has walked away from can be outside of the picture; the nearest one within 16 studs is always in it.
+
+## Castle Giant: two fists
+The castle's arm goes into the ground and both come up among the monsters, as tall as a house, one for each hand. Left, right, left, right: every blow lights the
+two up a little more. After four you read NOW BOTH!: press both and the open hands clap round everybody who stands there, with what every blow has put aside.
+- **Round 1:** the words were nowhere (they need `Word = { X, Y }`), its own third fist came up between the two, and the gauge lay across the arms. -> Words over the
+  middle, its own fists go when somebody gets on, the camera looks down on the arms.
+- **Round 2:** with the arms 12 studs apart the lane between them was the worst place to stand for the player and the best for the monsters. -> 10 apart, wider blows,
+  the rings on the ground overlap in the middle. The same fist twice used to put the light out: it only doesn't light it any further now. Bad timing is no penalty.
+- **Its tests found** that the messages of two presses at once can come up to 0.15 s apart: the client says how far apart they were pressed, the server believes that
+  up to that much. And the pilot's own count of the light now follows the server's.
+- Two of them side by side (its twin): one arm is yours, the other castle goes on by itself.
+- Open: whether both mouse buttons at once feel natural, only Studio shows (A and D, both triggers and two thumbs work as well).
+
+## Snow Globe: shake it
+What everybody does with a snow globe. Point at a crowd and hold: it comes down over them on its head and they fall up. Shake your mouse or your thumb, whichever way:
+they fly about against the glass, a number counts your shakes, and at five it says NOW BANG IT DOWN!. Let go and it turns over and lands on its foot, on top of them.
+- **Round 1:** seen from above, as everything else from the castle, the globe's golden foot covered the crowd, and turning over it went through the camera. -> While
+  you hold it the camera goes down in front of the glass and stands still; the globe turns over sideways; when it has landed it shrinks away upwards.
+- **Round 2:** on a phone the ground lay under the gauge while you held it. -> A camera of its own there, farther back and looking lower. The ring is gone while you shake.
+- Being up there is paid from their Grit (never more than 30% of the monsters at once, 12 at least); whoever stays on the ground gets the same hits from the snow. Let go early and
+  what they didn't stand goes back to their Grit (`EnemyService:Unhold`). A boss comes down again much sooner.
+- Open: how hard a thumb has to rub for a shake (`Pilot.Stroke`, 2.6 studs) is a guess until somebody tries it on a phone.
+
+## Two Doors: in and out
+A hole in the floor and one in the ceiling. The blue door hangs in the sky and goes wherever you point; a press, and the red one opens as a trapdoor in the grass right
+under it. Whoever stands there falls in at the bottom and out at the top, in again and out again, faster every time. Then you pull the blue one away, and they rain on the
+others, with a sofa, a bath tub and a piano after them. The falls are counted: 1, 2, NOW AWAY WITH THEM!
+- **Round 1:** the camera went through its own castle when the crowd was close, the blue door was cut off at the top, and it came so slowly behind the pointer that the
+  first fall already missed the trapdoor. -> The camera goes past and over the castle, the door hangs lower, and it keeps up with your hand.
+- **Round 2:** the best moment, the rain, came down under the gauge, because the picture was already on its way to where your hand was going. -> While they fall it keeps the
+  nearer one of the two places over the gauge, until they have landed.
+- The time they are gone is paid from their Grit like every hold, the way to where they land from what they can be moved. That is why the blue door can only be pulled 28 studs from
+  the trapdoor while somebody falls: about as far as they can go. Each is drawn on its way to where it really lands (`EnemyService:Settle`).
+- Nobody is swallowed for good: every fall is a bite, whoever has health left stands up again.
+- Changed from the first idea (carrying the exit about while they walk in): the act does that by itself already, and with a crowd nobody saw who came from where. Two doors
+  over each other everybody understands at once.
+
+## Found on the way
+- **Snowball Roller:** now and then your ball was up to 10 studs from where the server had it. Two reasons, neither has to do with frame times: what pulls your ball
+  over to the server's could push it into a wall, and whoever is inside a wall doesn't meet it any more (yours rolled through, the server's slid along); and with
+  the hand turned right round, yours could turn left and the server's right. -> The pull stops at walls and is spread over all frames (before: a jerk 8 times a
+  second), and the ball goes round the way your hand went. 28 runs: 1.3 to 2.4 studs apart at the most (before: 1.9 to 3.7, once 10.4).
+- **Chicken Coop on a phone:** with the corn drawn from in front of the coop to behind it one end was outside of the picture. -> The farther apart the two ends, the
+  higher the camera; and no pointer (`PilotAim.Glide`) goes farther back than the lower edge of the picture.
+- **Every way:** a press counts where you pointed when you pressed, also when the next move came in the same frame (`PilotService`).
+- **Dice Thrower and Pinball Cannon**, after the two branches came together: the picture that fills itself tilted away from the die while it lay there (off the screen a third of the
+  time). -> The die's own camera says so now (`k.Far = nil`, as the Human Cannonball does), and both have a camera of their own on phones (`Camera.Small`).

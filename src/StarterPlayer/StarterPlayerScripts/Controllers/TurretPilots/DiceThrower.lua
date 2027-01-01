@@ -103,7 +103,7 @@ end
 
 ---------------------------------------------------------------- every frame
 function Way.Step(k, dt)
-	local P, CAM, my, s, now = k.P, k.P.Camera, k.My, k.S, k.Now
+	local P, CAM, my, s, now = k.P, PilotAim.Cam(k), k.My, k.S, k.Now
 	local L = lies(k)
 	local moved = k.Glide and Vector3.new(k.Glide.X, 0, k.Glide.Z)
 	local cf = PilotAim.Glide(k, dt)
@@ -181,6 +181,7 @@ function Way.Step(k, dt)
 		if (k.Glide.X - x) ^ 2 + (k.Glide.Z - z) ^ 2 > close.Leave ^ 2 then want = 0 end
 	end
 	my.Zoom += (want - my.Zoom) * (1 - math.exp(-close.Soft * dt))
+	if want == 1 then k.Far = nil end -- (this camera looks where it wants to itself)
 	if my.L and d and my.Zoom > 0.01 then
 		local x, z = DieRoll.At(my.L, now)
 		my.Cam = my.Cam or { X = x, Z = z }

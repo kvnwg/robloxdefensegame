@@ -42,7 +42,7 @@ return {
 			Score = { Weight = 0.5, Aim = 0.45, Belly = 0.3 }, -- how much a landing counts; how much of that is where; how much of that is left on your belly
 			Glide = { 26, 40 },   -- studs the pointer goes for a radian of your hand: across, and away from you
 			Camera = { Back = 10, Up = 12, Side = -6.5, Low = -89, High = 89, Fov = 58, Turn = 1.4, Loose = 12, See = 0.85,
-				Away = 21, Over = 9, With = 0.9, Small = { Away = 24 } }, -- in the air: so far behind and over you, so much of the way out there with you
+				Away = 21, Over = 9, With = 0.9, See2 = 0.66, Small = { Away = 25, See2 = 0.5 } }, -- in the air: so far behind and over you, so much of the way out there with you, looking so far up from the ring to you (See2)
 		},
 	},
 }

@@ -28,5 +28,19 @@ return {
 		More = 0.5,           -- what others do to a tiny one counts this much more
 		Squish = 1.1,         -- seconds of its DPS for one that is run over...
 		SquishReach = 3.4,    -- ...by a player within so many studs, once each time it is tiny
+		-- piloted (Data.Piloting): press in the middle of them, pull a ring of light round them, let go: ZAP, all of them tiny
+		Pilot = {
+			Pointer = "Point", Keys = { Move = "AIM", Button = "PULL A RING", Hold = true },
+			Crowd = 1.22,            -- it is paid for hitting many at most so much (Data.Piloting; bench -pAll)
+			Seat = { X = 4.2, Y = 0, Z = 0.6 },
+			Least = 3, Wide = 14, -- studs from the middle of the ring to its edge
+			Dim = 2.2,            -- the light while nothing is pulled
+			Each = 17, Full = 22, -- square studs of light a monster fills; so many in one ring are as good as it gets (Util.PilotMoves.Hoop)
+			Fits = 0.94, Poor = 0.55, -- of the best ring there is just then: a perfect fit; the worst there is
+			Flat = 4,             -- who is tiny already gets squashed: so many squeak at once
+			Score = { Zap = 0.36, Miss = 0.2 },
+			Glide = { 26, 36 },   -- studs the pointer goes for a radian of your hand: across, and away from you
+			Camera = { Back = 9, Up = 15, Side = -7, Low = -89, High = 89, Fov = 52, Turn = 1.8, Loose = 4, See = 0.85 },
+		},
 	},
 }

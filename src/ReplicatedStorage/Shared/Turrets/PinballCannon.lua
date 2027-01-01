@@ -56,7 +56,8 @@ return {
 			-- (from over the wall down onto the table, as you stand at a real one; it leans with the ball, and with you when you point past the side.
 			-- High: from a wall so many studs up (as at To) it looks down in front of it. Out: until the table is there)
 			Camera = { Back = 4.5, Up = 28, Far = 13.3, Fov = 73, Lean = 0.2, Turn = 0.3, Low = -60, High = 60,
-				Tall = { From = 11, To = 18, Back = 1.5, Up = 36, Far = 11, Fov = 74 }, Out = { Back = 9, Up = 12, Side = 3 } },
+				Tall = { From = 11, To = 18, Back = 1.5, Up = 36, Far = 11, Fov = 74 }, Out = { Back = 9, Up = 12, Side = 3 },
+				Small = { Far = 11.6 } },
 		},
 	},
 }

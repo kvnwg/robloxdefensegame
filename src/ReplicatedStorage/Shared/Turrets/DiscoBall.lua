@@ -42,7 +42,8 @@ return {
 			Score = { Tap = 0.12, Scratch = 0.08, Miss = 0.06, Drop = 0.25 }, -- how much each counts
 			Fair = 0.75,          -- how good a tap is that is on the beat, but not sharp
 			Glide = { 26, 40 },   -- studs the pointer goes for a radian of your hand: across, and away from you
-			Camera = { Back = 9, Up = 15, Side = -6, Low = -89, High = 89, Fov = 58, Turn = 1.4, Loose = 12, See = 0.9 },
+			Camera = { Back = 9, Up = 15, Side = -6, Low = -89, High = 89, Fov = 58, Turn = 1.4, Loose = 12, See = 0.9,
+				Small = { Back = 13, Up = 22 } },
 		},
 	},
 }
