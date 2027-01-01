@@ -226,7 +226,7 @@ for _, id in ipairs(WAYS) do
 	steps(W, 3.3 + (P.Patience and P.Patience + 0.5 or 0)) -- (Patience: a way in which waiting is part of it; those go on half a second longer)
 	ok(t.Model:GetAttribute("Piloting") == nil, "after 3 seconds of nothing it fights by itself")
 	shows = {}
-	steps(W, 6, keep)
+	steps(W, 8, keep) -- (longer than the slowest of them needs: the Shrink Lamp can shrink the same monster again after 6.2 s)
 	local again = false -- (any of them: some come only now and then)
 	for name in pairs(byItself) do again = again or shows[name] ~= nil end
 	ok(again or next(byItself) == nil, "by itself it does again what it did before")

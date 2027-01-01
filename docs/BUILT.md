@@ -626,6 +626,9 @@ egg and ride the dragon once it has hatched. A show can take the pilot's body al
 **Rewind Clock, Weather Jar, Pop-Up Book** (0d3bdc8, `NOTE.md`): the clock has no button (right mows and saves time, left walks everybody back to be struck again); the jar is one cloud with three tempers (hold, tap, swipe); the book has
   no button either: letters as tall as houses stand in the crowd like dominoes (`PilotMoves` Swipe, Clock, Letters, Poke, Topple; `TurretFx/PopUpLetters`). `PilotService`: only presses count against the message limit and a press that was
   taken always gets its "up", so the button can't stay held. Weather Jar set to Wind, Snow or Thunder stays a little under the best pay (perfect 1.83 to 1.98x).
+**Moon Winch, Chess Master, Playtime, Instant Replay, Boss on a Leash** (b56ce15, `NOTE.md`; Cosmic, Celestial, and three Infinites): dribble the moon, your move, red light green light, you film, fetch. Shared: `Util/ChessBoard`,
+  `PilotAim.Hand` (a pointer over the ground in a picture of its own), `PilotMoves.High` / `OnTop`, `Act.Pilot.Ghost` (the turret see-through for its pilot), `shot.Of`. `PilotKit._clear`, for every way: the camera climbs over a structure in
+  the way and comes nearer, softly, only when climbing doesn't help. Boss on a Leash on the ground is 1.61x with an idle pilot, a hair over the limit (its own act).
 
 ### Piloting: Pinball Cannon, Party Cake, Dice Thrower (2026-12-31, in `src/`, not in Studio yet; D27, D40)
 Two flippers and a ball you keep alive (five flips in a row = three balls); a stack of party hats, one per head, a rocket per hat when you let go; a die as big as a hut you shake, throw and push over with a big glove

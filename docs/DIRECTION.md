@@ -98,20 +98,20 @@ The same for all of them:
 | Haunted Organ | Slide over the keys: low notes are big slow ghosts, high notes small fast ones (built) |
 | Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd (built) |
 | Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon (built) |
-| Chess Master | Your move: pick a piece, pick a square |
+| Chess Master | Your move: pick a piece, pick a square (built) |
 | Rewind Clock | Time is a slider: to the right the giant hand mows the lane, to the left the monsters walk back and are struck again (built) |
 | Weather Jar | Swipe for wind, tap for lightning, hold for hail (built) |
 | Pop-Up Book | The page's word (SHARK, SHIP, KNIGHT...) stands in the crowd in giant letters: push one and they fall like dominoes, then the one it names jumps out (built) |
-| Moon Winch | Swing the moon on its chain like a wrecking ball |
+| Moon Winch | Dribble the moon like a ball: slam it at the top of its bounce and it gets bigger, up to a full moon (built) |
 | Land Whale | Dive under the lane. You see them from below: pick a spot and jump |
 | Copycat | Point at any turret you own: now you pilot a painted copy of that one |
 | Flying Saucer | Fly it. Beam them up, carry them off, let go |
 | Star Bear | Join the stars with one line. The better you draw the bear, the bigger it is |
 | The Cursor | It's your own mouse: drag a box round them and drop them in the bin |
 | Pocket Black Hole | Hold to pull them in. Let go before it's too full and it spits a star where you aim |
-| Playtime | Flick them across the lane like marbles |
-| Instant Replay | Wind your castle's last seconds back, pick the best moment and play it again |
-| Boss on a Leash | You are the boss you beat: walk out there and slam |
+| Playtime | Past bedtime: sneak the toys through the crowd, and stop when you hear footsteps at the door (built) |
+| Instant Replay | You are behind the camera: whoever stays in your picture is run over by themselves again; after three good takes THE END falls on them (built) |
+| Boss on a Leash | You are the boss you beat, out on your chain: throw your ball, be there when it lands, catch it and slam (built) |
 
 ## Playing with friends: one castle, a side each (2026-12-31, for "can u come up with a system for playing with friends then")
 Now: in a party nobody's dice, upgrades or rebirths count, you can only roll beside a hut, there are no saves, and nobody can join once

@@ -1786,6 +1786,17 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting the moon, the chess set, the toys, the camera and the boss (2027-01-01, D27, D40; brief Part 60)
+Look: `docs/design-review/piloting/` `moon-*`, `chess-*`, `playtime-*`, `instant-replay-*`, `leash-*`. In a wave of 30 or more, desktop, phone and gamepad; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Moon Winch:** each bounce answers your press at once; three good ones: FULL MOON!, then OUCH! Is the moment easy to see?
+3. **Chess Master:** a thumb picks the man you mean and drops him on the square you mean.
+4. **Playtime:** you hear the footsteps in time to stop (1.35 s). JUST IN TIME!, BUSTED!; nothing is lost but the run.
+5. **Instant Replay:** whoever stayed in the picture is run over again by himself; after three good takes THE END falls.
+6. **Boss on a Leash:** throw, run, catch three times, the third at true size; miss one: SQUEAK!, nothing lost. Let go for 3 s: it runs home and fights by itself. Two different bosses. Quick, or slippery?
+7. Any way (also the older ones) with a wall or a tower behind you: the camera rises over it without a jump and comes down again.
+8. Giant Bathtub: the shower head is never in front of the crowd. Wanted Poster: the sheriff leaves the crowd free.
+
 ### Piloting the clock, the weather and the book (2027-01-01, D27, D40; brief Part 58)
 Look: `docs/design-review/piloting/` `clock-*`, `weather-*`, `book-*`. In a wave of 30 or more, desktop, phone and gamepad; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
