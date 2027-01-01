@@ -1778,6 +1778,15 @@ Look: `docs/design-review/piloting/{flinger,junk,potato,disco,gnomes,paint,canno
 4. Each of the seven: mouse, thumb on a small phone, gamepad; nothing you need lies under a button; the gauge moves when you play well.
 5. The sounds of the seven by ear (list in `piloting/NOTE.md`).
 
+### Piloting the clock, the weather and the book (2027-01-01, D27, D40; brief Part 58)
+Look: `docs/design-review/piloting/` `clock-*`, `weather-*`, `book-*`. In a wave of 30 or more, desktop, phone and gamepad; steps 4 to 8 of "Piloting a turret its own way" hold here too.
+1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.
+2. **Rewind Clock:** slide right, the long hand mows round; slide left, everybody it struck walks back and is struck again: ONCE MORE! Is the hand heavy, or only slow?
+3. **Weather Jar:** hold for hail (puddles), tap: lightning runs through the puddles, KABOOM!; swipe: WHOOOSH!, they fly back and the cloud is full again. The swipe with a thumb: does it work every time, and never by accident?
+4. **Pop-Up Book:** push the first letter: the others fall one after the other, then the shark, ship, knight, volcano, dino or wolf jumps out where you point. On a slow line (Studio's network settings, 200 ms) no letter stands up again.
+5. Any turret with a button: click as fast as you can and let go: it never goes on by itself.
+6. Listen: `ClockBack`, `ClockLay`, `ClockSwing`, `ClockTick`, `ClockTock`, `WeatherBreath`, `WeatherBolt`, `WeatherBoom`, `WeatherHail`, `WeatherCork`, `WeatherWind`, `BookPop`, `BookBoom`.
+
 ### Piloting the organ, the tornado and the dragon (2027-01-01, D27, D40; brief Part 51)
 Look: `docs/design-review/piloting/` `haunted-organ-*`, `tornado-jar-*`, `dragon-egg-*`, `dragon-ride-*`. In a wave of 30 or more, desktop and phone; steps 4 to 8 of "Piloting a turret its own way" hold here too.
 1. Each: you understand it in a few seconds, the gauge goes from 1.5x to at most 2.25x, after 3 s of nothing it fights by itself, E gets you off beside it.

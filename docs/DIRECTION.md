@@ -99,9 +99,9 @@ The same for all of them:
 | Tornado Jar | Lead the tornado through fire, snow and logs to load it up, then through the crowd (built) |
 | Dragon Egg | Sit on the egg and it hatches sooner. After that you ride the dragon (built) |
 | Chess Master | Your move: pick a piece, pick a square |
-| Rewind Clock | Turn the giant hands yourself: forwards they mow the lane, backwards the monsters walk back |
-| Weather Jar | Swipe for wind, tap for lightning, hold for hail |
-| Pop-Up Book | Pull the paper tab in and out: the shark bites, the ship fires, the knight charges |
+| Rewind Clock | Time is a slider: to the right the giant hand mows the lane, to the left the monsters walk back and are struck again (built) |
+| Weather Jar | Swipe for wind, tap for lightning, hold for hail (built) |
+| Pop-Up Book | The page's word (SHARK, SHIP, KNIGHT...) stands in the crowd in giant letters: push one and they fall like dominoes, then the one it names jumps out (built) |
 | Moon Winch | Swing the moon on its chain like a wrecking ball |
 | Land Whale | Dive under the lane. You see them from below: pick a spot and jump |
 | Copycat | Point at any turret you own: now you pilot a painted copy of that one |
