@@ -37,6 +37,9 @@ runs can only be seen in Studio. A robot with average hands plays in them (50 ms
 | Pinball Cannon | `pinball-desktop.jpg` (night) | `pinball-phone.jpg` | `pinball-others.jpg` |
 | Party Cake | `cake-desktop.jpg` (night, 20 candles) | `cake-phone.jpg` | `cake-others.jpg` |
 | Dice Thrower | `dice-desktop.jpg` | `dice-phone.jpg` (night) | `dice-others.jpg` |
+| Land Whale | `whale-desktop.jpg` | `whale-phone.jpg` (night) | `whale-others.jpg` |
+| Copycat | `copycat-desktop.jpg` | `copycat-phone.jpg` (night) | `copycat-others.jpg` |
+| Flying Saucer | `saucer-desktop.jpg` | `saucer-phone.jpg` (night) | `saucer-others.jpg` |
 
 Make them again: `MOBS=40 GAP=0.15 HEALTH=3 tools/turrets/pictures.sh pilot SnowballRoller 2.65 3.4 5 5.8 6.1 6.9` (Toaster 2.6 2.9 3.1 3.3
 3.6 5.2, Tube Man 2 2.6 3 3.3 5 7, Rock Goat 2.3 2.8 3.2 4.6 5.2 5.8, Spring Glove 2.6 3 3.9 4.4 4.9 5.6, Mousetrap 2.3 2.7 3.5 3.9 4.4 4.9,
@@ -632,3 +635,75 @@ or its top was cut off once they stood at the wall. Over ten games its foot is u
 
 Sounds that need a listen (all of them from `Data.Audio`, some at another speed): `OrganNote` and `OrganReed` (keys), `JarCow`, `JarTake`, `JarGust`, `RevealPop`
 (storm), `DragonCrack` fast (a kick) and slow (a fall), `DragonSpit` fast (your button on the egg), `DragonFire` for a whole breath.
+
+# The Cosmics: whale, copycat, saucer
+Films as above. What each is nearest to, and why it still isn't the same:
+
+| | Nearest to | What is its own |
+|---|---|---|
+| Land Whale | Snowball Roller (you steer something heavy), Frog King and Human Cannonball (down on their heads) | You are under the lane and see only their feet. She is as long as a bus: it isn't a spot you look for but a line, and her whole body has to lie along it. Two taps, one to leap and one to drop |
+| Copycat | Genie Lamp (choose one); pulling its strokes by hand is a little like the Chicken Coop's corn | You choose among your own turrets, and then you play that one, its own way, its camera and its keys, painted. No other has more than one way |
+| Flying Saucer | Fisherman and Junk Cannon (pick up, let go), Monster Flinger (throw) | You fly, and it slides like on ice. What you let go keeps your speed: the cow bowls along the row, comes to a stop, grazes and trots after you |
+
+| `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
+|---|---|---|---|---|
+| Land Whale | 0.9 | 1.50 / 1.42 / 1.51 | 1.96 / 1.96 / 1.95 | 2.12 / 2.08 / 2.27 |
+| Copycat, alone (its strokes by hand) | 1.2 | 1.50 / 1.50 / 1.50 | 2.06 / 2.02 / 1.99 | 2.16 / 2.11 / 2.11 |
+| Copycat as a Dice Thrower (`-cDiceThrower`) | its 1.15 | 1.55 / 1.51 / 1.53 | 1.91 / 1.86 / 1.98 | 2.22 / 2.09 / 2.19 |
+| Copycat as a Dragon Egg (`-cDragonEgg`) | its 1.2 | 1.50 / 1.53 / 1.51 | 1.93 / 1.90 / 1.90 | 2.11 / 2.06 / 2.09 |
+| Flying Saucer | 1.2 | 1.48 / 1.51 / 1.52 | 1.73 / 1.96 / 1.97 | 2.08 / 2.12 / 2.16 |
+
+**What they hold:** all of it is paid from Grit. Of a horde's time the whale has them in her mouth for 0.9% with perfect hands (by herself never), the saucer under its
+beam for 4.0% (by itself 4.1%). Five monsters she swallows again and again are away 3.3% of the time, five the beam takes again and again 36%, in wave 25. Neither
+ever moves a boss.
+
+## Land Whale: under their feet
+She dives, and you with her: dark blue water under the grass, roots and carrots hanging down from above, the bones of something old, and up there the soles of
+their feet. She never stops swimming. The lane in front of her snout is where a leap would take her; feet that stand in it light up, and with enough of them it
+turns gold. One tap: GULP!, out through the ground with a few of them in her mouth (they come out of her blowhole again). Now you see her from the side, high up,
+and her shadow slides over the crowd and turns gold where it is worth it: a second tap and she drops. KA-SPLASH! Nobody there: JUST A PUDDLE. Too long under: AIR!
+- **Round 1 (desktop, day):** the camera was right under her tail, the whale hid the feet; the leap was seen from too far away and her shadow not at all. -> She swims
+  deeper (33 studs), the camera farther back; in the air it stands at her side. Carrots, so that you know at once where you are.
+- **Round 2:** her tail still filled the picture, the shadow couldn't be seen, and the lane looked like more bones. -> Farther back still; the shadow has the shape of a whale and lies
+  over the grass; the lane is one broad band that turns gold.
+- **Round 3:** the surface above was too pale, the lane too small; on the phone the gauge lay on the whale. -> A longer lens, a deeper colour up there, the camera lower.
+- **Round 4:** her tail lay across the lane. -> The camera sits lower and looks up more.
+- **Round 5 (desktop and phone, day and night, after the views had changed):** the feet were too small far off, the shadow's tail went under the gauge, near the castle she
+  hung beside her own shadow. -> Bigger and darker soles; in the air the camera stands higher and farther off; she drifts over her shadow.
+- **The bench** found that at the foot of the castle even perfect hands got 1.8 to 1.9x: a jump was held against the best there is, also where the castle stands. -> The server
+  says five times a second how many she could really lie on, and the lane's gold and the score go by that.
+- Open, only Studio shows it: whether it is too dark down there, whether the terrain can be seen through from below as it should, whether grass covers her shadow (0.3 studs up).
+
+## Copycat: be any turret you own
+You see your own castle from behind. The cat flies over to the turret you point at, holds a golden frame round it and takes its measure with the brush. A click: a
+splash of paint, it dashes home and whirls round its foot, and there is the picture. The cockpit becomes that turret's: its camera, its keys, its gauge, its words (GRAB, SHAKE!).
+E (the grey button on a phone) says REPAINT then and brings you back to your castle to choose again; E once more gets you off. It stays what you painted until you get on
+again. With no other turret of yours near, you pull its strokes over the lane yourself: hold where one begins, let go where it ends; every fourth is the BUCKET.
+- **As strong as itself, never as its neighbour:** it plays with its own DPS times the gauge. `pilot_tests` has perfect hands play every one of the 41 it can become: 1.3 to 2.1 times its
+  own DPS, at most 6% over what the gauge says (the test fails from 12%). As a Land Whale only 0.9 there: a thin trickle of monsters has no row for her to lie on. In the bench's
+  horde it is 2.1 to 2.3 as a whale, too (average hands 1.94 / 2.10 / 1.70; the 1.70 is a hair under the 1.72 asked for), and beside a Dice Thrower and a Dragon Egg as in the table.
+- Not to be had: another Copycat, and the Human Cannonball (your own body is the shot, a picture of it can't be).
+- **Round 1 (desktop, day):** the cat was seen from behind and hid the turret in its frame; the name lay under the wave card. -> The cat hovers on the lane side of it and looks at
+  you; the name stands at the turret's foot.
+- **Round 2:** its head was cut off at the top, and while it painted a neighbour stood in the way. -> The castle lies lower in the picture; the painting is seen straight from behind and above.
+- **Round 3 (phone, day):** it reads well in all its steps. By hand on the desktop the picture spun round when the hand came behind the castle. -> It stands still at your feet.
+- **Round 4 (by hand, desktop day, phone night):** the cat flew across the middle of the crowd while it painted, turret and crowd were small. -> For its pilot it stays to
+  the right of the brush and low, the camera is nearer, nearer still on a phone. A stroke says now how good it was: x7, MASTERPIECE! x14, SPLASH!, OOPS.
+- **Its cockpit test** (every one of the 41 on a phone) found that a thumb lying on the screen pointed at nothing any more once the turret had become somebody else. It goes on pointing now.
+- Open: near the castle the ring of its bucket is drawn over the wall. On the way into a Snow Globe the picture goes through its own globe for a moment.
+
+## Flying Saucer: pick them up, throw the cow
+You fly it, and it slides: full speed over the grass, leaning into its bends, and past where you wanted to stop. Hold: the beam, and up go the small ones, nine at the most, and the
+cow. Let go: they fly on with your speed. The cow bowls along the whole row (the trail on the ground shows how far), stops and grazes until you
+fetch her, or trots after you.
+- **Round 1 (desktop, day):** the camera sat below the saucer's rim, crowd and landing place lay under the gauge, the castle stood in front. -> Higher, and from the side, with the castle
+  beside you; the circles it used to leave in the grass are gone; the words stand over the landing place.
+- **Round 2 (desktop and phone, day; desktop, night):** dropped from standing still the cow was only a hammer, the same each time. -> What you let go keeps your speed: she slides,
+  and a good throw is one along the row.
+- **Round 3 (desktop day, phone night):** near the castle the picture swung round too much, at full speed the crowd ran out of it, and "HOLD CLICK LET GO" made no sense. -> A calmer
+  camera, a little slower; while you hold, the key says LET GO THROW. The landing ring never lies on the castle.
+- **Round 4:** reads well. **Round 5 (90 of them; phone night, desktop day):** with the crowd at the wall the cow and her ring slid under the gauge. -> It flies 21 studs up instead of 25
+  and the camera looks down more.
+- **The bench** found that with somebody on it who does nothing, it came 1.5 times as often and held them 1.5 times as long. -> It takes up that many fewer each time.
+- Open: monsters are small at the far end of the lane; on a phone the dome touches the wave card there; near the castle the cow can be half behind the gauge. None of the films
+  happened to show a STRIKE!.

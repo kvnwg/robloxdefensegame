@@ -107,6 +107,17 @@ stands in the buff tray. No crosshair, no toast, no banner; the middle of the sc
 | Snow Globe | shaking a snow globe as big as a house | puts a ring round whoever goes into it, seen from the castle | hold: the globe comes down over them on its head, they fall up, and you shake it, whichever way; let go: BANG, down on its foot | five shakes and it says NOW BANG IT DOWN!: SNOWSTORM! x18, three in a row AVALANCHE! | hardly shaken: they are put down softly, SHAKE IT!; held too long: it slips out of your hands; nobody under it: NOBODY HOME | your hand rests: it bangs down and is gone |
 | Two Doors | the oldest trick with two portals: a hole in the floor and one in the ceiling | carries the blue door through the sky | a tap: the red one opens in the grass right under it | in at the bottom, out at the top, in again, faster and faster (1, 2, NOW AWAY WITH THEM!): then pull the blue one over the others: MONSTER RAIN! x17, three in a row DOWNPOUR! | pulled away too soon: a small SPLAT!; nobody there: NOBODY FELL FOR IT; a boss gets STUCK! and is bitten | - (after five falls they land by themselves) |
 
+## The Cosmics
+| | Feeling | Pointer | Button | Good | Funny | By itself |
+|---|---|---|---|---|---|---|
+| Land Whale | diving under the lane: you see their feet from below | turns her; she never stops | a tap: she leaps out of the ground; another: she drops | her whole body along the row: the lane, then her shadow, turns gold, KA-SPLASH! | JUST A PUDDLE; too long under: AIR! | comes up when she is out of breath |
+| Copycat | being any turret you own | points at one of your turrets | a tap: PAINT | then it is that one: its way, its camera, its keys; E: REPAINT | by hand (no turret near): OOPS | paints on by itself |
+| Flying Saucer | flying on ice, and bowling with a cow | pulls it along, it slides | hold: the beam takes up the small ones and the cow; let go: they fly on with your speed | the cow along the whole row: STRIKE! | nobody under it: she just grazes | hovers, and makes its own trips |
+
+**A turret that becomes another one** (`PilotService` `p:Become(t, copy)`, the Copycat; later Instant Replay may want it): the way, pointer, buttons and camera of the copy take over, on the
+server at once, on the screen as soon as its picture is up (`k.Turning` until then). Model attributes `PilotAs` (the copy's ShowId) and `PilotFrom` (messages with a smaller number were
+meant for the one before). `Keys.Back` is what GET OFF is called meanwhile. `k.Host` is the turret itself, `k.Model` the copy. The copy's act pays from its host's DPS as ever.
+
 ## Tests and pictures
 - `tools/turrets/pilot_tests.luau`: the server: getting on and off, cheating clients, the buff, one test per way.
 - `tools/turrets/cockpit_tests.luau`: the pilot's side with the game's own ManningController, against the real server over a 50 ms line:
