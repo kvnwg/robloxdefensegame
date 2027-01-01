@@ -550,6 +550,8 @@ The Summit (60 parts, 161,756 cubes) with every third part half broken, parts on
 - Whole it is 595 parts baked, 892 merged on the machine. If nothing is baked **and** nothing can be merged it is up to 17,400 plain boxes: so bake.
 - After the wave all that is broken builds itself up at once: whole after about 2.5 s (4 s on a machine 5 times slower), up to 2,360 parts (Normal), 1,170 (Phone), 3,580 (High) meanwhile.
 - 300 monsters (250 hits a second on 20 parts) cost no more than 20: a part's work follows how much of it goes, not how often it is hit. Normal 1,853 parts at most, Phone 1,144.
+- Nobody hitting, High: 797 to 814 in 14 runs. Until 2027-01-01 it was up to 1,075 in about one run in four: a part's last merge was overtaken by a change, or its turn came while it
+  was still being drawn, and nobody asked again, so up to 250 loose cubes stayed for good. `controller_sim` ("the odd cases") forces each way that can happen.
 - First chip in the frame of the hit. First stone of the part itself after 0.18 s on Normal (at worst 0.27) and 0.27 s on a phone (at worst 0.67); hit again: 0.06 and 0.11 s.
 - Memory: a look whose cubes are in use 1.2 MB on average (round tower 1.9, bridge 0.3), shared by equal parts, given back 12 s after the part is whole. A third broken: about 25 MB, all 60: 66 MB. The plans: 14 MB.
 - Triangles of a whole part (at most, 12 a box): wall 4,900, slanted wall 8,600, gate 9,000, room 16,200, round tower 18,600, square tower 13,000, bridge 3,300, stairs 4,300.
