@@ -1064,10 +1064,15 @@ end
 ---------------------------------------------------------------- battlements
 -- A run of them along the front, `long` cubes. place(u) = where cube u is in the six cubes that repeat, so that runs, corners and the
 -- walls beside them go on in the same steps. put(role, u0, u1, y0, y1, o)
--- form = Square, Steps, Balls, Stakes or Horns: the shape. The colours stay the style's
+-- form = Square, Steps, Balls, Stakes, Horns, Fangs, Rocks or Cogs: the shape. The colours stay the style's. turn = which facet of a tower.
+-- Two runs meet between the places 5 and 0, or 2 and 3. SEAM = so many rows over the first a form always goes on there
+local SEAM = { Fangs = 0, Rocks = 0, Cogs = 3 }
+local FANG = { { 0, 3 }, { 1, 3 }, { 1, 3 }, { 2, 4 }, { 3, 4 }, { 4, 4 } } -- a long one and a short one, row by row
+local TOOTH = { { 1, 3 }, { 2, 3 }, { 3, 3 } }
+local ROCKS = { { 1, 2, 4, 5, 3, 1 }, { 2, 1, 1, 3, 3, 1 }, { 1, 3, 4, 2, 5, 2 } } -- (how high at each place, three in turns)
 local STAKES = { Stone = { "Floor", "InnerBand" }, Sandstone = { "Screen", "Trim" }, Marble = { "Merlon", "Trim" } } -- (wood, where the style has some)
 local function railOf(styleName) return Data.Styles[styleName].Rail and "Rail" or "Trim" end
-local function teeth(styleName, form, long, place, put, cut)
+local function teeth(styleName, form, long, place, put, cut, turn)
 	local y = ROWS
 	local rail = railOf(styleName)
 	local function runs(from, to, fn) -- the stretches of cubes with from <= place <= to
@@ -1112,6 +1117,27 @@ local function teeth(styleName, form, long, place, put, cut)
 			end)
 		end
 		low("Merlon", 2, 3, { Inset = 0.16, Low = true, Out = SIDEWAYS })
+	elseif form == "Fangs" then -- claws that bend over to one side, every other one long
+		for u = -place(0), long - 1, 6 do
+			local whole = u >= 0 and u + 5 < long or turn ~= nil
+			local claw = whole and ((turn or (u + place(0)) // 6) % 2 == 1) and FANG or TOOTH
+			for k, m in ipairs(claw) do
+				local a, b
+				for w = max(u, 0), min(u + 5, long - 1) do if place(w) >= m[1] and place(w) <= m[2] then a, b = a or w, w end end
+				if a then put(k == #claw and "Cap" or "Merlon", a, b, y + k - 1, y + k - 1, { Inset = k == #claw and 0.14 or 0.05 * (k % 2), Out = ALL }) end
+			end
+		end
+		low("Merlon", 2, 3, { Inset = 0.16, Low = true, Out = SIDEWAYS })
+	elseif form == "Rocks" then -- columns of black rock, broken off anywhere
+		for u = 0, long - 1 do
+			local p = place(u)
+			local k = ((turn or 0) + (u - p) // 6) % 3 + 1
+			put("Merlon", u, u, y, y + ROCKS[k][p + 1] - 1, { Inset = 0.03 + 0.05 * ((p + k) % 3), Out = ALL })
+		end
+	elseif form == "Cogs" then -- the rim of a wheel: a high edge, and teeth as wide as the gaps
+		low("Merlon", 4, 6, { Inset = 0.1, Out = SIDEWAYS })
+		for _, w in ipairs({ { 0, 2 }, { 3, 5 } }) do runs(w[1], w[2], function(a, b) put("Merlon", a, b, y + 1, y + 1, { Inset = 0.02, Out = ALL }) end) end
+		runs(1, 3, function(a, b) put("Merlon", a, b, y + 2, y + 3, { Inset = 0.1, Out = ALL }) end)
 	else
 		runs(1, 4, function(a, b)
 			put("Merlon", a, b, y, y + 1, { Inset = 0.1, Out = ALL })
@@ -1124,9 +1150,11 @@ end
 local function formOf(styleName: string, form: string?): string return form or Trims.Own[near(styleName)].Teeth end
 function CastleMasonry.Rim(styleName: string, long: number, phase: number, form: string?)
 	local L = new(styleName, "Rim" .. long .. "." .. phase)
-	L.away(-1, ROWS, 0, -1, ROWS + 2, 0) -- (a tooth goes on into the next run without a gap)
-	L.away(long, ROWS, 0, long, ROWS + 2, 0)
-	teeth(styleName, formOf(styleName, form), long, function(u) return (u + phase) % 6 end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut)
+	form = formOf(styleName, form)
+	local on = ROWS + (SEAM[form] or 2)
+	L.away(-1, ROWS, 0, -1, on, 0) -- (a tooth goes on into the next run without a gap)
+	L.away(long, ROWS, 0, long, on, 0)
+	teeth(styleName, form, long, function(u) return (u + phase) % 6 end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut)
 	L.Plan = { X = long > 12 and { 6, 12, 18 } or { 6 }, Z = {}, Rows = 6 }
 	L.Top = true
 	return L
@@ -1138,8 +1166,9 @@ function CastleMasonry.RimCorner(styleName: string, form: string?)
 	local y = ROWS
 	form = formOf(styleName, form)
 	local rail = railOf(styleName)
-	L.away(3, y, 0, 3, y + 2, 0)
-	L.away(0, y, 3, 0, y + 2, 3)
+	local on = y + (SEAM[form] or 2)
+	L.away(3, y, 0, 3, on, 0)
+	L.away(0, y, 3, 0, on, 3)
 	local function around(role, y0, y1, o) -- in two stones
 		L.stone(role, 0, y0, 0, 2, y1, 0, o)
 		L.stone(role, 0, y0, 1, 0, y1, 2, o)
@@ -1170,6 +1199,19 @@ function CastleMasonry.RimCorner(styleName: string, form: string?)
 			local x, z = k == 1 and 2 or 0, k == 1 and 0 or 2
 			L.stone("Merlon", x, y + 1, z, x, y + 1, z, { Inset = 0.1, Out = ALL })
 		end
+	elseif form == "Fangs" then -- (a tusk in the corner)
+		around("Merlon", y, y, { Inset = 0.1, Out = ALL })
+		around("Merlon", y + 1, y + 1, { Inset = 0.05, Out = ALL })
+		for k, c in ipairs({ { 1, 0 }, { 0, 1 } }) do L.stone("Merlon", c[1], y + 2, c[2], c[1], y + 1 + k, c[2], { Inset = 0.08, Out = ALL }) end
+		L.stone("Merlon", 0, y + 2, 0, 0, y + 4, 0, { Inset = 0.02, Out = ALL })
+		L.stone("Cap", 0, y + 5, 0, 0, y + 5, 0, { Inset = 0.14, Out = ALL })
+	elseif form == "Rocks" then
+		for _, c in ipairs({ { 0, 0, 4 }, { 1, 0, 3 }, { 2, 0, 1 }, { 0, 1, 2 }, { 0, 2, 3 } }) do L.stone("Merlon", c[1], y, c[2], c[1], y + c[3] - 1, c[2], { Inset = 0.03 + 0.05 * (c[3] % 3), Out = ALL }) end
+	elseif form == "Cogs" then
+		around("Merlon", y, y, { Inset = 0.1, Out = ALL })
+		around("Merlon", y + 1, y + 1, { Inset = 0.02, Out = ALL })
+		L.stone("Merlon", 1, y + 2, 0, 2, y + 3, 0, { Inset = 0.1, Out = ALL })
+		L.stone("Merlon", 0, y + 2, 2, 0, y + 3, 2, { Inset = 0.1, Out = ALL })
 	else
 		around("Merlon", y, y + 1, { Inset = 0.1, Out = ALL })
 		around("Cap", y + 2, y + 2, { Inset = 0, Low = true, Out = ALL })
@@ -1184,7 +1226,7 @@ local ON_FACET = { [0] = 0, 1, 2, 4, 5 } -- (five cubes: one of the middle two i
 function CastleMasonry.RimRound(styleName: string, k: number, form: string?)
 	local L = new(styleName, "RimRound" .. k)
 	L.Frame(k + 1, facets[k])
-	teeth(styleName, formOf(styleName, form), WIDE, function(u) return ON_FACET[u] end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut)
+	teeth(styleName, formOf(styleName, form), WIDE, function(u) return ON_FACET[u] end, function(role, u0, u1, y0, y1, o) L.stone(role, u0, y0, 0, u1, y1, 0, o) end, L.cut, k)
 	L.Plan = { X = {}, Z = {}, Rows = 6 }
 	L.Top = true
 	return L

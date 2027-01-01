@@ -51,7 +51,7 @@ end
 
 -- one tooth in six cells of battlements: { from, to, how high, its colour }
 local TEETH = {
-	Square = { 1, 5, 3, "Cap" }, Steps = { 1.4, 4.6, 3.2, "Cap" }, Stakes = { 0.6, 5.4, 2.4, "Cap" }, Balls = { 2.2, 3.8, 3, "Gold" }, Horns = { 2, 4, 4.2, "Cap" },
+	Square = { 1, 5, 3, "Cap" }, Steps = { 1.4, 4.6, 3.2, "Cap" }, Stakes = { 0.6, 5.4, 2.4, "Cap" }, Balls = { 2.2, 3.8, 3, "Gold" }, Horns = { 2, 4, 4.2, "Cap" }, Fangs = { 2, 4.4, 4, "Cap" }, Rocks = { 1, 4.4, 3.2, "Merlon" }, Cogs = { 1, 4, 4, "Merlon" },
 }
 -- how high a roof is, `a` cells in from its edge (n = to its point)
 local function rise(form: string, a: number, n: number): number
