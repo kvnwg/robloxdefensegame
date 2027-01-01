@@ -2,6 +2,8 @@
 -- and the weather's temper: Hail grins and spits ice, Snow wears a bobble hat and lets it all fall, Wind blows up its cheeks and turns
 -- round to blow, Thunder frowns and throws lightning. Between waves it shrinks and dozes over the umbrella.
 -- From the act (Services.Acts.WeatherJar): Hail, Snow, Ice, Wind, Thunder; states Weather, Rest (listed there).
+-- Piloted: Over, Puddle, Zap, Gust, Dry; state Pour. The cloud hangs over s.Mine (its own pilot's hand, Controllers.TurretPilots.WeatherJar; s.Pours, s.Water
+-- and s.Charge = when the button went down are theirs too) or where the server says; the fuller it is, the fatter.
 local ANG, CF, V3, rad, sin, cos, pi = CFrame.Angles, CFrame.new, Vector3.new, math.rad, math.sin, math.cos, math.pi
 local UP = Vector3.yAxis
 local hex = Color3.fromHex
@@ -24,6 +26,12 @@ local CHANGE = 0.5        -- seconds it takes to turn into another weather
 local ZIG = 3             -- pieces of a bolt
 local ZIGS, RIBBONS = { "Bolt1", "Bolt2", "Bolt3", "Fork" }, { "Air1", "Air2", "Air3", "Air4" }
 local PIECES = 12         -- of a ribbon of wind
+-- piloted
+local LOW, SMALL = 12, 0.58 -- studs up and how big for its own pilot: the crowd under it has to be seen (others: HIGH, 1)
+local THIN = 0.6          -- how big it is when there is nothing left in it, of that
+local WATER, DEEP, HOT = hex("58c4f5"), hex("2f9fe0"), hex("fff3a0")
+local WETS, CRACKS = {}, {}
+for i = 1, 6 do WETS[i], CRACKS[i] = "Wet" .. i, "Crack" .. i end
 
 local Show = { On = {}, OnSet = {}, Props = {}, Wide = 95 }
 
@@ -102,6 +110,15 @@ function Show.OnSet.Weather(s, v)
 	s:Sound("WeatherTurn")
 	s.ChangeAt = s.At
 	s.Painted = false
+end
+
+-- another temper at once (piloted: three of them in two seconds)
+local function wear(s, id)
+	if s.Kind == id and s.Worn == id then return end
+	s.Kind, s.ChangeAt, s.Painted = id, nil, true
+	s.TurnTo = s.Turned + (((KINDS[id].No - 1) * 90 - s.Turned + 180) % 360 - 180)
+	s.Lit = nil
+	paint(s, id)
 end
 
 local function hop(s, no) -- a cork jumps and the jar smokes
@@ -307,11 +324,177 @@ local function lightning(s, now)
 	s:Beam("Fork", b.P[2], b.Fork, 1.5 * w, 0.3, BOLT, 0)
 end
 
+---------------------------------------------------------------- piloted
+function Show.On.Over(s, from, to, time)
+	s.Trip = { A = from, B = to, T0 = s.At, D = time, Till = s.At + 4 }
+	s.Job = nil
+end
+
+function Show.On.Puddle(s, no, at)
+	s.Wet = s.Wet or {}
+	s.Wet[no] = { At = at, T0 = s.At, Till = s.At + s.A.Pilot.Puddle.Lasts + 1 }
+end
+function Show.On.Dry(s)
+	for _, w in pairs(s.Wet or {}) do w.Till = math.min(w.Till, s.At + 0.5) end
+	s.Trip = nil
+end
+
+-- one great bolt, and through the puddles it runs on along the ground
+function Show.On.Zap(s, at, points, mobs)
+	s.Flash, s.ZapAt = s.At, s.At
+	local from = (s.Pos or home(s)) - UP * 3
+	s.N = (s.N or 0) + 1
+	local side = V3(sin(s.N * 2.1), 0, cos(s.N * 2.1))
+	local list = { from }
+	for n = 1, ZIG - 1 do list[n + 1] = from:Lerp(at, n / ZIG) + side * (n % 2 == 1 and 2.6 or -2.2) end
+	list[ZIG + 1] = at
+	s.Bolt = { P = list, T0 = s.At, Fork = list[2] + side * 5 - UP * 5 }
+	s:Sound("WeatherBolt", at)
+	s:Shake(#points > 0 and 0.9 or 0.45, 0.18, at)
+	s:Ring(at, s.A.Pilot.Strikes, 0.28, BOLT, 2)
+	s:Burst(at + UP * 0.6, { BOLT, hex("c49bff"), WHITE }, 10, { Speed = 24, Up = 2, Size = 0.9, Life = 0.45 })
+	hop(s, KINDS.Thunder.No)
+	if #points == 0 then return end
+	-- the nearest puddle first, then always the next one
+	local left, way, here = table.clone(points), { at }, at
+	while #left > 0 do
+		local best = 1
+		for i, q in ipairs(left) do if (q - here).Magnitude < (left[best] - here).Magnitude then best = i end end
+		here = table.remove(left, best)
+		table.insert(way, here)
+	end
+	s.Crack = { Way = way, T0 = s.At }
+	for _, w in pairs(s.Wet or {}) do w.Hot, w.Till = s.At, math.min(w.Till, s.At + 0.55) end
+	for i, q in ipairs(way) do if i > 1 and i <= 5 then s:Ring(q + UP * 0.2, s.A.Pilot.Puddle.R, 0.3, BOLT, 1.8) end end
+	for i, m in ipairs(mobs) do
+		local root = i <= 12 and m.PrimaryPart
+		if root then s:Later(0.02 * i, function() s:Burst(root.Position + UP, { BOLT, WHITE }, 3, { Speed = 15, Up = 2.4, Size = 0.75, Life = 0.4 }) end) end
+	end
+end
+
+function Show.On.Gust(s, a, b)
+	local dir = flat(b - a)
+	dir = dir.Magnitude > 0.1 and dir.Unit or V3(0, 0, -1)
+	s.BlewAt, s.BlewTo = s.At, dir
+	s:Sound("WeatherWind", (a + b) / 2)
+	s:Shake(0.4, 0.3, a)
+	s.Gust = { A = a, B = b, Dir = dir, Side = V3(-dir.Z, 0, dir.X), T0 = s.At, D = 0.55, Wide = s.A.Pilot.Gust.Wide, Next = 0, N = 0 }
+	hop(s, KINDS.Wind.No)
+end
+
+-- what falls out of it: a drizzle always, hail while it pours
+local function falls(s, now, at, pours)
+	local wide = s.A.Pilot.Wide
+	while (s.NextDrop or 0) < now do
+		s.NextDrop = math.max((s.NextDrop or 0) + (pours and 0.05 or 0.09), now - 0.05)
+		s.Drops = (s.Drops or 0) + 1
+		local a, r = s.Drops * 2.4, wide * ((s.Drops * 0.618) % 1) ^ 0.5
+		local to = at + V3(cos(a), 0, sin(a)) * r
+		local from = V3(s.Pos.X + cos(a) * r * 0.55, s.Pos.Y - 2, s.Pos.Z + sin(a) * r * 0.4)
+		s:Cube(from, 0.5, s.Drops % 3 == 0 and WHITE or WATER, 0.34, { V = (to - from) / 0.34, Shrink = false })
+	end
+	if not pours then return end
+	while (s.NextStone or 0) < now do
+		s.NextStone = math.max((s.NextStone or 0) + 0.075, now - 0.05)
+		s.Stones = (s.Stones or 0) + 1
+		local no = s.Stones
+		local a, r = no * 2.4, wide * ((no * 0.37) % 1) ^ 0.5
+		local to = s:Ground(at.X + cos(a) * r, at.Z + sin(a) * r)
+		local from = V3(s.Pos.X + cos(a) * r * 0.5, s.Pos.Y - 2.5, s.Pos.Z + sin(a) * r * 0.4)
+		s.Spat = now
+		s:Throw("Stone", { from, to + UP }, { 0, 0.3 }, { 0, 0 }, { Studs = s.Pilot and 0.75 or 1.3, Radius = 1, OnEnd = function()
+			if no % 2 == 0 then s:Sound("WeatherHail", to) end
+			s:Burst(to + UP * 0.6, { WHITE, ICE, WATER }, 3, { Speed = 15, Up = 2, Size = 0.9, Life = 0.4 })
+		end })
+	end
+end
+
+local function puddles(s, now)
+	for i, n in ipairs(WETS) do
+		local w = s.Wet and s.Wet[i]
+		if w and now > w.Till then
+			s.Wet[i], w = nil, nil
+			s:Spot(n)
+		end
+		if w then
+			local k = math.min(0.35 + (now - w.T0) * 1.6, 1) * math.clamp((w.Till - now) / 0.5, 0, 1)
+			local hot = w.Hot and now - w.Hot < 0.3
+			s:Spot(n, w.At + UP * 0.02 * i, s.A.Pilot.Puddle.R * k, hot and (now * 24 % 2 < 1 and HOT or BOLT) or i % 2 == 0 and WATER or DEEP:Lerp(WATER, 0.7), hot and 0 or 0.28)
+			if w.Hot and not w.Steamed then
+				w.Steamed = true
+				s:Dust(w.At + UP * 2, 3, WHITE, 2.2)
+			end
+		end
+	end
+	local c = s.Crack
+	if not c then return end
+	local t = now - c.T0
+	if t > 0.34 then
+		for _, n in ipairs(CRACKS) do s:Beam(n) end
+		s.Crack = nil
+		return
+	end
+	-- (first out of the cloud into every puddle at once, then from puddle to puddle)
+	local fan = t < 0.14
+	local w = fan and 1.15 or t < 0.24 and 1 or 0.5
+	for i, n in ipairs(CRACKS) do
+		local a, b = c.Way[i], c.Way[i + 1]
+		if b and fan then
+			s:Beam(n, s.Pos - UP * 2, b + UP, 1.1, 2.6, BOLT, 0)
+		elseif b then
+			local jag = V3(sin(now * 70 + i), 0, cos(now * 90 + i)) * 1.6
+			s:Beam(n, a + UP * 1.4 + jag * (i > 1 and 1 or 0), b + UP * 1.4 - jag, 2.2 * w, 1.6 * w, BOLT, 0)
+		else
+			s:Beam(n)
+		end
+	end
+end
+
+-- where its pilot has it: the ground under it, or nil
+local function flown(s, now)
+	if s.Mine then return s.Mine end
+	local t = s.Trip
+	if not t or not s.Model:GetAttribute("Piloting") and now > t.Till then return nil end
+	return t.A:Lerp(t.B, math.clamp((now - t.T0) / t.D, 0, 1))
+end
+
 ---------------------------------------------------------------- every frame
+-- It hangs over the crowd, leans the way it goes, and is as fat as there is hail in it.
+local function led(s, dt, now, at)
+	local mine, P = s.Mine ~= nil, s.A.Pilot
+	local pours = s.Pours
+	if not mine then
+		pours = s.State.Pour == true
+		s.Water = s.BlewAt and now - s.BlewAt < 0.1 and 1 or math.clamp((s.Water or 1) + (pours and -dt / P.Pours or dt / P.Fills), 0, 1)
+	end
+	local blew = s.BlewAt and now - s.BlewAt < 0.5
+	wear(s, blew and "Wind" or (s.Charge or s.ZapAt and now - s.ZapAt < 0.45) and not pours and "Thunder" or "Hail")
+	falls(s, now, at, pours)
+	local h = home(s)
+	local over = math.clamp(1.6 - flat(at - h).Magnitude / (6 * s.Scale), 0, 1) -- (never into its own umbrella)
+	local to = V3(at.X, at.Y + (s.Pilot and LOW or HIGH), at.Z)
+	to = V3(to.X, to.Y + math.max(h.Y + 5 - to.Y, 0) * over, to.Z)
+	local was = s.Pos
+	s.Pos = s.Pos:Lerp(to, 1 - math.exp(-(mine and 22 or 9) * dt))
+	local v = (s.Pos - was) / math.max(dt, 1e-3)
+	s.Lean = (s.Lean or Vector3.zero):Lerp(V3(math.clamp(v.X, -40, 40), 0, math.clamp(v.Z, -40, 40)), 1 - math.exp(-8 * dt))
+	return (s.Pilot and SMALL or 1) * (THIN + (1 - THIN) * s.Water), pours, blew
+end
+
 local function cloud(s, dt, now)
-	local kind, job = KINDS[s.Kind], s.Job
 	local h = home(s)
 	s.Pos = s.Pos or h
+	local at = flown(s, now)
+	local fat, pours, blew
+	if at then
+		s.Job = nil
+		fat, pours, blew = led(s, dt, now, at)
+	elseif s.Led then
+		s.Lean, s.Charge = nil, nil
+		wear(s, KINDS[s.State.Weather] and s.State.Weather or "Hail")
+	end
+	s.Led = at ~= nil
+	local kind, job = KINDS[s.Kind], s.Job
 	if job and now > job.Till + 2.2 then job, s.Job = nil, nil end -- (nobody left: it goes home)
 	local want, size, face = h, DOZE, s.Face or -flat(s.Hitbox.CFrame.LookVector) -- (it looks at whoever stands behind the wall)
 	if job then
@@ -321,6 +504,10 @@ local function cloud(s, dt, now)
 		s.Pos = want
 		local back = flat(h - job.At)
 		face = job.Out or (back.Magnitude > 1 and back.Unit or face)
+	elseif at then
+		size = fat
+		local back = flat(h - s.Pos)
+		face = blew and s.BlewTo or back.Magnitude > 1 and back.Unit or face
 	else
 		s.Pos = s.Pos:Lerp(h, math.min(dt * 2.4, 1))
 	end
@@ -338,15 +525,16 @@ local function cloud(s, dt, now)
 		end
 		if k >= 1 then s.ChangeAt = nil puff = 1 end
 	end
-	s.CloudSize += (size - s.CloudSize) * math.min(dt * (job and 7 or 2.6), 1)
+	s.CloudSize += (size - s.CloudSize) * math.min(dt * (job and 7 or at and 9 or 2.6), 1)
 	local a = s.Cloud
 	if not a then return end
-	local busy = job and now > job.T0 + job.Lead and now < job.Till
+	local busy = pours or job and now > job.T0 + job.Lead and now < job.Till
 	local breath = 1
 	if job and s.Kind == "Wind" then -- it breathes in, then blows itself thin
 		local k = (now - job.T0) / job.Lead
 		breath = k < 1 and 1 + 0.22 * smooth(math.max(k, 0)) or math.max(1.22 - 0.3 * (k - 1) * job.Lead / 0.6, 0.92)
 	end
+	if s.Charge then breath = 1 - 0.16 * math.min((now - s.Charge) / 0.1, 1) elseif blew then breath = 1.3 - 0.6 * (now - s.BlewAt) end
 	a.Size = s.CloudSize * puff * breath
 	local kick = s.Spat and math.max(1 - (now - s.Spat) / 0.12, 0) or 0
 	local boom = s.Flash and math.max(1 - (now - s.Flash) / 0.14, 0) or 0
@@ -354,7 +542,11 @@ local function cloud(s, dt, now)
 	s.Yaw = s.Yaw or yaw
 	s.Yaw += ((yaw - s.Yaw + pi) % (2 * pi) - pi) * math.min(dt * 8, 1)
 	a.CF = CF(s.Pos + UP * (0.9 * sin(now * 1.3) * s.CloudSize + kick * 1.1 + boom * 0.8)) * ANG(0, s.Yaw, 0)
-		* ANG(rad(job and (job.Out and -24 or -14) or 0), 0, rad(2.5) * sin(now * 1.1) + (busy and s.Kind == "Thunder" and rad(2) * sin(now * 60) * boom or 0))
+		* ANG(rad(job and (job.Out and -24 or -14) or at and -8 or 0), 0, rad(2.5) * sin(now * 1.1) + (busy and s.Kind == "Thunder" and rad(2) * sin(now * 60) * boom or 0))
+	if s.Lean and s.Lean.Magnitude > 1 then
+		local axis = UP:Cross(s.Lean.Unit)
+		a.CF = CFrame.fromAxisAngle(axis, rad(0.55) * s.Lean.Magnitude) * (a.CF - a.CF.Position) + a.CF.Position
+	end
 	-- (lit from inside as it strikes)
 	local lit = boom > 0.35
 	if s.Kind == "Thunder" and s.Lit ~= lit and s.Worn == "Thunder" then
@@ -364,8 +556,8 @@ local function cloud(s, dt, now)
 	end
 	-- its face
 	local G = a.Groups
-	local worn, doze = s.Worn, not job
-	local shut = doze or (now * 0.31) % 1 < 0.04
+	local worn, doze = s.Worn, not job and not at
+	local shut = doze or (now * 0.31) % 1 < 0.04 or at and s.Water < 0.06 -- (nothing left in it: it squeezes its eyes shut)
 	local f = a.Size
 	G.EyeL.CF = shut and CF(0, 0, 3 * f) or CFrame.identity -- (into the cloud)
 	G.EyeR.CF = G.EyeL.CF
@@ -373,13 +565,13 @@ local function cloud(s, dt, now)
 	local browY = (worn == "Thunder" and -0.9 or worn == "Snow" and 0.6 or 0) + (doze and -1.2 or 0)
 	G.BrowL.CF = CF(0, browY * f, 0) * ANG(0, 0, -cross)
 	G.BrowR.CF = CF(0, browY * f, 0) * ANG(0, 0, cross)
-	local blow = worn == "Wind" and job and 1 or 0
+	local blow = worn == "Wind" and (job or at) and 1 or 0
 	G.CheekL.CF = CF(-3 * f * blow, 0, -1.6 * f * blow) * ANG(0, 0.5 * blow, 0)
 	G.CheekR.CF = CF(3 * f * blow, 0, -1.6 * f * blow) * ANG(0, -0.5 * blow, 0)
 	G.Mouth.CF = CF(0, (kick * -0.5 + (busy and 0.25 * sin(now * 40) or 0)) * f, -0.5 * f * blow) * ANG(0, 0, blow * pi / 2)
 	G.Teeth.CF = (worn == "Hail" or worn == "Thunder") and CFrame.identity or CF(0, 0, 3 * f)
 	G.Hat.CF = worn == "Snow" and CF(0, 0.2 * f * sin(now * 5), 0) * ANG(0, 0, rad(4) * sin(now * 2.2)) or CF(2.6 * f, -11 * f, 0) -- (inside the cloud)
-	if job then s:Spot("Shade", V3(s.Pos.X, s:Ground(s.Pos.X, s.Pos.Z).Y, s.Pos.Z), 11 * s.CloudSize, hex("24304a"), 0.72) else s:Spot("Shade") end
+	if job or at then s:Spot("Shade", V3(s.Pos.X, s:Ground(s.Pos.X, s.Pos.Z).Y, s.Pos.Z), 11 * s.CloudSize, hex("24304a"), 0.72) else s:Spot("Shade") end
 end
 
 function Show.Step(s, dt, now)
@@ -388,6 +580,7 @@ function Show.Step(s, dt, now)
 	snowing(s, now)
 	blowing(s, now)
 	lightning(s, now)
+	puddles(s, now)
 	blocks(s, now)
 
 	-- the tray turns to its jar, the umbrella sways and spins when it changes

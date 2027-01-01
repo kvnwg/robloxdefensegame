@@ -658,14 +658,18 @@ Films as above. Before they were built, each was compared with the ways that are
 | Haunted Organ, "play its keys" | Disco Ball (tap on the beat), Jack-in-the-Box (your hand is the tune) | No button, no beat, nothing to turn: the lane is the keyboard, where your hand is is the note |
 | Tornado Jar, "swing the storm about" | Hornet Hive (the swarm is your cursor), Snowball (steer it, burst it) | It is heavy: it swings out past your hand, no button. And it is a slalom: what it wants lies on the far side of the crowd, so the way there goes through them |
 | Dragon Egg, "sit on it, then ride it" | Ghost Train (drive it in loops, hold = steam), Snowball | The egg is a balance game, which nobody else has. The dragon is seen from behind and never stands still: hold = down low and fire, for one breath |
+| Pop-Up Book, "pull the paper tab in and out" | Genie Lamp (rub it to and fro), Rock Goat (pull back, let go) | Dominoes: the word on the page stands there in letters as tall as houses, and your finger knocks them over |
 
 | `bench.luau <Id> -pAll`, walls 0 / 8 / 24 | Crowd | Nothing (idle) | Average hands | Perfect hands |
 |---|---|---|---|---|
 | Haunted Organ | 0.97 | 1.42 / 1.43 / 1.43 | 2.06 / 2.00 / 2.06 | 2.18 / 2.14 / 2.12 |
 | Tornado Jar | 1.2 | 1.52 / 1.50 / 1.51 | 1.91 / 1.99 / 2.03 | 2.06 / 2.12 / 2.06 |
 | Dragon Egg, the egg | 1.2 | 1.50 / 1.47 / 1.52 | 1.96 / 1.81 / 1.89 | 2.13 / 2.06 / 2.16 |
-| Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.52 | 2.01 / 1.90 / 1.94 | 2.13 / 2.05 / 2.04 |
-| Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.51 / 1.51 | 1.83 / 1.96 / 1.97 | 2.00 / 2.10 / 2.08 |
+| Dragon Egg, 15 waves old (`-g15`) | 1.2 | 1.51 / 1.50 / 1.50 | 1.99 / 1.93 / 1.94 | 2.13 / 2.03 / 2.06 |
+| Dragon Egg, 50 waves old (`-g50`) | 1.2 | 1.53 / 1.52 / 1.50 | 1.85 / 1.93 / 1.97 | 1.99 / 2.15 / 2.12 |
+| Rewind Clock | 1.2 | 1.49 / 1.47 / 1.48 | 1.77 / 1.81 / 1.85 | 2.11 / 2.03 / 2.04 |
+| Weather Jar | 1.02 | 1.55 / 1.54 / 1.58 | 1.95 / 1.97 / 1.97 | 2.01 / 2.07 / 2.09 |
+| Pop-Up Book | 1.25 | 1.54 / 1.49 / 1.50 | 1.89 / 2.00 / 1.99 | 2.08 / 2.07 / 2.09 |
 
 ## Haunted Organ: the lane is its keyboard
 Seven keys of ivory, each as wide as the lane, come up out of the grass one behind the other, and the organ's gloves, as big as a cart, run over them where
@@ -720,3 +724,60 @@ or its top was cut off once they stood at the wall. Over ten games its foot is u
 
 Sounds that need a listen (all of them from `Data.Audio`, some at another speed): `OrganNote` and `OrganReed` (keys), `JarCow`, `JarTake`, `JarGust`, `RevealPop`
 (storm), `DragonCrack` fast (a kick) and slow (a fall), `DragonSpit` fast (your button on the egg), `DragonFire` for a whole breath.
+
+## Rewind Clock: time is a slider
+The dial lies over the crowd, and its long hand is yours. Slide right and it mows round, heavy, with a click for every numeral; each numeral it passes
+hops up and shines: time saved. Slide left and time runs back for as long as you slide: the floor turns green, the numerals lie down one after the other, everybody
+the hand struck walks backwards the way they came, and it strikes them again with what was saved up. ONCE MORE! x12. All twelve lit: the cuckoo, TURN IT BACK!.
+Wait too long and the front ones have stepped off the dial at the castle: TOO LATE!, and the hands turn back over nobody. No button.
+- **Not like the others:** it is no crank (that is the Jack-in-the-Box, whose handle only ever goes round one way, quickly): here the way back is the point, and it is
+  worth as much as you wound up before. It is no sweep from side to side either (Tube Man): wiggling to and fro saves nothing and takes nobody back.
+- They walk back in steps of 0.4 s with your hand, a whole round at most 18 studs, paid from Grit: 2,200 to 4,700 studs in a horde, by itself (1.5x as quick, a
+  player just sitting there) 4,500. Bosses never, and nobody the hand didn't strike.
+- What counts: how quickly half a round on goes, and how many of those it struck are still on the dial when you turn back.
+- **Round 1:** the camera stood over the clock, so that the clock hid the numeral VI and the crowd under it, and the dial was a coin in a wide meadow. Numerals that count
+  leaned outwards and showed their brown backs; on the way back they were mint on mint. -> The camera stands beside the clock and comes along with the dial, which fills
+  the picture; numerals lean towards you and stay gold both ways.
+- **Round 2:** the words lay over the clock, rings that run inwards were bigger than a dial that was just opening. -> Words on the right, where the meadow is empty.
+- **Found on the way:** the films never showed a colour that went back to what it was at first (`preview.js`), nor a part that became neon later. Both right now: in older films
+  something may look lit that wasn't.
+- Films with good hands; the others' view with `CAM="40,26,-66" LOOK="-2,3,-28,52"`.
+
+## Weather Jar: a cloud with three tempers
+Your pointer is a cloud with a face. It always drizzles a little on whoever stands under it. Hold: it grins and hail pours out of it, melts into a puddle, and the cloud
+gets thinner and thinner until it squeezes its eyes shut. A tap: it turns purple, and its lightning runs on through the puddle and everybody in it, KABOOM! x20. A
+swipe: it blows up its cheeks and blows them the way you swiped, back out into the water, WHOOOSH!, and has breathed in again: fat and ready. Hail, lightning, wind.
+- **Not like the others:** three gestures on one thing, each of them good for the next one. The coop's eggs lie in a line you drew and the next press blows them up; here
+  nothing goes off by itself or lies in wait, the water only makes the one bolt bigger, and the cloud has to be filled again by hand.
+- **Not paid twice:** the puddles are the pilot's own and don't count as "wet" for the other turrets. Half of what hail and drizzle earn waits for the lightning;
+  at nobody it stays put by. With the combos on, monsters that another turret soaked conduct as they always do, from the combo's own purse.
+- Wind only comes out of a cloud that isn't full: a quick hand with a full one is just a quick hand. It pushes 12 studs (Grit), never towards the castle, never a boss.
+  Snow is left out: it holds them, and a pilot would do nothing else.
+- What counts: how many one bolt gets, and how soon after the last.
+- **Round 1:** the cloud hung over the upper edge of the picture, where nobody saw it, its own umbrella stood in the middle, and the lumps of ice were as big as the monsters. -> A
+  camera beside the jar; for its own pilot the cloud hangs low and is half as big (others see it high up and as wide as the lane); smaller ice.
+- **Round 2:** the lightning was one thin line for a sixth of a second. -> It comes down into every puddle at once, then runs along the ground from one to the next; the
+  puddles flash, rings run out, steam rises. Desktop: a little farther off again, or the jar was cut in half.
+- Films with good hands; the others' view with `CAM="52,30,-74" LOOK="-4,11,-32,56"`. (`weather-desktop.jpg`: six moments out of one longer film.)
+- A name trap more: `Camera.High` is how far up you may look (degrees), not a height.
+- The table is for Hail. Set to Wind, Snow or Thunder the jar does a little more by itself (1.04 to 1.09 of its DPS, Hail 0.96 to 0.99), and being on it does the same whichever it is, so
+  there it is 1.50x, 1.77 to 1.88x and 1.83 to 1.98x of that. It moves them less than the jar does by itself when set to Wind (6,500 to 9,300 studs; 13,300), and holds nobody (Snow: 1.5% of their time).
+
+## Pop-Up Book: a word of dominoes
+The page's word stands on it in letters as tall as houses, in a winding row through the crowd: SHARK, SHIP, KNIGHT, VOLCANO, DINO, WOLF. You are the finger that reads, a
+big paper hand on a stick. Run into a letter and it tips over the way you pushed it, flat onto whoever stands there, and knocks over the next one, and that one the next:
+x5. Once the whole word lies, whoever it names jumps out of the page where your finger points: SHARK! CHOMP! And the word stands there again. No button.
+- **Not the paper tab** of `docs/DIRECTION.md` ("pull the tab in and out"): that is the Genie Lamp's rub and the Rock Goat's run-up once more.
+- **Not like the others:** nothing is steered, charged or timed. You read how the row lies and choose the end and the side to push from. Two words of three have a sharp
+  corner where the row stops, and the rest wants another push from another side. The Garden Gnomes are set up by you one by one and then left alone; here the row is
+  given and it is the push that is yours. Pushed out of the row, a letter just lies there: ONLY ONE!, and the others still stand.
+- 45% of what the letters earn waits for the one who jumps out (5 s of its DPS at most). A whole chain counts as one hit on many, so the hit limits hold for all of it together.
+- The row goes where the crowd stands, closer together when the crowd is short, and is never straight behind itself, so the word can be read from above. Untouched for 7 s, or
+  with nobody near it, it stands up again somewhere else. Another wave, another page: another word. With flyers over its own roof it stands up there.
+- What counts: how many lie under a letter, how soon the whole word lies, how many that one gets who jumps out.
+- **Round 1:** from beside the book the letters hid each other, the top ones were cut off and the near ones lay under the gauge; the hand was tiny. -> High over the book, through a
+  long lens, and looking a little past it, so that the page lies to the right of the gauge; the words come up on the left, on the empty meadow.
+- **Round 2:** the hand was a white box on a long brown stick, and the letters stood far apart from a crowd that had bunched up at the castle. -> A finger, a thumb and three more
+  rolled in, its flat side to you, a short stick; the row as long as the crowd.
+- **Round 3**, from the test: a third of the words without a corner still broke in the middle. -> No bend in them that is too sharp for a letter to reach the next one.
+- Looked at on all six pages. Films with good hands; the others' view with `CAM="52,30,-74" LOOK="-4,8,-32,56"`.
