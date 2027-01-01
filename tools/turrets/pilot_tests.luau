@@ -223,7 +223,7 @@ for _, id in ipairs(WAYS) do
 	crowd(W, 12) -- (it may have chased the others away)
 	-- three seconds of nothing: by itself again
 	shows = {}
-	steps(W, 3.3 + (P.Patience or 0)) -- (Patience: a way in which waiting is part of it)
+	steps(W, 3.3 + (P.Patience and P.Patience + 0.5 or 0)) -- (Patience: a way in which waiting is part of it; those go on half a second longer)
 	ok(t.Model:GetAttribute("Piloting") == nil, "after 3 seconds of nothing it fights by itself")
 	shows = {}
 	steps(W, 6, keep)
@@ -2141,7 +2141,7 @@ if table.find(WAYS, "GenieLamp") then
 	rub(P.Rubs + 2)
 	local was = count("Granted")
 	for i = 1, 40 do lever(0.1 * (i % 2)) steps(W, 0.1) end
-	ok(count("Granted") == was + 1 and last("Granted")[4] == true, "after %.1f s he picks one himself", P.Patience)
+	ok(count("Granted") == was + 1 and last("Granted")[4] == true, "after %.1f s he picks one himself", P.WishIn)
 	-- a cheat: a press a frame without rubbing
 	table.clear(got)
 	lever(0)

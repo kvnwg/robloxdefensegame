@@ -27,7 +27,7 @@ return {
 			Rubs = 5, Stroke = 0.45, -- strokes until he is out; how far one goes at least (the lever: -1 to 1)
 			Least = 0.55,         -- seconds between two wishes at least, whoever says they rubbed
 			Sides = 0.34,         -- left of -Sides is the left wish, right of Sides the right one
-			Patience = 3.2,       -- seconds he waits for your wish, then he picks one himself
+			WishIn = 3.2,         -- seconds he waits for your wish, then he picks one himself
 			-- left, middle, right: Count rounds, Radius studs each, where they catch the most (Reach: no further from the lamp than that). The one you had
 			-- last sleeps
 			Wishes = {

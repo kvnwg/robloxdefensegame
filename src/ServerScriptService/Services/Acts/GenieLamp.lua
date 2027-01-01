@@ -214,7 +214,7 @@ function Pilot.Step(t, p, now)
 		end
 	else
 		PilotMoves.Stroke(t.Rubbed, p.X, P.Stroke)
-		if now - t.OutAt > P.Patience then grant(t, p, now, t.Slept == 2 and 3 or 2, true) end
+		if now - t.OutAt > P.WishIn then grant(t, p, now, t.Slept == 2 and 3 or 2, true) end
 	end
 	-- he looks at the crowd
 	if now >= t.AimAt then
