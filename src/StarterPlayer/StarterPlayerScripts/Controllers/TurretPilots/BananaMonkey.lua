@@ -3,6 +3,7 @@
 -- before he runs out (the ring round him closes); then he sits there dizzy and has to go home.
 -- Where he is the show knows (its s.Surf). Your bananas are in the air at once; where he goes the server says.
 local UIKit = require(script.Parent.Parent.UIKit)
+local PilotMath = require(game:GetService("ReplicatedStorage").Shared.Util.PilotMath)
 local C = UIKit.T.Color
 local WHITE, BANANA = Color3.fromHex("ffffff"), Color3.fromHex("ffd83d")
 local LINE = Vector3.new(0, 0.4, 0)
@@ -98,6 +99,14 @@ function Way.Step(k, dt)
 	local now = os.clock()
 	-- from him to the bananas that wait, and to the ring: the way he will go
 	local S = s.Surf
+	-- he stays over the gauge, also when he slides past the foot of the turret (not when you have turned your back on him)
+	k.Also = nil
+	if S then
+		local g, dir = s.Groups.Monkey, PilotMath.Dir(k.Yaw)
+		local p = g.To and g.To.Position or S.To
+		p += dir * math.max((k.Foot - p):Dot(dir) - CAM.Behind, 0)
+		k.Also = s:Ground(p.X, p.Z)
+	end
 	local last = nil
 	if S and S.Kind ~= "Home" and S.Kind ~= "Sits" then
 		local p = S.Way and s.Groups.Monkey.To and s.Groups.Monkey.To.Position or S.To

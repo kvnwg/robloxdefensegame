@@ -43,7 +43,8 @@ return {
 			Combo = 5,             -- so many bananas in one go: worth a word
 			Full = 8,              -- monsters on one stretch to be as good as it gets
 			Score = 0.26,
-			Camera = { Back = 10, Up = 18, Side = -4.2, Low = -62, High = -22, Fov = 66, Closer = 19, Edge = 6 },
+			Camera = { Back = 10, Up = 18, Side = -4.2, Low = -62, High = -22, Fov = 66, Closer = 19, Edge = 6,
+				Behind = 5 }, -- so many studs behind the foot of the turret he is still kept over the gauge
 		},
 	},
 }
