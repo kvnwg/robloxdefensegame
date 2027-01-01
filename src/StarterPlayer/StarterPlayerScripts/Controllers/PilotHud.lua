@@ -170,7 +170,7 @@ function PilotHud.Hints()
 		word(K.Move)
 		if K.Button then
 			image(Enum.KeyCode.ButtonR2)
-			word(K.Hold and not shown.Tap and "HOLD: " .. shown.Label or shown.Label)
+			word(shown.Tap == "Up" and "LET GO: " .. shown.Label or K.Hold and not shown.Tap and "HOLD: " .. shown.Label or shown.Label)
 		end
 		if waiting then
 			image(Enum.KeyCode.ButtonY)
@@ -183,7 +183,7 @@ function PilotHud.Hints()
 	key("MOUSE", true)
 	word(K.Move)
 	if K.Button then
-		key(K.Hold and not shown.Tap and "HOLD CLICK" or "CLICK", true)
+		key(shown.Tap == "Up" and "LET GO" or K.Hold and not shown.Tap and "HOLD CLICK" or "CLICK", true)
 		word(shown.Label)
 	end
 	if waiting then
@@ -295,14 +295,15 @@ function PilotHud.Press(down: boolean, side: number?)
 	TweenService:Create(side == 2 and ui.TwoScale or ui.ActScale, down and M.Press or M.Release, { Scale = down and 0.88 or 1 }):Play()
 end
 
--- what the button does right now (nil: what Act.Pilot.Keys says); tap: only a tap now, also when Keys.Hold says it is held
-function PilotHud.Label(text: string?, tap: boolean?)
+-- what the button does right now (nil: what Act.Pilot.Keys says); tap: only a tap now, also when Keys.Hold says it is held; tap = "Up": it is
+-- held, and this is what letting go does (a phone's round button just says LET GO)
+function PilotHud.Label(text: string?, tap: (boolean | string)?)
 	if not ui or not shown then return end
 	text = text or shown.P.Keys.Button or shown.P.Keys.Left or ""
-	tap = tap == true
-	if text == shown.Label and tap == (shown.Tap == true) then return end
+	tap = tap or false
+	if text == shown.Label and tap == (shown.Tap or false) then return end
 	shown.Label, shown.Tap = text, tap
-	ui.Act.Text = text
+	ui.Act.Text = tap == "Up" and "LET GO" or text
 	PilotHud.Hints()
 	ui.Playing = nil -- (they are bright again, and settle again)
 	if ui.Touch.Visible then
