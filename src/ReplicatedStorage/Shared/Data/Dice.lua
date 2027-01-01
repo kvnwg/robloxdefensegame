@@ -35,6 +35,11 @@ Dice.List = {
 Dice.ById = {}
 for _, d in ipairs(Dice.List) do Dice.ById[d.Id] = d end
 
+-- The game with castles: some dice cost something else there (Data.CastleNumbers; balance model)
+if require(script.Parent:WaitForChild("GameConfig")).Castle.On then
+	for id, price in pairs(require(script.Parent:WaitForChild("CastleNumbers")).Prices) do Dice.ById[id].Price = price end
+end
+
 -- The die a new profile has equipped, and the one a rebirth puts you back to. User decision 2027-01-01 ("i thinik u
 -- just gotta decrease their starting luck buddy"): Wooden, x1 Luck, because D1 skips what your Luck has passed, so on
 -- the Iron die (x5, the start from 2026-12-18 until then) three of the five Common turrets never came. Stone and Iron

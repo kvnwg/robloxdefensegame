@@ -16,12 +16,15 @@ The user's ask: "a system thats genuinely smart to balance the strength of monst
 | `first_run.py` | A new player's first Grasslands run with every roll, mutation, trait and night rolled: which Commons they see, when they buy which die, where the run ends. `--start`, `--die`, `--hex`, `--coins`, `--odds` and `--waves` try other numbers. |
 | `tune.py` | Changes the tunable numbers until the reference player hits the targets in `targets.json`. Writes `out/tuned.json`. |
 | `report.py` | Writes `REPORT.md` and `progress.svg` from the tuned numbers, next to the game as it is now (the data in `out/data.json`). Also works out the Roll Speed prices, the structure damage scale, the last boss's hit on you and the co-op presets (`out/report_extra.json`). |
-| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`; with castles on `Castle.Tough` `Base` and `Start`. |
+| `apply.py` | Writes the tuned numbers into the data in `src/`: dice prices and rebirths, each world's monster strength and co-op preset, the Roll Speed prices, `Combat.StructureDamageMult` and `Combat.FinalBossDamageTakenMult`. `apply.py castle` writes what is different with castles: `Data/CastleNumbers.lua` and `Castle.Tough` `Base` and `Start`. |
+| `apply_tests.py` | Checks the castle numbers in `src/` against the fit, and that the game with the switch off is the one in `out/data.json`. |
 | `spot_check.luau` | Runs the game's own `WaveMath` on the data in `src/` and prints the monster health and hits a Studio playtest should show. |
 | `roll_share.py` | What share of rolls lands on turrets and on each structure Kind at a given Luck. Run it before adding items: every new structure dilutes turret rolls. |
 | `act_share.luau`, `act_share.py` | Measure what each new turret gets done of its DPS, with the game's own code, and write `measured/act_share.json` ("New turrets" below). |
 | `act_wave.luau` | Plays one real wave (the game's RunManager, EnemyService and turrets) and says how long it took: the check on the model's load. |
 | `castle_wave.luau` | Plays one real wave against a castle (the game's RunManager, EnemyService, CastleHunt, CastleState and monster powers) and finds the weakest defence that still holds it ("Castles" below). |
+| `first_run_real.luau`, `castle_player.luau` | Plays a new player's whole first run on the game's own server code (rolls, placing, waves, a castle or none), 10 s to a minute a run: the check on `first_run.py`. `castle_player.luau` is the player who knows their way about a castle, shared with `castle_wave.luau`. |
+| `first_run_check.py` | How hard the model thinks each of those waves was for the very turrets that stood in it, next to whether it was held. |
 | `castle.py` | How tough a castle is for the reference player and how many hits a wall takes. |
 | `combos.py` | How much combos are worth to players who don't plan them and to those who do ("Combos" below). |
 | `act_fit.py` | Fits the new turrets' DPS per tier (`Data.TurretActRules` `Dps.Crowd`) so they do as much to a horde as the old ones did. |
@@ -52,6 +55,30 @@ lune run tools/balance/dump_data.luau > tools/balance/out/data.json
 ```bash
 lune run tools/balance/spot_check.luau
 ```
+
+**The game with castles** (`GameConfig.Castle.On`) has monsters, dice and a wall's toughness of its own, in `Data/CastleNumbers.lua` and `Castle.Tough`; `Data.Worlds` and `Data.Dice` put them over their numbers only while the switch is on. It is fitted beside the other one (`out/tuned_castle.json`, `REPORT-CASTLE.md`), with the extra targets in `targets.json` `Castle`. Fit the game without castles first:
+
+```bash
+lune run tools/balance/dump_data.luau new castle combos > tools/balance/out/castle_data.json
+```
+
+```bash
+BALANCE_DATA=tools/balance/out/castle_data.json python3 tools/balance/tune.py 8
+```
+
+```bash
+BALANCE_DATA=tools/balance/out/castle_data.json python3 tools/balance/report.py tools/balance/out/data.json
+```
+
+```bash
+python3 tools/balance/apply.py castle
+```
+
+```bash
+python3 tools/balance/apply_tests.py
+```
+
+(`out/castle_data.json` isn't kept in git.) While the switch is on, write `out/data.json` with `dump_data.luau nocastle nocombos`.
 
 The tuner takes about 20 minutes, the report about 5. The second dump makes `out/data.json` the applied game, so the next report compares against it. Check it: a simulated player on the applied data with no tuning on top reaches the same rebirth hours as the report (it did on 2026-12-31, with the new turrets: 0.82, 3.33, 6.96, 14.34, 27.40 h on both). The tuner saves its numbers rounded as `apply.py` writes them, so the report runs exactly the game's numbers: rounding alone (Desert monsters 0.4% weaker) once moved the 3rd rebirth from 7.2 to 6.5 h.
 
@@ -126,9 +153,10 @@ With the switch on the model counts a castle; `dump_data.luau castle` or `nocast
 - **More monsters get there.** On late waves `Horde.Rush` sends the groups faster until 30 of them stand at the walls, so more of the wave comes inside its 60 seconds than at the normal pace. The model adds `Castle.Rush` (0.5) x `MaxAlive` to them: 1.16 times on wave 60, 1.3 on wave 99.
 - **Bosses** break in sooner than the clock runs out: they are under fire for `Castle.Boss` (40) seconds instead of 27, the last one for `Castle.LastBoss` (60; measured with its health as it was and with three times as much). What they call and heal meanwhile has to be killed within the whole wave.
 - **How well that fits.** Measured need over the model's: 0.95 to 1.1 on seven of ten waves; on Grasslands 75 and 100 and on Snow 90 the model asks for 20 to 50% more than the bench did, on none for much less.
-- **Nobody knows the button yet on wave 1.** In Grasslands the model's player only gets `Learn.From` (50%) of that on wave 1, more with every wave and all of it from wave `Learn.Full` (20) on, and the first waves are fitted to that (`Early`). So who builds at once has an easier start, and who never builds isn't dead on wave 2: their first run ends at the wave-20 boss.
+- **Nobody knows the button yet on wave 1.** In Grasslands the model's player only gets `Learn.From` (50%) of that on wave 1, more with every wave and all of it from wave `Learn.Full` (20) on, and the first waves are fitted to that (`Early`). The bench agrees: with nothing rolled yet (a wall takes 25 hits) a castle is worth about half as much on wave 1, later more. The targets (`targets.json` `Castle.Early`) are chosen with real dice (`first_run.py --castle <use>`) so that somebody halfway between the model's castle and one half as good loses at the wave-10 boss about as often as a new player does in the game without castles. Who never builds mostly loses there (`REPORT-CASTLE.md` section 1).
+- **Two prices.** Waves last longer behind a castle, and more rolls come with them, so the first two groups of dice would come at other hours: `Castle.PriceLevels` lowers the second one (Amethyst to Platinum), `Castle.KeepPrices` keeps the others as they are in the game without castles, so that the shop is the same with both.
 - **Late growth may be slower.** A castle buys early waves, which spawn in less time than it holds, far more than late ones. So the tuner may let Grasslands' monsters grow less a wave after wave 25 than before it (`fit_late`).
-- **Shape.** A ring of walls with a gate, a compact keep, two long walls with a tower between them and a castle thrown together at random need the same defence within 15% on almost every wave, and within 8% on average over ten waves (the table is in `REPORT.md`, the numbers in `measured/castle_waves.json`). No rule was added for it: it is the clock that ends the wave, and it is the same for all. What does count is one place to get into, a room, a gate or a tower: long walls without any need 40% more defence on wave 49, when two sides are open and archers and flyers come.
+- **Shape.** A ring of walls with a gate, a compact keep, two long walls with a tower between them and a castle thrown together at random need the same defence within 15% on almost every wave, and within 10% of the middle on average over fifteen waves (the table is in `REPORT-CASTLE.md`, the numbers in `measured/castle_waves.json`). No rule was added for it: it is the clock that ends the wave, and it is the same for all. What does count is one place to get into, a room, a gate or a tower: long walls without any need 40% more defence on wave 49, when two sides are open and archers and flyers come. And a roof: on wave 15 only flyers come (SWARM), and a ring or long walls need about twice the defence that rooms do. Both can be seen and guessed.
 - **How much a wall takes** (`Castle.Tough`): like a turret's DPS it grows with the odds ^ 0.45 and steps up x 5 at Legendary, as monsters are fitted to the turrets. Then a wall takes about the same number of hits at wave 5, 30 and 90 for one who goes on rolling better structures (four in five waves within x 1.5 of the middle), and far fewer on old ones. `report.py` sets `Base` so that the middle is `WallHits` (1,200): the first part falls 25 to 45 seconds after the first hit. Because the clock ends the wave, a third of that toughness (400 hits) holds a wave just as well; then the first part goes after about 10 seconds. At 100 hits, the walls of structures one rolled 25 waves ago, a castle comes down: on wave 49 a ring loses 10 of 36 parts and needs 15% more defence, a keep loses nearly all and needs 70% more.
 
 ```bash
@@ -139,7 +167,9 @@ lune run tools/balance/castle_wave.luau Grasslands 49 ring,keep,line,sprawl hits
 
 ### Combos (since 2027-01-01, `GameConfig.Combos`)
 
-Monsters aren't fitted to combos. `combos.py` plays the waves the reference player only just holds with a few hundred players' rolls: who places their strongest turrets has a combo working in one game out of eight or so, and it is worth 1 to 3% of their damage. Somebody who picks the team for it gets 4 to 10% on average and 24% at best, because the turret that brings the fire or the cold is often not one of their strongest and takes a slot. The purse caps what one turret gets out of it: 1.3 times with one combo, 1.6 with two (`combo_bench.luau` measures pairs).
+Monsters aren't fitted to combos. `combos.py` plays the waves the reference player only just holds with a few hundred players' rolls and all eight special rooms. Who places their strongest turrets and puts rooms anywhere has something working in two games out of three, worth 1 to 5% of the whole defence; who picks the team and the rooms for it gets about 1.28 times as much, 1.37 at best. That moves the walls by up to five waves and skips no rebirth (the table at the end of `REPORT-CASTLE.md` section 5). The purse caps what one turret gets out of it: 1.3 times with one combo, 1.6 with more, whatever one builds.
+
+The factors in `combos.py` are for a team on one horde, where one turret's extra damage is partly another one's kill: fitted to the four castles of `tools/turrets/castle_bench.luau` (`python3 tools/balance/combos.py --check` with the castle data: at most 0.11 above what was measured, on one of them 0.01 below). `tools/turrets/combo_bench.luau` measures a pair or a room by itself, which is more. Measure the castles again when a room, a coat or the purse changes.
 
 ## 3. The monsters
 
@@ -268,12 +298,24 @@ A few constants can't be read from the data, so they are first guesses:
 - how many monsters stand in reach of each structure that fights (`structure_dps.py`; the model leaves those structures out, section 4);
 - what the monster powers add (section 3): how many monsters a healer or warder reaches and how much of it gets used, how often a front shield faces the shot, what burrowing costs. The admin TOOLS "Power log" counts how often each power goes off in a run; the play log rows show how hard the waves with them were;
 - how far a real new player gets. The model's fresh player has the average roll every time: on the Wooden start (2027-01-01) it buys Luck I and Stone after wave 5, Iron after the wave-10 boss, and first loses at the Grasslands wave-60 boss. A real first run ends much sooner, because real bags are often worse than the average one. `tools/balance/first_run.py` rolls everything (items, chains, mutations, traits, the night clock, START pressed by hand or AUTO WAVE) for two players: one who buys in the breaks ends at wave 30 at the median, 31 on average, and 6 to 7% of them at the wave-10 boss; one who buys only after the run at wave 18, 16 on average, and 30% at the wave-10 boss. On the Iron start it was wave 20 and 27 (33% at the boss) and wave 19 and 17 (46%). The `Early` loads are chosen so that these two lines stay about as they were. (`tools/balance/night_spread.py` keeps the average bag and only plays the clocks.) On the numbers before 2026-12-18 the Studio bot (Wooden, Luck 1 to 3, no upgrades) lost at waves 22 to 31 (2026-12-17) and 16 and 26 (2026-12-18). The play log (`Services.PlayLog`, D20) records real runs wave by wave, with the share of each wave's monsters that spawned at night (`night`).
+- **the same first run in the game's own code** (2027-01-01, `first_run_real.luau`, 24 to 64 runs each, by day, a player who buys nothing and never mans a turret). The model is right about whether turrets can kill a wave: below load 0.3 a player who keeps moving holds 95 to 100% of the waves, in the time the load says, above 1 they lose nearly all. In between it is too kind, because it leaves out two things: monsters destroy turrets that stand on the grass, and they kill a player who stands still.
+
+  | Player, no castle in the game | Lost by wave 5 | by wave 10 (with the boss) | On the Iron start: by wave 5 | by wave 10 |
+  | --- | --: | --: | --: | --: |
+  | stands still in the middle | 75% | 98% | 75% | 96% |
+  | runs round their turrets | 30% | 69% | 8% | 46% |
+  | the same, no wave twist on wave 5 | 8% | 54% | | |
+  | runs beside them, so that the horde passes the turrets by | 15% | 38% | 0% | 42% |
+
+  The cliff is wave 5, the first twist: a STAMPEDE of nothing but Dash Hares, which charge and destroy 1.7 turrets a run there (0.2 on the waves before). Since the Wooden start it is steeper, because Common turrets have little health and hits didn't change. Of 48 runs (half stand, half run) 26 were lost by wave 6; with half the hits 16, with no twist on wave 5 19, with 30% less monster health 21. Nothing was changed for it yet.
+  With castles on, a ring of walls with the turrets by its gate: 8% lost by wave 5, 67% by wave 10, a third still standing after wave 11, and the model names all seven lost at the boss. So a first run with a castle is no harder than one without. Who puts the turrets far from the gate, or high up on a keep, loses more often, to the clock: monsters that stand at the foot of a wall or have come into a room are out of every turret's sight (D38), and a wall of 8,000 or more holds them there for longer than two minutes.
 - the night share. Every Grasslands wave carries `NightShare` (default `NightFraction`, 40%) of the night penalty. Real waves fall in the day or at night by the run's clock (see above); a share measured from play logs (`night` column) goes in `calibration.json` "NightShare".
 - where players really die. Recomputed with the model's own formula, the bot's run 2 (2026-12-18, old numbers) died at a load of only 0.41 (0.73 at its real spawn pace), and its run 1 died at wave 16 after monsters destroyed 6 of its turrets. The model keeps every turret and doesn't count the player's own health, so load 1 comes later than real deaths. Task: count turret losses (and calibrate the load at which players die) from play logs.
 
 What the model leaves out (found 2026-12-18; night has been counted since the Iron re-tune, the rest not yet):
 - **the Rush** (D11). While a defence holds, a wave spawns about 5x faster (the bot's waves came in 1.4 to 7.7 s). The load uses the normal spawn window, so the waves that feel easy are harder than their load says.
 - **the Index's "every trait" bonus** (+10% Luck) is counted from the first roll. It really needs the Perfect trait, roughly 150 or more items in, so early loads read 3 to 5% low.
+- **turrets that are destroyed, and the player's own health** (above). The next step for the model would be a share of turrets lost a wave, measured with `first_run_real.luau`.
 - **twist waves.** The wave-25 SIEGE is about 50% harder than wave 24 for the new player, and the `Early` fit pins wave 24 only.
 
 The PC session can measure them in Studio with a probe script (see `BRIEF.md`) and write `tools/balance/calibration.json`. Then the tuner runs again with real numbers.

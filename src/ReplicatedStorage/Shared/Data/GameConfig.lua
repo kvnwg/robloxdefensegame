@@ -40,7 +40,7 @@ return {
 		-- It grows as a turret's DPS does (Data.TurretRoles.Balance: the same exponent, the same step at Legendary), and monsters
 		-- grow with that: so a wall lasts about as long at wave 5, 30 and 90 for one who goes on rolling better structures. The
 		-- balance model sets Base (tools/balance, MODEL.md "Castles").
-		Tough = { Start = 150, Base = 100, Exponent = 0.45, RareFrom = 1e6, Rare = 5 },
+		Tough = { Start = 260, Base = 170, Exponent = 0.45, RareFrom = 1e6, Rare = 5 },
 		-- Today's structures of these kinds aren't placed any more: one builds the castle out of its own shapes instead, and the
 		-- best structure rolled is its toughness. They stay in the bag to be sold, and go first when it is full. The other kinds
 		-- (spiked rings, lightning fences, axe arches, bells, barracks) are placed as always, from the build screen.

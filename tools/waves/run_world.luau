@@ -11,10 +11,11 @@ local R = { rbx = rbx, DT = 1 / 20 }
 -- o = { Seed, Wave (the last wave cleared: the run opens in the break after it), Continue = true, Save = a profile (kept
 --   between two worlds: { Checkpoints, GambleReadyAt, ... }), Spawns = { [name] = Vector3 } (else one, 240 studs north),
 --   Count = monsters a wave is cut down to (default 4), Before = function(W) changes the data before the run starts,
---   NoStart = true, Powers = true: monster powers and elites as in the game (else none) }
+--   NoStart = true, Powers = true: monster powers and elites as in the game (else none) }. The game without castles, whatever
+--   GameConfig.Castle.On says: a run with one is tools/castle/whole_run.luau
 function R.Run(o)
 	o = o or {}
-	local W = H.World({ Wave = 0, Seed = o.Seed, Player = V3(0, 3, 40) })
+	local W = H.World({ Wave = 0, Seed = o.Seed, Player = V3(0, 3, 40), Castle = false })
 	local game, player, state = W.Player.Parent, W.Player, W.RunState
 	local RS = state.Parent
 	local remotes = RS:WaitForChild("Remotes")

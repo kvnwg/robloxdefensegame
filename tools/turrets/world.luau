@@ -500,8 +500,8 @@ end
 local Kit
 local turn = 0
 function W.Start(o)
+	W.Shared("Data", "GameConfig").Combos = W.Combos == true
 	if W.Combos then -- (coats on monsters go through the real hit flash: TurretFx.Coats)
-		W.Shared("Data", "GameConfig").Combos = true
 		W.Real("EnemyHitReactController")
 	end
 	Kit = W.Require("MonsterFx.Kit")

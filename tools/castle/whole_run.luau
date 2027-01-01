@@ -147,7 +147,7 @@ end
 ---------------------------------------------------------------- the server
 function S.Open(o)
 	o = o or {}
-	local W = H.World({ Wave = 0, Seed = o.Seed })
+	local W = H.World({ Wave = 0, Seed = o.Seed, Castle = o.Castle ~= false })
 	local game, state = W.Player.Parent, W.RunState
 	local RS = state.Parent
 	W.RS, W.State, W.Game = RS, state, game

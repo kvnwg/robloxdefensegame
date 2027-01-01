@@ -107,7 +107,7 @@ do
 	for id in pairs(D.Turrets) do ok(W.Catalog.Get(id) and W.Catalog.Get(id).Act, "%s is no new turret", id) end
 	ok(heavy == 26 and wind == 2 and food == 3, "%d heavy, %d wind, %d food", heavy, wind, food)
 	ok(D.HitOf("LogRoller") == "Heavy" and D.HitOf("FrogKing", "Bite") == nil and D.HitOf("FrogKing", "Flop") == "Heavy" and D.HitOf("DiscoBall") == nil, "HitOf")
-	ok(W.req("ReplicatedStorage/Shared/Data/GameConfig").Combos == false, "the switch is on")
+	ok(W.req("ReplicatedStorage/Shared/Data/GameConfig").Combos ~= nil, "no switch")
 end
 
 section("one coat at a time: what each becomes")
