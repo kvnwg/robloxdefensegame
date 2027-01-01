@@ -11,7 +11,8 @@
 --   Fits(room id, turret's item id) -> does it work for that one?
 --   Reach(ix, part) -> { [Id] = true }           the parts whose turrets it serves: itself, those joined to its sides, on it, under it
 --   Outer(ix, part) -> { side }                  its own sides (1 front, 2 right, 3 back, 4 left) with nothing against them, front first
---   Work(ix, turrets) -> of, by                  who serves whom: turrets = { { Id, Item = item id, On = part id, At = Vector3 } };
+--   Work(ix, turrets) -> of, by                  who serves whom: turrets = { { Id, Item = item id, On = part id, At = Vector3, Half? } };
+--       Half = half its width, only on the ground (no On): right up against the room it counts too (Data Beside).
 --       of[part id] = { turret id }, by[turret id] = { [room id] = part id }. The nearest first; one of a kind is enough for a turret
 --   Wets(ix, part) -> { { Side, CFrame, Size } }  coat rooms: where it goes, a box in front of each side it uses, on the ground
 --   Pairs(a, b) -> { { From = 1 or 2, Coat } }    what two turrets (item ids) or a coat room (room id) do together: who brings
@@ -20,6 +21,9 @@
 --   Links(ix or nil, turrets, parts, mine) -> { { From, To = { Part = id } or { Turret = turret }, Color, Far } }     what works with what, the
 --       nearest first, for what is in your hand: parts = { [part id] = true }, mine = { [turret id] = true }; turrets as Work has them, with
 --       Range; ix = the castle with what is in your hand (nil: only turrets). Always from the giver to the taker
+--   Wants(ix, turrets, parts, mine, links) -> { { Part = id } or { Turret = turret }, .., Color, Far }     what would work with what is in your hand if
+--       it were put there, and doesn't yet (no line of links): a room with a place free, a turret nobody of its kind serves. Nearest first
+--   Swapped(part, item) -> the look the part has once it is that room: its own, unless what it wore was that of the room it was
 --   Label(item) -> "Kitchen", "Feeds hungry turrets"      what cards call it, nil for what isn't a room one can place now
 --   Stat(item) -> 3, "TURRETS FED"      the number on its card, nil for what isn't a room
 local Shared = script.Parent.Parent
@@ -147,6 +151,15 @@ local function middle(part): Vector3
 	return Vector3.new(x, y, z)
 end
 
+-- a turret on the ground, right up against a room that stands there too
+local function against(part, t): boolean
+	if t.On or not t.Half or part.Level ~= 0 or Data.Beside <= 0 then return false end
+	local cf, size = Body.Cells(part)
+	local rel = cf:PointToObjectSpace(t.At)
+	local x, z = math.max(math.abs(rel.X) - size.X / 2, 0), math.max(math.abs(rel.Z) - size.Z / 2, 0)
+	return math.sqrt(x * x + z * z) <= t.Half + Data.Beside
+end
+
 function RoomRules.Work(ix, turrets)
 	local of, by, rooms = {}, {}, {}
 	for id, p in pairs(ix.Parts) do
@@ -161,7 +174,7 @@ function RoomRules.Work(ix, turrets)
 		if R.Goes then
 			local reach, at, near = RoomRules.Reach(ix, r.Part), middle(r.Part), {}
 			for i, t in ipairs(turrets) do
-				if t.On and reach[t.On] and RoomRules.Fits(r.Kind, t.Item) and not (by[t.Id] and by[t.Id][r.Kind]) then
+				if (t.On and reach[t.On] or against(r.Part, t)) and RoomRules.Fits(r.Kind, t.Item) and not (by[t.Id] and by[t.Id][r.Kind]) then
 					table.insert(near, { t, (t.At - at).Magnitude, i })
 				end
 			end
@@ -280,6 +293,37 @@ function RoomRules.Links(ix, turrets, parts, mine)
 	end
 	table.sort(out, function(a, b) return a.Far < b.Far end)
 	return out
+end
+
+function RoomRules.Wants(ix, turrets, parts, mine, links)
+	local out, tied = {}, {}
+	if not ix then return out end
+	for _, l in ipairs(links) do
+		for _, e in ipairs({ l.From, l.To }) do tied[e.Part or "t" .. tostring(e.Turret.Id)] = true end
+	end
+	local of, by = RoomRules.Work(ix, turrets)
+	for id, part in pairs(ix.Parts) do
+		local kind = RoomRules.KindOf(part)
+		local R = Data.Rooms[kind or ""]
+		if R and R.Goes and #of[id] < RoomRules.Serves((RoomRules.Read(part.Room))) then
+			for _, t in ipairs(turrets) do
+				local one = parts[id] and not mine[t.Id] and { Turret = t } or mine[t.Id] and not parts[id] and { Part = id } or nil
+				local key = one and (one.Part or "t" .. tostring(t.Id))
+				if one and not tied[key] and RoomRules.Fits(kind, t.Item) and not (by[t.Id] and by[t.Id][kind]) then
+					tied[key] = true -- (each once)
+					one.Color, one.Far = R.Color, (t.At - middle(part)).Magnitude
+					table.insert(out, one)
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.Far < b.Far end)
+	return out
+end
+
+function RoomRules.Swapped(part, item): string?
+	local was = RoomRules.Read(part.Room)
+	return was and part.Style == was.Id and item.Id or part.Style
 end
 
 function RoomRules.Label(item)

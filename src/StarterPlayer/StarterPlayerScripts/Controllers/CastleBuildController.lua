@@ -311,6 +311,7 @@ local function linked(R)
 	Links.Parts("Castle", R.Plan, parts, moved)
 end
 
+local function slots() return (player:GetAttribute("StructureLimit") or 3) - (player:GetAttribute("StructuresPlaced") or 0) end
 local function placeKey(p) return ("%s,%d,%d,%d,%d"):format(p.Shape, p.X, p.Z, p.Level, p.Turn) end
 
 -- the ghost for where the pointer is now
@@ -382,10 +383,13 @@ local function evaluate(force)
 	opts.Some = #row > 1 and not carry
 	local R = Preview.Try(st, list, opts)
 	local into = nil
-	local plain = room and not R.Ok and on and st.Plan.Parts[on]
-	if plain and plain.Shape == room.Shape and not plain.Room and Mirror.Mine(on) then -- (no room for one more: this one becomes it)
-		local to = table.clone(plain)
-		to.Room = room.Text
+	local full = room and slots() <= 0
+	if full then R = { Ok = false, Why = SAY.Swap, Plan = st.Plan, Parts = {}, Left = {}, Used = R.Used } end
+	local old = room and not R.Ok and on and st.Plan.Parts[on]
+	-- (no room for one more: this one becomes it; no slot left: only one that has one already)
+	if old and old.Shape == room.Shape and old.Room ~= room.Text and (old.Room or not full) and Mirror.Mine(on) then
+		local to = table.clone(old)
+		to.Room, to.Style = room.Text, Rooms.Swapped(old, room.Item)
 		local two = Preview.Try(st, { { Id = on, To = to } }, { Owner = opts.Owner, Share = opts.Share })
 		if two.Ok then
 			R, into, list, row = two, on, { { Id = on, To = to } }, { to }
@@ -544,7 +548,6 @@ end
 ---------------------------------------------------------------- WHAT WAS ROLLED
 
 local bag = 0 -- how much is in it
-local function slots() return (player:GetAttribute("StructureLimit") or 3) - (player:GetAttribute("StructuresPlaced") or 0) end
 
 function fill() -- the other side of the shelf: what is in the bag
 	if not S then return end
@@ -638,6 +641,11 @@ local function toBag(m)
 	chooseThing(nil)
 end
 
+local function swaps(shape): boolean -- is there a special room of yours of that shape, for one more to take its place?
+	for id, p in pairs(Mirror.State().Plan.Parts) do if p.Room and p.Shape == shape and Mirror.Mine(id) then return true end end
+	return false
+end
+
 local sideNow
 
 function Controller.Item(key) -- into your hand, or away again
@@ -647,12 +655,12 @@ function Controller.Item(key) -- into your hand, or away again
 	if same then return end
 	for _, e in ipairs(S.Things) do
 		if e.Key == key then
-			if slots() <= 0 then return nope(SAY.Slots) end
+			local kind, R = Rooms.Of(e.Item)
+			if slots() <= 0 and not (kind and swaps(R.Shape)) then return nope(SAY.Slots) end
 			if UIS.PreferredInput == Enum.PreferredInput.Touch and not S.Aim then
 				local vp = workspace.CurrentCamera.ViewportSize
 				S.Aim = Vector2.new(vp.X / 2, vp.Y * 0.42)
 			end
-			local kind, R = Rooms.Of(e.Item)
 			if not kind then return Build.Begin(e.Entry, { Screen = hands }) end
 			S.Room = { Key = key, Entry = e.Entry, Item = e.Item, Kind = kind, Shape = R.Shape, Text = Rooms.Write(e.Entry) }
 			S.Rolled, S.Shape, S.Hand, S.Down, S.Spot = nil, R.Shape, false, nil, nil

@@ -964,6 +964,7 @@ function CastleService:Room(player, id, uid)
 	local to = table.clone(p)
 	if not intoRoom(player, to, uid) then return false, WHY_ROOM.Gone end
 	if to.Room == p.Room then return true, "Changed" end
+	to.Style = Rooms.Swapped(p, (Rooms.Read(to.Room)))
 	local opts = options(player)
 	opts.Blocked, opts.Uid = nil, uid
 	local ev
