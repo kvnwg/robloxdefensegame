@@ -30,7 +30,7 @@ local SCENES = {
 	StormSpire = {
 		Parts = { { "TowerSquare", -3, 0, 0, 0, "Stone", nil, "StormglassKeep" }, { "Wall", 3, 1, 0, 0, "Stone" }, { "Wall", -11, 1, 0, 0, "Stone" } },
 		Turrets = { { "JunkCannon", 2, 0, 0 }, { "GiantToaster", 3, 0, 0 } },
-		View = { cam = { 25, 19, -43 }, at = { 0, 9.5, -6 }, fov = 48 },
+		View = { cam = { 25, 19, -46 }, at = { 0, 12, -6 }, fov = 50 },
 	},
 	Observatory = {
 		Parts = { { "TowerSquare", -7, 0, 0, 0, "Marble", nil, "AuroraDeck" }, { "Room", -1, 0, 0, 0, "Marble" }, { "Wall", -15, 1, 0, 0, "Marble" } },
