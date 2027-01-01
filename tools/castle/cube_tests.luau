@@ -51,6 +51,9 @@ local function took(what)
 end
 
 local STYLES = { "Timber", "Stone", "Sandstone", "Marble" }
+local OWN = {} -- rolled structures with stonework of their own
+for id, own in pairs(Data.Styles) do if own.Like then table.insert(OWN, id) end end
+table.sort(OWN)
 local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 local WAYS = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 } }
 
@@ -110,6 +113,14 @@ for seed = 1, 4 do
 	castle("random " .. seed, ix, list, nil, { STYLES[seed], STYLES[seed % 4 + 1] })
 end
 
+local owned = #castles + 1
+if #OWN > 0 then
+	local ix, list, opts = Planned.Ring()
+	castle("Ring own", ix, list, opts, OWN)
+	ix, list, opts = Planned.Star()
+	castle("Star own", ix, list, opts, OWN)
+end
+
 local LOOKS = {} -- { Shape, Style, Seed, Roof, Looks, Name }
 for _, shape in ipairs(B.Order) do
 	local body = B.Shapes[shape].Body
@@ -123,15 +134,22 @@ for _, shape in ipairs(B.Order) do
 		end
 	end
 end
+for _, shape in ipairs(B.Order) do
+	for _, style in ipairs(OWN) do
+		for seed = 1, shape == "Wall" and Data.Faces or Data.Variants do
+			table.insert(LOOKS, { Shape = shape, Style = style, Seed = seed, Roof = "Battlements", Alone = true, Name = table.concat({ shape, style, tostring(seed) }, " ") })
+		end
+	end
+end
 do
 	local seen, n = {}, 0
-	for _, c in ipairs(castles) do
+	for k, c in ipairs(castles) do
 		for i, p in ipairs(c.List) do
-			local key = p.Part.Shape .. R.Seams.Text(p.Looks) .. (p.Worn or "")
+			local key = p.Part.Shape .. R.Seams.Text(p.Looks) .. (p.Worn or "") .. (k >= owned and p.Style or "")
 			if not seen[key] then
 				seen[key] = true
 				n += 1
-				table.insert(LOOKS, { Shape = p.Part.Shape, Style = p.Worn and p.Style or STYLES[n % 4 + 1], Seed = p.Seed, Roof = p.Looks.Pointed and "Pointed" or "Battlements", Looks = p.Looks, Name = ("%s %d (%s)"):format(c.Name, i, p.Part.Shape) })
+				table.insert(LOOKS, { Shape = p.Part.Shape, Style = (p.Worn or k >= owned) and p.Style or STYLES[n % 4 + 1], Seed = p.Seed, Roof = p.Looks.Pointed and "Pointed" or "Battlements", Looks = p.Looks, Name = ("%s %d (%s)"):format(c.Name, i, p.Part.Shape) })
 			end
 		end
 	end

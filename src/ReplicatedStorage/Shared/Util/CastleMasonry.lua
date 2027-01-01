@@ -413,18 +413,29 @@ function Body.Marble(f, what, at, orn)
 end
 
 -- Rolled structures with stonework of their own. A picture on a wall is drawn in letters, a row after the other from the top (P.High), its
--- middle at u: what each letter is laid with = { role, inset }, a space or dot = the wall
-local function picture(f, u: number, rows: { string }, with)
-	local half = #rows[1] // 2
+-- middle at u: what each letter is laid with = { role, inset, how many rows one stone may be high }, a dot = the wall. What is the same
+-- letter in a row is one stone, so that it costs few (BUILD.md part E)
+local function picture(f, u: number, rows: any, with)
+	if f.N == 5 then rows = rows.Slim or rows end -- (a facet of a round tower)
+	local half, laid = #rows[1] // 2, {}
+	local function run(k: number, from: number): number -- where the run of that letter ends
+		local row = rows[k]
+		local to = from
+		while to < #row and row:sub(to + 1, to + 1) == row:sub(from, from) do to += 1 end
+		return to
+	end
 	for k, row in ipairs(rows) do
-		local y = P.High + 1 - k
 		local from = 1
 		while from <= #row do
-			local c, to = row:sub(from, from), from
-			if with[c] then
-				if with[c][3] then while to < #row and row:sub(to + 1, to + 1) == c do to += 1 end end -- (one stone as wide as it goes)
-				local a, b = u - half + from - 1, u - half + to - 1
-				if a >= f.A and b <= f.B then f.stone(with[c][1], a, b, y, y, { Inset = with[c][2] }) end
+			local c, to = row:sub(from, from), run(k, from)
+			local own = with[c]
+			if own and not laid[k * 16 + from] then
+				local last = k
+				while last < #rows and last - k + 1 < (own[3] or 1) and rows[last + 1]:sub(from, from) == c and run(last + 1, from) == to
+					and (from == 1 or rows[last + 1]:sub(from - 1, from - 1) ~= c) do last += 1 end
+				for j = k, last do laid[j * 16 + from] = true end
+				local u0, u1 = u - half + from - 1, u - half + to - 1
+				if u0 >= f.A and u1 <= f.B then f.stone(own[1], u0, u1, P.High + 1 - last, P.High + 1 - k, { Inset = own[2] }) end
 			end
 			from = to + 1
 		end
@@ -458,8 +469,16 @@ local function framed(f, what, at, inset) -- a doorway or a window
 	end
 end
 
-local SKULL = { "#.....#", "##...##", ".#####.", "#######", "#oo#oo#", "#oo#oo#", ".##o##.", ".#####.", ".#.#.#." }
-local RIBS = { "...#...", ".#####.", "#..#..#", ".#####.", "#..#..#", ".#####.", "#..#..#", ".#####.", "...#..." }
+local function plinth(f) -- (on a facet of a round tower one row of stones)
+	if f.N == 5 then f.course("Base", 0, 3, 2, 3, { Inset = 0 }) return end
+	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
+	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+end
+
+local SKULL = { "#.....#", "##...##", ".#####.", "#######", "#oo#oo#", "#oo#oo#", ".##o##.", ".#####.", ".#.#.#.",
+	Slim = { ".....", ".###.", "#####", "#o#o#", "#o#o#", "##o##", ".###.", ".#.#.", "....." } }
+local RIBS = { "..#.#..", ".##.##.", ".#...#.", "##...##", "##...##", "##...##", "##...##", ".##.##.", "..#.#..",
+	Slim = { ".#.#.", "##.##", "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", "##.##" } } -- (a pair, bent towards each other)
 function Body.DragonboneBarricade(f, what, at, orn)
 	framed(f, what, at, 0.05)
 	buttresses(f, what, function(u) -- a long bone, thick at both ends
@@ -468,17 +487,21 @@ function Body.DragonboneBarricade(f, what, at, orn)
 	end)
 	bays(f, what, orn, function(u, kind)
 		if kind == "B" then return end
-		picture(f, u, kind == "O" and SKULL or RIBS, { ["#"] = { "Trim", kind == "O" and 0.04 or 0.1, true }, o = { "Slit", 0.6 } })
+		picture(f, u, kind == "O" and SKULL or RIBS, { ["#"] = { "Trim", kind == "O" and 0.04 or 0.1, kind == "O" and 2 or 6 }, o = { "Slit", 0.6, 2 } })
 	end)
-	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
-	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
-	for u = f.A, f.B do f.stone("Trim", u, u, P.String, P.String, { Inset = u % 2 == 0 and 0.02 or 0.24 }) end -- a spine all round the castle
-	f.fill("Wall", P.Low, P.High, SLABS, { 0.42, 0.46, 0.5 })
+	plinth(f)
+	for u = f.A - f.A % 3, f.B, 3 do -- a spine all round the castle
+		f.stone("Trim", max(u, f.A), min(u + 1, f.B), P.String, P.String, { Inset = 0.02 })
+		if u + 2 <= f.B then f.stone("Trim", u + 2, u + 2, P.String, P.String, { Inset = 0.3, Shade = 2 }) end
+	end
+	f.fill("Wall", P.Low, P.High, PANEL, { 0.42, 0.46, 0.5 })
 end
 
-local CRACKS = {
-	O = { "...#...", "...##..", "....#..", "..###..", "..#.##.", ".##..#.", ".#...##", "##.#..#", "#.###.#" },
-	P = { ".......", ".......", ".......", "....#..", "...##..", "...#...", "..##...", "..#.#..", ".##.##." },
+local BASALT = { { 3, 5, 4 }, { 2, 5, 4 }, { 3, 4, 3 }, { 2, 4, 3 }, { 1, 5, 1 }, { 3, 3, 2 }, { 2, 3, 2 }, { 1, 4, 0.6 }, { 1, 3, 0.5 }, { 3, 2, 0.6 }, { 2, 2, 0.5 }, { 1, 2, 0.3 }, { 3, 1, 0.2 }, { 2, 1, 0.2 }, { 1, 1, 0.1 } } -- columns
+local CRACKS = { -- one that forks, and one that doesn't
+	O = { "#...#..", "#...##.", "##...#.", ".#..##.", ".####..", "...#...", "...##..", "....#..", "...##..",
+		Slim = { "#...#", "#..##", "##.#.", ".###.", "..#..", "..##.", "...#.", "...#.", "..##." } },
+	P = { ".......", ".....#.", ".....#.", "....##.", "....#..", "..###..", "..#....", "..#....", ".##...." },
 }
 function Body.MagmaRampart(f, what, at, orn)
 	framed(f, what, at, 0.05)
@@ -487,16 +510,18 @@ function Body.MagmaRampart(f, what, at, orn)
 		f.stone("Quoin", u + 1, u + 1, P.Low, P.High - 3, { Inset = 0.1 })
 	end)
 	bays(f, what, orn, function(u, kind)
-		if CRACKS[kind] then picture(f, u, CRACKS[kind], { ["#"] = { "Window", 0.5 } }) end
+		if CRACKS[kind] and not (f.N == 5 and kind == "P") then picture(f, u, CRACKS[kind], { ["#"] = { "Window", 0.5, 3 } }) end
 	end)
-	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
-	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+	if f.N ~= 5 then for u = f.A, f.B do if (u * 5 + u // 4) % 7 < 2 then f.stone("Window", u, u, 2, 2, { Inset = 0.3 }) end end end -- it glows along its foot
+	plinth(f)
 	f.course("String", P.String, 1, 2, 4, { Inset = 0.12 })
-	f.fill("Wall", P.Low, P.High, SLABS, { 0.2, 0.28, 0.34, 0.24 })
+	f.fill("Wall", P.Low, P.High, BASALT, { 0.2, 0.28, 0.34, 0.24 })
 end
 
-local WHEEL = { ".......", "..#.#..", ".#####.", "###.###", ".#.o.#.", "###.###", ".#####.", "..#.#..", "......." }
-local SMALL = { ".......", ".......", ".......", "...#...", "..###..", "...#...", ".......", ".......", "......." }
+local WHEEL = { ".......", "..#.#..", ".#####.", "###.###", ".#.o.#.", "###.###", ".#####.", "..#.#..", ".......",
+	Slim = { ".....", "#.#.#", ".###.", "##.##", "#.o.#", "##.##", ".###.", "#.#.#", "....." } }
+local CLOCK = { "..###..", ".#ooo#.", "#oo-oo#", "#oo-oo#", "#oo--o#", "#ooooo#", ".#ooo#.", "..###..", ".......",
+	Slim = { ".....", "..#..", ".#-#.", "#o-o#", "#o--#", "#ooo#", ".#o#.", "..#..", "....." } }
 function Body.StarwheelHall(f, what, at, orn)
 	framed(f, what, at, 0.05)
 	buttresses(f, what, function(u) -- a pipe with a ring at each end
@@ -505,13 +530,11 @@ function Body.StarwheelHall(f, what, at, orn)
 		f.stone("Quoin", u, u + 1, P.Low + 1, P.High - 1, { Inset = 0.16, Shade = 2 })
 	end)
 	bays(f, what, orn, function(u, kind)
-		if kind == "B" then return end
 		local wheel = kind == "O"
-		if wheel then for y = P.Mid - 1, P.Mid + 1 do f.stone("Slit", u - 1, u - 1, y, y, { Inset = 0.5 }) end end
-		picture(f, u, wheel and WHEEL or SMALL, { ["#"] = { "Trim", wheel and 0.04 or 0.12, true }, o = { "Window", 0.2 } })
+		if kind == "B" or f.N == 5 and not wheel then return end
+		picture(f, u, wheel and WHEEL or CLOCK, { ["#"] = { "Trim", 0.04, 2 }, o = { "Window", 0.2, 2 }, ["-"] = { "Slit", 0.1, 3 } })
 	end)
-	f.course("Base", 0, 2, 2, 4, { Inset = 0 })
-	f.course("Base", 2, 1, 2, 4, { Inset = 0.13 })
+	plinth(f)
 	f.course("String", P.String, 1, 3, 5, { Inset = 0.1 })
 	f.fill("Wall", P.Low, P.High, PANEL, { 0.32, 0.36 })
 end
