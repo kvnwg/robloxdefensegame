@@ -530,8 +530,12 @@ end
 
 CastleShapes.Joined = joined
 
+-- (a storey with another one on it hangs half as many banners: a tower full of them is wallpaper)
+local function lower(ways): boolean return ways.Covered ~= nil and next(ways.Covered) ~= nil end
+
 local function square(add, styleName, variant, ways, S)
 	local n, trim = S.Cells[1], ways.Trim
+	local all = trim.Full and not lower(ways)
 	for s = 1, 4 do
 		local doors, beside = doorsOn(ways, s, n, n), besideOn(ways, s, n, n)
 		side(add, styleName, n, s, doors, beside, variant)
@@ -539,7 +543,7 @@ local function square(add, styleName, variant, ways, S)
 		if trim.Sign and (trim.Full or styleName == "Stone") then
 			for _, b in ipairs(baysOf(styleName, n, doors, beside, (s + variant) % Data.Variants)) do
 				local mid = b[3] + (b[2] - 1) // 2
-				if b[1] == "Plain" and b[2] >= 5 and (trim.Full or b[6] == "B") and roomFor(ways, s, mid - 3, mid + 3, n, n) then hang(add, trim, s, mid, n, n) end
+				if b[1] == "Plain" and b[2] >= 5 and (all or b[6] == "B") and roomFor(ways, s, mid - 3, mid + 3, n, n) then hang(add, trim, s, mid, n, n) end
 			end
 		end
 	end
@@ -570,7 +574,7 @@ function Shape.TowerRound(add, styleName, variant, ways, S)
 		add(("Arc%s%s%s_%s"):format(a and "F" or "O", b and "F" or "O", orn, styleName), function() return Masonry.Arc(styleName, a, b, orn) end, turn, x, z)
 		-- a banner between two windows, when the player chose one; not beside a part that is wider than the flat stretch it joins
 		local trim = ways.Trim
-		if trim.Full and trim.Sign and roomFor(ways, s, (n + FLAT) // 2 + 1, n, n, n) and roomFor(ways, s % 4 + 1, 0, (n - FLAT) // 2 - 2, n, n) then
+		if trim.Full and trim.Sign and (orn == "A" or not lower(ways)) and roomFor(ways, s, (n + FLAT) // 2 + 1, n, n, n) and roomFor(ways, s % 4 + 1, 0, (n - FLAT) // 2 - 2, n, n) then
 			add(("BannerRound_%s.%s"):format(trim.Flag, trim.Sign), function() return Masonry.Banner(trim.Flag, trim.Sign, Masonry.Flats + 3) end, turn, x, z)
 		end
 	end
@@ -690,7 +694,8 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 		pointed(add, styleName, shape, ways)
 		if trim.Full and trim.Sign then
 			local row, x, z = Masonry.RoofTop(trim.Roof, S.Body ~= "Round" and w or nil, d)
-			add(("Pennant%d_%s"):format(row, trim.Flag), function() return Masonry.Pennant(trim.Flag, row) end, 0, x, z, true)
+			local dome = trim.Roof == "Dome"
+			add(("Pennant%d%s_%s"):format(row, dome and "S" or "", trim.Flag), function() return Masonry.Pennant(trim.Flag, row, dome) end, 0, x, z, true)
 		end
 		return list
 	end
@@ -700,6 +705,7 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 	local corners = {}
 	for _, e in ipairs(list) do if e.Name:match("^RimCorner") then corners[e.Turn] = true end end
 	local under = ways.Covered or {} -- (nor under what stands there)
+	local at = Masonry.Behind(trim.Teeth)
 	local function free(turn: number, long: number): boolean -- its corner, and so many steps along the way it flies
 		if not corners[turn] then return false end
 		local _, x, z = onSide(turn + 1, 0, w, d)
@@ -712,7 +718,7 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 	if S.Gate then
 		for turn = 0, 1 do
 			if free(turn, 3) then
-				flagged(add("GateFlag_" .. styleName, function() return Masonry.GateFlag(styleName) end, turn, turn == 1 and w or 0, 0, true), trim)
+				flagged(add("GateFlag_" .. styleName .. (at ~= Masonry.Behind(trim.Own.Teeth) and ":" .. at or ""), function() return Masonry.GateFlag(styleName, at) end, turn, turn == 1 and w or 0, 0, true), trim)
 			end
 		end
 		return list
@@ -720,7 +726,7 @@ function CastleShapes.Of(shape: string, styleName: string, variant: number, ways
 	for _, turn in ipairs({ 2, 3, 1, 0 }) do
 		if free(turn, 5) then
 			local _, x, z = onSide(turn + 1, 0, w, d)
-			add(("Flag_%s.%s"):format(trim.Flag, trim.Sign), function() return Masonry.Flag(trim.Flag, trim.Sign) end, turn, x, z, true)
+			add(("Flag%d_%s.%s"):format(at, trim.Flag, trim.Sign), function() return Masonry.Flag(trim.Flag, trim.Sign, at) end, turn, x, z, true)
 			break
 		end
 	end

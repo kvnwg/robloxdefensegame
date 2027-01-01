@@ -1174,10 +1174,10 @@ function CastleMasonry.Cone(styleName: string, form: string?)
 				L.stone("RoofEdge", a, ROWS + 2 + rings[k][1], k, a, ROWS + 2 + rings[k][2], k, { Shade = 1, Inset = 0, Out = out })
 				a += 1
 			end
-			for from = rings[k][1], rings[k][2], dome and 2 or 9 do
-				local y, y1 = ROWS + 2 + from, ROWS + 2 + min(from + (dome and 1 or 9), rings[k][2])
+			for from = rings[k][1], rings[k][2], dome and 3 or 9 do
+				local y, y1 = ROWS + 2 + from, ROWS + 2 + min(from + (dome and 2 or 9), rings[k][2])
 				local shade = (k + j + (from - rings[k][1]) // 2) % 2 + 1
-				if b - a >= 3 and not band then
+				if b - a >= 3 and not band and not (dome and (j + k) % 2 == 0) then
 					local at = a + (b - a > 3 and 1 or 0) + (k + j + from) % (b - a > 3 and 3 or 2)
 					L.stone("Roof", a, y, k, at, y1, k, { Shade = shade, Inset = 0, Out = out })
 					L.stone("Roof", at + 1, y, k, b, y1, k, { Shade = 3 - shade, Inset = 0.09, Out = out })
@@ -1302,14 +1302,18 @@ function CastleMasonry.Banner(dye: string, sign: string?, f: number?, at: number
 end
 
 -- a big flag with the sign on a pole just inside a corner; it flies towards +x
-function CastleMasonry.Flag(dye: string, sign: string)
+-- what stands behind a corner keeps clear of what is on it: the first free cell each way
+function CastleMasonry.Behind(form: string): number return form == "Balls" and 2 or 1 end
+
+function CastleMasonry.Flag(dye: string, sign: string, at: number)
 	local L = Lay.New("Stone", "Flag" .. dye)
+	local o = at - 1
 	local y0, top = ROWS, ROWS + 14
 	local cloth, gold = "Cloth~" .. dye, "Mark~" .. dye
-	for y = y0, top, 5 do L.stone("Mast", 1, y, 1, 1, y + 4, 1, { Inset = 0.18, Out = SIDEWAYS, Shade = 1 }) end
-	L.stone("Finial", 1, top + 1, 1, 1, top + 1, 1, { Inset = 0.06, Out = ALL })
+	for y = y0, top, 5 do L.stone("Mast", at, y, at, at, y + 4, at, { Inset = 0.18, Out = SIDEWAYS, Shade = 1 }) end
+	L.stone("Finial", at, top + 1, at, at, top + 1, at, { Inset = 0.06, Out = ALL })
 	local function put(role, x0, x1, r0, r1, inset, shade) -- rows from the top of the cloth
-		L.stone(role, x0, top - r1, 1, x1, top - r0, 1, { Inset = inset, Out = FRONT + BACK, Shade = shade or 1, Hang = true })
+		L.stone(role, x0 + o, top - r1, at, x1 + o, top - r0, at, { Inset = inset, Out = FRONT + BACK, Shade = shade or 1, Hang = true })
 	end
 	put(cloth, 2, 10, 0, 0, 0.26, 2)
 	put(cloth, 2, 10, 8, 8, 0.26, 2)
@@ -1326,11 +1330,12 @@ function CastleMasonry.Flag(dye: string, sign: string)
 end
 
 -- on the point of a roof, whose first free row is `row`: its mast stands on the four cells round the point, 0 to 1 each way
-function CastleMasonry.Pennant(dye: string, row: number)
+-- (short = over a dome, whose top is flat: the mast stands on what hangs there already, and nothing may hang much further out)
+function CastleMasonry.Pennant(dye: string, row: number, short: boolean?)
 	local L = Lay.New("Stone", "Pennant" .. dye)
 	L.stone("Mast", 0, row, 0, 1, row + 5, 1, { Inset = 0.55, Out = SIDEWAYS, Shade = 1 })
 	L.stone("Finial", 0, row + 6, 0, 1, row + 6, 1, { Inset = 0.45, Out = ALL })
-	for k, r in ipairs({ { 2, 5 }, { 2, 5 }, { 3, 5 }, { 3, 4 }, { 4, 4 } }) do
+	for k, r in ipairs(short and { { 2, 5 }, { 3, 5 }, { 3, 4 }, { 4, 4 } } or { { 2, 5 }, { 2, 5 }, { 3, 5 }, { 3, 4 }, { 4, 4 } }) do
 		L.stone("Cloth~" .. dye, k * 2, row + r[1], 0, k * 2 + 1, row + r[2], 1, { Inset = 0.6, Out = FRONT + BACK, Shade = 1 + k % 2, Hang = true })
 	end
 	L.Plan = { X = {}, Z = {}, Rows = 16 }
@@ -1782,10 +1787,9 @@ function CastleMasonry.GateCrest(styleName: string, sign: string?)
 end
 
 -- a flag on a pole, standing on the walk just inside a corner; it flies towards +x
-function CastleMasonry.GateFlag(styleName: string)
+function CastleMasonry.GateFlag(styleName: string, at: number)
 	local L = new(styleName, "GateFlag")
 	local y0, y1 = ROWS, ROWS + 12
-	local at = styleName == "Marble" and 2 or 1 -- (its corner posts are two cubes thick)
 	for y = y0, y1 - 1, 4 do L.stone("Pole", at, y, at, at, y + 3, at, { Inset = 0.2, Out = SIDEWAYS, Shade = 1 }) end
 	L.stone("Finial", at, y1, at, at, y1, at, { Inset = 0.1, Out = ALL })
 	for u = 0, 4 do -- the cloth hangs in a wave

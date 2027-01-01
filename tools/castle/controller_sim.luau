@@ -283,8 +283,8 @@ local function world(options)
 	local shared = node("Shared")
 	rs.Raw.Kids[shared] = true
 	local data, util = under(shared, "Data"), under(shared, "Util")
-	for _, name in ipairs({ "CastleParts", "CastleRooms", "GameConfig" }) do under(data, name, "src/ReplicatedStorage/Shared/Data/" .. name .. ".lua") end
-	for _, name in ipairs({ "CastleParts", "CastleStyle", "CastleMasonry", "CastleLay", "CastleGrid", "CastleGraph", "CastleShapes", "CastleSeams", "CastleBody", "CastleWays", "CastleJoin", "CastleState", "MountMath" }) do
+	for _, name in ipairs({ "CastleParts", "CastleRooms", "CastleTrims", "GameConfig" }) do under(data, name, "src/ReplicatedStorage/Shared/Data/" .. name .. ".lua") end
+	for _, name in ipairs({ "CastleParts", "CastleStyle", "CastleTrim", "CastleMasonry", "CastleLay", "CastleGrid", "CastleGraph", "CastleShapes", "CastleSeams", "CastleBody", "CastleWays", "CastleJoin", "CastleState", "MountMath" }) do
 		under(util, name, "src/ReplicatedStorage/Shared/Util/" .. name .. ".lua")
 	end
 	if options.Furniture then under(util, "CastleFurniture", options.Furniture) end
@@ -458,7 +458,7 @@ local function boxesOf(W, rec)
 		local cf = p.CFrame
 		if cf and not W.Air[p] and p.Name ~= "RoomLight" and cf.Position.Y < AWAY and cf.UpVector:Dot(up) > 0.99999 then
 			local at = rec.CF:PointToObjectSpace(cf.Position)
-			if math.abs(at.X) < 20 and math.abs(at.Z) < 20 and math.abs(at.Y) < 24 then
+			if math.abs(at.X) < 20 and math.abs(at.Z) < 20 and math.abs(at.Y) < 40 then -- (a flag on a spire is high up)
 				local yaw = yawOf(cf) - own
 				local rc, rs = math.cos(yaw), math.sin(yaw)
 				for _, b in ipairs(p.Boxes or { { 0, 0, 0, p.Size.X, p.Size.Y, p.Size.Z, p.Color } }) do
@@ -1988,6 +1988,58 @@ for _, how in ipairs({ { Name = "baked", Baked = true, Level = 10 }, { Name = "b
 	rec = W.Recs[next_]
 	right(W, next_, name .. ": the next one", true)
 	check(things(function(p) return (p.LocalTransparencyModifier or 0) == 0 and p.Parent == W.Workspace:FindFirstChild("CastleCubes") end) == 0, name .. ": the next one is see-through")
+	clean(W, name)
+	print(name .. ": done")
+end
+
+------------------------------------------------------------------------------------------ what a player chose it to look like (LOOK on the build screen)
+for _, e in ipairs({ { "TowerSquare", "Pointed", "Timber" }, { "TowerRound", "Pointed", "Marble" }, { "Room", "Battlements", "Stone" }, { "Wall", "Battlements", "Sandstone" } }) do
+	if not mine() then continue end
+	local W = world({})
+	local name = "worn " .. e[1]
+	local m = W:Part(e[1], e[3], 2, e[2], CFrame.new(0, 0, 0), 1, nil, nil, { Trim = e[2] == "Pointed" and "Dome/Violet/Black/Star" or "Horns//Black/Star" })
+	W:Run(1)
+	right(W, m, name .. ", whole", true)
+	local function wears(text) -- is a look with that in its name drawn?
+		for _, look in ipairs(W.Recs[m].Plan.Looks) do if look.Name:find(text, 1, true) then return true end end
+		return false
+	end
+	check(wears("_Black"), name .. ": nothing black on it")
+	hurt(m, 0.5, 1)
+	W:Run(0.4)
+	local function put(attributes, label, text) -- another one while it crumbles, while it builds, at rest
+		local stand = W.Recs[m].Count
+		for k, v in pairs(attributes) do m:SetAttribute(k, v or nil) end
+		W:Run(0.3)
+		right(W, m, name .. ", " .. label, true)
+		check(text == nil or wears(text), name .. ", " .. label .. ": it doesn't wear " .. tostring(text))
+		return stand
+	end
+	put({ Trim = e[2] == "Pointed" and "Spire/Red/White/Heart" or "Balls//White/Heart" }, "another trim while it crumbles", "White")
+	W:Run(3)
+	right(W, m, name .. ", at rest", true)
+	local share = W.Recs[m].Count / W.Recs[m].N
+	put({ Trim = "//Teal" }, "its own top again, teal cloth", "Teal")
+	check(math.abs(W.Recs[m].Count / W.Recs[m].N - share) < 0.06, ("%s: another look, and %.2f of it stands instead of %.2f"):format(name, W.Recs[m].Count / W.Recs[m].N, share))
+	m:SetAttribute("Health", 1000)
+	W:Run(0.7)
+	put({ Style = "Marble", Look = "MarbleFortress", Trim = false }, "a rolled one's while it builds up", "Violet")
+	check(W.Recs[m].Plan.Style == "Marble", name .. ": the rolled one's walls are " .. W.Recs[m].Plan.Style)
+	put({ Style = e[3], Look = false }, "its own walls again")
+	check(W.Recs[m].Plan.Style == e[3], name .. ": back in " .. W.Recs[m].Plan.Style)
+	until_(W, 20, function() return atRest(W) end)
+	right(W, m, name .. ", whole again", true)
+	local copies = W.Controller.Stats().Merged
+	for _, flag in ipairs({ "Red", "Blue", "Gold", "Green" }) do -- tapping through the colours: nothing of the old ones stays
+		m:SetAttribute("Trim", "//" .. flag .. "/Sun")
+		W:Run(0.5)
+	end
+	until_(W, 20, function() return atRest(W) end)
+	right(W, m, name .. ", after four colours", true)
+	check(W.Controller.Stats().Merged <= copies + 16, ("%s: %d copies after four colours, %d before"):format(name, W.Controller.Stats().Merged, copies))
+	W:Remove(m)
+	W:Run(2)
+	check(drawn(W) == 0 and W:Idle(), ("%s: %d things left"):format(name, drawn(W)))
 	clean(W, name)
 	print(name .. ": done")
 end

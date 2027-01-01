@@ -137,7 +137,7 @@ return {
 			Trim = GOLD, Post = { rgb(252, 249, 243), rgb(246, 242, 234) }, Foot = GOLD, -- (gold: its foot on the ground, windows and doors, the top)
 			Cornice = { rgb(248, 245, 238), rgb(238, 233, 223) }, Corbel = { rgb(248, 245, 238), rgb(238, 233, 223) },
 			Merlon = { rgb(252, 249, 243), rgb(244, 239, 230) }, Rail = { rgb(252, 249, 243), rgb(244, 239, 230) },
-			Inlay = { rgb(222, 104, 128), rgb(208, 88, 112) },
+			Inlay = { rgb(160, 164, 178), rgb(147, 151, 165) }, -- (grey: it has to go with every colour of roof and cloth)
 			Floor = { rgb(244, 240, 231), rgb(236, 230, 219) }, FloorEdge = GOLD, FloorTile = { rgb(214, 128, 144), rgb(204, 116, 133) },
 			Deck = { rgb(226, 219, 206), rgb(216, 208, 194), rgb(234, 228, 216) },
 			Inner = { rgb(238, 178, 186), rgb(234, 171, 180) },

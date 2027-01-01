@@ -56,7 +56,17 @@ local WAYS = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 
 
 ---------------------------------------------------------------- the castles, and the parts looked at closely
 local castles = {} -- { Name, { { Part, Looks, Plan, Id } }, ix, ways }
-local function castle(name, ix, parts, opts, styles)
+local DYES, TEETH, ROOFS, SIGNS = {}, {}, {}, table.clone(R.Trims.SignOrder)
+for id in pairs(R.Trims.Dyes) do table.insert(DYES, id) end
+table.sort(DYES)
+for _, id in ipairs(R.Trims.TopOrder) do table.insert(R.Trims.Tops[id].Kind == "Roof" and ROOFS or TEETH, id) end
+table.insert(SIGNS, "GalaxyHall") table.insert(SIGNS, "None")
+check(#TEETH == 5 and #ROOFS == 3 and #DYES == 10, "the tops and dyes: " .. #TEETH .. " " .. #ROOFS .. " " .. #DYES)
+local function dressed(i, pointed) -- what part i of a castle that wears everything there is wears
+	local top = pointed and ROOFS[i % 3 + 1] or TEETH[i % 5 + 1]
+	return table.concat({ top, DYES[i * 3 % 10 + 1], DYES[i * 7 % 10 + 1], SIGNS[i % #SIGNS + 1] }, "/")
+end
+local function castle(name, ix, parts, opts, styles, all)
 	local ways = R.Ways.Of(ix, opts or {})
 	local list = {}
 	for i, p in ipairs(parts) do
@@ -64,6 +74,12 @@ local function castle(name, ix, parts, opts, styles)
 		local text = R.Seams.Text(looks)
 		check(R.Seams.Text(R.Seams.Read(text)) == text, name .. ": what lies round " .. p.Shape .. " " .. i .. " reads as something else: " .. text)
 		list[i] = { Part = p, Looks = R.Seams.Read(text), Cuts = ways.Cuts[p.Id], Style = styles and styles[(i - 1) % #styles + 1] or p.Style or "Stone", Seed = i }
+		if all then
+			local looks, text = list[i].Looks or {}, dressed(i, looks.Pointed)
+			list[i].Looks, list[i].Worn = looks, text
+			looks.Trim = R.Trim.Of(list[i].Style, text)
+			check(looks.Trim ~= nil, name .. ": " .. text .. " can't be worn")
+		end
 	end
 	table.insert(castles, { Name = name, List = list, Ix = ix })
 end
@@ -81,6 +97,12 @@ do -- parts that stick out over the one below, over every side and corner, and n
 	local list = {}
 	for i, r in ipairs(rows) do list[i] = { Id = i, Shape = r[1], X = r[2], Z = r[3], Level = r[4] or 0, Turn = r[5] or 0, Roof = i % 3 == 0 and "Pointed" or "Battlements" } end
 	castle("Jetties", R.Graph.Index(list), list, nil, STYLES)
+	castle("Jetties dressed", R.Graph.Index(list), list, nil, { "Marble", "Stone", "Timber", "Sandstone" }, true)
+end
+for n, name in ipairs({ "Star", "Ring" }) do -- with the tops, colours and signs a player can choose (Data.CastleTrims)
+	local ix, list, opts = Planned[name]()
+	for i, p in ipairs(list) do if i % 2 == n % 2 then p.Roof = "Pointed" end end
+	castle(name .. " dressed", ix, list, opts, { STYLES[n + 2], STYLES[n] }, true)
 end
 for seed = 1, 4 do
 	local ix, list = Random(seed * 11, 35, { High = 0.45 })
@@ -105,11 +127,11 @@ do
 	local seen, n = {}, 0
 	for _, c in ipairs(castles) do
 		for i, p in ipairs(c.List) do
-			local key = p.Part.Shape .. R.Seams.Text(p.Looks)
+			local key = p.Part.Shape .. R.Seams.Text(p.Looks) .. (p.Worn or "")
 			if not seen[key] then
 				seen[key] = true
 				n += 1
-				table.insert(LOOKS, { Shape = p.Part.Shape, Style = STYLES[n % 4 + 1], Seed = p.Seed, Roof = p.Looks.Pointed and "Pointed" or "Battlements", Looks = p.Looks, Name = ("%s %d (%s)"):format(c.Name, i, p.Part.Shape) })
+				table.insert(LOOKS, { Shape = p.Part.Shape, Style = p.Worn and p.Style or STYLES[n % 4 + 1], Seed = p.Seed, Roof = p.Looks.Pointed and "Pointed" or "Battlements", Looks = p.Looks, Name = ("%s %d (%s)"):format(c.Name, i, p.Part.Shape) })
 			end
 		end
 	end
@@ -353,13 +375,14 @@ for number, l in ipairs(LOOKS) do
 	check(coverOff == 0, name .. ": " .. coverOff .. " broken stones aren't what stands of them")
 	check(thin == 0 and low == 0, ("%s: %d stones too thin (%s), %d in the ground"):format(name, thin, tostring(whose), low))
 
-	local boxes, parts, held = {}, 0, 0 -- (held = the boxes of the brackets under what sticks out over it: on top of its budget)
+	local boxes, parts, held, hung = {}, 0, 0, 0 -- (held = the boxes of the brackets under what sticks out over it, hung = its cloth: on top of its budget)
 	local sections = {}
 	for look, own in ipairs(cubes.Looks) do
 		local whole = placed(cubes, look)
 		parts += 1 + (#placed(cubes, look, nil, 2) > 0 and 1 or 0)
 		table.move(whole, 1, #whole, #boxes + 1, boxes)
 		if own.Name:sub(1, 5) == "Jetty" then held += #whole end
+		if own.Name:match("^%a+"):match("^Banner") or own.Name:match("^Pennant") or own.Name:match("^Flag") then hung += #whole end
 		for q, k in ipairs(own.Sections) do
 			sections[k] = placed(cubes, look, q)
 			local flat = 0
@@ -368,7 +391,7 @@ for number, l in ipairs(LOOKS) do
 		end
 	end
 	local budget = BUDGET[l.Shape] or ROOM
-	check((#boxes - held) * 12 <= budget[1] * 1.1 and held * 12 <= 3000, ("%s: %d triangles, %d of them brackets"):format(name, #boxes * 12, held * 12))
+	check((#boxes - held - hung) * 12 <= budget[1] * 1.1 and held * 12 <= 3000 and hung * 12 <= 2400, ("%s: %d triangles, %d of them brackets, %d cloth"):format(name, #boxes * 12, held * 12, hung * 12))
 	do -- (also out of a castle: the parts beside it may be down)
 		local count, at = flickers(boxes)
 		check(count == 0, ("%s: %d places with two colours in one plane:\n        %s"):format(name, count, at))
@@ -546,7 +569,7 @@ for _, c in ipairs(castles) do
 					if near then break end
 				end
 				local role, look = cubes.Stones[cubes.Of[k]].Role, cubes.Looks[cubes.Sections[cubes.SectionOf[cubes.Of[k]]].Look]
-				if not near and role ~= "Ladder" and cy < 6 and not look.Lift and look.Name:sub(1, 4) ~= "Leg_" then
+				if not near and role ~= "Ladder" and not role:find("~") and cy < 6 and not look.Lift and look.Name:sub(1, 4) ~= "Leg_" then
 					loose += 1
 					by = by or ("%s at %.0f,%.0f,%.0f"):format(role, cx - 0.5, cy - 0.5, cz - 0.5)
 				end

@@ -136,7 +136,8 @@ local function finish(lay, name: string, pause)
 			end
 			if way == 3 and top then -- down into what it stands on; a roof's steps only meet at their edges
 				if y0 > ROWS then
-					if st.Role:match("^Roof") or st.Role:match("^Edge") then back = -Data.RoofLap end -- (also in another colour: "Roof~Red")
+					-- (also in another colour: "Roof~Red"; not onto a tile right under it: two shades in one plane)
+					if not every and (st.Role:match("^Roof") or st.Role:match("^Edge")) then back = -Data.RoofLap end
 				elseif x0 >= 0 and z0 >= 0 then -- (an eave hangs in the air)
 					back = -Data.TopLap
 				end
