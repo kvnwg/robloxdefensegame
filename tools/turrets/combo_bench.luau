@@ -3,29 +3,55 @@
 -- hordes with GameConfig.Combos on and off, beside the one that brings the coat (that one hurts nobody, it only does its thing).
 --   lune run tools/turrets/combo_bench.luau <giver> <taker> [-s<seeds>] [-v]     from the repo root
 --   lune run tools/turrets/combo_bench.luau all [-s<seeds>] [-f<from which>]    the list below
---   giver: also a special room that serves the taker (Kitchen, Forge, Windmill: the real Services.CastleRooms), and several with + between
---   them (Forge+Windmill, Kitchen+Tar); rooms = every room with every turret it serves
+--   giver: also a special room of the castle (the real Services.CastleRooms): Kitchen, Forge, Windmill, StormSpire, Observatory serve the taker;
+--   WaterSpout, IceHouse, TarKettle (or Water, Ice, Tar) put their coat on whoever is before the wall; several with + between them
+--   (Forge+Windmill, Kitchen+Tar). rooms [<room>] = every room with every turret it serves
 --   lune run tools/turrets/combo_bench.luau boss [<giver> <taker>] [-s<seeds>]      one boss of wave 90 that doesn't die, 60 s in the turret's reach with its
 --   crowd round it: how long it stands and how far it is moved, with the giver and without. A combo may not make that more
---   WeatherJar:Thunder = what its player chose (Act.Ask). giver: a turret, or Tar, Water, Ice: a room that puts its coat on whoever is before the wall (part 2 of the plan)
+--   WeatherJar:Thunder = what its player chose (Act.Ask)
 -- For wall heights 0, 8 and 24: bench.luau's horde. Limits: at least 1.1 times and at most 1.3 (two combos 1.6) on average; monsters are not
--- held, slowed or moved more than without (a tenth more is luck). A room by itself: 1.1 to 1.3 (one that serves a single turret must be worth it).
+-- held, slowed or moved more than without (a tenth more is luck). Two combos: also when a turret brings the coat itself (each over 15% of it). A room by itself: 1.1 to 1.3 (one that serves a single turret must be worth it).
+-- x = its damage with combos / without: two different fights, so that is a measurement with some noise. The hard limit is the purse: what combos
+-- paid (extra) is never more than 0.6 (Data.Combos Purse Rate x Most) of what the turret did by itself, plus what it starts with. Checked in every run.
 local process = require("@lune/process")
 local H = require("./harness")
 local DT = 1 / 30
-local ROOMS = { Tar = { "Tarred", 9, 10 }, Water = { "Wet", 6, 16 }, Ice = { "Frosted", 7, 16 } } -- coat, every so many seconds, studs before the wall
 -- giver, taker, how much more at most (nil: 1.3)
 local LIST = {
 	{ "SnowballRoller", "LogRoller" }, { "SnowballRoller", "RockGoat" }, { "SnowballRoller", "GiantYoYo" }, { "SnowballRoller", "Mousetrap" },
 	{ "Ice", "LogRoller" }, { "Ice", "RockGoat" }, { "Ice", "FrogKing" }, { "SnowGlobe", "MoonWinch" },
 	{ "Tar", "GiantToaster" }, { "Tar", "HotPotato" },
 	{ "GiantToaster", "TubeMan" }, { "GiantToaster", "PopcornPot" }, { "GiantToaster", "ChickenCoop" }, { "GiantToaster", "HotPotato" }, { "GiantToaster", "SpringGlove" },
-	{ "Water", "WeatherJar:Thunder" },
+	{ "Water", "WeatherJar:Thunder" }, { "Ice", "MoonWinch" }, { "Tar", "DragonEgg" },
 	-- rooms and a pair
 	{ "Kitchen+Ice", "RockGoat", 1.6 }, { "Forge+Ice", "LogRoller", 1.6 }, { "Forge+Kitchen+Ice", "RockGoat", 1.6 }, { "Windmill+GiantToaster", "TubeMan", 1.6 },
 	{ "Forge+Windmill+GiantToaster", "PopcornPot", 1.6 }, { "Kitchen+GiantToaster", "ChickenCoop", 1.6 }, { "Windmill+Water", "WeatherJar:Thunder", 1.6 },
+	{ "StormSpire+Water", "JunkCannon", 1.6 }, { "StormSpire+Kitchen", "HungryChest", 1.6 }, { "StormSpire+Forge+Ice", "GhostTrain", 1.6 }, { "StormSpire+Kitchen+Ice", "BossOnALeash", 1.6 },
+	{ "Observatory+Ice", "MoonWinch", 1.6 }, { "Observatory+StormSpire+Ice", "GenieLamp", 1.6 }, { "Observatory+Windmill+Water", "WeatherJar:Thunder", 1.6 }, { "Forge+Tar", "LogRoller", 1.6 },
 }
-local SPECIAL = { Kitchen = "TimberShack", Forge = "ClayBrickWall", Windmill = "LogHut" } -- (which item it is)
+local SPECIAL = { Kitchen = "TimberShack", Forge = "ClayBrickWall", Windmill = "LogHut", StormSpire = "WatchtowerPost", Observatory = "AuroraDeck", -- (which item it is)
+	WaterSpout = "StoneKeep", IceHouse = "IceBlockFort", TarKettle = "IronGateBarricade" }
+local SHORT = { Water = "WaterSpout", Ice = "IceHouse", Tar = "TarKettle" }
+
+-- the special rooms of a giver "A+B" in the front wall (z = -5), serving obj; whoever isn't a room goes to turret(id)
+local function rooms(W, giver, obj, on, turret)
+	local list, D, B = {}, W.req("ReplicatedStorage/Shared/Data/CastleRooms"), W.req("ReplicatedStorage/Shared/Data/CastleParts")
+	for name in giver:gmatch("[^+]+") do
+		name = SHORT[name] or name
+		local R = SPECIAL[name] and D.Rooms[name]
+		if not R then
+			turret(name)
+		else
+			local wide = B.Build.Shapes[R.Shape].Cells[1] * B.Cube
+			table.insert(list, { Id = #list + 1, Kind = name, R = R, Item = SPECIAL[name], Serves = R.Goes and { obj } or {}, Next = 0,
+				Wets = R.Coat and { { Side = 1, CFrame = H.rbx.CFrame.new(0, 0, -5 - R.Out / 2), Size = W.V3(wide + R.Spread * 2, R.High * 2, R.Out) } } or nil })
+		end
+	end
+	if not on or #list == 0 then return nil end
+	local Castle = W.req("ServerScriptService/Services/CastleRooms")
+	Castle:Use(list)
+	return Castle
+end
 local seeds, verbose, who, first = 2, false, {}, 1
 for _, a in ipairs(process.args) do
 	if a:sub(1, 2) == "-s" then seeds = tonumber(a:sub(3)) elseif a:sub(1, 2) == "-f" then first = tonumber(a:sub(3)) elseif a == "-v" then verbose = true else table.insert(who, a) end
@@ -43,26 +69,10 @@ local function run(giver, taker, height, seed, on)
 	local host = height > 0 and wall or nil
 	local obj = W.Turret1(taker, { X = 0, Z = 0, Y = height, Host = host, Slot = host and 1 or nil })
 	if answer ~= "" then assert(W.Acts:Ask(obj.Owner, obj.Id, answer)) end
-	local coats, special = {}, {}
-	for name in giver:gmatch("[^+]+") do
-		if ROOMS[name] then
-			table.insert(coats, { Name = name, Due = 0, table.unpack(ROOMS[name]) })
-		elseif SPECIAL[name] then
-			table.insert(special, name)
-		else
-			W.Turret1(name, { X = 11, Z = 0, Y = height, Host = host, Slot = host and 2 or nil })
-		end
-	end
+	local Castle = rooms(W, giver, obj, on, function(name) W.Turret1(name, { X = 11, Z = 0, Y = height, Host = host, Slot = host and 2 or nil }) end)
 	W.Step(DT)
 	local t = W.Acts:Get(obj)
-	local Castle = on and #special > 0 and W.req("ServerScriptService/Services/CastleRooms")
-	if Castle then
-		local list = {}
-		local D = W.req("ReplicatedStorage/Shared/Data/CastleRooms")
-		for i, name in ipairs(special) do list[i] = { Id = i, Kind = name, R = D.Rooms[name], Item = SPECIAL[name], Serves = { obj }, Next = 0 } end
-		Castle:Use(list)
-	end
-	local Combos = W.req("ServerScriptService/Services/Combos")
+	local purse = W.req("ReplicatedStorage/Shared/Data/Combos").Purse
 	local R = { Real = 0, Due = t._purse * dps, Held = 0, Alive = 0, Moved = 0, Through = 0, By = {} }
 	local damage, move = W.Enemy.Damage, W.Enemy.Move
 	function W.Enemy:Damage(m, amount, source)
@@ -90,17 +100,6 @@ local function run(giver, taker, height, seed, on)
 			at += 1
 			known[W.Spawn({ Health = p.Health, Size = p.Size, Boss = p.Boss, Speed = p.Speed, Offset = V3((at * 37 % 21) - 10, 0, 0) })] = true
 		end
-		for _, room in ipairs(on and coats or {}) do
-			if now >= room.Due then
-				room.Due = now + room[2]
-				for m in pairs(known) do
-					if m.Health > 0 and not m.Gone and m.Ground.Z > -5 - room[3] then
-						if room[1] == "Wet" then t:Soak(m, 5) else Combos.Coat(t, m, room[1]) end
-						m.CoatBy = room.Name
-					end
-				end
-			end
-		end
 		if Castle then Castle:Step(W.Clock()) end
 		W.Step(DT)
 		for m in pairs(known) do
@@ -127,6 +126,7 @@ local function run(giver, taker, height, seed, on)
 	local c = t._combo
 	if c then
 		R.Extra, R.Own = c.Extra, c.Own
+		assert(c.Extra <= purse.Start + purse.Rate * purse.Most * c.Own + 1e-6, "more than the purse can ever hold")
 		for k, v in pairs(c.By) do R.By[k] = v end
 	end
 	for _, p in ipairs(W.Problems()) do error(p) end
@@ -158,7 +158,10 @@ local function pair(giver, taker, most)
 	end
 	local n = seeds * 3
 	local x = sum.On / sum.Off
-	local ok = x >= 1.1 and x <= (most or 1.3) + 0.02
+	local two = 0 -- (a turret that brings a coat itself, a bathtub under a Storm Spire: that is two combos)
+	for _, v in pairs(by) do if v > 0.15 * sum.Extra then two += 1 end end
+	most = most or two > 1 and 1.6 or 1.3
+	local ok = x >= 1.1 and x <= most + 0.02
 	local grit = sum.HOn <= sum.HOff * 1.1 + 0.005 * n and sum.MOn <= sum.MOff * 1.1 + 5 * n
 	if not ok or not grit then bad += 1 end
 	local what = {}
@@ -169,7 +172,8 @@ end
 
 ---------------------------------------------------------------- a boss of wave 90
 local BOSS = { { "Kitchen", "BossOnALeash" }, { "Kitchen", "BananaMonkey" }, { "Kitchen", "TwoDoors" }, { "Kitchen", "GiantCat" }, { "Kitchen", "FrogKing" }, { "Kitchen", "MonsterFlinger" },
-	{ "Kitchen", "HungryChest" }, { "Forge", "SpringGlove" }, { "Forge", "LogRoller" }, { "Windmill", "TornadoJar" }, { "Windmill", "TubeMan" } }
+	{ "Kitchen", "HungryChest" }, { "Forge", "SpringGlove" }, { "Forge", "LogRoller" }, { "Windmill", "TornadoJar" }, { "Windmill", "TubeMan" }, { "StormSpire", "HungryChest" }, { "StormSpire+Kitchen", "BossOnALeash" }, { "StormSpire", "DiscoBall" },
+	{ "Observatory", "FlyingSaucer" }, { "Observatory", "PocketBlackHole" }, { "Ice", "FrogKing" }, { "Tar+Water", "TwoDoors" } }
 local function bossRun(giver, taker, seed, on)
 	local W = H.World({ Wave = 90, Seed = seed, Player = H.rbx.Vector3.new(0, 3, 60), GameConfig = { Combos = on } })
 	local V3 = W.V3
@@ -178,20 +182,9 @@ local function bossRun(giver, taker, seed, on)
 	local dps = item.Stats.Damage * item.Stats.FireRate
 	local host = W.Wall({ X = 0, Z = 0, W = 60, H = 12, D = 10 })
 	local obj = W.Turret1(taker, { X = 0, Z = 0, Y = 12, Host = host, Slot = 1 })
-	local coats, special = {}, {}
-	for name in giver:gmatch("[^+]+") do
-		if ROOMS[name] then table.insert(coats, { Name = name, Due = 0, table.unpack(ROOMS[name]) }) else table.insert(special, name) end
-	end
+	local Castle = rooms(W, giver, obj, on, error)
 	W.Step(DT)
 	local t = W.Acts:Get(obj)
-	local Castle = on and #special > 0 and W.req("ServerScriptService/Services/CastleRooms")
-	if Castle then
-		local list = {}
-		local D = W.req("ReplicatedStorage/Shared/Data/CastleRooms")
-		for i, name in ipairs(special) do list[i] = { Id = i, Kind = name, R = D.Rooms[name], Item = SPECIAL[name], Serves = { obj }, Next = 0 } end
-		Castle:Use(list)
-	end
-	local Combos = W.req("ServerScriptService/Services/Combos")
 	local R = { Stood = 0, Held = 0, Moved = 0, Lured = 0, Goes = 0 }
 	local move = W.Enemy.Move
 	local boss = W.Spawn({ Health = 1e30, Size = 4, Boss = true, Speed = 9, Offset = V3(0, 0, 0) })
@@ -209,17 +202,6 @@ local function bossRun(giver, taker, seed, on)
 		if now >= next1 then -- (its crowd)
 			next1 = now + 0.4
 			known[W.Spawn({ Health = dps * 2, Size = 1, Offset = V3((now * 37 % 21) - 10, 0, 0) })] = true
-		end
-		for _, room in ipairs(on and coats or {}) do
-			if now >= room.Due then
-				room.Due = now + room[2]
-				for m in pairs(W.Enemy:GetEnemies()) do
-					local e = W.Enemy:GetEnemies()[m]
-					if e.Health > 0 and not e.Gone and e.Ground.Z > -5 - room[3] then
-						if room[1] == "Wet" then t:Soak(e, 5) else Combos.Coat(t, e, room[1]) end
-					end
-				end
-			end
 		end
 		if Castle then Castle:Step(now) end
 		W.Step(DT)
@@ -257,11 +239,11 @@ elseif who[1] == "all" then
 	for i = first, #LIST do pair(LIST[i][1], LIST[i][2], LIST[i][3]) end
 elseif who[1] == "rooms" then
 	local Data = H.World({}).req("ReplicatedStorage/Shared/Data/Combos")
-	local GOES = { Kitchen = "Eats", Forge = "Solid", Windmill = "Light" }
-	for _, name in ipairs({ "Kitchen", "Forge", "Windmill" }) do
+	local Rooms = H.World({}).req("ReplicatedStorage/Shared/Data/CastleRooms")
+	for _, name in ipairs({ "Kitchen", "Forge", "Windmill", "StormSpire", "Observatory" }) do
 		if not who[2] or who[2] == name then
 			local list = {}
-			for id, T in pairs(Data.Turrets) do if table.find(T.Goes, GOES[name]) then table.insert(list, id) end end
+			for id, T in pairs(Data.Turrets) do if table.find(T.Goes, Rooms.Rooms[name].Goes) then table.insert(list, id) end end
 			table.sort(list)
 			for i = first, #list do pair(name, list[i]) end
 		end

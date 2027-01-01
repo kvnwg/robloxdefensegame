@@ -519,6 +519,119 @@ do
 	clean(W, "messages")
 end
 
+section("the special rooms")
+do
+	local function room(W, kind, item)
+		local m = W.Wall({ X = 40, Z = 30, W = 6, H = 6, D = 6 }).Model
+		return { Item = item or kind, Model = m }, m
+	end
+	local function serve(W, t, kind)
+		local r, m = room(W, kind)
+		t.Obj.Rooms = t.Obj.Rooms or {}
+		t.Obj.Rooms[kind] = r
+		return r, m
+	end
+	-- Storm Spire: nothing until it is charged, then the next hit jumps on, once
+	local W, t = world()
+	local S = W.Data.SetOff.StormSpire
+	local list = {}
+	for i = 1, 9 do list[i] = stand(W, (i - 1) * 6, -20) end
+	local lone = stand(W, 0, -70)
+	steps(W, 0.3)
+	local r, m = serve(W, t, "StormSpire")
+	full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	ok(W.Extra == 0, "a wire without lightning does nothing: %.2f", W.Extra)
+	ok(W.Combos.Hungry(t, "StormSpire"), "with monsters about it can use some")
+	W.Combos.Charge(t, r)
+	ok(t.Obj.Model:GetAttribute("Charged") ~= nil, "a client sees that it is charged")
+	local c = full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	local n = 0
+	for i = 2, 9 do if W.Hit[list[i]] then n += 1 end end
+	ok(n == S.Jumps and W.Hit[list[2]] and W.Hit[list[S.Jumps + 1]] and not W.Hit[list[1]] and not W.Hit[lone], "from one to the next, %d of them: %d", S.Jumps, n)
+	ok(near(W.Extra, c.Hold * S.Spend, 0.02), "a charge is worth %.2f s, not %.2f", c.Hold * S.Spend, W.Extra)
+	ok(t.Obj.Charge == nil and t.Obj.Model:GetAttribute("Charged") == nil and W.Said.Combo == 1, "and then it is gone")
+	local was = W.Extra
+	full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	ok(W.Extra == was, "the hit after it is a plain one")
+	W.Combos.Charge(t, r)
+	steps(W, S.Holds + 0.2)
+	full(W, t)
+	t:Hurt(list[1], 0.5)
+	steps(W, 0.2)
+	ok(W.Extra == was, "a charge doesn't keep for ever")
+	W.Combos.Charge(t, r)
+	full(W, t)
+	t:Hurt(lone, 0.5)
+	steps(W, 0.2)
+	ok(W.Hit[lone] and t.Obj.Charge == nil, "nobody near: it strikes the same one again")
+	c.Left = 0
+	ok(not W.Combos.Hungry(t, "StormSpire"), "with an empty purse it isn't its turn")
+	-- on a wet one: that hits twice as hard, out of the same purse
+	W, t = world()
+	local a, b = stand(W, 0, -20), stand(W, 5, -20)
+	steps(W, 0.3)
+	r = serve(W, t, "StormSpire")
+	t:Soak(b, 5)
+	W.Combos.Charge(t, r)
+	c = full(W, t)
+	c.Left = 1
+	t:Hurt(a, 0.5)
+	steps(W, 0.2)
+	ok(W.Hit[b] and W.Hit[b] > S.Spend and c.Extra <= 1 + 0.6 * c.Own + 1e-6, "wet: %.2f out of a purse of 1, %.2f spent", W.Hit[b] or 0, c.Extra)
+	ok((c.By.StormSpire or 0) > 0 and (c.By.Bolt or 0) > 0, "and each of the two gets what is its own")
+	clean(W, "storm spire")
+
+	-- Observatory: the rim of a blast
+	W, t = world()
+	local O = W.Data.SetOff.Observatory
+	local mid, edge, out = stand(W, 0, -20), stand(W, 7.6, -20), stand(W, 14, -20)
+	steps(W, 0.3)
+	r, m = serve(W, t, "Observatory")
+	c = full(W, t)
+	t:Blast(mid.Position, 6, 0.5)
+	steps(W, 0.2)
+	ok(W.Own[mid] and not W.Own[edge] and W.Hit[edge] and not W.Hit[out] and not W.Hit[mid], "only who stands on the rim gets it on top: %s %s %s %s", tostring(W.Own[mid]), tostring(W.Own[edge]), tostring(W.Hit[edge]), tostring(W.Hit[out]))
+	ok(near(W.Hit[edge] or 0, W.Own[mid] * O.Part, 0.01), "%.2f of a hit of %.2f: %.2f", O.Part, W.Own[mid], W.Hit[edge] or 0)
+	ok(m:GetAttribute("Look") ~= nil and m:GetAttribute("LookAt") ~= nil, "the dome turns to it")
+	full(W, t)
+	was = W.Hit[mid] or 0
+	t:Blast(out.Position, 2, 0.5)
+	steps(W, 0.2)
+	ok((W.Hit[out] or 0) > 0 and near(W.Hit[out], 0.5 * O.Core, 0.05), "nobody there: the light gathers in the middle (%.2f)", W.Hit[out] or 0)
+	c.Left = 0
+	local x = W.Extra
+	t._purse = t._bank
+	t:Blast(mid.Position, 6, 0.5)
+	steps(W, 0.1)
+	ok(W.Extra - x <= 0.5 * 0.6 + 1e-6, "an empty purse: only what this hit itself puts in (%.3f)", W.Extra - x)
+	clean(W, "observatory")
+
+	-- Tar Kettle and Ice House: their coats, from above
+	W, t = world()
+	a, b = stand(W, 0, -20), stand(W, 4, -20)
+	steps(W, 0.3)
+	W.Acts:Coat({ a }, "Frosted", 6, "IceBlockFort")
+	ok(W.Combos.CoatOf(a) == "Frosted" and W.Combos.CoatOf(b) == nil and W.Extra == 0, "the Ice House frosts and does no damage")
+	W.Acts:Coat({ a, b }, "Tarred", 6, "IronGateBarricade")
+	ok(W.Combos.CoatOf(a) == "Tarred" and W.Combos.CoatOf(b) == "Tarred" and W.Extra == 0, "the kettle tars and does no damage")
+	steps(W, 6.3)
+	ok(W.Combos.CoatOf(a) == nil and W.Combos.CoatOf(b) == nil, "it wears off")
+	full(W, t)
+	t:Burn(a, 0.1, 5)
+	W.Acts:Coat({ a, b }, "Tarred", 6, "IronGateBarricade")
+	steps(W, 0.3)
+	ok((W.Hit[a] or 0) > 0 and (W.Hit[b] or 0) > 0, "on one that burns already it flares up at once, over who is beside it too: %.2f %.2f", W.Hit[a] or 0, W.Hit[b] or 0)
+	W.Acts:Coat({ a }, "Wet", 5, "StoneKeep")
+	ok(W.Combos.CoatOf(a) == "Wet" and not a.BurnUntil, "and water puts it out")
+	clean(W, "tar and ice")
+end
+
 if not quick then
 	section("all 54 with everything on, and with everything off")
 	local W0 = H.World({})
@@ -538,6 +651,11 @@ if not quick then
 			local dps = item.Stats.Damage * item.Stats.FireRate
 			local wall = W.Wall({ X = 0, Z = 0, W = 60, H = 8, D = 10 })
 			local t = W.Acts:Get(W.Turret1(id, { X = 0, Z = 0, Y = 8, Host = wall, Slot = 1 }))
+			if on then -- and all five rooms that serve turrets, a bolt every two seconds and a snack whenever it eats
+				local rooms = {}
+				for _, k in ipairs({ "Kitchen", "Forge", "Windmill", "StormSpire", "Observatory" }) do rooms[k] = { Item = k, Model = wall.Model } end
+				t.Obj.Rooms = rooms
+			end
 			local own, extra = 0, 0
 			W.Acts.Watch = function(o, _, real, _, opts) if o == t or o == t._copy then if opts and opts.Extra then extra += real else own += real end end end
 			local list, coats = {}, { "Frosted", "Tarred", "Burning", "Wet" }
@@ -552,6 +670,11 @@ if not quick then
 						local coat = coats[i // 8 % 4 + 1]
 						if coat == "Burning" then t:Burn(m, 0.05, 4) elseif coat == "Wet" then t:Soak(m, 5) else C.Coat(t, m, coat) end
 					end
+				end
+				if on and i % 60 == 30 then
+					local o = t._copy or t
+					if C.Hungry(o, "StormSpire") then C.Charge(o, t.Obj.Rooms.StormSpire) end
+					if C.Hungry(o, "Kitchen") then C.Feed(o, "Kitchen") end
 				end
 				W.Step(DT)
 			end
