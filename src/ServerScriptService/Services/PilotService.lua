@@ -11,10 +11,14 @@
 -- (all optional). p.X, p.Y = the pointer (Act.Pilot.Pointer says what it is), p.Held, p.HeldAt (when it went down), p.Skill;
 -- p:Spot(t) = the ground at the pointer (Pointer = "Point"); p:Score(well, weight) = something went so well (0 to 1) and counts so much; p:Due(t) = the seconds of the turret's act there are to pay
 -- for since the last time it was asked.
+-- A turret that becomes another one (the Copycat; its copy c = t._copy): p:Become(t, c) = from now on c is played, its own way, with its own pointer and
+-- keys; p:Become(t, nil) = the turret itself again. GET OFF on c means that too (the client sends side 0). While its own way plays, p.Lets = true
+-- leaves the fighting to the turret.
 -- Everything the client says is checked: whose turret, NaN and infinity, order, how often, how far; the rest the acts decide. The buff is
 -- Rate x (1 to 1.5 by Skill), so at best 2.25x whatever is sent.
 -- Remotes: ManPilot (unreliable: number, x, y), ManButton (reliable: down, number, x, y, held, side). Model attributes for clients: PilotSkill
--- (0 to 1), Piloting (true while the pilot plays).
+-- (0 to 1), Piloting (true while the pilot plays; of a copy: as Copy_Piloting), PilotAs (the ShowId of the copy they play) and PilotFrom (messages count
+-- from this number on: those on their way when it became somebody else are meant for the other one).
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("Shared")
 local Cfg = require(Shared:WaitForChild("Data"):WaitForChild("Piloting"))
@@ -53,7 +57,7 @@ function P:_within(x: number, y: number): (number, number)
 	elseif kind == "Lever" then
 		x, y = math.clamp(x, -1, 1), 0
 	else
-		local most = tonumber(self.Player:GetAttribute("ManningRange")) or 30
+		local most = (tonumber(self.Player:GetAttribute("ManningRange")) or 30) * (self.As and self.As._reach or 1)
 		local far = math.sqrt(x * x + y * y)
 		if far > most then x, y = x * most / far, y * most / far end
 	end
@@ -104,16 +108,35 @@ function P:_play(t, on: boolean)
 	t._most = on and self.Data.Crowd or nil -- (what the buff shows is what it does: a pilot hits more at once than it does by itself)
 	if not on then self.Held, self.Sides = false, { false, false } end
 	local model = self.Man.Obj.Model
-	if model then model:SetAttribute("Piloting", on or nil) end
+	if model then model:SetAttribute(t._host and "Copy_Piloting" or "Piloting", on or nil) end
 	local way = t._act.Pilot
 	safe(t, on and "Pilot.Start" or "Pilot.Rest", on and way.Start or way.Rest, t, self)
 end
 
+-- t (the turret itself) is somebody else from now on: c = its copy, nil = nobody, itself
+function P:Become(t, c)
+	local was = self.T
+	if was and (not was._host or t._copy == was) then self:_play(was, false) else self.Playing = false end
+	self.As, self.T, self.Data, self.Lets, self.Turned = c, nil, (c or t).A.Pilot, nil, true
+	self.X, self.Y, self.Pointed, self.Held, self.Sides = 0, 0, false, false, { false, false }
+	self.Number += SEND.Skip
+	self.From = self.Number
+	local now = os.clock()
+	self.MovedAt, self.ScoreAt = c and -math.huge or now, now + SKILL.Turn -- (as when you get on: by itself until you move)
+	table.clear(self.Buttons)
+	local model = self.Man.Obj.Model
+	model:SetAttribute("PilotAs", c and c.ShowId or nil)
+	model:SetAttribute("PilotFrom", self.From)
+end
+
 -- Services.TurretActs, every step: does the pilot play? (false: the turret fights by itself)
 function P:Step(t, now: number, dt: number): boolean
+	local engine, host = t, t._host or t
+	if not host._act.Pilot then return false end
+	if self.As and self.As ~= host._copy then self:Become(host, nil) end -- (whoever it was is gone)
+	t = self.As or host
 	local way = t._act.Pilot
-	if not way then return false end
-	self.T = t
+	self.T, self.Turned = t, nil
 	local on = now - self.MovedAt < Cfg.Idle
 	self:_play(t, on)
 	local fine = true
@@ -123,7 +146,10 @@ function P:Step(t, now: number, dt: number): boolean
 		local side = e.Side
 		local was = self.Held
 		if side then was = self.Sides[side] end
-		if e.Down ~= was and on then
+		if e.Back then
+			self:Become(host, nil)
+			return true
+		elseif e.Down ~= was and on then
 			if side then
 				self.Sides[side] = e.Down
 				self.Held = self.Sides[1] or self.Sides[2]
@@ -137,17 +163,19 @@ function P:Step(t, now: number, dt: number): boolean
 				if e.Held and math.abs(e.Held - held) <= SEND.HeldSlack then held = e.Held end
 				fine = safe(t, "Pilot.Release", way.Release, t, self, now, math.max(held, 0), side) and fine
 			end
+			if self.Turned then return true end -- (somebody else now: from the next step on)
 		end
 	end
 	self.X, self.Y = nowX, nowY
 	table.clear(self.Buttons)
 	if on and fine then fine = safe(t, "Pilot.Step", way.Step, t, self, now, dt) end
 	-- Skill runs out
-	if self.Skill > 0 and (not on or now - self.ScoreAt > SKILL.Keep) then
+	if self.Skill > 0 and now - self.ScoreAt > (on and SKILL.Keep or 0) then
 		self.Skill = math.max(self.Skill - (on and SKILL.Fall or SKILL.IdleFall) * dt, 0)
 		self:_buff()
 	end
-	return on and fine
+	if engine ~= host and host._copy ~= engine then return true end -- (the copy that asked is gone: its way took it away)
+	return on and fine and t == engine and not self.Lets
 end
 
 ---------------------------------------------------------------- what the client says
@@ -171,6 +199,11 @@ end
 local function onButton(player, down, n, x, y, held, side)
 	local p = byPlayer[player]
 	if not p or type(down) ~= "boolean" then return end
+	if p.From and number(n, 1e9) and n <= p.From then return end
+	if side == 0 then
+		if p.As and down and fresh(p, n, 0, 0, SEND.Buttons, "Button") then table.insert(p.Buttons, { X = p.X, Y = p.Y, Back = true }) end
+		return
+	end
 	local two = p.Data.Keys.Left ~= nil
 	if two and side ~= 1 and side ~= 2 or not two and not p.Data.Keys.Button then return end
 	if not fresh(p, n, x, y, SEND.Buttons * (two and 2 or 1), "Button") then return end
@@ -201,11 +234,14 @@ function PilotService:End(m)
 	local p = m.Pilot
 	if not p then return end
 	if byPlayer[m.Player] == p then byPlayer[m.Player] = nil end
-	if p.T and not m.Obj.Dead then p:_play(p.T, false) end
+	local t = p.T
+	if t and not m.Obj.Dead and (not t._host or t._host._copy == t) then p:_play(t, false) end
 	local model = m.Obj.Model
 	if model and model.Parent then
 		model:SetAttribute("PilotSkill", nil)
 		model:SetAttribute("Piloting", nil)
+		model:SetAttribute("PilotAs", nil)
+		model:SetAttribute("PilotFrom", nil)
 	end
 end
 

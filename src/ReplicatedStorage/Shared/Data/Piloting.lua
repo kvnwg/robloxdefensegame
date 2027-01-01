@@ -19,6 +19,7 @@ Piloting.Send = {
 	Hz = 20,            -- at most so often a second; the server drops what comes more than 3 times as often
 	Buttons = 24,       -- presses and releases a second the server takes (somebody quick clicks 10 times a second)
 	HeldSlack = 0.25,   -- how long a button was held: the client's word counts when it is this close to the server's own clock (lag)
+	Skip = 1000,        -- a turret became somebody else (the Copycat): numbers of messages it leaves out, more than can be on their way
 	Moved = { Yaw = 0.01, Point = 0.25, Lever = 0.04 }, -- less than this is not a move
 }
 
@@ -28,8 +29,8 @@ Piloting.Idle = 3 -- seconds of doing nothing: the turret fights by itself until
 Piloting.Buff = { Rate = 1.5, Damage = 1, DamageBest = 1.5 }
 
 -- Skill: every way feeds it (p:Score). It stands for Keep seconds after the last score, then runs out by Fall a second (while the
--- turret fights by itself: IdleFall).
-Piloting.Skill = { Keep = 3, Fall = 0.12, IdleFall = 0.5 }
+-- turret fights by itself: IdleFall). Turn = seconds it stands while the turret becomes somebody else.
+Piloting.Skill = { Keep = 3, Fall = 0.12, IdleFall = 0.5, Turn = 2 }
 
 -- the pilot's camera and hands (Controllers.PilotKit)
 Piloting.Camera = {
