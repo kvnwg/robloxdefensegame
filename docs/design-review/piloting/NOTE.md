@@ -704,6 +704,10 @@ fetch her, or trots after you.
   camera, a little slower; while you hold, the key says LET GO THROW. The landing ring never lies on the castle.
 - **Round 4:** reads well. **Round 5 (90 of them; phone night, desktop day):** with the crowd at the wall the cow and her ring slid under the gauge. -> It flies 21 studs up instead of 25
   and the camera looks down more.
+- **Round 6 (phone, night), found by the cockpit test:** thrown towards yourself, the track came down where the gauge is (in 24 s of play its rings lay under it 5 to 7% of the time). Tilting the
+  camera down pushed the saucer out at the top instead; only backing off came too late. -> On a phone the camera looks ahead along the throw and to where you point, and backs off as it does: no ring
+  of the track is under the gauge for more than 1.5% of the time, the pointer at most 2.8%, and the saucer stays in the picture.
 - **The bench** found that with somebody on it who does nothing, it came 1.5 times as often and held them 1.5 times as long. -> It takes up that many fewer each time.
-- Open: monsters are small at the far end of the lane; on a phone the dome touches the wave card there; near the castle the cow can be half behind the gauge. None of the films
+- Open: on a phone the camera moves about 1.4 times as fast as before round 6 (with a robot's hand, which flicks harder than a thumb): feel it on a real one. Monsters are small at the far end of the
+  lane; on a phone the dome touches the wave card there; near the castle the cow can be half behind the gauge. None of the films
   happened to show a STRIKE!.

@@ -254,11 +254,16 @@ function Way.Step(k, dt)
 
 	-- behind it and over it, looking down past its rim at the ground under it
 	local dir, tip = PilotMath.Dir(k.Glide.Look), math.rad(CAM.Tip)
-	local see = ground + V3(my.VX, 0, my.VZ) * CAM.Ahead
+	-- (a phone: how fast it comes your way, and how far on your side of it you point. Its track and the pointer would lie under the gauge)
+	local toward = math.max(-(my.VX * dir.X + my.VZ * dir.Z), 0)
+	local near = math.max(-((k.Spot.X - my.X) * dir.X + (k.Spot.Z - my.Z) * dir.Z), 0)
+	local lead = math.max(toward * (CAM.Lead or 0), near * (CAM.Near or 0))
+	local see = ground + V3(my.VX, 0, my.VZ) * CAM.Ahead - dir * lead
 	my.Eye = my.Eye and my.Eye:Lerp(see, 1 - math.exp(-CAM.Follow * dt)) or see
 	local fast = math.sqrt(my.VX * my.VX + my.VZ * my.VZ) / P.Speed
-	my.Fast = (my.Fast or 0) + (fast - (my.Fast or 0)) * (1 - math.exp(-3 * dt))
-	local eye = my.Eye - dir * (CAM.Back + CAM.Fast * my.Fast) + UP * (CAM.Up + 0.7 * CAM.Fast * my.Fast)
+	local off = CAM.Fast * fast + (CAM.Toward or 0) * lead
+	my.Off = (my.Off or 0) + (off - (my.Off or 0)) * (1 - math.exp(-(CAM.Ease or 3) * dt))
+	local eye = my.Eye - dir * (CAM.Back + my.Off) + UP * (CAM.Up + 0.7 * my.Off)
 	local cf = CFrame.lookAt(eye, eye + dir * math.cos(tip) - UP * math.sin(tip))
 	-- where you want it to go; whom the beam would take
 	local far = PilotAim.Thick(k, cf, k.Spot)

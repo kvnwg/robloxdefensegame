@@ -64,7 +64,8 @@ return {
 			Size = 0.6, High = 21,
 			-- (Tip = degrees it looks down; Past = degrees it looks past the castle instead of straight away from it, so that the castle is beside the saucer
 			-- and never in front of it; Ahead = it looks where the saucer is in so many seconds; Fast = studs farther off at full speed)
-			Camera = { Back = 50, Up = 40, Tip = 38, Past = 55, Ahead = 0.5, Fast = 9, Follow = 6, Loose = 22, Turn = 1.5, Low = -89, High = 89, Fov = 62, Small = { Back = 46, Up = 39, Tip = 39 } },
+			-- (on a phone, when you come towards it, it looks ahead: Lead seconds, or Near of the way to the pointer; and backs off Toward as far as that)
+			Camera = { Back = 50, Up = 40, Tip = 38, Past = 55, Ahead = 0.5, Fast = 9, Follow = 6, Loose = 22, Turn = 1.5, Low = -89, High = 89, Fov = 62, Small = { Back = 46, Up = 39, Tip = 39.5, Lead = 0.35, Near = 0.85, Toward = 0.8, Follow = 6.5, Ease = 5 } },
 		},
 	},
 }

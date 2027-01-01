@@ -273,6 +273,8 @@ do
 end
 
 ---------------------------------------------------------------- played by a robot with a mouse, then a thumb
+-- (the chest leads them in first; one good throw of the saucer's is just what is asked for here: time for a few)
+local LONG = { HungryChest = 18, FlyingSaucer = 24 }
 for _, id in ipairs(WAYS) do
 	print(id .. ", played")
 	local best = {}
@@ -285,7 +287,7 @@ for _, id in ipairs(WAYS) do
 		local P = Cockpit.On(W, R, how, { Touch = touch, Seed = SEED })
 		local words, worst, buried, frames, hidden, where1 = #P.Words, 0, 0, 0, {}, {}
 		best[how] = 0
-		run(id == "HungryChest" and 18 or 12, function() -- (it leads them in first)
+		run(LONG[id] or 12, function()
 			P.Step(DT)
 			local k = P.K
 			best[how] = math.max(best[how], k.Skill)
